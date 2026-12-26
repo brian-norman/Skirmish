@@ -133,6 +133,7 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 #frSeats.many{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}#frSeats span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #frSeats i{width:28px;height:28px;border-radius:50%;border:4px solid var(--on);background:var(--c);flex:none}
 .note{display:grid;place-items:center}
+#morrow{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:22px;font-weight:600}#morrow[hidden]{display:none}#morrow svg{display:block;width:24px;height:24px;overflow:visible}
 #dawnWait{margin-top:18px;font-weight:600;min-height:1.5em}
 .cards[inert]{opacity:.35}
 #tally[hidden]+.row{margin-top:26px}
