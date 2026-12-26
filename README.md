@@ -1,5 +1,7 @@
 # Skirmish
 
+[![Deploy status](https://img.shields.io/github/check-runs/brian-norman/Skirmish/main?nameFilter=Workers%20Builds%3A%20skirmish&label=deploy)](https://github.com/brian-norman/Skirmish/commits/main)
+
 **[Play it here: skirmish.briankn8.workers.dev](https://skirmish.briankn8.workers.dev/)**, alone or with up to eight people using a 4-letter room code.
 
 A minimalist real-time war game. Plain HTML, CSS and JavaScript with no build step: open `public/index.html` to play alone.
