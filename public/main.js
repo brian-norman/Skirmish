@@ -107,13 +107,14 @@ $('hintX').onclick = () => { prefs.tips = 99; store.set(PREF, prefs); tip(); };
 // ---- news: big moments, in words -----------------------------------------------------------
 const PRIZE = { reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
 const called = i => i === ME ? 'You' : net?.names[i] || s.players[i]?.name || LINES[s.players[i]?.color]?.name || 'Nobody';
-function news(text, o = -1, big = false, said = false) {
+function news(text, o = -1, big = false, said = false, mood = null) { // mood: a rival is speaking, so show who
   const p = document.createElement('p'); p.textContent = text; p.className = big ? 'big' : said ? 'say' : ''; if (o >= 0) { const l = LINES[s.players[o].color]; p.style.setProperty('--c', l.c); p.style.setProperty('--o', l.on); }
+  if (mood) { const f = document.createElement('span'); f.className = 'face'; f.innerHTML = Faces.svg(Campaign.of(s).rival, LINES[s.players[o].color].c, mood, true); p.prepend(f); }
   $('news').append(p); while ($('news').childElementCount > 3) $('news').firstChild.remove(); setTimeout(() => p.remove(), said ? 5000 : big ? 3600 : 3000);
 }
 function report() {
   for (const e of s.ev) {
-    if (e.k === 'say') news(e.text, e.o, e.big, !e.big);
+    if (e.k === 'say') news(e.text, e.o, e.big, !e.big, s.mission && e.mood);
     else if (e.k === 'mend') news(e.o === ME ? `Dawn. ${e.n} of your walls stand again` : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`, e.o);
     else if (e.k === 'drop') news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`);
     else if (e.k === 'open' && e.o === ME) { did(5); news({ reinforce: `${e.n} reinforcements join you`, strike: 'Airstrike ready. Drag it from the tray', rush: 'Double time! Your troops move faster', turncoat: `${e.n} of ${called(e.from)}'s troops join you` }[e.kind], ME); }
@@ -155,6 +156,7 @@ $('learn').onclick = learn; $('lessonSkip').onclick = toMenu;
 
 // ---- campaign: pick a mission, read the briefing, go ---------------------------------------
 const won = () => store.get(WON) || {}, LEVEL = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const face = (id, color, mood, near) => Faces.svg(id, LINES[color].c, mood, near);
 let pick = null;
 function campaign(id) {
   toMenu(); $('menu').hidden = true; $('campaign').hidden = false; $('campaign').scrollTop = 0;
@@ -162,10 +164,12 @@ function campaign(id) {
 }
 function brief() {
   const done = won(), old = store.get(MSAVE), M = Campaign.MISSIONS.find(m => m.id === pick), R = Campaign.RIVALS[M.rival], on = old?.s.mission?.id === pick;
-  $('cpTitle').textContent = R.name; $('cpAbout').textContent = R.about;
-  $('cpList').replaceChildren(...Campaign.MISSIONS.map(m => { const li = document.createElement('li'), b = document.createElement('button'), d = done[m.id], t = document.createElement('div'); b.type = 'button'; b.dataset.id = m.id; b.disabled = !Campaign.open(m.id, done);
+  $('cpTitle').textContent = R.name; $('cpAbout').textContent = R.about; $('cpQuote').textContent = M.quote; $('cpFace').innerHTML = face(M.rival, R.colors.find(c => c !== prefs.color), done[M.id] ? 'cross' : 'calm');
+  $('cpRivals').replaceChildren(...Object.entries(Campaign.RIVALS).map(([id, r]) => { const b = document.createElement('button'), t = document.createElement('div'), all = Campaign.MISSIONS.filter(m => m.rival === id); b.type = 'button'; b.dataset.rival = id; b.setAttribute('aria-pressed', id === M.rival); b.style.setProperty('--c', LINES[r.colors.find(c => c !== prefs.color)].c);
+    t.append(r.short, Object.assign(document.createElement('span'), { textContent: Campaign.beaten(id, done) ? 'Beaten' : `${all.filter(m => done[m.id]).length} of ${all.length} won` })); const i = document.createElement('i'); i.innerHTML = face(id, r.colors.find(c => c !== prefs.color), 'calm', true); b.append(i, t); return b; }));
+  $('cpList').replaceChildren(...Campaign.MISSIONS.filter(m => m.rival === M.rival).map(m => { const li = document.createElement('li'), b = document.createElement('button'), d = done[m.id], t = document.createElement('div'); b.type = 'button'; b.dataset.id = m.id; b.disabled = !Campaign.open(m.id, done);
     if (d) b.className = 'done'; b.setAttribute('aria-pressed', m.id === pick); t.append(Object.assign(document.createElement('b'), { textContent: m.name }), Object.assign(document.createElement('span'), { textContent: b.disabled ? 'Win the mission before it' : d ? `Won on ${LEVEL[d.level]}, day ${d.day}` : m.task })); b.append(document.createElement('i'), t); li.append(b); return li; }));
-  const p = (tag, text) => Object.assign(document.createElement(tag), { textContent: text }); $('cpBrief').replaceChildren(p('q', M.quote), p('p', M.brief), p('p', `Scouts say: ${M.hint}`));
+  const p = (tag, text) => Object.assign(document.createElement(tag), { textContent: text }); $('cpBrief').replaceChildren(p('p', M.brief), p('p', `Scouts say: ${M.hint}`));
   if (Campaign.beaten(M.rival, done)) $('cpBrief').append(p('p', R.prize));
   $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : done[pick] ? 'Play again' : 'Start'; $('cpOver').hidden = !on; $('cpLevel-' + prefs.level).checked = true; frameDemo();
 }
@@ -181,6 +185,7 @@ function goal() {
   view.marks = s.over === null ? Campaign.marks(s) : [];
 }
 $('campaignBtn').onclick = () => campaign(); $('cpBack').onclick = toMenu;
+$('cpRivals').onclick = e => { const b = e.target.closest('button'); if (!b) return; const done = won(), old = store.get(MSAVE)?.s.mission?.id, all = Campaign.MISSIONS.filter(m => m.rival === b.dataset.rival); pick = (all.find(m => m.id === old) || all.find(m => !done[m.id]) || all[0]).id; brief(); $('cpRivals').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); };
 $('cpList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { pick = b.dataset.id; brief(); } };
 $('cpGo').onclick = () => { const o = store.get(MSAVE); if (o?.s.mission?.id === pick) begin(o.s, o.level); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
 $('cpLevels').innerHTML = Object.entries(LEVEL).map(([v, t]) => `<label><input type="radio" name="cpLevel" id="cpLevel-${v}" value="${v}">${t}</label>`).join('');
@@ -264,9 +269,11 @@ function finish(victory) {
   $('tally').hidden = !!lesson; $('again').textContent = lesson ? 'Play for real' : 'Play again';
   if (net) { $('again').textContent = 'New room'; if (!victory) $('endText').textContent = s.over !== null ? `${net.names[s.over] || LINES[s.players[s.over].color].name} took the whole map.` : 'Your last base has been taken. The others fight on.'; }
   if (lesson) { prefs.tips = 99; store.set(PREF, prefs); $('endTitle').textContent = 'You are ready'; $('endText').textContent = 'That is the whole game. Real rivals train troops, build castles and come for you too.'; }
+  $('endFace').hidden = !s.mission;
   if (s.mission) { const M = Campaign.of(s), done = won(), was = Campaign.beaten(M.rival, done), next = Campaign.next(M.id);
     if (victory) { done[M.id] = { level, day: s.day + 1 }; store.set(WON, done); }
     $('endTitle').textContent = victory ? M.name : 'Not this time'; $('endText').textContent = victory ? M.won + (!was && Campaign.beaten(M.rival, done) ? ' ' + Campaign.RIVALS[M.rival].prize : '') : s.mission.why || 'Your last base has been taken.';
+    $('endFace').innerHTML = face(M.rival, s.players[1].color, !victory ? 'glad' : Campaign.next(M.id)?.rival === M.rival ? 'cross' : 'calm'); // they take the last defeat well
     $('again').textContent = !victory ? 'Try again' : next ? 'Next mission' : 'Campaign'; }
   $('watch').hidden = s.over !== null; $('dawn').hidden = true; $('end').hidden = false; $('again').focus({ preventScroll: true });
 }
@@ -479,4 +486,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('7815198b'); // written by test/stamp.js
+globalThis.build?.('a8a2e612'); // written by test/stamp.js

@@ -159,7 +159,7 @@ function draw(g, s, view) {
     if (Z.k > 0 && Z.who >= 0) { g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(Z.x, Z.y, Z.r, -TAU / 4, -TAU / 4 + TAU * Math.min(1, Z.k)); g.stroke(); g.lineCap = 'round'; } g.globalAlpha = 1; }
   // Supply drops on the ground: a ring to hold, with a dial like any other takeover
   for (const d of s.drops || []) {
-    const R = RULES.supply.r, landed = s.t >= d.at, c = d.capBy >= 0 && !d.mixed ? C(d.capBy) : P.ink;
+    const R = RULES.supply.r, landed = s.t >= d.at, c = d.capBy >= 0 && !d.mixed ? C(d.capBy) : d.own >= 0 ? C(d.own) : P.ink;
     g.globalAlpha = landed ? 0.1 : 0.05; g.fillStyle = c; g.beginPath(); g.arc(d.x, d.y, R, 0, TAU); g.fill();
     g.globalAlpha = landed ? 0.75 : 0.4; g.strokeStyle = c; g.lineWidth = 3; g.setLineDash([3, 9]); g.beginPath(); g.arc(d.x, d.y, R, 0, TAU); g.stroke(); g.setLineDash([]);
     if (d.cap > 0) { g.globalAlpha = d.mixed ? 0.3 : 0.85; g.strokeStyle = C(d.capBy); g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(d.x, d.y, R, -TAU / 4, -TAU / 4 + TAU * Math.min(1, d.cap)); g.stroke(); g.lineCap = 'round'; }
@@ -270,7 +270,8 @@ function draw(g, s, view) {
     const n = view.sel.size, pop = view.calm ? 0 : Math.max(0, 1 - (now - (q.t || 0)) / 0.16) * 0.28, ly = Math.max(26 + (view.top || 0), Math.min(q.sy - q.r - 20, q.sy - 74)); g.save(); g.translate(q.sx, ly); g.scale(1.25 + pop, 1.25 + pop); label(g, String(n), 0, 0, P.ink, P.land, 0); g.restore();
   }
   // Supply drops off screen
-  if (view.me !== null) for (const d of s.drops || []) { const x = sx(d.x), y = sy(d.y); if (x > -20 && x < W + 20 && y > -20 && y < H + 20) continue;
+  if (view.me !== null) for (const d of s.drops || []) { if (d.own >= 0 && !d.band?.length) continue; // a hoard is for finding
+     const x = sx(d.x), y = sy(d.y); if (x > -20 && x < W + 20 && y > -20 && y < H + 20) continue;
     const ex = Math.max(34, Math.min(W - 34, x)), ey = Math.max(150, Math.min(H - 160, y)), a = Math.atan2(y - ey, x - ex); g.fillStyle = P.ink; g.beginPath(); g.arc(ex, ey, 20, 0, TAU); g.fill();
     g.beginPath(); g.moveTo(ex + Math.cos(a) * 29, ey + Math.sin(a) * 29); g.lineTo(ex + Math.cos(a + 0.6) * 19, ey + Math.sin(a + 0.6) * 19); g.lineTo(ex + Math.cos(a - 0.6) * 19, ey + Math.sin(a - 0.6) * 19); g.fill(); prize(g, d.k, ex, ey, 11, P.land);
     if (d.capBy >= 0) { g.strokeStyle = C(d.capBy); g.lineWidth = 5; g.beginPath(); g.arc(ex, ey, 20, -TAU / 4, -TAU / 4 + TAU * Math.min(1, d.cap)); g.stroke(); } }
@@ -290,4 +291,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('7815198b'); // written by test/stamp.js
+globalThis.build?.('a8a2e612'); // written by test/stamp.js

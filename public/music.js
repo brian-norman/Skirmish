@@ -153,4 +153,4 @@ function feed(s, me, { calm = false, dt = 0.016 } = {}) {
 if (root.document) document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else if (ctx) wake(); }); // never the first start: that needs a tap
 root.Music = { wake, set, feed, accent: a => eng?.accent(a), touch: (a, k) => { if (on && ctx?.state === 'running') eng.touch(a, k); }, engine, BEAT, get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; }, mood };
 })(self);
-globalThis.build?.('7815198b'); // written by test/stamp.js
+globalThis.build?.('a8a2e612'); // written by test/stamp.js

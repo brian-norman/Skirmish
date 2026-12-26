@@ -12,9 +12,10 @@ const LEVELS = {
   hard:   { think: 1.2, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15 },
 };
 // Campaign rivals have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.js
-// decides when it marches. want: what it fancies more of in the morning.
+// decides when it marches. shy: gives up anything but its base. want: what it fancies more of in the morning.
 const MINDS = {
   mason: { guard: 10, stay: true, posts: 2, loot: 0, lurk: 0, want: { wall: 1.4, castle: 0.8 } },
+  magpie: { guard: 6, stay: true, shy: true, posts: 3, loot: 0, lurk: 0, want: { strike: 0.6, castle: -1, wall: -0.6 } },
 };
 const clocks = new WeakMap();
 
@@ -73,6 +74,7 @@ function command(s, p, L) {
   const closest = (x, y, n) => { free.sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y)); return free.splice(0, n).map(t => t.id); };
 
   for (const b of mine) {
+    if (L.shy && b.k !== 'base') continue;
     const foes = near(b.x, b.y, 190, t => t.o !== p.id).length; if (!foes) continue;
     const here = near(b.x, b.y, 90, t => t.o === p.id).length, need = Math.ceil(foes * 1.4) + 2 - here;
     if (need > 0) Sim.order(s, p.id, closest(b.x, b.y, need + (b.k === 'base' ? 6 : 0)), b.x, b.y);
@@ -81,6 +83,7 @@ function command(s, p, L) {
   // A crate is worth a squad, if one can get there with a fair chance.
   const might = s.players.map(q => q.alive ? Sim.strength(s, q.id) : 0), top = Math.max(...might), behind = might[p.id] < 0.6 * top;
   const crates = () => { for (const d of s.drops) {
+    if (d.own === p.id) continue;
     if (rnd(s) > L.loot || s.troops.some(t => t.o === p.id && hyp(t.tx - d.x, t.ty - d.y) < 60)) continue;
     const need = Math.ceil(near(d.x, d.y, 160, t => t.o !== p.id).length * Math.min(1.2, L.nerve)) + 5, squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
     if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < 900) Sim.order(s, p.id, closest(d.x, d.y, need + 2), d.x, d.y);
@@ -121,4 +124,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS, MINDS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('7815198b'); // written by test/stamp.js
+globalThis.build?.('a8a2e612'); // written by test/stamp.js

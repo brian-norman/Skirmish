@@ -22,7 +22,7 @@ const RULES = {
   flank:    { side: 0.2 },
   mostDice: 3,
   // Crates that parachute onto contested ground. Seconds, except r (the ring to hold) and troop counts.
-  supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5 },
+  supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5, quick: 2 }, // quick: how much faster a `quick` player opens one
   strike:   { r: 62, delay: 1.9, wall: 80, dies: 3 }, // an airstrike hits everyone in the ring, its owner too: roll this or less and die
   // The leader wears a crown once `lead` times as strong as the next player, until below `keep` times, from `from`
   // seconds on and with three or more players left. Taking one of their buildings brings this many troops on the spot.
@@ -610,12 +610,13 @@ function supply(s, dt) {
     } else s.nextDrop = s.t + 2;
   }
   for (const d of s.drops) {
-    if (s.t < d.at) continue; if (s.t > d.at + R.life && d.capBy < 0) { d.gone = true; continue; }
+    if (s.t < d.at) continue; if (s.t > d.at + R.life && d.capBy < 0 && !(d.own >= 0)) { d.gone = true; continue; }
     let who = NOBODY, mixed = false;
     for (const t of s.troops) if (hyp(t.x - d.x, t.y - d.y) < R.r) { if (who < 0) who = t.o; else if (who !== t.o) { mixed = true; break; } }
     d.mixed = mixed; if (mixed) continue; // a fight stops the clock
+    if (who === d.own) who = NOBODY; // somebody's hoard: they guard it, and leave it shut
     if (who !== d.capBy) { d.capBy = who; d.cap = 0; }
-    if (who >= 0 && (d.cap += dt / R.open) >= 1) { d.gone = true; openCrate(s, d, who); }
+    if (who >= 0 && (d.cap += dt / R.open * (s.players[who].quick ? R.quick : 1)) >= 1) { d.gone = true; openCrate(s, d, who); }
   }
   s.drops = s.drops.filter(d => !d.gone);
 }
@@ -635,7 +636,7 @@ function dropSpot(s, live) {
   return best;
 }
 function openCrate(s, d, o) {
-  const R = RULES.supply, p = s.players[o]; let n = 0, from = NOBODY;
+  const R = RULES.supply, p = s.players[o]; let n = 0, from = NOBODY; p.opened = (p.opened || 0) + 1;
   if (d.k === 'reinforce') for (const most = Math.max(...s.players.map(q => troopCount(s, q.id))), all = Math.max(R.reinforce[0], Math.min(R.reinforce[1], Math.round((most - troopCount(s, o)) / 3))); n < all; n++) { // more for whoever is further behind
     const a = n * 2.39996, r = 12 + Math.sqrt(n) * 11; addTroop(s, o, d.x + cos(a) * r, d.y + sin(a) * r); }
   else if (d.k === 'strike') p.inv.strike = (p.inv.strike || 0) + 1;
@@ -675,4 +676,4 @@ const Sim = { fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, m
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('7815198b'); // written by test/stamp.js
+globalThis.build?.('a8a2e612'); // written by test/stamp.js
