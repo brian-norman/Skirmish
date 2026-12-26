@@ -121,4 +121,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS, MINDS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('dc5dcd1f'); // written by test/stamp.js
+globalThis.build?.('9191dc02'); // written by test/stamp.js
