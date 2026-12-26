@@ -104,6 +104,8 @@ body:has(.veil:not([hidden])) .foot{visibility:hidden}
 .menu .pill{background:var(--on);color:var(--me);height:58px;border-radius:29px}
 .menu[data-dark-on] .pill{color:#fff}
 /* friends: the same panel, for hosting and joining rooms */
+#frAway a{display:grid;place-items:center;text-decoration:none}
+#frAway p{margin:14px 0 0;text-align:center;overflow-wrap:anywhere}
 .menu h2{font-size:clamp(32px,4vw,42px);font-weight:800;line-height:1.05}
 .menu h2+p{margin-top:8px;min-height:1.4em}
 .menu .wide{flex:1 1 100%;height:52px}
