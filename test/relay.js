@@ -25,7 +25,7 @@ async function rough() {
   const quiet = await dial('abcd'); quiet.send({ p: { name: 'ghost' } }); await nap(150); ok('nobody speaks before saying hello', !b.got.some(m => m.p?.name === 'ghost')); quiet.ws.close();
   const again = await dial('abcd', secret('a')); ok('coming back takes over the old connection', again.got[0].you === ida && a.shut === 4010);
   again.ws.close(); await nap(200); ok('leaving is announced', b.got.at(-1).left === ida);
-  const crowd = []; for (let i = 0; i < 8; i++) crowd.push(await dial('abcd', secret(String(i)))); ok('a ninth person is turned away', crowd.slice(0, 7).every(c => c.shut === null) && crowd[7].shut === 4001);
+  const crowd = []; for (let i = 0; i < 12; i++) crowd.push(await dial('abcd', 'crowd'.repeat(4) + 'abcdefghijkl'[i])); ok('a thirteenth person is turned away', crowd.slice(0, 11).every(c => c.shut === null) && crowd[11].shut === 4001);
   ok('pages on other sites cannot use it', (await dial('abcd', secret('d'), 'https://example.com')).got.length === 0); for (const c of [b, z, ...crowd]) c.ws.close();
 }
 async function screens() {
@@ -42,5 +42,5 @@ async function guesses() { const tries = []; for (let i = 0; i < 50; i++) tries.
 const each = async fs => { for (const r of await Promise.allSettled(fs)) if (r.reason) ok(r.reason.stack, false); };
 (async () => {
   [site, target] = await Promise.all([serve(P0), serve(P0 + 1)]);
-  await each([rough().then(guesses), screens(), play('codes'), play('blip')]); await each([play('war'), play('leaderLeaves'), play('morning')]);
+  await each([rough().then(guesses), screens(), play('codes'), play('blip')]); await each([play('war'), play('leaderLeaves'), play('morning')]); await each([play('eight')]);
 })().catch(e => ok(e.stack, false)).finally(() => { devs.forEach(d => d.kill()); setTimeout(() => process.exit(), 1500); });

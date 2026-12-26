@@ -11,6 +11,8 @@ const LINES = [
   { name: 'Green',  c: '#0b8449', on: '#fff' },
   { name: 'Purple', c: '#8f3f9e', on: '#fff' },
   { name: 'Pink',   c: '#f07fae', on: '#1d1d1b' },
+  { name: 'Orange', c: '#f07d00', on: '#1d1d1b' },
+  { name: 'Turquoise', c: '#14b0bd', on: '#1d1d1b' },
 ];
 const DAY   = { land: '#f7f6f1', off: '#e6e4dc', water: '#c5e2ee', ink: '#1d1d1b', paper: '#ffffff', none: '#aeaba2', no: '#d92b26' };
 const NIGHT = { land: '#1c2226', off: '#12171a', water: '#28434f', ink: '#f2f0e8', paper: '#1c2226', none: '#78807f', no: '#ff6f61' };

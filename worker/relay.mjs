@@ -3,7 +3,8 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const CODE = /^\/relay\/([a-hj-np-z]{4})$/;   // the game's codes leave out I and O
-const PEOPLE = 8, BYTES = 4096, RATE = 40, BURST = 80, QUIET = 25000;
+const PEOPLE = 12, // eight players, and room for latecomers to be told it is full
+   BYTES = 4096, RATE = 40, BURST = 80, QUIET = 25000;
 
 export default {
   async fetch(req, env) {

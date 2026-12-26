@@ -6,7 +6,7 @@ const ok = (tag, name, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, name); if (
 async function run(browser, tag, opts, touch) {
   const ctx = await browser.newContext(opts), p = await ctx.newPage(), T = (n, v) => ok(tag, n, v);
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_/.test(m.text()) && errs.push(m.text()));
-  await p.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'load' }); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${tag}-1menu.png` });
+  await p.addInitScript(() => Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })); await p.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'load' }); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${tag}-1menu.png` });
   await p.click('#play'); await p.waitForTimeout(500);
   const get = f => p.evaluate(f), box = p.viewportSize();
   const cdp = touch && await ctx.newCDPSession(p), pt = (x, y) => [{ x, y }];
@@ -51,6 +51,7 @@ async function run(browser, tag, opts, touch) {
   // winning
   await get(() => { const s = __game.s; for (const b of s.structs) if (b.k === 'base' && b.o !== 0) { b.cap = 0.999; b.capBy = 0; for (let i = 0; i < 8; i++) s.troops.push({ ...s.troops.find(t => t.o === 0), id: s.next++, x: b.x + i, y: b.y, px: b.x, py: b.y, tx: b.x, ty: b.y }); } s.troops = s.troops.filter(t => t.o === 0); });
   await p.waitForSelector('#end:not([hidden])', { timeout: 5000 }).catch(async e => { throw new Error(tag + ' no win: ' + errs.join(';') + ' ' + await get(() => { const s = __game.s; return JSON.stringify({ t: s.t, over: s.over, alive: s.players.map(p => p.alive), n: s.players.map(p => Sim.troopCount(s, p.id)), offer: s.players[0].offer, dawn: !document.querySelector('#dawn').hidden, menu: !document.querySelector('#menu').hidden, hidden: document.hidden, speed: document.querySelector('#speed [aria-pressed=true]')?.dataset.v, bases: s.structs.filter(b => b.k === 'base').map(b => [b.o, b.capBy, b.cap]) }); })); }); await p.waitForTimeout(150); T('win screen', /Last colour/.test(await p.textContent('#endTitle'))); await p.screenshot({ path: `${out}/${tag}-7end.png` });
+  T('sound is set to play on a silenced iPhone', await get(() => navigator.audioSession.type === 'playback'));
   T('no sideways scroll', await get(() => document.documentElement.scrollWidth <= innerWidth)); T('no script errors ' + errs.join('; '), !errs.length);
 }
 srv.listen(0, async () => {

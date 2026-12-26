@@ -113,10 +113,11 @@ function pump() {
 const live = () => { try { ctx.resume()?.catch?.(() => {}); } catch {} };
 function wake() { // browsers only allow sound after a tap or key
   if (!on || document.hidden) return;
+  try { navigator.audioSession.type = 'playback'; } catch {} // without this an iPhone on silent plays nothing
   if (!ctx) { const A = root.AudioContext || root.webkitAudioContext; if (!A) return; try { ctx = new A(); eng = engine(ctx, Math.random() * 1e9 | 0); setInterval(pump, 40); } catch { ctx = null; return; } }
   if (ctx.state !== 'running') live();
 }
-function set(v) { on = v; if (on) wake(); else ctx?.suspend(); }
+function set(v) { on = v; if (on) wake(); else { ctx?.suspend(); try { navigator.audioSession.type = 'auto'; } catch {} } }
 function feed(s, me, { calm = false, dt = 0.016 } = {}) {
   let duels = 0;
   for (const e of s.ev) {
@@ -130,6 +131,6 @@ function feed(s, me, { calm = false, dt = 0.016 } = {}) {
   const want = Math.max(raid, mood.pulse); mood.heat += (want - mood.heat) * Math.min(1, dt * (want > mood.heat ? 2 : 0.5));
   mood.size = Math.min(1, s.troops.length / 260); mood.day = s.day; mood.calm = calm;
 }
-if (root.document) document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else wake(); });
+if (root.document) document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else if (ctx) wake(); }); // never the first start: that needs a tap
 root.Music = { wake, set, feed, accent: a => eng?.accent(a), engine, BEAT, get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; }, mood };
 })(self);

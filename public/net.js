@@ -6,7 +6,7 @@
 // older ones, so each message repeats whatever has not been confirmed yet.
 // If the leader goes quiet, the player who has heard the most takes over.
 (root => {
-const STEPS = 3, TURN = 0.1, SEATS = 5, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15;
+const STEPS = 3, TURN = 0.1, SEATS = 8, COLORS = 8, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15;
 const now = () => performance.now() / 1000, size = v => JSON.stringify(v).length;
 const clean = v => String(v ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 14);
 const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
@@ -57,7 +57,7 @@ function lobby() {
   order = order.filter(id => here.some(p => p.peer === id)); if (!order.includes(me)) order.unshift(me);
   for (const p of here) if (!order.includes(p.peer) && order.length < SEATS && p.presence.name !== undefined) order.push(p.peer);
   const used = new Set(), seats = order.map(id => {
-    const d = id === me ? mine : here.find(p => p.peer === id).presence; let c = int(d.color, 0, 5, 0); while (used.has(c)) c = (c + 1) % 6; used.add(c); return [id, c, clean(d.name) || 'Player ' + (order.indexOf(id) + 1)]; });
+    const d = id === me ? mine : here.find(p => p.peer === id).presence; let c = int(d.color, 0, COLORS - 1, 0); while (used.has(c)) c = (c + 1) % COLORS; used.add(c); return [id, c, clean(d.name) || 'Player ' + (order.indexOf(id) + 1)]; });
   opts.bots = Math.max(seats.length < 2 ? 1 : 0, Math.min(SEATS - seats.length, opts.bots));
   const o = { lead: 1, name: clean(mine.name), color: mine.color, set: { seats, bots: opts.bots, level: opts.level } }, j = JSON.stringify(o); if (j === told) return; told = j; say(o); view = { seats, ...opts }; cb.change();
 }
@@ -68,7 +68,7 @@ function start() {
   if (!host || phase !== 'lobby') return; lobby(); const go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, ...view };
   say({ set: { closed: 1 }, go }); play(go);
 }
-function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.seats) && go.seats.length <= SEATS && int(go.bots, 0, 4, -1) >= 0 && go.seats.length + go.bots >= 2 && go.seats.length + go.bots <= SEATS && Object.hasOwn(root.AI.LEVELS, go.level) && go.seats.every(x => Array.isArray(x) && int(x[1], 0, 5, -1) >= 0); }
+function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.seats) && go.seats.length <= SEATS && int(go.bots, 0, SEATS - 1, -1) >= 0 && go.seats.length + go.bots >= 2 && go.seats.length + go.bots <= SEATS && Object.hasOwn(root.AI.LEVELS, go.level) && go.seats.every(x => Array.isArray(x) && int(x[1], 0, COLORS - 1, -1) >= 0); }
 
 // ---- the war --------------------------------------------------------------------------
 function play(go) {
@@ -84,7 +84,7 @@ function hear() {
     if (host) return lobby();
     const b = peers().find(p => p.peer === boss)?.presence; if (!b) return; seenBoss = now(); if (b.bye) return quit('host');
     if (good(b.go)) return play(b.go);
-    if (b.set?.seats) { view = { seats: b.set.seats.filter(x => Array.isArray(x)).slice(0, SEATS).map(x => [x[0], int(x[1], 0, 5, 0), clean(x[2])]), bots: int(b.set.bots, 0, 4, 0), level: String(b.set.level) }; cb.change(); }
+    if (b.set?.seats) { view = { seats: b.set.seats.filter(x => Array.isArray(x)).slice(0, SEATS).map(x => [x[0], int(x[1], 0, COLORS - 1, 0), clean(x[2])]), bots: int(b.set.bots, 0, SEATS - 1, 0), level: String(b.set.level) }; cb.change(); }
     return;
   }
   if (phase !== 'play') return;

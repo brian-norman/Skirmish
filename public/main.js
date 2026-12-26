@@ -71,9 +71,9 @@ function hud(force) {
   const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, view.sel.size, tool, s.players.map(p => p.alive)].join();
   if (k === last && !force) return; last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
-  if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><span></span></button>`).join('');
+  if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('many', s.players.length > 5);
   s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me' : '');
-    b.lastChild.textContent = (net?.names[i] && i !== ME ? net.names[i] + ' ' : '') + (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
+    b.children[1].textContent = net?.names[i] && i !== ME ? net.names[i] : ''; b.lastChild.textContent = (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
     b.setAttribute('aria-label', `${net?.names[i] ? net.names[i] + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}`); });
   for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; b.lastChild.textContent = q; b.disabled = !q; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
   $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
@@ -140,7 +140,7 @@ function room(say) {
   if (!inside || !v) return frameDemo();
   $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
   $('frSay').textContent = Net.host ? (v.seats.length < 2 ? 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to start.`;
-  $('frSeats').replaceChildren(...v.seats.map(([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, name + (id === Net.me ? ' (you)' : i ? '' : ' (host)')); return li; }),
+  $('frSeats').classList.toggle('many', v.seats.length > 4); $('frSeats').replaceChildren(...v.seats.map(([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, Object.assign(document.createElement('span'), { textContent: name + (id === Net.me ? ' (you)' : i ? '' : ' (host)') })); return li; }),
     ...(v.bots ? [Object.assign(document.createElement('li'), { textContent: `and ${v.bots} computer ${v.bots > 1 ? 'rivals' : 'rival'}` })] : []));
   const my = v.seats.find(x => x[0] === Net.me); if (my) { tint(my[1]); $('frC' + my[1]).checked = true; }
   for (const r of $('frInks').children) r.disabled = v.seats.some(x => x[0] !== Net.me && x[1] === +r.value);
@@ -158,7 +158,7 @@ $('frCopy').onclick = async () => { let ok = true; try { await navigator.clipboa
 $('frStart').onclick = () => Net.start();
 $('frInks').innerHTML = LINES.map((l, i) => `<input type="radio" name="frColor" id="frC${i}" value="${i}" style="--c:${l.c}" aria-label="${l.name}">`).join('');
 const frStops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join('');
-frStops('frBots', 'frBot', [0, 1, 2, 3].map(n => [n, n])); frStops('frLevels', 'frLevel', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
+frStops('frBots', 'frBot', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); frStops('frLevels', 'frLevel', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
 $('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, prefs); $('menu').elements.color.value = prefs.color; Net.profile(who()); };
 $('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
 Net.cb.change = () => room();
@@ -183,7 +183,7 @@ function online() { // things only an online war needs on screen
 // ---- sound ---------------------------------------------------------------------------------
 function sound(v) { prefs.sound = v; store.set(PREF, prefs); Music.set(v); for (const b of document.querySelectorAll('[data-sound]')) { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', 'Sound'); b.title = v ? 'Sound on' : 'Sound off'; } }
 for (const b of document.querySelectorAll('[data-sound]')) b.onclick = () => sound(!prefs.sound);
-for (const k of ['pointerup', 'click', 'keydown']) addEventListener(k, () => { if (prefs.sound) Music.wake(); }, true);
+for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (prefs.sound) Music.wake(); }, true);
 
 // ---- morning and the end ------------------------------------------------------------
 function dawn() {
@@ -210,7 +210,7 @@ $('again').onclick = () => { if (net || $('end').dataset.net) friends(); else fr
 // ---- menu ----------------------------------------------------------------------------
 $('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${l.c}" aria-label="${l.name}">`).join('');
 const stops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join('');
-stops('rivals', 'rivals', [1, 2, 3, 4].map(n => [n, n])); stops('levels', 'level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
+stops('rivals', 'rivals', [1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); stops('levels', 'level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
 for (const k of ['color', 'rivals', 'level']) $('menu').elements[k].value = prefs[k];
 $('menu').onchange = () => { const f = $('menu').elements; prefs.color = +f.color.value; prefs.rivals = +f.rivals.value; prefs.level = f.level.value; store.set(PREF, prefs); tint(prefs.color);
   if (demo) palette(prefs.color, s.players.length).forEach((c, i) => { s.players[i].color = c; }); };
