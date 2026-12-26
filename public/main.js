@@ -486,4 +486,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('a8a2e612'); // written by test/stamp.js
+globalThis.build?.('5932de82'); // written by test/stamp.js
