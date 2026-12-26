@@ -57,7 +57,7 @@ const STEPS = [
     view: () => [...near(P.me, 130), ...near(P.spot, 50)], mark: () => [{ at: P.spot, r: 34 }], done: e => e.s.players[ME].inv.barracks < 1 },
   { id: 'wall', say: () => 'Tap the wall button, then draw along the dotted line. Only your colour can walk through.', tray: 'wall',
     view: () => [...near(P.me, 130), ...P.line], mark: () => [{ line: P.line }], done: e => e.s.players[ME].inv.wall <= 4 && !e.busy },
-  { id: 'day', say: () => 'One lap of the clock is a day. Every morning brings walls and a choice.', clock: true, done: e => e.s.day > 0 && !e.s.players[ME].offer },
+  { id: 'day', say: () => 'One lap of the clock is a day. Every morning brings walls and a choice, the same for everyone.', clock: true, done: e => e.s.day > 0 && !e.s.players[ME].offer },
   { id: 'castle', say: () => 'Drag this castle here. Your troops inside its circle roll an extra die in every fight.', tray: 'castle',
     enter: s => { s.players[ME].inv.castle = Math.max(1, s.players[ME].inv.castle); }, view: () => [...near(P.post, 90), ...near(P.keep, 90)], mark: () => [{ at: P.keep, r: 34 }], done: e => e.s.structs.some(b => b.k === 'castle' && b.o === ME) },
   { id: 'raid', say: e => `${e.foe} is raiding! Idle troops nearby run to help by themselves. Each clash rolls dice, and the high roll lives.`,
@@ -84,4 +84,4 @@ const STEPS = [
 ];
 root.Lesson = { build, STEPS };
 })(self);
-globalThis.build?.('f1fc768a'); // written by test/stamp.js
+globalThis.build?.('b2e7b570'); // written by test/stamp.js

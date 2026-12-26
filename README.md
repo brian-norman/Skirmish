@@ -14,7 +14,8 @@ Everything the browser needs is in `public/`. The logo is `icon.svg`; `icon.png`
 | `ai.js` | Rival players. Uses the same commands a person has |
 | `render.js` | Draws a state to a canvas |
 | `main.js` | Input, camera, menus, room screen, saving |
-| `music.js` | The generative score: a march that builds with the fighting |
+| `songs.js` | The pieces of music as plain data: chords, tunes, drum patterns, and which pieces suit which kind of war |
+| `music.js` | Plays them, building with the fighting, and makes every other sound: steel, stone, crates, birds, the touch of a button |
 | `tutorial.js` | Practice map and its seventeen steps, one for every rule in the game |
 | `faces.js` | The rivals' faces, drawn as SVG in the style of the map, in three moods |
 | `campaign.js` | The campaign: rivals with a character, hand-made maps, and each mission's goal and script |
@@ -29,6 +30,7 @@ Rivers slow troops to `troop.wade` of their speed; orders go round by a bridge w
 Every player gets the same hills and forests in the same places as seen from their base, except where the river is in the way.
 The strongest player wears a crown (`crown`): taking one of their buildings brings troops on the spot. Someone outnumbered at their last base makes a last stand (`stand`): an extra die near it and a mended gate, for a day.
 In the campaign, a player who is `quick` (the Magpie, and you once you have beaten them) opens crates `supply.quick` times as fast, and a crate with an `own` belongs to that player's hoard: they guard it, never open it, and it does not go away. A player who `mends` (the Mason, and you once you have beaten them) gets broken walls back at dawn, except within `mend.clear` of a rival. A map can put its river in flood with `s.wade`, and a rival trains at their own `pace`.
+At dawn every player gets `dailyWalls` walls and chooses one of the same two things. The next day's two (`s.morrow`) are already drawn and shown below the choice.
 Crates (`supply`) parachute onto ground two players can reach, leaning towards whoever is behind: reinforcements, an airstrike (`strike`), double time or turncoats. Set `supply.on` to `false` to drop them.
 To add a building, add it to `RULES` and `blockedAt` handles the rest of placement; give it a shape in `render.js` and a card in `KIT` in `main.js`.
 
@@ -62,7 +64,7 @@ The relay stores nothing. It limits each connection's message size and rate, eac
     node test/bias.js               # is any seat or side favoured?
     node test/idle.js               # how long does a player who does nothing last?
     node test/exact.js              # repeatable maths, and bad commands are ignored
-    node test/music.js              # loudness, clipping, cost
+    node test/music.js              # every piece and every sound: loudness, clipping, cost
     node test/lesson.js shots       # plays the tutorial
     node test/net.js shots          # several players in one stand-in room
     node test/play.js shots         # real browser, mouse and touch (needs Playwright and an existing shots/ folder)

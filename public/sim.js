@@ -175,7 +175,7 @@ const emit = (s, k, o) => { if (s.ev.length < 400 || BIG.has(k)) s.ev.push({ k, 
 // An empty map with players and nothing else. create() fills it by chance, campaign.js by hand.
 function blank({ players: n, w, h, seed = 1, colors = null, human = true }) {
   const s = { v: 1, n: 0, seed, rng: seed | 0, t: 0, day: 0, battle: 0, w, h, next: 1, over: null,
-              players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, ev: [] };
+              players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, morrow: null, ev: [] };
   for (let i = 0; i < n; i++) s.players.push({
     id: i, color: colors ? colors[i] : i, ai: !(human && i === 0), alive: true,
     inv: { ...RULES.startKit }, offer: null, kills: 0, lost: 0, taken: 0 });
@@ -356,7 +356,8 @@ function apply(s, pid, c) {
 const pack = ids => { let p = 0; return [...ids].sort((a, b) => a - b).map(i => { const d = i - p; p = i; return d.toString(36); }).join('.'); };
 const unpack = t => { let p = 0; return typeof t === 'string' ? t.slice(0, 4000).split('.').map(x => p += parseInt(x, 36) || 0) : []; };
 // A short fingerprint of a state, to notice if two players ever drift apart.
-function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const p of s.players) { f(p.stand ? 1 : 0); f(p.rubble?.length || 0); } return h >>> 0; }
+const KINDS = ['barracks', 'castle', 'wall', 'strike'];
+function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.stand ? 1 : 0); f(p.rubble?.length || 0); } return h >>> 0; }
 
 const housing = (s, pid) => s.structs.reduce((n, b) => n + (b.o === pid ? RULES[b.k].houses || 0 : 0), 0);
 const troopCount = (s, pid) => s.troops.reduce((n, t) => n + (t.o === pid), 0);
@@ -375,10 +376,14 @@ function step(s, dt) {
   capture(s, dt);
   if (s.over === null) { supply(s, dt); bombs(s); if (s.n % 30 === 0) fortunes(s); }
 }
+// Two things to choose between at dawn. Everyone gets the same two, and s.morrow holds the next day's so they can plan.
+function deal(s) {
+  const pool = ['barracks', 'castle', 'wall']; pool.splice(Math.floor(rnd(s) * 3), 1); if (rnd(s) < 0.25) pool[Math.floor(rnd(s) * 2)] = 'strike'; return pool;
+}
 function morning(s) {
+  const pair = s.morrow || deal(s); s.morrow = deal(s); // nothing was announced before the first dawn, or in an older save
   for (const p of s.players) if (p.alive) {
-    p.inv.wall += RULES.dailyWalls;
-    const pool = ['barracks', 'castle', 'wall']; pool.splice(Math.floor(rnd(s) * 3), 1); if (rnd(s) < 0.25) pool[Math.floor(rnd(s) * 2)] = 'strike'; p.offer = pool;
+    p.inv.wall += RULES.dailyWalls; p.offer = [...pair];
     if (p.stand) mendGate(s, p.id);
     if (p.mends) mend(s, p);
   }
@@ -670,10 +675,10 @@ function knockOut(s, who, by, at) {
 }
 
 // Wars saved before drops, or forests and hills, existed
-function fit(s) { s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; for (const p of s.players) { p.inv.strike ||= 0; p.rubble ||= []; } return s; }
+function fit(s) { s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; for (const p of s.players) { p.inv.strike ||= 0; p.rubble ||= []; } return s; }
 
 const Sim = { fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('f1fc768a'); // written by test/stamp.js
+globalThis.build?.('b2e7b570'); // written by test/stamp.js

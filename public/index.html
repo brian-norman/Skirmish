@@ -37,7 +37,7 @@
 
 <div class="veil" id="dawn" role="dialog" aria-modal="true" aria-labelledby="dawnTitle" hidden><div>
   <h2 id="dawnTitle"></h2><p class="gift" id="gift"></p><p>Choose one more thing to build with.</p>
-  <div class="cards" id="cards"></div><p id="dawnWait" role="status"></p></div></div>
+  <div class="cards" id="cards"></div><p id="morrow"></p><p id="dawnWait" role="status"></p></div></div>
 
 <div class="veil end" id="paused" role="dialog" aria-modal="true" aria-labelledby="pausedTitle" hidden><div>
   <h2 id="pausedTitle">Paused</h2><p id="pausedText">The war waited while you were away.</p>
@@ -88,7 +88,7 @@
 <script>
 // While an update spreads, a browser can be handed some old files and some new. Every script reports the
 // build it belongs to; if they do not all match this page, load it again shortly.
-{ const mine = 'f1fc768a', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+{ const mine = 'b2e7b570', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
   const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
   self.build = b => { if (b === mine) n++; else again(); };
   addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }
@@ -96,6 +96,7 @@
 <script src="sim.js"></script>
 <script src="ai.js"></script>
 <script src="render.js"></script>
+<script src="songs.js"></script>
 <script src="music.js"></script>
 <script src="tutorial.js"></script>
 <script src="faces.js"></script>
