@@ -84,4 +84,4 @@ const STEPS = [
 ];
 root.Lesson = { build, STEPS };
 })(self);
-globalThis.build?.('5932de82'); // written by test/stamp.js
+globalThis.build?.('f1fc768a'); // written by test/stamp.js

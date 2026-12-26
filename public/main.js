@@ -285,7 +285,9 @@ $('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="
 const stops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join('');
 stops('rivals', 'rivals', [1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); stops('levels', 'level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
 for (const k of ['color', 'rivals', 'level']) $('menu').elements[k].value = prefs[k];
-$('menu').onchange = () => { const f = $('menu').elements; prefs.color = +f.color.value; prefs.rivals = +f.rivals.value; prefs.level = f.level.value; store.set(PREF, prefs); tint(prefs.color);
+// More rivals mean a bigger map and a longer war. No minutes: difficulty and the player change those too much.
+const howLong = () => { const n = prefs.rivals; $('howLong').textContent = n < 3 ? 'Small map, quick war' : n < 6 ? 'Medium map, longer war' : 'Big map, long war'; }; howLong();
+$('menu').onchange = () => { const f = $('menu').elements; prefs.color = +f.color.value; prefs.rivals = +f.rivals.value; prefs.level = f.level.value; store.set(PREF, prefs); tint(prefs.color); howLong();
   if (demo) palette(prefs.color, s.players.length).forEach((c, i) => { s.players[i].color = c; }); };
 $('menu').onsubmit = e => { e.preventDefault(); fresh(); };
 $('resume').onclick = () => { const o = store.get(SAVE); if (o) begin(o.s, o.level); };
@@ -486,4 +488,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('5932de82'); // written by test/stamp.js
+globalThis.build?.('f1fc768a'); // written by test/stamp.js
