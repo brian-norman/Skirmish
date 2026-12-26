@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Terminus war game</title>
-<meta name="claude:search" content="Terminus is a playable real-time strategy war game drawn like a transit map. Hold to gather troops in a growing circle, tap to send them, build barracks, castles and walls, pick a new resource each day, and take every rival base. Play alone against the computer or host a room and share its four-letter code for live multiplayer with up to five players. Has a short playable tutorial and a generative score that follows the fighting. Flat coloured shapes on a pale map with a river and a day clock. Inspired by Mini Metro, Multiwinia and Risk dice.">
+<meta name="claude:search" content="Terminus is a playable real-time strategy war game drawn like a transit map. Hold to gather troops in a growing circle, tap to send them, build barracks, castles and walls, pick a new resource each day, and take every rival base. Play alone against the computer, or with up to five people on the game's own site by sharing a four-letter room code. Has a short playable tutorial and a generative score that follows the fighting. Flat coloured shapes on a pale map with a river and a day clock. Inspired by Mini Metro, Multiwinia and Risk dice.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -52,6 +52,7 @@
 <section class="menu" id="friends" aria-labelledby="frTitle" hidden>
   <button class="back" type="button" id="frBack">Back</button>
   <div><h2 id="frTitle">Play with friends</h2><p id="frSay" role="status"></p></div>
+  <div id="frAway" hidden><a class="go" href="https://skirmish.briankn8.workers.dev/" target="_blank" rel="noopener">Open the online game</a><p>skirmish.briankn8.workers.dev</p></div>
   <div id="frDoor">
     <label class="field">Your name<input id="frName" maxlength="14" autocomplete="nickname" placeholder="Player"></label>
     <button class="go" type="button" id="frHost">Host a room</button>

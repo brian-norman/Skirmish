@@ -122,21 +122,21 @@ function teach() {
 $('learn').onclick = learn; $('lessonSkip').onclick = toMenu;
 
 // ---- friends: host a room, share its code, or type one in --------------------------------
-const WHY = { none: 'Live rooms are not available to you here. They work for people who are signed in to Claude and were invited to this page. A public link is not enough.',
-  nobody: 'No room has that code right now. Check it with the host.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
+const WHY = { nobody: 'No room has that code right now. Check it with the host.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
   server: 'The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today\'s free limit.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
-const link = () => Net.own ? `${location.origin}${location.pathname}#${Net.code}` : Net.code; // on our own site, a link that fills in the code
+const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
+const away = !!window.claude?.use; // the claude.ai copy cannot reach the relay, so it sends people to the site that can
 const who = () => ({ name: prefs.name || '', color: prefs.color });
 let invite = '';
-function friends(say = '') { toMenu(); $('menu').hidden = true; $('friends').hidden = false; $('friends').scrollTop = 0; Net.open(); room(say); }
+function friends(say = '') { toMenu(); $('menu').hidden = true; $('friends').hidden = false; $('friends').scrollTop = 0; $('frAway').hidden = !away; if (away) { $('frDoor').hidden = $('frRoom').hidden = true; $('frSay').textContent = 'Online games run on their own site. Host a room there and send your friends the 4-letter code. Nobody needs an account.'; return frameDemo(); } Net.open(); room(say); }
 let doing = '';
 function room(say) {
-  if ($('friends').hidden) return; const live = Net.status === 'ready', inside = Net.phase === 'lobby', v = Net.view;
+  if (away || $('friends').hidden) return; const live = Net.status === 'ready', inside = Net.phase === 'lobby', v = Net.view;
   if (say !== undefined) $('frSay').textContent = say;
-  if (!live && !inside) $('frSay').textContent = Net.status === 'none' ? (Net.own ? WHY.nowhere : WHY.none) : 'Connecting…'; else if ($('frSay').textContent === 'Connecting…') { $('frSay').textContent = invite; invite = ''; }
+  if (!live && !inside) $('frSay').textContent = Net.status === 'none' ? WHY.nowhere : 'Connecting…'; else if ($('frSay').textContent === 'Connecting…') { $('frSay').textContent = invite; invite = ''; }
   $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = $('frGo').disabled = !live || !!doing; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
   if (!inside || !v) return frameDemo();
-  $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = Net.own ? 'Copy link' : 'Copy'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
+  $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
   $('frSay').textContent = Net.host ? (v.seats.length < 2 ? 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to start.`;
   $('frSeats').replaceChildren(...v.seats.map(([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, name + (id === Net.me ? ' (you)' : i ? '' : ' (host)')); return li; }),
     ...(v.bots ? [Object.assign(document.createElement('li'), { textContent: `and ${v.bots} computer ${v.bots > 1 ? 'rivals' : 'rival'}` })] : []));
@@ -358,7 +358,7 @@ function boot(data) {
   prev = performance.now() / 1000; requestAnimationFrame(frame);
 }
 function invited() { // someone opened a friend's link
-  const c = location.hash.slice(1).toUpperCase(); if (!/^[A-HJ-NP-Z]{4}$/.test(c) || !demo || Net.phase !== 'idle') return;
+  if (away) return; const c = location.hash.slice(1).toUpperCase(); if (!/^[A-HJ-NP-Z]{4}$/.test(c) || !demo || Net.phase !== 'idle') return;
   friends(); invite = `You are invited to room ${c}. Add your name and join.`; $('frCode').value = c; room(Net.status === 'ready' ? invite : undefined); }
 hot?.snapshot?.(() => demo || lesson || net ? {} : { game: packed() });
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);

@@ -1,5 +1,5 @@
 'use strict';
-// The browser's side of worker/relay.mjs, shaped like Claude's `room` so net.js can use either.
+// The browser's side of worker/relay.mjs: join a room, share a small state, see everyone else's.
 (root => {
 const GAP = 60, now = () => performance.now();
 const secret = Array.from(crypto.getRandomValues(new Uint8Array(20)), b => (b % 36).toString(36)).join('');
@@ -33,7 +33,7 @@ class Room {
   async leave() { this.closed = true; clearInterval(this.beat); clearTimeout(this.wait); clearTimeout(this.timer); if (cur === this) cur = null; try { if (this.ws?.readyState === 1) { this.ws.send(JSON.stringify({ p: this.mine })); this.ws.close(1000); } } catch {} }
 }
 const Relay = {
-  // Resolves to a `room` look-alike if this copy of the game has a relay behind it, else null.
+  // Resolves to the way into rooms if this copy of the game has a relay behind it, else null.
   async find() { if (!/^https?:$/.test(location.protocol)) return null; try { const r = await fetch('/relay', { cache: 'no-store', signal: AbortSignal.timeout(8000) }); return r.ok && (await r.json()).relay ? api : null; } catch { return null; } },
   stats, cut(v) { cut = v; if (v) cur?.ws?.close(); else cur?.again(); }, // for tests: pull the plug
 };

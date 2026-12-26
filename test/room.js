@@ -1,4 +1,4 @@
-// A stand-in for the platform's live room, for tests: presence only, delayed, lossy, merged, 4 KB limit.
+// A stand-in for the relay, worse than the real one: delayed, lossy, merged, 4 KB limit. Loads before the page and keeps relay-client.js out.
 module.exports = ({ min = 40, max = 160, drop = 0.1 } = {}) => {
   const id = Math.random().toString(36).slice(2, 12), wait = ms => new Promise(r => setTimeout(r, ms)), rooms = new Map(); let up = true; const conn = [];
   self.__peer = id; self.__wire = { max: 0, sent: 0 }; self.__cut = v => { up = !v; conn.forEach(f => f(up)); };
@@ -14,5 +14,5 @@ module.exports = ({ min = 40, max = 160, drop = 0.1 } = {}) => {
       me.presence = next; this.n++; this.tell(); if (!this.q) { this.q = true; setTimeout(() => { this.q = false; this.push(); }, 33); } }
     async leave() { this.push(); this.bc.postMessage({ left: id }); this.closed = true; clearInterval(this.beat); setTimeout(() => this.bc.close(), 50); } }
   const ns = { connected: () => up, onConnection: f => { conn.push(f); setTimeout(() => f(up), 200); return () => {}; }, join: async name => { await wait(100); const r = new Room(name); rooms.set(name, r); return r; } };
-  window.claude = { use: async n => { await wait(100); return n === 'room' ? ns : null; } };
+  const find = async () => { await wait(100); return ns; }; Object.defineProperty(self, 'Relay', { get: () => ({ find }), set() {} });
 };
