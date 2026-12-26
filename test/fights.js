@@ -97,3 +97,15 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   say(post.o === 1 && Sim.troopCount(s, 1) === was + C.barracks, 'taking a building from the crown brings troops');
   const b2 = base(2), gate = () => s.walls.filter(w => w.o === 2).length, full = gate(); s.walls = s.walls.filter(w => w.o !== 2 || w.id % 2); const holed = gate(); Sim.mendGate(s, 2); say(holed < full && gate() === full, 'its gate is mended whole'); 
   s.t = 3 * Sim.RULES.daySeconds + 5; s.day = 3; run(S.days * Sim.RULES.daySeconds); say(!s.players[2].stand, 'a last stand runs out'); }
+
+// Everyone is offered the same two things at dawn, the ones announced the day before. The dead get nothing, and choosing leaves the others' offers alone.
+{ const dawn = s => { s.t = (s.day + 1) * Sim.RULES.daySeconds; s.ev.length = 0; Sim.step(s, 1 / 30); }, seen = {}; let same = true, told = true, own = true, dead = true, marked = true;
+  for (let seed = 1; seed <= 40; seed++) { const s = Sim.create({ players: 4, seed, human: false }); s.nextDrop = 1e9; s.troops = []; s.players[3].alive = false; let next = null;
+    for (let d = 0; d < 10; d++) { dawn(s); const [a, b, c, x] = s.players.map(p => p.offer), pair = a.join(); seen[pair] = (seen[pair] || 0) + 1;
+      same &&= a.length === 2 && a[0] !== a[1] && b.join() === pair && c.join() === pair; told &&= !next || next === pair; dead &&= x === null; next = s.morrow.join();
+      const m = Sim.mark(s), was = s.morrow; s.morrow = [...was].reverse(); marked &&= Sim.mark(s) !== m; s.morrow = was; Sim.choose(s, 0, 0); own &&= !s.players[0].offer && b.join() === pair && s.players[1].offer === b && s.morrow.join() === next; } }
+  const n = Object.values(seen).reduce((a, b) => a + b), air = Object.entries(seen).reduce((t, [k, v]) => t + (/strike/.test(k) ? v : 0), 0) / n;
+  say(same, 'everyone alive is offered the same two things at dawn'); say(told, 'and they are the two announced the day before'); say(own && dead, 'each has their own copy, and the dead get none'); say(marked, 'players who disagree about tomorrow notice'); say(air > 0.17 && air < 0.33, `an airstrike is on offer ${Math.round(air * 100)}% of days`);
+  const load = () => { const s = JSON.parse(JSON.stringify(Sim.create({ players: 4, seed: 3 }))); s.t = 50; s.day = 1; delete s.morrow; return Sim.fit(s); }, a = load(), b = load(); const blank = a.morrow === null; for (const s of [a, b]) { dawn(s); dawn(s); }
+  say(blank && a.players.every(p => p.offer.length === 2) && a.morrow.length === 2 && Sim.mark(a) === Sim.mark(b), 'a war saved before tomorrow was announced carries on');
+  const c = JSON.parse(JSON.stringify(a)), next = a.morrow.join(); Sim.fit(c); dawn(c); say(c.players[0].offer.join() === next, 'and a new save keeps what was announced'); }
