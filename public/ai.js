@@ -4,11 +4,12 @@
 const Sim = typeof module !== 'undefined' ? require('./sim.js') : root.Sim;
 const { RULES, rnd, sin, cos, atan2 } = Sim, hyp = (x, y) => Math.sqrt(x * x + y * y), TAU = Math.PI * 2;
 
+// lurk: how often it slips a squad into a forest.
 // think: seconds between decisions. nerve: how much of an edge it wants before attacking.
 const LEVELS = {
   easy:   { think: 6,   nerve: 3,   guard: 14, firstRaid: 2.5, share: 0, posts: 3, loot: 0.3, aim: 0.25, crowd: 14 },  // cautious, and never builds much
-  normal: { think: 2.6, nerve: 1.5, guard: 7,  firstRaid: 0.6, share: 0.75, loot: 0.8, aim: 0.5, crowd: 9 },
-  hard:   { think: 1.2, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8 },
+  normal: { think: 2.6, nerve: 1.5, guard: 7,  firstRaid: 0.6, share: 0.75, loot: 0.8, aim: 0.5, crowd: 9, lurk: 0.12 },
+  hard:   { think: 1.2, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15 },
 };
 const clocks = new WeakMap();
 
@@ -31,11 +32,15 @@ function nearestRival(s, p, x, y) {
   for (const b of s.structs) if (b.k === 'base' && b.o !== p.id) { const q = hyp(b.x - x, b.y - y); if (q < d) { d = q; m = b; } }
   return m;
 }
+// The circle of forest or hill closest to any of these buildings. The list runs in seat order, so never just take the first.
+function nearest(list, from, d) { let m = null; for (const c of list) for (const b of from) { const q = hyp(b.x - c[0], b.y - c[1]); if (q < d) { d = q; m = c; } } return m; }
 function build(s, p, L) {
   const mine = s.structs.filter(b => b.o === p.id); if (!mine.length) return;
   for (const k of ['barracks', 'castle']) if (k === 'castle' || !(mine.filter(b => b.k === k).length >= L.posts)) for (let i = 0; i < 14 && p.inv[k] > 0; i++) {
     const c = mine[Math.floor(rnd(s) * mine.length)], a = rnd(s) * TAU, r = (c.k === 'base' ? 175 : 85) + rnd(s) * 110;
-    Sim.place(s, p.id, k, c.x + cos(a) * r, c.y + sin(a) * r);
+    const top = k === 'castle' && i < 5 && nearest(s.hills, [c], 330); // a castle belongs on high ground
+    if (top) Sim.place(s, p.id, k, top[0] + cos(a) * i * 12, top[1] + sin(a) * i * 12);
+    else Sim.place(s, p.id, k, c.x + cos(a) * r, c.y + sin(a) * r);
   }
   // Walls: a short arc facing the closest rival, in front of something worth keeping.
   if (p.inv.wall >= 6) {
@@ -49,15 +54,16 @@ function build(s, p, L) {
 // Aim an airstrike at the thickest crowd of rivals that is clear of our own troops.
 function strike(s, p, L) {
   const R = RULES.strike.r; let best = null, most = L.crowd - 1;
-  const foes = s.troops.filter(t => t.o !== p.id && !t.moving);
+  const foes = s.troops.filter(t => t.o !== p.id && !t.moving && !Sim.hidden(s, t, p.id));
   for (let i = 0; i < foes.length; i += 4) { const f = foes[i]; let n = 0; for (const t of s.troops) if (hyp(t.x - f.x, t.y - f.y) < R) n += t.o === p.id ? -2 : 1; if (n > most) { most = n; best = f; } }
   if (best) Sim.place(s, p.id, 'strike', best.x + (rnd(s) - 0.5) * 40, best.y + (rnd(s) - 0.5) * 40);
 }
 function command(s, p, L) {
-  const near = (x, y, r, f) => s.troops.filter(t => f(t) && hyp(t.x - x, t.y - y) < r);
+  const seen = s.troops.filter(t => !Sim.hidden(s, t, p.id)), near = (x, y, r, f) => seen.filter(t => f(t) && hyp(t.x - x, t.y - y) < r);
   const mine = s.structs.filter(b => b.o === p.id), others = s.structs.filter(b => b.o !== p.id);
   // Free hands: standing still, and not busy taking a building.
   let free = s.troops.filter(t => t.o === p.id && !t.moving && !others.some(b => b.capBy === p.id && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) && !s.drops.some(d => hyp(d.x - t.x, d.y - t.y) < RULES.supply.r));
+  if (rnd(s) < 0.9) free = free.filter(t => t.land !== Sim.WOOD); // whoever lies in wait stays there a while
   const closest = (x, y, n) => { free.sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y)); return free.splice(0, n).map(t => t.id); };
 
   for (const b of mine) {
@@ -80,6 +86,10 @@ function command(s, p, L) {
   if (!behind) crates();
   if (free.length < 4) return;
 
+  if (L.lurk && free.length >= 14 && s.woods.length && rnd(s) < L.lurk) { // lie in wait in the trees nearest home
+    const w = nearest(s.woods.filter(w => !s.troops.some(t => t.o === p.id && hyp(t.tx - w[0], t.ty - w[1]) < 90)), mine, 420);
+    if (w) Sim.order(s, p.id, closest(w[0], w[1], 8), w[0], w[1]);
+  }
   const full = Sim.troopCount(s, p.id) >= Sim.housing(s, p.id) * 0.9;
   const power = s.players.map(q => Sim.troopCount(s, q.id));
   const cx = free.reduce((n, t) => n + t.x, 0) / free.length, cy = free.reduce((n, t) => n + t.y, 0) / free.length;
@@ -90,7 +100,7 @@ function command(s, p, L) {
     if (b.o >= 0 && s.t < L.firstRaid * RULES.daySeconds) continue;
     if (s.troops.some(t => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 60)) continue;
     const def = near(b.x, b.y, 170, t => t.o !== p.id).length;
-    const castle = s.structs.some(c => c.k === 'castle' && c.o === b.o && c.o >= 0 && hyp(c.x - b.x, c.y - b.y) < RULES.castle.aura) || b.k === 'base' && b.o >= 0 && s.players[b.o].stand;
+    const castle = s.structs.some(c => c.k === 'castle' && c.o === b.o && c.o >= 0 && hyp(c.x - b.x, c.y - b.y) < RULES.castle.aura) || b.k === 'base' && b.o >= 0 && s.players[b.o].stand || Sim.height(s, b.x, b.y) > 0;
     const walls = s.walls.filter(w => w.o !== p.id && Sim.cross(cx, cy, b.x, b.y, w)).length;
     const need = Math.ceil(def * L.nerve * (castle ? 1.5 : 1)) + 4 + walls * 2;
     if (free.length < need && !(full && L.share && free.length > 20 && power[p.id] > power[b.o])) continue;
@@ -105,4 +115,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('216cdf22'); // written by test/stamp.js
+globalThis.build?.('d49c21fb'); // written by test/stamp.js

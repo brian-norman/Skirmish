@@ -15,7 +15,7 @@ Every file in `test/` except the helpers `room.js` and `serve.js` is a standalon
 
 | Changed | Run |
 | --- | --- |
-| Rules in `sim.js` | `fights.js` (staged fights, crates, crown, old saves), `exact.js` |
+| Rules in `sim.js` | `fights.js` (staged fights, terrain, crates, crown, old saves), `exact.js` |
 | Balance or `ai.js` | `drama.js normal 4`, `balance.js 4 normal`, `bias.js`, `idle.js` |
 | Input, HUD, menus | `play.js <dir>`, `feel.js <dir>` (touch) |
 | Tutorial, or anything it teaches | `lesson.js <dir>` |
@@ -44,6 +44,7 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Music`, `Lesson`, `Relay`, `N
 **Online play is deterministic lockstep.** Every browser runs the same simulation and only commands travel (`net.js`). One player leads and orders the commands; if they leave, the others elect a new leader. The relay knows nothing about the game. This leads to hard rules for `sim.js` and `ai.js`:
 
 - No `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos`, `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
+- Terrain (`s.woods`, `s.hills`, `s.bridges`) is part of the state, listed in seat order. When picking from it, take the nearest, not the first, or seat 0 gains an edge.
 - State must survive `JSON.stringify`: solo wars are saved to `localStorage` and the tutorial clones its state.
 - New state that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.
 

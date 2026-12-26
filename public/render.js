@@ -14,8 +14,8 @@ const LINES = [
   { name: 'Orange', c: '#f07d00', on: '#1d1d1b' },
   { name: 'Turquoise', c: '#14b0bd', on: '#1d1d1b' },
 ];
-const DAY   = { land: '#f7f6f1', off: '#e6e4dc', water: '#c5e2ee', ink: '#1d1d1b', paper: '#ffffff', none: '#aeaba2', no: '#d92b26' };
-const NIGHT = { land: '#1c2226', off: '#12171a', water: '#28434f', ink: '#f2f0e8', paper: '#1c2226', none: '#78807f', no: '#ff6f61' };
+const DAY   = { land: '#f7f6f1', off: '#e6e4dc', water: '#c5e2ee', ink: '#1d1d1b', paper: '#ffffff', none: '#aeaba2', no: '#d92b26', wood: '#d3e2c4', tree: '#a3bf8e', hill: ['#eee7d3', '#e5dabd', '#dbcca5'], rim: '#c2b187' };
+const NIGHT = { land: '#1c2226', off: '#12171a', water: '#28434f', ink: '#f2f0e8', paper: '#1c2226', none: '#78807f', no: '#ff6f61', wood: '#22362b', tree: '#3a5a45', hill: ['#2a2f2e', '#363936', '#43443d'], rim: '#6a6857' };
 
 const fx = [];
 function absorb(s, view) {
@@ -95,6 +95,21 @@ function die(g, x, y, n, c, on) { // one little die, with pips
   g.beginPath(); for (const [i, j] of p) { g.moveTo(x + i * 3.8 + 1.5, y + j * 3.8); g.arc(x + i * 3.8, y + j * 3.8, 1.5, 0, TAU); } g.fill();
 }
 
+// Forests and hills: overlapping circles drawn as one shape. Trees stand in the same places every frame.
+const blob = (g, list, k = 1) => { g.beginPath(); for (const [x, y, r] of list) { g.moveTo(x + r * k, y); g.arc(x, y, r * k, 0, TAU); } };
+function land(g, s, P) {
+  for (const [i, k] of RULES.hill.rings.entries()) { blob(g, s.hills, k); g.strokeStyle = P.rim; g.lineWidth = i ? 3 : 5; g.stroke(); g.fillStyle = P.hill[i]; g.fill(); }
+  blob(g, s.woods); g.strokeStyle = P.tree; g.lineWidth = 5; g.stroke(); g.fillStyle = P.wood; g.fill();
+  g.beginPath(); for (const [x, y, r] of s.woods) for (let i = 0, d; (d = 11 * Math.sqrt(i + 0.4)) < r - 7; i++) { const a = i * 2.4 + x, u = x + Math.cos(a) * d, v = y + Math.sin(a) * d; g.moveTo(u, v - 6.5); g.lineTo(u + 5, v + 4); g.lineTo(u - 5, v + 4); g.closePath(); }
+  g.fillStyle = P.tree; g.fill();
+}
+function bridge(g, [x, y, ux, uy], P) {
+  const { half: h, wide: w } = RULES.bridge; g.save(); g.transform(ux, uy, -uy, ux, x, y); g.lineCap = 'butt';
+  g.fillStyle = P.land; g.fillRect(-h, -w, h * 2, w * 2);
+  g.strokeStyle = P.none; g.lineWidth = 2; g.beginPath(); for (let i = -h + 9; i < h; i += 9) { g.moveTo(i, -w); g.lineTo(i, w); } g.globalAlpha = 0.45; g.stroke(); g.globalAlpha = 1;
+  g.strokeStyle = P.ink; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); for (const q of [-w, w]) { g.moveTo(-h, q); g.lineTo(h, q); } g.stroke(); g.restore();
+}
+
 // view: {cam:{x,y,z}, W,H,dpr, now, lerp, night, me, sel:Set, gather, ghost, pings, calm}
 function draw(g, s, view) {
   const P = view.night ? NIGHT : DAY, { cam, W, H, dpr, now } = view, z = cam.z;
@@ -107,11 +122,12 @@ function draw(g, s, view) {
   const C = o => color(s, o, P);
 
   // Land and water
-  g.save(); g.beginPath(); g.roundRect(0, 0, s.w, s.h, 46); g.fillStyle = P.land; g.fill(); g.clip();
+  g.save(); g.beginPath(); g.roundRect(0, 0, s.w, s.h, 46); g.fillStyle = P.land; g.fill(); g.clip(); land(g, s, P);
   if (s.river.length) {
     const v = s.river; g.beginPath(); g.moveTo(...v[0]); for (let i = 1; i < v.length - 1; i++) g.quadraticCurveTo(v[i][0], v[i][1], (v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2);
     g.strokeStyle = P.water; g.lineWidth = RULES.river.width; g.stroke();
   }
+  for (const b of s.bridges) bridge(g, b, P);
   // Castle reach
   for (const b of s.structs) if (b.k === 'castle') {
     g.beginPath(); g.arc(b.x, b.y, RULES.castle.aura, 0, TAU); g.globalAlpha = view.night ? 0.16 : 0.1; g.fillStyle = C(b.o); g.fill(); g.globalAlpha = 1;
@@ -158,22 +174,24 @@ function draw(g, s, view) {
   }
 
   // Troops, batched by colour. The pip shows which way they face.
+  // Rivals in a forest are left out until one of ours is close. Someone watching, or already beaten, sees everything.
+  const spy = view.me !== null && s.over === null && s.players[view.me].alive, troops = spy ? s.troops.filter(t => !Sim.hidden(s, t, view.me)) : s.troops;
   const L = view.lerp, push = t => { const l = lunge.get(t.id); if (!l) return 0; const u = (now - l[0]) / 0.26; return u < 0.35 ? 6 * u / 0.35 : 6 * (1 - u) / 0.65; };
   const X = t => t.px + (t.x - t.px) * L + (lunge.size ? push(t) * (lunge.get(t.id)?.[1] || 0) : 0), Y = t => t.py + (t.y - t.py) * L + (lunge.size ? push(t) * (lunge.get(t.id)?.[2] || 0) : 0);
   const size = t => { if (view.calm) return 1; const a = age(t, now), h = now - (hops.get(t) ?? -9); return (a < 0.28 ? Math.max(0.05, back(a / 0.28)) : 1) * (h > 0 && h < 0.24 ? 1 + 0.38 * Math.sin(h / 0.24 * Math.PI) : 1); };
   if (view.sel.size) {
-    g.beginPath(); for (const t of s.troops) if (view.sel.has(t.id)) { const x = X(t), y = Y(t), r = 9 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
+    g.beginPath(); for (const t of troops) if (view.sel.has(t.id)) { const x = X(t), y = Y(t), r = 9 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
     g.fillStyle = P.ink; g.fill();
   }
-  if (z > 0.45) for (const p of s.players) { // speed lines on anyone ready to charge
-    g.beginPath(); for (const t of s.troops) if (t.o === p.id && (t.x !== t.px || t.y !== t.py) && Sim.charging(s, t)) { const c = Math.cos(t.a), q = Math.sin(t.a); g.moveTo(X(t) - c * 8, Y(t) - q * 8); g.lineTo(X(t) - c * 17, Y(t) - q * 17); }
+  if (z > 0.45) for (const p of s.players) { // speed lines on anyone ready to charge, or bursting out of the trees
+    g.beginPath(); for (const t of troops) if (t.o === p.id && (t.x !== t.px || t.y !== t.py) && (Sim.charging(s, t) || Sim.lurking(t))) { const c = Math.cos(t.a), q = Math.sin(t.a); g.moveTo(X(t) - c * 8, Y(t) - q * 8); g.lineTo(X(t) - c * 17, Y(t) - q * 17); }
     g.strokeStyle = C(p.id); g.lineWidth = 3; g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
   }
   for (const p of s.players) {
-    g.beginPath(); for (const t of s.troops) if (t.o === p.id) { const x = X(t), y = Y(t), r = 6.4 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
+    g.beginPath(); for (const t of troops) if (t.o === p.id) { const x = X(t), y = Y(t), r = 6.4 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
     g.fillStyle = C(p.id); g.fill();
   }
-  if (z > 0.55) { g.beginPath(); for (const t of s.troops) { const a = X(t) + Math.cos(t.a) * 2.9, b = Y(t) + Math.sin(t.a) * 2.9; g.moveTo(a + 1.9, b); g.arc(a, b, 1.9, 0, TAU); } g.fillStyle = '#fff'; g.fill(); }
+  if (z > 0.55) { g.beginPath(); for (const t of troops) { const a = X(t) + Math.cos(t.a) * 2.9, b = Y(t) + Math.sin(t.a) * 2.9; g.moveTo(a + 1.9, b); g.arc(a, b, 1.9, 0, TAU); } g.fillStyle = '#fff'; g.fill(); }
 
   // Airstrikes on their way in, for everyone to see
   for (const m of s.bombs || []) { const u = Math.max(0, (m.at - s.t) / RULES.strike.delay), R = RULES.strike.r, c = C(m.o);
@@ -266,4 +284,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('216cdf22'); // written by test/stamp.js
+globalThis.build?.('d49c21fb'); // written by test/stamp.js

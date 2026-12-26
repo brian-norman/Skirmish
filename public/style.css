@@ -61,8 +61,8 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .lesson button{height:44px;padding:0 12px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .lesson :focus-visible{outline-color:var(--land)}
 .route{position:relative;display:flex;justify-content:space-between;flex:0 1 190px}
-.route::before{content:"";position:absolute;left:4px;right:4px;top:5px;height:3px;background:currentColor;opacity:.45}
-.route i{position:relative;width:13px;height:13px;border-radius:50%;background:var(--ink);border:3px solid currentColor}
+.route::before{content:"";position:absolute;left:4px;right:4px;top:3px;height:3px;background:currentColor;opacity:.45}
+.route i{position:relative;flex:none;width:9px;height:9px;border-radius:50%;background:var(--ink);border:2px solid currentColor}
 .route i.on{background:var(--land)}.route i.now{background:var(--me);transform:scale(1.35)}
 .snd svg{width:24px;height:24px;display:block;fill:currentColor}
 .snd .wave,.snd .cut{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}

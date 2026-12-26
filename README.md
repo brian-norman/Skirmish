@@ -15,14 +15,16 @@ Everything the browser needs is in `public/`. `worker/relay.mjs` is the small se
 | `render.js` | Draws a state to a canvas |
 | `main.js` | Input, camera, menus, room screen, saving |
 | `music.js` | The generative score: a march that builds with the fighting |
-| `tutorial.js` | Practice map and its fourteen steps, one for every rule in the game |
+| `tutorial.js` | Practice map and its seventeen steps, one for every rule in the game |
 | `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. |
 | `relay-client.js` | The browser's side of the relay |
 
 `sim.js` and `ai.js` must stay exactly repeatable for online play: no `Math.random`, `Math.sin` and friends, `**` or clocks. Use `Sim.rnd`, `Sim.sin`, `Sim.cos`, `Sim.atan2`.
 
-In `RULES`: X is `barracks.spawnHours`, Y is `captureHours`, Z is `wall.hp`. Set `river.on` or `neutrals` to `false` to drop those.
+In `RULES`: X is `barracks.spawnHours`, Y is `captureHours`, Z is `wall.hp`. Set `river.on`, `bridge.on`, `wood.on`, `hill.on` or `neutrals` to `false` to drop those.
 Fights are Risk dice, best die counts. A castle, a run-up (`charge`) and a hit from behind (`flank`) each add a die. Idle troops help anything of theirs under attack within `troop.help` of their post, then walk back. With nothing to defend they pull down rival walls within `troop.raze`, at half the speed of an ordered attack.
+Rivers slow troops to `troop.wade` of their speed; orders go round by a bridge when that is quicker. On a hill, whoever stands on a higher ring (`hill.rings`) rolls an extra die. In a forest (`wood`) nobody can charge, rivals cannot see who is inside until they are `spot` away, and the first blow from the trees at someone outside them rolls an extra die.
+Every player gets the same hills and forests in the same places as seen from their base, except where the river is in the way.
 The strongest player wears a crown (`crown`): taking one of their buildings brings troops on the spot. Someone outnumbered at their last base makes a last stand (`stand`): an extra die near it and a mended gate, for a day.
 Crates (`supply`) parachute onto ground two players can reach, leaning towards whoever is behind: reinforcements, an airstrike (`strike`), double time or turncoats. Set `supply.on` to `false` to drop them.
 To add a building, add it to `RULES` and `blockedAt` handles the rest of placement; give it a shape in `render.js` and a card in `KIT` in `main.js`.

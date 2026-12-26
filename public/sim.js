@@ -11,7 +11,7 @@ const RULES = {
   startKit: { barracks: 1, castle: 0, wall: 6, strike: 0 },
   dailyWalls: 4,             // everyone gets these each morning
   wallBundle: 12,            // the "walls" card in the daily choice
-  troop: { speed: 50, contact: 20, sight: 75, leash: 115, wade: 0.5, turn: 1,   // turn: radians a second while fighting
+  troop: { speed: 50, contact: 20, sight: 75, leash: 115, wade: 0.33, turn: 1,   // turn: radians a second while fighting
            help: 270, helpers: 2,    // idle troops go to trouble this close to their post, this many to each attacker
            raze: 90, slack: 2 },     // with no trouble about, they pull down rival walls this close to their post,
                                      // hitting once every `slack` ticks: an ordered attack is quicker
@@ -37,6 +37,11 @@ const RULES = {
   wall:     { length: 40, hp: 80, thick: 9 },   // hp = Z, one point per attacker per tick
   gate:     { radius: 132, segments: 20 },
   river:    { on: true, width: 64 },
+  bridge:   { on: true, half: 46, wide: 24 },   // dry ground over the river: half its length, half its width
+  // Forest: no charging in it, rivals only see who is inside from `spot` away, and the first blow struck within `lurk`
+  // seconds of the trees, at someone outside them, is an ambush: an extra die. Then `again` seconds until the next.
+  wood:     { on: true, spot: 48, lurk: 3, again: 4 },
+  hill:     { on: true, rings: [1, 0.7, 0.4] },    // each contour is a step up: an extra die against anyone on a lower one
   neutrals: true,            // unowned posts in the middle of the map
 };
 const HOUR = RULES.daySeconds / 24;
@@ -92,6 +97,39 @@ function riverDist(s, x, y) {
   return m;
 }
 
+// ---- the lie of the land ---------------------------------------------------
+// Forests and hills are made of circles, [x, y, r]. A bridge is [x, y, ux, uy]: its middle, and the way across.
+const WOOD = 1, within = (list, x, y, pad = 0) => { for (const c of list) { const dx = x - c[0], dy = y - c[1], r = c[2] + pad; if (dx * dx + dy * dy < r * r) return true; } return false; };
+const height = (s, x, y) => { let n = 0; for (const c of s.hills) { const dx = x - c[0], dy = y - c[1], d = dx * dx + dy * dy; for (const k of RULES.hill.rings) if (d < c[2] * k * c[2] * k) n = Math.max(n, RULES.hill.rings.indexOf(k) + 1); } return n; }; // 0 on the flat
+function onBridge(s, x, y) {
+  const B = RULES.bridge;
+  for (const [bx, by, ux, uy] of s.bridges) { const dx = x - bx, dy = y - by; if (Math.abs(dx * ux + dy * uy) <= B.half && Math.abs(dy * ux - dx * uy) <= B.wide) return true; }
+  return false;
+}
+const inWater = (s, x, y) => s.river.length > 0 && riverDist(s, x, y) < RULES.river.width / 2 && !onBridge(s, x, y);
+function fords(s, x1, y1, x2, y2) { // how often a straight walk crosses the river
+  let n = 0; const v = s.river;
+  for (let i = 1; i < v.length; i++) { const a = v[i - 1], b = v[i];
+    if (side(x1, y1, x2, y2, a[0], a[1]) > 0 !== side(x1, y1, x2, y2, b[0], b[1]) > 0 && side(a[0], a[1], b[0], b[1], x1, y1) > 0 !== side(a[0], a[1], b[0], b[1], x2, y2) > 0) n++; }
+  return n;
+}
+// Walk round by a bridge when that is quicker than wading.
+function route(s, t) {
+  if (!s.bridges.length) return; const n = fords(s, t.x, t.y, t.tx, t.ty); if (n % 2 === 0) return;
+  const slow = RULES.river.width * (1 / RULES.troop.wade - 1), leg = (a, b, c, d) => hyp(c - a, d - b) + fords(s, a, b, c, d) * slow, h = RULES.bridge.half, lane = (t.id % 3 - 1) * 13;
+  let best = hyp(t.tx - t.x, t.ty - t.y) + n * slow;
+  for (const [x, y, ux, uy] of s.bridges) for (const g of [h, -h]) {
+    const ax = x + ux * g, ay = y + uy * g, zx = x - ux * g, zy = y - uy * g, c = leg(t.x, t.y, ax, ay) + 2 * h + leg(zx, zy, t.tx, t.ty);
+    if (c < best) { best = c; t.wp = [[ax - uy * lane, ay + ux * lane, 16], [zx - uy * lane, zy + ux * lane, 16]]; }
+  }
+}
+// Can this player not see that troop? Only forests hide anyone.
+function hidden(s, t, pid) {
+  if (t.land !== WOOD || t.o === pid) return false; const R = RULES.wood.spot;
+  for (const u of s.troops) if (u.o === pid) { const dx = u.x - t.x, dy = u.y - t.y; if (dx * dx + dy * dy < R * R) return false; }
+  return !s.structs.some(b => b.o === pid && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius + 40);
+}
+
 // Lookup tables live outside the state so the state stays plain JSON.
 const caches = new WeakMap();
 const cache = s => { let c = caches.get(s); if (!c) caches.set(s, c = { walls: null, troops: new Map() }); return c; };
@@ -119,12 +157,12 @@ function gridTroops(s) {
   return g;
 }
 function nearestEnemy(s, t, R) {
-  const g = cache(s).troops; let best = null, bd = R * R;
+  const g = cache(s).troops, spot = RULES.wood.spot * RULES.wood.spot; let best = null, bd = R * R;
   for (let i = Math.floor((t.x - R) / TC); i <= Math.floor((t.x + R) / TC); i++)
     for (let j = Math.floor((t.y - R) / TC); j <= Math.floor((t.y + R) / TC); j++) {
       const a = g.get(key(i, j)); if (!a) continue;
       for (const e of a) if (e.o !== t.o && !e.dead) {
-        const dx = e.x - t.x, dy = e.y - t.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = e; }
+        const dx = e.x - t.x, dy = e.y - t.y, d = dx * dx + dy * dy; if (d < bd && (e.land !== WOOD || d < spot)) { bd = d; best = e; }
       }
     }
   return best;
@@ -136,7 +174,7 @@ const emit = (s, k, o) => { if (s.ev.length < 400 || BIG.has(k)) s.ev.push({ k, 
 function create({ players = 4, seed = 1, colors = null, human = true } = {}) {
   const n = players, w = Math.round(1250 + n * 160), h = Math.round(w * 0.74);
   const s = { v: 1, n: 0, seed, rng: seed | 0, t: 0, day: 0, battle: 0, w, h, next: 1, over: null,
-              players: [], troops: [], structs: [], walls: [], river: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, ev: [] };
+              players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, ev: [] };
   for (let i = 0; i < n; i++) s.players.push({
     id: i, color: colors ? colors[i] : i, ai: !(human && i === 0), alive: true,
     inv: { ...RULES.startKit }, offer: null, kills: 0, lost: 0, taken: 0 });
@@ -162,7 +200,42 @@ function create({ players = 4, seed = 1, colors = null, human = true } = {}) {
       scatter(s, 'barracks', cx + cos(a) * w * 0.26, cy + sin(a) * h * 0.26, 260);
     }
   }
+  if (RULES.bridge.on && s.river.length) makeBridges(s);
+  if (RULES.hill.on) grow(s, a0, s.hills, () => { const r = 74 + rnd(s) * 20, a = rnd(s) * TAU; return [[0, 0, r], [cos(a) * r * 0.6, sin(a) * r * 0.6, r * 0.78]]; });
+  if (RULES.wood.on) for (let k = n < 3 ? 3 : n < 6 ? 2 : 1; k > 0; k--) grow(s, a0, s.woods, () => {
+    const r = 40 + rnd(s) * 14, a = rnd(s) * TAU, out = [[0, 0, r]]; for (let i = 0; i < 3; i++) out.push([cos(a + i * 2.1) * r * 0.95, sin(a + i * 2.1) * r * 0.95, r * (0.6 + rnd(s) * 0.3)]); return out; });
   return s;
+}
+// Bridges sit evenly along the part of the river that is on the map, clear of buildings.
+function makeBridges(s) {
+  const v = s.river, on = []; for (let i = 1; i < v.length - 1; i++) if (v[i][0] > 70 && v[i][1] > 70 && v[i][0] < s.w - 70 && v[i][1] < s.h - 70) on.push(i);
+  const n = s.players.length, want = n < 4 ? 2 : n < 6 ? 3 : 4, shift = (rnd(s) - 0.5) * 0.12;
+  for (let k = 0; k < want; k++) {
+    const mid = (k + 0.5) / want + (k * 2 + 1 < want ? shift : k * 2 + 1 > want ? -shift : 0), order = [...on].sort((a, b) => Math.abs(on.indexOf(a) / on.length - mid) - Math.abs(on.indexOf(b) / on.length - mid) || a - b);
+    for (const i of order) {
+      const [x, y] = v[i], dx = v[i + 1][0] - v[i - 1][0], dy = v[i + 1][1] - v[i - 1][1], l = hyp(dx, dy) || 1;
+      if (s.structs.some(b => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + 70 : 100)) || s.bridges.some(b => hyp(b[0] - x, b[1] - y) < 260)) continue;
+      s.bridges.push([x, y, -dy / l, dx / l]); break;
+    }
+  }
+}
+// One forest or hill for each player, all in the same place as seen from their base, so no seat is favoured.
+// The river may be in the way of some: take the layout that fits most of them.
+function grow(s, a0, list, shape) {
+  const n = s.players.length, cx = s.w / 2, cy = s.h / 2; let best = [];
+  for (let tries = 0; tries < 40 && best.length < n; tries++) {
+    const turn = rnd(s), far = 0.13 + rnd(s) * 0.3, form = shape(), fits = [];
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i + turn) * TAU / n, x = cx + cos(a) * s.w * far, y = cy + sin(a) * s.h * far, c = cos(i * TAU / n), q = sin(i * TAU / n);
+      const bits = form.map(([u, v, r]) => [Math.round(x + u * c - v * q), Math.round(y + u * q + v * c), Math.round(r)]);
+      if (bits.every(([u, v, r]) => u > r + 18 && v > r + 18 && u < s.w - r - 18 && v < s.h - r - 18
+        && (!s.river.length || riverDist(s, u, v) > r + RULES.river.width / 2 + 8) && !s.bridges.some(b => hyp(b[0] - u, b[1] - v) < r + 80)
+        && s.structs.every(b => hyp(b.x - u, b.y - v) > r + (b.k === 'base' ? RULES.gate.radius + 34 : list === s.hills ? 0 : RULES[b.k].r + 18))
+        && !within(s.woods, u, v, r + 22) && !within(s.hills, u, v, r + 22) && !fits.some(f => within(f, u, v, r + 22)))) fits.push(bits);
+    }
+    if (fits.length > best.length) best = fits;
+  }
+  list.push(...best.flat());
 }
 function makeRiver(s, a0) {
   const n = s.players.length, gapA = a0 + Math.PI / n, gapB = a0 + (Math.floor(n / 2) + 0.5) * TAU / n;
@@ -200,7 +273,7 @@ function addWall(s, o, x1, y1, x2, y2) {
   const w = { id: s.next++, o, x1, y1, x2, y2, hp: RULES.wall.hp }; s.walls.push(w); cache(s).walls = null; return w;
 }
 function addTroop(s, o, x, y) {
-  const t = { id: s.next++, o, x, y, px: x, py: y, tx: x, ty: y, a: rnd(s) * TAU, moving: false, wp: null, wall: 0, wait: 0, best: 1e9, stuck: 0, run: 0 };
+  const t = { id: s.next++, o, x, y, px: x, py: y, tx: x, ty: y, a: rnd(s) * TAU, moving: false, wp: null, wall: 0, wait: 0, best: 1e9, stuck: 0, run: 0, land: 0, high: 0, lurk: 0 };
   s.troops.push(t); return t;
 }
 
@@ -211,6 +284,7 @@ function blockedAt(s, pid, k, x, y) {
   if (k === 'strike') return x < 0 || y < 0 || x > s.w || y > s.h ? 'Off the map' : '';
   if (x < r + 16 || y < r + 16 || x > s.w - r - 16 || y > s.h - r - 16) return 'Off the map';
   if (s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + r + 4) return 'Water';
+  if (within(s.woods, x, y, r - 6)) return 'Trees are in the way';
   for (const b of s.structs) {
     const d = hyp(b.x - x, b.y - y);
     if (d < RULES[b.k].r + r + 16) return 'Something is here';
@@ -256,7 +330,7 @@ function order(s, pid, ids, x, y) {
     const r = Math.sqrt(r0 * r0 + i * 58), a = i * 2.39996;
     t.tx = Math.max(8, Math.min(s.w - 8, x + cos(a) * r));
     t.ty = Math.max(8, Math.min(s.h - 8, y + sin(a) * r));
-    t.moving = true; t.wp = null; t.best = 1e9; t.stuck = 0; t.wait = 0;
+    t.moving = true; t.wp = null; t.best = 1e9; t.stuck = 0; t.wait = 0; route(s, t);
   });
   return { x, y, n: list.length };
 }
@@ -278,7 +352,7 @@ function apply(s, pid, c) {
 const pack = ids => { let p = 0; return [...ids].sort((a, b) => a - b).map(i => { const d = i - p; p = i; return d.toString(36); }).join('.'); };
 const unpack = t => { let p = 0; return typeof t === 'string' ? t.slice(0, 4000).split('.').map(x => p += parseInt(x, 36) || 0) : []; };
 // A short fingerprint of a state, to notice if two players ever drift apart.
-function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } f(s.crown); for (const p of s.players) f(p.stand ? 1 : 0); return h >>> 0; }
+function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const p of s.players) f(p.stand ? 1 : 0); return h >>> 0; }
 
 const housing = (s, pid) => s.structs.reduce((n, b) => n + (b.o === pid ? RULES[b.k].houses || 0 : 0), 0);
 const troopCount = (s, pid) => s.troops.reduce((n, t) => n + (t.o === pid), 0);
@@ -348,7 +422,10 @@ function findGap(s, t, w, gx, gy) {
 function move(s, dt) {
   const T = RULES.troop, g = cache(s).troops;
   for (const t of s.troops) {
+    if (t.moving && !t.wp && !t.wall && !(t.wait > 0) && (s.n + t.id) % 45 === 0 && !inWater(s, t.x, t.y)) route(s, t); // put off their way by a wall or a fight
     t.px = t.x; t.py = t.y; t.wall = 0; if (t.wait > 0) t.wait -= dt;
+    t.land = within(s.woods, t.x, t.y) ? WOOD : 0; t.high = height(s, t.x, t.y);
+    t.lurk = t.lurk < 0 ? Math.min(0, t.lurk + dt) : t.land === WOOD ? RULES.wood.lurk : Math.max(0, (t.lurk || 0) - dt);
     // Idle troops look further afield, but only a few times a second.
     const foe = nearestEnemy(s, t, t.moving || (!t.alert && (s.n + t.id) % 6) ? T.contact : T.sight);
     if (!t.moving) t.alert = foe ? 1 : 0;
@@ -362,7 +439,7 @@ function move(s, dt) {
       else if (t.raze && wallGrid(s).byId.has(t.raze)) { const w = wallGrid(s).byId.get(t.raze); [gx, gy] = nearestOn(w, t.x, t.y); go = hyp(gx - t.x, gy - t.y) > 13; }
       else go = hyp(gx - t.x, gy - t.y) > 14;
     } else if (t.wp) {
-      if (hyp(t.wp[0][0] - t.x, t.wp[0][1] - t.y) < 5) t.wp.length > 1 ? t.wp.shift() : t.wp = null;
+      if (hyp(t.wp[0][0] - t.x, t.wp[0][1] - t.y) < (t.wp[0][2] || 5)) { t.wp.length > 1 ? t.wp.shift() : t.wp = null; t.best = 1e9; t.stuck = 0; }
       if (t.wp) [gx, gy] = t.wp[0];
     }
     let vx = 0, vy = 0;
@@ -371,8 +448,8 @@ function move(s, dt) {
       const d = hyp(gx - t.x, gy - t.y);
       if (t.moving && !t.wp && d < 4) { t.moving = false; }
       else if (d > 0.01) {
-        const wet = s.river.length && riverDist(s, t.x, t.y) < RULES.river.width / 2, v = T.speed * (wet ? T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
-        t.run = wet ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + m);
+        const wet = inWater(s, t.x, t.y), v = T.speed * (wet ? T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
+        t.run = wet || t.land === WOOD ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + m);
         vx = (gx - t.x) / d * m; vy = (gy - t.y) / d * m;
         const na = atan2(vy, vx); let da = na - t.a; da -= TAU * Math.round(da / TAU); const q = (t.moving ? 9 : T.turn) * dt; t.a += Math.max(-q, Math.min(q, da));
       }
@@ -403,6 +480,7 @@ function move(s, dt) {
   }
 }
 const charging = (s, t) => t.run >= RULES.charge.run || s.players[t.o].rush > s.t && t.run > 0;
+const lurking = t => t.lurk > 0 && t.land !== WOOD; // out of the trees, and about to surprise someone
 // Idle troops look after their own: whoever stands closest goes to meet rivals who are at a building,
 // a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
 // pull down rival walls within reach. Orders always come first.
@@ -437,13 +515,13 @@ function battle(s) {
     const e = nearestEnemy(s, t, RULES.troop.contact);
     if (e) {
       const k = Math.min(t.id, e.id) * 1e7 + Math.max(t.id, e.id); if (seen.has(k)) continue; seen.add(k);
-      // Risk dice: high roll wins. A castle, a charge, a flank and a last stand each add a die, and the best one counts.
+      // Risk dice: high roll wins. A castle, high ground, a charge or ambush, a flank and a last stand each add a die, and the best one counts.
       // On a tie a flank wins; failing that, the side holding its ground, unless it is being charged; if both or neither are, nothing happens.
       const d = hyp(e.x - t.x, e.y - t.y) || 1, ux = (e.x - t.x) / d, uy = (e.y - t.y) / d;
-      const ran = u => charging(s, u), back = (v, side) => (cos(v.a) * ux + sin(v.a) * uy) * side < RULES.flank.side;
-      const ct = ran(t), ce = ran(e), ft = back(e, -1), fe = back(t, 1), ta = ct + ft, eb = ce + fe;
+      const ran = (u, v) => charging(s, u) || u.lurk > 0 && v.land !== WOOD, up = (u, v) => (u.high || 0) > (v.high || 0), back = (v, side) => (cos(v.a) * ux + sin(v.a) * uy) * side < RULES.flank.side;
+      const ct = ran(t, e), ce = ran(e, t), ft = back(e, -1), fe = back(t, 1), ta = ct + ft + up(t, e), eb = ce + fe + up(e, t);
       const roll = (u, extra) => { let r = d6(s); for (let i = Math.min(RULES.mostDice, 1 + extra + inCastle(s, u) + atBay(s, u)); i > 1; i--) r = Math.max(r, d6(s)); return r; };
-      const a = roll(t, ta), b = roll(e, eb); for (const u of [t, e]) u.run = Math.max(0, u.run - RULES.charge.run);
+      const a = roll(t, ta), b = roll(e, eb); for (const u of [t, e]) { u.run = Math.max(0, u.run - RULES.charge.run); if (u.lurk > 0) u.lurk = -RULES.wood.again; }
       const dead = a > b ? e : b > a ? t : ft !== fe ? (ft ? e : t) : ct || ce || t.moving === e.moving ? null : t.moving ? t : e;
       emit(s, 'duel', { x: (t.x + e.x) / 2, y: (t.y + e.y) / 2, a: [t.o, a, ta, t.id], b: [e.o, b, eb, e.id], ux, uy, w: dead ? (dead === t ? 1 : 0) : -1 });
       if (dead) {
@@ -533,7 +611,7 @@ function dropSpot(s, live) {
   let best = null, score = 1e9;
   for (let i = 0; i < 60; i++) {
     const x = 90 + rnd(s) * (s.w - 180), y = 90 + rnd(s) * (s.h - 180), luck = rnd(s) * 0.15;
-    if (s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + 30) continue;
+    if (s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + 30 || within(s.woods, x, y, 30)) continue;
     if (s.structs.some(b => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + 80 : 105))) continue;
     if (s.walls.some(w => segDist(x, y, w.x1, w.y1, w.x2, w.y2) < 45) || s.drops.some(d => hyp(d.x - x, d.y - y) < 400)) continue;
     const near = live.map(p => [Math.min(...s.structs.filter(b => b.o === p.id && b.k === 'base').map(b => hyp(b.x - x, b.y - y))), p.id]).sort((a, b) => a[0] - b[0]);
@@ -576,11 +654,11 @@ function knockOut(s, who, by, at) {
   const left = s.players.filter(q => q.alive); if (left.length === 1) { s.over = left[0].id; emit(s, 'over', { who: s.over }); }
 }
 
-// Wars saved before drops existed
-function fit(s) { s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; for (const p of s.players) p.inv.strike ||= 0; return s; }
+// Wars saved before drops, or forests and hills, existed
+function fit(s) { s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; for (const p of s.players) p.inv.strike ||= 0; return s; }
 
-const Sim = { fit, charging, mendGate, RULES, HOUR, DAYS, NOBODY, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, structAt,
+const Sim = { fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, RULES, HOUR, DAYS, NOBODY, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('216cdf22'); // written by test/stamp.js
+globalThis.build?.('d49c21fb'); // written by test/stamp.js

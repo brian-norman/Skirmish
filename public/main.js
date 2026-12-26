@@ -96,7 +96,9 @@ $('allBtn').onclick = selectAll; $('menuBtn').onclick = toMenu;
 const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywhere on the map to send them', 'Drag a barracks from the tray onto open ground',
               'Grey posts belong to no one. Keep troops beside one until its dial fills', 'Take a rival base the same way. Break their gate first',
               'Crates parachute in. Keep troops inside the ring to open one', 'A run-up or a hit from behind rolls an extra die. Attack from two sides',
-              'The strongest player wears a crown. Take their buildings and fresh troops join you'];
+              'The strongest player wears a crown. Take their buildings and fresh troops join you',
+              'Forests hide troops until you are close. The first blow from the trees rolls an extra die', 'Whoever stands higher on a hill rolls an extra die',
+              'Rivers slow troops to a third. They take a bridge by themselves when it is quicker'];
 let tipAt = 0;
 function tip() { const i = prefs.tips; $('hint').hidden = !(i < TIPS.length); if (i < TIPS.length) $('hintText').textContent = TIPS[i]; tipAt = view.now; }
 function did(i) { if (demo || lesson || prefs.tips !== i) return; prefs.tips++; store.set(PREF, prefs); tip(); }
@@ -412,7 +414,7 @@ function frame(ms) {
     gather(dt); hud(); if (lesson && s.over === null) teach(); else if (lesson) $('lesson').hidden = true;
     if (tool && !s.players[ME].inv[tool]) tool = null;
     if (!tool && !press) view.ghost = null;
-    if ((prefs.tips === 4 || prefs.tips === 6 || prefs.tips === 7) && now - tipAt > 14) did(prefs.tips);
+    if ((prefs.tips === 4 || prefs.tips === 6 || prefs.tips >= 7) && now - tipAt > 14) did(prefs.tips);
     if (!endShown && !net?.cut && (!s.players[ME].alive || s.over !== null)) finish(s.over === ME);
     else if (endShown && s.over !== null && $('end').hidden && !net?.cut) finish(false);
     if (now - saveAt > 5) { saveAt = now; save(); }
@@ -438,4 +440,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('216cdf22'); // written by test/stamp.js
+globalThis.build?.('d49c21fb'); // written by test/stamp.js
