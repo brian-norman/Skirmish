@@ -158,4 +158,4 @@ function step(s, dt, level) {
 const Campaign = { MISSIONS, RIVALS, build, step, of, open, next, beaten, goal: s => of(s).goal(s), marks: s => of(s).marks(s) };
 if (typeof module !== 'undefined') module.exports = Campaign; else root.Campaign = Campaign;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('9191dc02'); // written by test/stamp.js
+globalThis.build?.('18f9dd95'); // written by test/stamp.js

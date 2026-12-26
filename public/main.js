@@ -60,7 +60,7 @@ function toMenu() {
 }
 function begin(state, lv, sp = 1) {
   s = Sim.fit(state); s.ev = []; $('news').replaceChildren(); level = lv; demo = false; if (!net) ME = 0; view.me = ME; reset(); tint(s.players[ME].color); setSpeed(sp);
-  $('speed').hidden = !!net; $('netNote').hidden = true; $('friends').hidden = $('campaign').hidden = $('menu').hidden = $('dawn').hidden = $('end').hidden = true; $('hud').hidden = false; goHome(); $('goal').hidden = !s.mission; hud(true); tip();
+  $('speed').hidden = !!net; $('netNote').hidden = true; $('friends').hidden = $('campaign').hidden = $('menu').hidden = $('dawn').hidden = $('end').hidden = true; $('hud').hidden = false; goHome(); Music.accent('begin'); $('goal').hidden = !s.mission; hud(true); tip();
 }
 const packed = () => ({ s: { ...s, ev: [] }, level });
 function save() { if (!demo && !lesson && !net) store.set(s.mission ? MSAVE : SAVE, s.over === null && s.players[ME].alive ? packed() : null); }
@@ -85,10 +85,12 @@ function hud(force) {
 }
 function setSpeed(v) { speed = v; for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.v === v); }
 let before = 1;
-const togglePause = () => { if (net) return; if (speed) { before = speed; setSpeed(0); } else setSpeed(before || 1); };
-$('speed').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v); };
+const pace = v => { if (v !== speed) Music.touch(!v ? 'halt' : v > speed ? 'faster' : 'slower'); setSpeed(v); };
+const togglePause = () => { if (net) return; if (speed) { before = speed; pace(0); } else pace(before || 1); };
+$('speed').onclick = e => { const b = e.target.closest('button'); if (b) pace(+b.dataset.v); };
 $('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = null; glide = { x: q.x, y: q.y, z: cam.z }; } };
-$('selChip').onclick = () => { view.sel = new Set(); };
+const release = () => { if (view.sel.size) Music.touch('release'); view.sel = new Set(); };
+$('selChip').onclick = release;
 const selectAll = () => { const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
 $('allBtn').onclick = selectAll; $('menuBtn').onclick = toMenu;
 
@@ -134,7 +136,7 @@ function learn() {
   $('route').innerHTML = Lesson.STEPS.map(() => '<i></i>').join(''); nextStep(true);
 }
 function nextStep(jump) {
-  const st = Lesson.STEPS[++lesson.i]; tool = null; press = null; view.gather = view.ghost = null; lesson.looked = false; lesson.said = ''; if (st.all) view.sel = new Set();
+  const st = Lesson.STEPS[++lesson.i]; if (!jump) Music.accent('learn'); tool = null; press = null; view.gather = view.ghost = null; lesson.looked = false; lesson.said = ''; if (st.all) view.sel = new Set();
   [...$('route').children].forEach((d, i) => { d.className = i < lesson.i ? 'on' : i === lesson.i ? 'now' : ''; });
   $('route').setAttribute('aria-label', `Step ${lesson.i + 1} of ${Lesson.STEPS.length}`); $('route').setAttribute('role', 'img');
   st.enter?.(s); if (st.view) { frameOn(st.view()); if (jump) { Object.assign(cam, glide); glide = null; } }
@@ -193,8 +195,9 @@ const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fill
 const who = () => ({ name: prefs.name || '', color: prefs.color });
 let invite = '';
 function friends(say = '') { toMenu(); $('menu').hidden = true; $('friends').hidden = false; $('friends').scrollTop = 0; Net.open(); room(say); }
-let doing = '';
+let doing = '', seated = 0;
 function room(say) {
+  const here = Net.phase === 'lobby' && Net.view?.seats.length || 0; if (here !== seated) { if (!$('friends').hidden && (here || seated)) Music.touch(here > seated ? 'join' : 'leave'); seated = here; }
   if ($('friends').hidden) return; const live = Net.status === 'ready', inside = Net.phase === 'lobby', v = Net.view;
   if (say !== undefined) $('frSay').textContent = say;
   if (!live && !inside) $('frSay').textContent = Net.status === 'none' ? WHY.nowhere : 'Connecting…'; else if ($('frSay').textContent === 'Connecting…') { $('frSay').textContent = invite; invite = ''; }
@@ -238,7 +241,7 @@ Net.cb.lost = (why, was) => {
 function online() { // things only an online war needs on screen
   const p = s.players[ME], wait = s.players.some(q => !q.ai && q.alive && q.offer), left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
   if (p.offer && p.alive && $('dawn').hidden && $('end').hidden) { dawn(); acc = 0; }
-  if (!$('dawn').hidden) { if (!p.offer) { $('dawn').hidden = true; hud(true); } else $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`; }
+  if (!$('dawn').hidden) { if (!p.offer) { $('dawn').hidden = true; hud(true); } else { if (left < 6 && left !== online.left && !$('cards').inert) Music.touch('clock'); online.left = left; } if (p.offer) $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`; }
   const note = Net.stalled ? 'Waiting for a player to reconnect…' : wait && !p.offer ? 'Waiting for the others to choose…' : ''; $('netNote').hidden = !note || !$('end').hidden; if ($('netNote').textContent !== note) $('netNote').textContent = note;
 }
 
@@ -254,10 +257,10 @@ function dawn() {
   $('cards').innerHTML = p.offer.map((k, i) => `<button type="button" data-i="${i}"><span>${icon(k)}</span><b>${k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name}</b><small>${KIT[k].about}</small></button>`).join('');
   $('cards').inert = false; $('dawnWait').textContent = ''; $('dawn').hidden = false; $('cards').firstChild.focus({ preventScroll: true });
 }
-$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; if (net) { if (act(['pick', +b.dataset.i])) $('cards').inert = true; return; }
+$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; Music.touch('card', +b.dataset.i); if (net) { if (act(['pick', +b.dataset.i])) $('cards').inert = true; return; }
   act(['pick', +b.dataset.i]); $('dawn').hidden = true; hud(true); save(); };
 function finish(victory) {
-  $('end').dataset.net = net ? 1 : ''; endShown = true; const p = s.players[ME]; if (!lesson) store.set(s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'fall'); tool = null; view.gather = view.ghost = null; press = null;
+  $('end').dataset.net = net ? 1 : ''; endShown = true; const p = s.players[ME]; if (!lesson) store.set(s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
   $('tally').innerHTML = [[s.day + 1, s.day ? 'days' : 'day'], [p.kills, 'duels won'], [p.lost, 'troops lost'], [p.taken, 'captures']].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
@@ -292,7 +295,7 @@ function ghostAt(x, y, touch) { // fingers hide what is under them, so lift the 
   const sy = y - (touch ? 56 : 0), X = wx(x), Y = wy(sy);
   view.ghost = { k: tool, x: X, y: Y, sx: x, sy, why: Sim.blockedAt(s, ME, tool, X, Y) };
 }
-function drop() { const G = view.ghost; view.ghost = null; if (G && G.k !== 'wall' && !G.why && act(['put', G.k, r1(G.x), r1(G.y)])) { Music.touch('place'); buzz(22); if (G.k === 'barracks') did(2); tool = null; } else if (G?.why) { Music.touch('no'); buzz([10, 40, 10]); } }
+function drop() { const G = view.ghost; view.ghost = null; if (G && G.k !== 'wall' && !G.why && act(['put', G.k, r1(G.x), r1(G.y)])) { Music.touch('place', G.k); buzz(22); if (G.k === 'barracks') did(2); tool = null; } else if (G?.why) { Music.touch('no'); buzz([10, 40, 10]); } }
 function planWalls(nodes) { let left = s.players[ME].inv.wall;
   return nodes.slice(1).map((n, i) => { const w = { x1: nodes[i][0], y1: nodes[i][1], x2: n[0], y2: n[1] }; w.why = Sim.wallBlockedAt(s, ME, w) || (left-- > 0 ? '' : 'Out of walls'); return w; }); }
 function extend(x, y) { // walls are drawn like a metro line; pull back to undo
@@ -305,7 +308,7 @@ function extend(x, y) { // walls are drawn like a metro line; pull back to undo
   const plan = planWalls(N), bad = plan.length ? plan[plan.length - 1].why : ''; view.ghost = { k: 'wall', plan, why: bad, sx: x, sy: y };
 }
 function layWalls() { const ok = (view.ghost?.plan || []).filter(w => !w.why).map(w => [w.x1, w.y1, w.x2, w.y2].map(r1)); view.ghost = null;
-  if (ok.length) { Music.touch('place'); buzz(18); }
+  if (ok.length) { Music.touch('bricks', ok.length); buzz(18); }
   for (let i = 0; i < ok.length; i += 20) act(['wall', ok.slice(i, i + 20)]); if (s.players[ME].inv.wall <= (net ? ok.length : 0)) tool = null; }
 const wallStart = (x, y) => { let X = wx(x), Y = wy(y), d = 22; for (const w of s.walls) if (w.o === ME) for (const [a, b] of [[w.x1, w.y1], [w.x2, w.y2]]) { const q = Math.hypot(a - X, b - Y); if (q < d) { d = q; X = a; Y = b; } } return [X, Y]; };
 
@@ -324,7 +327,7 @@ for (const b of $('tray').children) { // drag from the tray, or tap to arm and t
 // ---- the map: hold to gather, tap to send, drag to pan, pinch or wheel to zoom ---------------
 const HOLD = 0.17, ptrs = new Map(); let pinch = null;
 const frozen = () => demo || !$('paused').hidden || !$('dawn').hidden || !$('end').hidden;
-cv.oncontextmenu = e => { e.preventDefault(); view.sel = new Set(); tool = null; };
+cv.oncontextmenu = e => { e.preventDefault(); release(); tool = null; };
 cv.onpointerdown = e => {
   if (frozen()) return; glide = fling = null; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2) { press = null; view.gather = view.ghost = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
@@ -360,7 +363,7 @@ function send(p) {
   if (!act(['go', x, y, n === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) return;
   view.pings.push({ x: at.x, y: at.y, t: view.now }); view.trail = { x0: go.reduce((q, t) => q + t.x, 0) / n, y0: go.reduce((q, t) => q + t.y, 0) / n, x: at.x, y: at.y, t: view.now };
   view.goal = { x: at.x, y: at.y, r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10), t: view.now, ids: new Set(view.sel) };
-  Render.hop(go, view.now); Music.touch('send'); buzz(14); Music.accent('send'); did(1);
+  Render.hop(go, view.now); Music.touch('send', go.length); buzz(14); Music.accent('send', go.length); did(1);
 }
 // A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all.
 function touchTroops(p) {
@@ -377,8 +380,8 @@ addEventListener('keydown', e => {
   if (frozen() || e.metaKey || e.ctrlKey || e.target.tagName === 'INPUT') return; const k = e.key;
   if (k.startsWith('Arrow')) { keys.add(k); e.preventDefault(); }
   else if (k === ' ' && e.target.tagName !== 'BUTTON') { togglePause(); e.preventDefault(); }
-  else if (k === 'Escape') { tool = null; view.ghost = null; view.sel = new Set(); } else if (k === 'a') selectAll(); else if (k === 'm') sound(!prefs.sound);
-  else if (k === '1' && !net) setSpeed(1); else if (k === '2' && !net) setSpeed(2.5); else if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2);
+  else if (k === 'Escape') { tool = null; view.ghost = null; release(); } else if (k === 'a') selectAll(); else if (k === 'm') sound(!prefs.sound);
+  else if (k === '1' && !net) pace(1); else if (k === '2' && !net) pace(2.5); else if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2);
 });
 addEventListener('keyup', e => keys.delete(e.key)); addEventListener('blur', () => keys.clear());
 
@@ -462,7 +465,7 @@ function frame(ms) {
   if ((stayAwake.no || 0) < 3) stayAwake();
   view.pings = view.pings.filter(p => now - p.t < 0.7);
   if (!demo && !lesson && s.ev.length) report();
-  Music.feed(s, view.me, { dt, calm: !demo && (!speed && !net || !$('dawn').hidden || !$('end').hidden) });
+  Music.feed(s, view.me, { dt, cam, W, H, speed: net ? 1 : speed, calm: !demo && (!speed && !net || !$('dawn').hidden || !$('end').hidden) });
   Render.draw(g, s, { ...view, W, H, dpr }); s.ev.length = 0;
   requestAnimationFrame(frame);
 }
@@ -479,4 +482,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('9191dc02'); // written by test/stamp.js
+globalThis.build?.('18f9dd95'); // written by test/stamp.js

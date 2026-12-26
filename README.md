@@ -14,7 +14,8 @@ Everything the browser needs is in `public/`. The logo is `icon.svg`; `icon.png`
 | `ai.js` | Rival players. Uses the same commands a person has |
 | `render.js` | Draws a state to a canvas |
 | `main.js` | Input, camera, menus, room screen, saving |
-| `music.js` | The generative score: a march that builds with the fighting |
+| `songs.js` | The pieces of music as plain data: chords, tunes, drum patterns, and which pieces suit which kind of war |
+| `music.js` | Plays them, building with the fighting, and makes every other sound: steel, stone, crates, birds, the touch of a button |
 | `tutorial.js` | Practice map and its seventeen steps, one for every rule in the game |
 | `campaign.js` | The campaign: rivals with a character, hand-made maps, and each mission's goal and script |
 | `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. |
@@ -61,7 +62,7 @@ The relay stores nothing. It limits each connection's message size and rate, eac
     node test/bias.js               # is any seat or side favoured?
     node test/idle.js               # how long does a player who does nothing last?
     node test/exact.js              # repeatable maths, and bad commands are ignored
-    node test/music.js              # loudness, clipping, cost
+    node test/music.js              # every piece and every sound: loudness, clipping, cost
     node test/lesson.js shots       # plays the tutorial
     node test/net.js shots          # several players in one stand-in room
     node test/play.js shots         # real browser, mouse and touch (needs Playwright and an existing shots/ folder)
