@@ -22,7 +22,7 @@ Everything the browser needs is in `public/`. `worker/relay.mjs` is the small se
 `sim.js` and `ai.js` must stay exactly repeatable for online play: no `Math.random`, `Math.sin` and friends, `**` or clocks. Use `Sim.rnd`, `Sim.sin`, `Sim.cos`, `Sim.atan2`.
 
 In `RULES`: X is `barracks.spawnHours`, Y is `captureHours`, Z is `wall.hp`. Set `river.on` or `neutrals` to `false` to drop those.
-Fights are Risk dice, best die counts. A castle, a run-up (`charge`) and a hit from behind (`flank`) each add a die. Idle troops help anything of theirs under attack within `troop.help` of their post, then walk back.
+Fights are Risk dice, best die counts. A castle, a run-up (`charge`) and a hit from behind (`flank`) each add a die. Idle troops help anything of theirs under attack within `troop.help` of their post, then walk back. With nothing to defend they pull down rival walls within `troop.raze`, at half the speed of an ordered attack.
 Crates (`supply`) parachute onto ground two players can reach, leaning towards whoever is behind: reinforcements, an airstrike (`strike`), double time or turncoats. Set `supply.on` to `false` to drop them.
 To add a building, add it to `RULES` and `blockedAt` handles the rest of placement; give it a shape in `render.js` and a card in `KIT` in `main.js`.
 

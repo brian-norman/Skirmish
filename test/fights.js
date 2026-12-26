@@ -33,6 +33,16 @@ const home = s => s.troops.every(t => t.o !== 0 || Math.hypot(t.x - t.tx, t.y - 
 idle('five raid an outpost near the base', 5, 200, (s, post, far) => post.o === 0 && !Sim.troopCount(s, 1) && far > 60 && home(s));
 idle('five stand about far away', 5, 620, (s, post, far) => Sim.troopCount(s, 1) === 5 && far < 60 && home(s));
 
+// Idle troops with nothing else to do pull down rival walls near their post, and only those.
+{ const say = (good, name) => { console.log(good ? 'ok  ' : 'FAIL', name); if (!good) process.exitCode = 1; }, scene = (foe) => {
+    const s = Sim.create({ players: 2, seed: 7, human: false }); s.nextDrop = 1e9; s.river = []; s.structs = s.structs.filter(q => q.k === 'base'); for (const b of s.structs) b.spawn = -1e6; const x = s.w / 2, y = s.h / 2, proto = s.troops[0]; s.walls = []; s.troops = [];
+    const put = (o, n, X, Y) => { for (let i = 0; i < n; i++) { const a = X + (i % 4) * 13, b = Y + (i >> 2) * 13; s.troops.push({ ...proto, id: s.next++, o, x: a, y: b, px: a, py: b, tx: a, ty: b }); } }; put(0, 8, x, y); if (foe) put(1, 6, x - 95, y - 5), s.troops.forEach(t => { if (t.o === 1) { t.x += 25; t.px = t.tx = t.x; } });
+    s.players[1].inv.wall = s.players[0].inv.wall = 9; const w = (o, X) => Sim.placeWall(s, o, { x1: X, y1: y - 20, x2: X, y2: y + 20 }).id; return { s, near: w(1, x + 95), far: w(1, x + 320), own: w(0, x + 160), run(n, f) { for (let k = 0; k < n * 30; k++) { Sim.step(s, 1 / 30); s.ev.length = 0; f?.(); } } }; };
+  const has = (s, id) => s.walls.some(w => w.id === id), a = scene(false); a.run(32); say(!has(a.s, a.near) && has(a.s, a.far) && has(a.s, a.own), 'idle troops pull down the near rival wall, not the far one or their own');
+  a.run(6); say(home(a.s), 'and walk back afterwards');
+  const b = scene(true); let early = false; b.run(3, () => { if (Sim.troopCount(b.s, 1)) early ||= b.s.walls.some(w => w.id === b.near && w.hp < Sim.RULES.wall.hp); }); say(!early, 'rivals come first: no wall is touched while they are close');
+  const c = scene(false); Sim.order(c.s, 0, c.s.troops.map(t => t.id), 300, 300); c.run(1); say(c.s.troops.every(t => t.moving), 'an order overrides it'); }
+
 // Every kind of crate does its job, and wars saved before crates existed still load.
 const say = (good, name) => { console.log(good ? 'ok  ' : 'FAIL', name); if (!good) process.exitCode = 1; };
 for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {

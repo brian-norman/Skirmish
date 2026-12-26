@@ -389,4 +389,4 @@ hot?.snapshot?.(() => demo || lesson || net ? {} : { game: packed() });
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('785c8289'); // written by test/stamp.js
+globalThis.build?.('763eaa08'); // written by test/stamp.js

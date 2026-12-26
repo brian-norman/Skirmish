@@ -230,4 +230,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, LINES, clear: () => { fx.length = 0; quake = 0; } };
 })(self);
-globalThis.build?.('785c8289'); // written by test/stamp.js
+globalThis.build?.('763eaa08'); // written by test/stamp.js

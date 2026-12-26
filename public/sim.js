@@ -12,7 +12,9 @@ const RULES = {
   dailyWalls: 4,             // everyone gets these each morning
   wallBundle: 12,            // the "walls" card in the daily choice
   troop: { speed: 50, contact: 20, sight: 75, leash: 115, wade: 0.5, turn: 1,   // turn: radians a second while fighting
-           help: 270, helpers: 2 },  // idle troops go to trouble this close to their post, this many to each attacker
+           help: 270, helpers: 2,    // idle troops go to trouble this close to their post, this many to each attacker
+           raze: 90, slack: 2 },     // with no trouble about, they pull down rival walls this close to their post,
+                                     // hitting once every `slack` ticks: an ordered attack is quicker
   // Extra dice, best one counts. A charge needs `run` units of clear running and
   // lasts for a few clashes.
   // A flank is hitting someone who is facing elsewhere (cosine of the angle below `side`).
@@ -310,6 +312,7 @@ function spawn(s, dt) {
     }
   }
 }
+function nearestOn(w, x, y) { const dx = w.x2 - w.x1, dy = w.y2 - w.y1, k = Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / (dx * dx + dy * dy || 1))); return [w.x1 + dx * k, w.y1 + dy * k]; }
 function wallInWay(s, t, nx, ny) {
   let hit = null, hd = RULES.wall.thick;
   for (const w of wallsNear(s, nx, ny)) if (w.o !== t.o) {
@@ -349,6 +352,7 @@ function move(s, dt) {
     else if (!t.moving) {
       if (foe && hyp(foe.x - t.tx, foe.y - t.ty) < (t.aid ? T.help : T.leash)) { gx = foe.x; gy = foe.y; go = true; }
       else if (t.aid) { [gx, gy] = t.aid; go = true; }
+      else if (t.raze && wallGrid(s).byId.has(t.raze)) { const w = wallGrid(s).byId.get(t.raze); [gx, gy] = nearestOn(w, t.x, t.y); go = hyp(gx - t.x, gy - t.y) > 13; }
       else go = hyp(gx - t.x, gy - t.y) > 14;
     } else if (t.wp) {
       if (hyp(t.wp[0][0] - t.x, t.wp[0][1] - t.y) < 5) t.wp.length > 1 ? t.wp.shift() : t.wp = null;
@@ -393,22 +397,28 @@ function move(s, dt) {
 }
 const charging = (s, t) => t.run >= RULES.charge.run || s.players[t.o].rush > s.t && t.run > 0;
 // Idle troops look after their own: whoever stands closest goes to meet rivals who are at a building,
-// a wall or a fight nearby, and walks back to their post when it is over. Orders always come first.
+// a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
+// pull down rival walls within reach. Orders always come first.
 function rally(s) {
   const T = RULES.troop, busy = t => s.structs.some(b => b.capBy === t.o && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) || s.drops.some(d => d.capBy === t.o && hyp(d.x - t.x, d.y - t.y) < RULES.supply.r);
   const idle = s.players.map(() => []), foes = s.players.map(() => []);
   for (const t of s.troops) { t.aid = null; if (!t.moving) idle[t.o].push(t); }
   for (const e of s.troops) {
-    const upset = new Set(), w = e.wall && wallGrid(s).byId.get(e.wall); if (w) upset.add(w.o);
+    const upset = new Set(), byId = wallGrid(s).byId, w = e.wall && byId.get(e.wall) || !e.moving && e.raze && byId.get(e.raze); if (w && (e.wall || segDist(e.x, e.y, w.x1, w.y1, w.x2, w.y2) < 17)) upset.add(w.o);
     for (const b of s.structs) if (b.o >= 0 && b.o !== e.o && hyp(b.x - e.x, b.y - e.y) < RULES[b.k].attackRadius + 40) upset.add(b.o);
     const n = nearestEnemy(s, e, T.contact * 1.5); if (n) upset.add(n.o);
     for (const o of upset) foes[o].push(e);
   }
   for (const p of s.players) {
-    let free = foes[p.id].length ? idle[p.id].filter(t => !busy(t)) : []; if (!free.length) continue;
+    const walls = s.walls.filter(w => w.o !== p.id); if (!foes[p.id].length && !walls.length) { for (const t of idle[p.id]) t.raze = 0; continue; }
+    const free = idle[p.id].filter(t => busy(t) ? t.raze = 0 : true);
     for (const e of foes[p.id]) for (let k = 0; k < T.helpers; k++) {
       let best = null, bd = 1e9; for (const t of free) if (!t.aid && hyp(t.tx - e.x, t.ty - e.y) < T.help) { const d = hyp(t.x - e.x, t.y - e.y); if (d < bd) { bd = d; best = t; } }
       if (!best) break; best.aid = [e.x, e.y];
+    }
+    for (const t of free) if (t.aid) t.raze = 0; else if (!(t.raze && wallGrid(s).byId.has(t.raze))) {
+      let d = T.raze; t.raze = 0; // the wall nearest to where they stand, as long as it is near their post
+      for (const w of walls) if (Math.abs(w.x1 - t.tx) < T.raze + 45 && Math.abs(w.y1 - t.ty) < T.raze + 45 && segDist(t.tx, t.ty, w.x1, w.y1, w.x2, w.y2) < T.raze) { const q = segDist(t.x, t.y, w.x1, w.y1, w.x2, w.y2); if (q < d) { d = q; t.raze = w.id; } }
     }
   }
 }
@@ -437,7 +447,7 @@ function battle(s) {
     }
     let w = t.wall && wg.byId.get(t.wall);
     if (!w && !t.moving) w = wallsNear(s, t.x, t.y).find(v => v.o !== t.o && segDist(t.x, t.y, v.x1, v.y1, v.x2, v.y2) < 17);
-    if (w && w.hp > 0) {
+    if (w && w.hp > 0 && (t.moving || (Math.floor(s.n / 15) + t.id) % RULES.troop.slack === 0)) {
       w.hp--; emit(s, 'hit', { x: t.x, y: t.y, o: w.o });
       if (w.hp <= 0) { broke = true; emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
     }
@@ -540,4 +550,4 @@ const Sim = { fit, charging, RULES, HOUR, DAYS, NOBODY, create, step, order, pla
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('785c8289'); // written by test/stamp.js
+globalThis.build?.('763eaa08'); // written by test/stamp.js
