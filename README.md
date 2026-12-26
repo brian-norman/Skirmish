@@ -1,6 +1,8 @@
 # Skirmish
 
-The game calls itself Terminus on screen. A minimalist real-time war game. Plain HTML, CSS and JavaScript with no build step: open `public/index.html` to play alone.
+**[Play it here: skirmish.briankn8.workers.dev](https://skirmish.briankn8.workers.dev/)**
+
+A minimalist real-time war game. Plain HTML, CSS and JavaScript with no build step: open `public/index.html` to play alone.
 
 Everything the browser needs is in `public/`. `worker/relay.mjs` is the small server that connects online players.
 
@@ -10,7 +12,7 @@ Everything the browser needs is in `public/`. `worker/relay.mjs` is the small se
 | `ai.js` | Rival players. Uses the same commands a person has |
 | `render.js` | Draws a state to a canvas |
 | `main.js` | Input, camera, menus, room screen, saving |
-| `music.js` | The generative score |
+| `music.js` | The generative score: a march that builds with the fighting |
 | `tutorial.js` | Practice map and its eight steps |
 | `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. The claude.ai copy cannot reach it, so there **Play with friends** links to the live site (address in `index.html`) |
 | `relay-client.js` | The browser's side of the relay |

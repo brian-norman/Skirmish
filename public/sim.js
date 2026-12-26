@@ -1,5 +1,5 @@
 'use strict';
-// Terminus simulation. No DOM, no drawing: state in, state out.
+// Skirmish simulation. No DOM, no drawing: state in, state out.
 // Everything a player (or AI, or one day a network peer) can do goes through
 // Sim.order, Sim.place, Sim.placeWall and Sim.choose.
 (root => {
