@@ -1,8 +1,9 @@
 'use strict';
 // Online play. Everyone runs the same exact simulation; only commands travel.
 // One player leads: they put everyone's commands in order, ten turns a second, and nobody steps
-// past a turn they have not received. All of it rides on room presence, which always delivers the
-// latest value but may skip older ones, so each message repeats whatever has not been confirmed yet.
+// past a turn they have not received. All of it rides on presence, from Claude's live rooms on
+// claude.ai or our own relay anywhere else. Presence always delivers the latest value but may skip
+// older ones, so each message repeats whatever has not been confirmed yet.
 // If the leader goes quiet, the player who has heard the most takes over.
 (root => {
 const STEPS = 3, TURN = 0.1, SEATS = 5, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15;
@@ -10,7 +11,7 @@ const now = () => performance.now() / 1000, size = v => JSON.stringify(v).length
 const clean = v => String(v ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 14);
 const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 
-let R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal' }, mine = { name: '', color: 0 }, P = null, offAir = 0, joined = 0, seenBoss = 0;
+let own = false, R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal' }, mine = { name: '', color: 0 }, P = null, offAir = 0, joined = 0, seenBoss = 0;
 const cb = { change() {}, start() {}, lost() {} };
 const peers = () => G ? G.peers().filter(p => p.kind !== 'agent') : [], self = () => peers().find(p => p.sameTab)?.peer;
 const say = o => G?.presence(o).catch(() => {});
@@ -18,14 +19,15 @@ const say = o => G?.presence(o).catch(() => {});
 async function open() {
   if (status === 'ready' || status === 'wait') return; status = 'wait'; cb.change();
   const slow = setTimeout(() => { if (status === 'wait') { status = 'none'; cb.change(); } }, 12000);
-  let r = null; try { r = await root.claude?.use?.('room'); } catch {}
+  let r = null; own = !root.claude?.use; try { r = own ? await root.Relay.find() : await root.claude.use('room'); } catch {}
   if (!r) { clearTimeout(slow); status = 'none'; return cb.change(); }
   R = r; const dead = () => { clearTimeout(slow); status = 'none'; if (phase !== 'idle') quit('gone'); cb.change(); };
   R.onConnection(up => { if (up) { clearTimeout(slow); status = 'ready'; cb.change(); } }, dead);
 }
 function quit(why) { const was = phase; close(); if (was === 'play' || was === 'lobby') cb.lost(why, was); }
-function close() { const g = G; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } }
-async function enter(c) { G = await R.join('terminus-' + c.toLowerCase()); code = c; joined = seenBoss = now(); G.onPeers(hear, () => quit('gone')); }
+let entry = 0;
+function close() { entry++; const g = G; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } }
+async function enter(c) { const mineNow = ++entry, g = await R.join('terminus-' + c.toLowerCase()); if (mineNow !== entry) { g.leave(); throw new Error('gone'); } G = g; code = c; joined = seenBoss = now(); G.onPeers(hear, () => { if (G === g) quit('gone'); }); }
 const nap = ms => new Promise(r => setTimeout(r, ms));
 
 async function create(me) {
@@ -174,6 +176,6 @@ function check(s) {
   if (P.marks.size > 80) for (const k of [...P.marks.keys()].slice(0, 30)) P.marks.delete(k);
 }
 setInterval(beat, 40);
-root.Net = { open, create, join, close, profile, setup, start, send, drive, tick, cb, SEATS, LETTERS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
+root.Net = { open, create, join, close, profile, setup, start, send, drive, tick, cb, SEATS, LETTERS, CHOOSE, get status() { return status; }, get own() { return own; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get stalled() { return !!P && (P.wait || !P.run && now() - P.heard > 1.5 || !!offAir); }, get debug() { return P; } };
 })(self);

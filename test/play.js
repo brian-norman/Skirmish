@@ -1,6 +1,6 @@
 // Drives the real page with real input. node test/play.js [screenshot dir]
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
-const out = process.argv[2] || '.', root = path.join(__dirname, '..'), mime = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const out = process.argv[2] || '.', root = path.join(__dirname, '..', 'public'), mime = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
 const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.slice(1)); if (!f.startsWith(root) || !fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': mime[f.split('.').pop()] }); fs.createReadStream(f).pipe(r); });
 const ok = (tag, name, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, name); if (!v) process.exitCode = 1; };
 async function run(browser, tag, opts, touch) {
@@ -43,8 +43,8 @@ async function run(browser, tag, opts, touch) {
   await get(() => { __game.s.t = 44.9; }); await p.waitForSelector('#dawn:not([hidden])'); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/${tag}-5dawn.png` });
   const inv = await get(() => JSON.stringify(__game.s.players[0].inv)); await p.click('#cards button >> nth=0'); T('choice adds stock', inv !== await get(() => JSON.stringify(__game.s.players[0].inv)));
   // a real mid-game: let the AI fight for me, then look
-  await get(() => { const s = __game.s; s.players[0].ai = true; for (let i = 0; i < 30 * 45 * 3.4 && s.over === null && s.players[0].alive; i++) { Sim.step(s, 1 / 30); AI.step(s, 1 / 30); } s.players[0].ai = false; s.ev.length = 0;
-    const fight = s.structs.find(b => b.capBy >= 0) || s.structs[0]; __game.cam.x = fight.x; __game.cam.y = fight.y; });
+  T('a fought war that is still on', await get(() => { const s = __game.s, was = JSON.stringify(s); let tries = 0; do { Object.assign(s, JSON.parse(was)); s.rng = (s.rng + tries * 7919) >>> 0; s.players[0].ai = true; for (let i = 0; i < 30 * 45 * 3.4 && s.over === null && s.players[0].alive; i++) { Sim.step(s, 1 / 30); AI.step(s, 1 / 30); } } while ((s.over !== null || !s.players[0].alive) && ++tries < 8); s.players[0].ai = false; s.ev.length = 0;
+    const fight = s.structs.find(b => b.capBy >= 0) || s.structs[0]; __game.cam.x = fight.x; __game.cam.y = fight.y; return s.over === null && s.players[0].alive; }));
   await p.waitForTimeout(900); await p.screenshot({ path: `${out}/${tag}-6war.png` });
   // reload keeps the war
   const day = await get(() => { document.querySelector('#menuBtn').click(); return document.querySelector('#resume').textContent; }); await p.reload(); await p.waitForTimeout(400); await p.click('#resume'); T('resume after reload: ' + day, await get(() => __game.s.day >= 3));

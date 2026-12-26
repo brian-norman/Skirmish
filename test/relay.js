@@ -1,0 +1,44 @@
+// Runs the real relay in Cloudflare's local runtime, attacks it a little, then plays through it.
+// node test/relay.js [screenshot dir]
+const cp = require('child_process'), path = require('path'), { chromium } = require('playwright'), out = process.argv[2] || '.', P0 = 8790 + Math.random() * 100 | 0, root = path.join(__dirname, '..');
+const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'relay:', n); if (!v) process.exitCode = 1; }, nap = ms => new Promise(r => setTimeout(r, ms));
+const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' };
+const devs = [];
+async function serve(port) { // one local relay; two are used because one address may only open 40 connections a minute
+  const d = cp.spawn(process.execPath, [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', port, '--ip', '127.0.0.1', '--inspector-port', port + 1000, '--show-interactive-dev-session=false', '--persist-to', path.join(require('os').tmpdir(), 'skirmish-' + port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] }), site = `http://127.0.0.1:${port}`;
+  let log = ''; d.stdout.on('data', x => log += x); d.stderr.on('data', x => log += x); devs.push(d);
+  for (let i = 0; i < 60; i++) { await nap(500); if (await fetch(site + '/relay').then(r => r.ok, () => false)) return site; } console.log(log); throw new Error('the relay did not start'); }
+let site, target;
+const secret = c => c.repeat(20);
+function dial(code, hello, origin = target) { // a bare client that keeps everything it hears
+  const ws = new WebSocket(`${target.replace('http', 'ws')}/relay/${code}`, { headers: { origin } }), c = { ws, got: [], shut: null, send: v => ws.readyState === 1 && ws.send(typeof v === 'string' ? v : JSON.stringify(v)) };
+  ws.onmessage = e => c.got.push(e.data === 'pong' ? 'pong' : JSON.parse(e.data)); ws.onerror = () => {}; ws.onclose = e => { c.shut = e.code; };
+  return new Promise(r => { ws.onopen = () => { if (hello) c.send({ hello }); setTimeout(() => r(c), 250); }; ws.addEventListener('close', () => r(c)); }); }
+async function rough() {
+  const a = await dial('abcd', secret('a')), b = await dial('abcd', secret('b')), z = await dial('wxyz', secret('c')), ida = a.got[0]?.you, idb = b.got[0]?.you;
+  ok('two people get different ids', /^[0-9a-f]{16}$/.test(ida) && ida !== idb); ok('the second hears about the first', b.got[0].here[0][0] === ida);
+  a.send({ p: { name: 'A' }, id: idb }); await nap(150); ok('messages carry the true sender, whatever they claim', b.got.some(m => m.id === ida && m.p.name === 'A') && !b.got.some(m => m.id === idb));
+  ok('other rooms hear nothing', z.got.length === 1); const n = b.got.length;
+  a.send({ p: { x: 'y'.repeat(5000) } }); a.send('not json'); a.send('null'); a.send({ p: [1] }); a.send({ p: 7 }); await nap(150); ok('oversized and broken messages go nowhere', b.got.length === n && a.shut === null);
+  a.send('ping'); await nap(100); ok('ping is answered', a.got.includes('pong'));
+  for (let i = 0; i < 300; i++) a.send({ p: { i } }); await nap(400); const through = b.got.length - n; ok(`a flood is thinned (${through} of 300 passed)`, through > 20 && through < 130);
+  const quiet = await dial('abcd'); quiet.send({ p: { name: 'ghost' } }); await nap(150); ok('nobody speaks before saying hello', !b.got.some(m => m.p?.name === 'ghost')); quiet.ws.close();
+  const again = await dial('abcd', secret('a')); ok('coming back takes over the old connection', again.got[0].you === ida && a.shut === 4010);
+  again.ws.close(); await nap(200); ok('leaving is announced', b.got.at(-1).left === ida);
+  const crowd = []; for (let i = 0; i < 8; i++) crowd.push(await dial('abcd', secret(String(i)))); ok('a ninth person is turned away', crowd.slice(0, 7).every(c => c.shut === null) && crowd[7].shut === 4001);
+  ok('pages on other sites cannot use it', (await dial('abcd', secret('d'), 'https://example.com')).got.length === 0); for (const c of [b, z, ...crowd]) c.ws.close();
+}
+async function screens() {
+  const b = await chromium.launch(), pg = async url => (await (await b.newContext({ viewport: { width: 390, height: 664 } })).newPage()).goto(url).then(r => r.frame().page());
+  const a = await pg(site); await a.click('#friendsBtn'); await a.fill('#frName', 'Ana'); await a.click('#frHost:not([disabled])'); await a.waitForSelector('#frRoom:not([hidden])'); const code = await a.textContent('#frShown'); ok('the button offers a link', await a.textContent('#frCopy') === 'Copy link');
+  await a.evaluate(() => { navigator.clipboard.writeText = async t => { self.__copied = t; }; }); await a.click('#frCopy'); const link = await a.evaluate(() => __copied); ok('the link carries the code', link === `${site}/#${code}`);
+  const c = await pg(link); await c.waitForFunction(() => Net.status === 'ready'); ok('opening it fills the code in', await c.inputValue('#frCode') === code); ok('and says why you are here', /invited to room/.test(await c.textContent('#frSay'))); await c.screenshot({ path: `${out}/R-invited.png` }); await c.fill('#frName', 'Ben'); await c.click('#frGo'); await c.waitForSelector('#frRoom:not([hidden])'); await a.waitForFunction(() => document.querySelector('#frSeats').textContent.includes('Ben')); ok('and joins the room', true); await a.screenshot({ path: `${out}/R-host.png` });
+  const srv = await require('./serve.js')(), s = await pg(`http://localhost:${srv.address().port}/`); await s.click('#friendsBtn'); await s.waitForFunction(() => /only be played solo/.test(document.querySelector('#frSay').textContent), null, { timeout: 9000 }); ok('a copy without a relay says so', true); srv.close(); await b.close();
+}
+const play = c => new Promise(r => cp.spawn(process.execPath, [path.join(__dirname, 'net.js'), out, c], { stdio: 'inherit', env: { ...env, RELAY: site } }).on('close', x => { if (x) process.exitCode = 1; r(); }));
+async function guesses() { const tries = []; for (let i = 0; i < 50; i++) tries.push(dial('mnpq', null)); const r = await Promise.all(tries); ok('guessing codes is slowed down', r.some(c => c.shut !== null && !c.got.length)); r.forEach(c => c.ws.close()); }
+const each = async fs => { for (const r of await Promise.allSettled(fs)) if (r.reason) ok(r.reason.stack, false); };
+(async () => {
+  [site, target] = await Promise.all([serve(P0), serve(P0 + 1)]);
+  await each([rough().then(guesses), screens(), play('codes'), play('blip')]); await each([play('war'), play('leaderLeaves'), play('morning')]);
+})().catch(e => ok(e.stack, false)).finally(() => { devs.forEach(d => d.kill()); setTimeout(() => process.exit(), 1500); });

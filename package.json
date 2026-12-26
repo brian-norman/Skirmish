@@ -1,0 +1,13 @@
+{
+  "name": "skirmish",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/exact.js && node test/relay.js"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}
