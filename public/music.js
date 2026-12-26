@@ -106,7 +106,15 @@ function engine(ctx, seed = 1) {
     for (const a of accents.splice(0)) ANSWER[a]?.(t, n, note, root);
     tone.frequency.setTargetAtTime(m.calm && n >= open ? 750 : 5200 + m.heat * 6000, t, 0.25);
   }
-  return { step, accent: a => { if (accents.length < 4 && !accents.includes(a)) accents.push(a); }, master };
+  const TOUCH = { // immediate, dry and short
+    gather: (t, k) => osc('sine', hz(62 + key + [0, 3, 5, 7, 10][k % 5] + 12 * Math.min(2, Math.floor(k / 5))), t, 0.002, 0.07, 0.07, out(0, 0.05, 0)),
+    send: t => { const o = osc('triangle', 300, t, 0.004, 0.13, 0.13, out(0, 0.1, 0)); o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.1); tick(t, 0.08, 0, 2200, 0.09); },
+    place: t => { const o = osc('sine', 170, t, 0.002, 0.34, 0.14, out(0, 0.1, 0)); o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.08); tick(t, 0.16, 0, 1500, 0.05); },
+    button: t => tick(t, 0.13, 0, 2600, 0.03),
+    no: t => osc('triangle', 150, t, 0.003, 0.12, 0.09, out(0, 0, 0)),
+    dice: (t, k) => { tick(t, 0.05, 0.25, 3400 + (k % 5) * 420, 0.025); tick(t + 0.035, 0.035, 0.25, 4200 - (k % 3) * 500, 0.02); },
+  };
+  return { step, touch: (name, k = 0) => TOUCH[name]?.(ctx.currentTime + 0.002, k), accent: a => { if (accents.length < 4 && !accents.includes(a)) accents.push(a); }, master };
 }
 
 // ---- live player ---------------------------------------------------------------
@@ -126,9 +134,9 @@ function wake() { // browsers only allow sound after a tap or key
 }
 function set(v) { on = v; if (on) wake(); else { ctx?.suspend(); try { navigator.audioSession.type = 'auto'; } catch {} } }
 function feed(s, me, { calm = false, dt = 0.016 } = {}) {
-  let duels = 0;
+  let duels = 0, mine = 0;
   for (const e of s.ev) {
-    if (e.k === 'duel') duels += me === null || e.a[0] === me || e.b[0] === me ? 1 : 0.25;
+    if (e.k === 'duel') duels += me === null || e.a[0] === me || e.b[0] === me ? 1 : 0.25; if (e.k === 'duel' && me !== null && (e.a[0] === me || e.b[0] === me)) mine++;
     if (!eng || me === null) continue;
     if (e.k === 'drop' || e.k === 'boom' || e.k === 'out') eng.accent(e.k); else if (e.k === 'open') { if (e.o === me) eng.accent('open'); }
     if (e.k === 'crown' && e.o >= 0) eng.accent('crown'); if (e.k === 'stand' && e.on && e.o === me) eng.accent('stand');
@@ -136,12 +144,13 @@ function feed(s, me, { calm = false, dt = 0.016 } = {}) {
     if (e.k === 'take' && e.o === me) eng.accent('rise'); else if (e.k === 'take' && e.was === me) eng.accent('fall');
     else if (e.k === 'build' && e.o === me) eng.accent('build'); else if (e.k === 'break') eng.accent('break');
   }
+  if (mine && eng && on && ctx.state === 'running') for (let i = 0; i < Math.min(3, mine); i++) eng.touch('dice', n + i);
   const raid = me !== null && s.structs.some(b => b.o === me && b.capBy >= 0) ? 0.45 : 0;
   mood.pulse = Math.min(1, (mood.pulse || 0) * Math.exp(-dt / 2.4) + duels * 0.09);
   const want = Math.max(raid, mood.pulse); mood.heat += (want - mood.heat) * Math.min(1, dt * (want > mood.heat ? 2 : 0.5));
   mood.size = Math.min(1, s.troops.length / 260); mood.day = s.day; mood.calm = calm;
 }
 if (root.document) document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else if (ctx) wake(); }); // never the first start: that needs a tap
-root.Music = { wake, set, feed, accent: a => eng?.accent(a), engine, BEAT, get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; }, mood };
+root.Music = { wake, set, feed, accent: a => eng?.accent(a), touch: (a, k) => { if (on && ctx?.state === 'running') eng.touch(a, k); }, engine, BEAT, get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; }, mood };
 })(self);
-globalThis.build?.('ed1a4e9c'); // written by test/stamp.js
+globalThis.build?.('aee3d0f3'); // written by test/stamp.js

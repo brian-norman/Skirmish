@@ -445,7 +445,7 @@ function battle(s) {
       const roll = (u, extra) => { let r = d6(s); for (let i = Math.min(RULES.mostDice, 1 + extra + inCastle(s, u) + atBay(s, u)); i > 1; i--) r = Math.max(r, d6(s)); return r; };
       const a = roll(t, ta), b = roll(e, eb); for (const u of [t, e]) u.run = Math.max(0, u.run - RULES.charge.run);
       const dead = a > b ? e : b > a ? t : ft !== fe ? (ft ? e : t) : ct || ce || t.moving === e.moving ? null : t.moving ? t : e;
-      emit(s, 'duel', { x: (t.x + e.x) / 2, y: (t.y + e.y) / 2, a: [t.o, a, ta], b: [e.o, b, eb] });
+      emit(s, 'duel', { x: (t.x + e.x) / 2, y: (t.y + e.y) / 2, a: [t.o, a, ta, t.id], b: [e.o, b, eb, e.id], ux, uy, w: dead ? (dead === t ? 1 : 0) : -1 });
       if (dead) {
         const win = dead === t ? e : t; dead.dead = died = true; s.players[win.o].kills++; s.players[dead.o].lost++;
         emit(s, 'die', { x: dead.x, y: dead.y, o: dead.o });
@@ -455,7 +455,7 @@ function battle(s) {
     let w = t.wall && wg.byId.get(t.wall);
     if (!w && !t.moving) w = wallsNear(s, t.x, t.y).find(v => v.o !== t.o && segDist(t.x, t.y, v.x1, v.y1, v.x2, v.y2) < 17);
     if (w && w.hp > 0 && (t.moving || (Math.floor(s.n / 15) + t.id) % RULES.troop.slack === 0)) {
-      w.hp--; emit(s, 'hit', { x: t.x, y: t.y, o: w.o });
+      w.hp--; emit(s, 'hit', { x: t.x, y: t.y, o: w.o, id: w.id, by: t.id });
       if (w.hp <= 0) { broke = true; emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
     }
   }
@@ -583,4 +583,4 @@ const Sim = { fit, charging, mendGate, RULES, HOUR, DAYS, NOBODY, create, step, 
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('ed1a4e9c'); // written by test/stamp.js
+globalThis.build?.('aee3d0f3'); // written by test/stamp.js

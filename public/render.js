@@ -21,7 +21,12 @@ const fx = [];
 function absorb(s, view) {
   const now = view.now;
   for (const e of s.ev) {
-    if (e.k === 'duel') { if (fx.length < 260) fx.push({ ...e, t: now, d: 0.42 }); }
+    if (!view.calm) {
+      if (e.k === 'duel') { lunge.set(e.a[3], [now, e.ux, e.uy]); lunge.set(e.b[3], [now, -e.ux, -e.uy]); }
+      else if (e.k === 'hit') rattle.set(e.id, now); else if (e.k === 'spawn') beat.set(e.id, now);
+    }
+    if (e.k === 'duel') { // one pair of dice to a patch of ground, or a melee vanishes under them
+      if (fx.length < 260 && !fx.some(q => q.k === 'duel' && now - q.t < q.d * 0.8 && Math.abs(q.x - e.x) < 44 && Math.abs(q.y - e.y) < 40)) fx.push({ ...e, t: now, d: 0.48 }); }
     else if (e.k === 'die') { if (fx.length < 360) fx.push({ ...e, t: now, d: 0.4 }); }
     else if (e.k === 'hit') { if (fx.length < 200) fx.push({ ...e, t: now, d: 0.2 }); }
     else if (e.k === 'take' || e.k === 'break' || e.k === 'build') fx.push({ ...e, t: now, d: e.k === 'take' ? 0.9 : 0.5 });
@@ -38,6 +43,11 @@ function absorb(s, view) {
   }
 }
 let quake = 0, was = 0;
+// Little movements that belong to the picture, not the war: arriving, hopping to an order, lunging in a duel.
+let born = new WeakMap(), hops = new WeakMap(); const lunge = new Map(), rattle = new Map(), beat = new Map();
+const back = u => 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; // overshoots a little, then settles
+const age = (o, now) => { let t = born.get(o); if (t === undefined) born.set(o, t = now); return now - t; };
+function hop(list, now) { list.forEach((t, i) => hops.set(t, now + Math.min(0.12, i * 0.003))); }
 function burst(e, n, now) { for (let i = 0; i < n && fx.length < 420; i++) { const a = Math.random() * TAU, v = 90 + Math.random() * (n > 40 ? 420 : 230); fx.push({ k: 'bit', x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 6, o: i % 3 && e.k === 'out' ? e.who : e.k === 'out' ? e.by : e.o, t: now, d: 0.7 + Math.random() * 0.6 }); } }
 // What is in a crate, as a small picture
 function prize(g, k, x, y, r, c) {
@@ -114,10 +124,12 @@ function draw(g, s, view) {
     g.globalAlpha = 0.45 + 0.4 * k; g.strokeStyle = C(p.id); g.lineWidth = 5; g.setLineDash([22, 14]); g.lineDashOffset = view.calm ? 0 : -now * 14; g.beginPath(); g.arc(b.x, b.y, R, 0, TAU); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 1;
   }
 
+  for (const [m, d] of [[lunge, 0.26], [rattle, 0.16], [beat, 0.3]]) for (const [k, v] of m) if (now - (v[0] ?? v) > d) m.delete(k);
   // Walls: pale track, solid part shrinks with health
   for (const pass of [0, 1]) for (const w of s.walls) {
-    const k = pass ? Math.max(0.06, w.hp / RULES.wall.hp) : 1; if (!pass && w.hp >= RULES.wall.hp) continue;
-    const mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, dx = (w.x2 - w.x1) / 2 * k, dy = (w.y2 - w.y1) / 2 * k;
+    const u = view.calm ? 1 : Math.min(1, age(w, now) / 0.25), sh = rattle.has(w.id) ? Math.sin(now * 90 + w.id) * 1.8 : 0;
+    const k = (pass ? Math.max(0.06, w.hp / RULES.wall.hp) : 1) * (u < 1 ? Math.max(0.05, back(u)) : 1); if (!pass && w.hp >= RULES.wall.hp) continue;
+    const mx = (w.x1 + w.x2) / 2 + sh, my = (w.y1 + w.y2) / 2 - sh, dx = (w.x2 - w.x1) / 2 * k, dy = (w.y2 - w.y1) / 2 * k;
     g.globalAlpha = pass ? 1 : 0.28; g.strokeStyle = C(w.o); g.lineWidth = 8;
     g.beginPath(); g.moveTo(mx - dx, my - dy); g.lineTo(mx + dx, my + dy); g.stroke();
   }
@@ -140,14 +152,17 @@ function draw(g, s, view) {
   }
   for (const b of s.structs) {
     const f = fx.find(e => e.id === b.id && e.k === 'take'), q = f && !view.calm ? 1 + 0.3 * Math.sin(Math.min(1, (now - f.t) / f.d) * Math.PI) : 1;
-    building(g, b.k, b.x, b.y, C(b.o), P, q);
+    const u = view.calm ? 1 : Math.min(1, age(b, now) / 0.38), v = beat.has(b.id) ? Math.sin((now - beat.get(b.id)) / 0.3 * Math.PI) * 0.07 : 0;
+    building(g, b.k, b.x, b.y - (u < 1 ? 34 * (1 - u) ** 2 : 0), C(b.o), P, (q + v) * (u < 1 ? 0.6 + 0.4 * back(u) : 1));
     if (b.o >= 0 && b.o === s.crown) crown(g, b.x, b.y - RULES[b.k].r - (b.k === 'base' ? 13 : 10), b.k === 'base' ? 15 : 9, P);
   }
 
   // Troops, batched by colour. The pip shows which way they face.
-  const L = view.lerp, X = t => t.px + (t.x - t.px) * L, Y = t => t.py + (t.y - t.py) * L;
+  const L = view.lerp, push = t => { const l = lunge.get(t.id); if (!l) return 0; const u = (now - l[0]) / 0.26; return u < 0.35 ? 6 * u / 0.35 : 6 * (1 - u) / 0.65; };
+  const X = t => t.px + (t.x - t.px) * L + (lunge.size ? push(t) * (lunge.get(t.id)?.[1] || 0) : 0), Y = t => t.py + (t.y - t.py) * L + (lunge.size ? push(t) * (lunge.get(t.id)?.[2] || 0) : 0);
+  const size = t => { if (view.calm) return 1; const a = age(t, now), h = now - (hops.get(t) ?? -9); return (a < 0.28 ? Math.max(0.05, back(a / 0.28)) : 1) * (h > 0 && h < 0.24 ? 1 + 0.38 * Math.sin(h / 0.24 * Math.PI) : 1); };
   if (view.sel.size) {
-    g.beginPath(); for (const t of s.troops) if (view.sel.has(t.id)) { g.moveTo(X(t) + 9, Y(t)); g.arc(X(t), Y(t), 9, 0, TAU); }
+    g.beginPath(); for (const t of s.troops) if (view.sel.has(t.id)) { const x = X(t), y = Y(t), r = 9 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
     g.fillStyle = P.ink; g.fill();
   }
   if (z > 0.45) for (const p of s.players) { // speed lines on anyone ready to charge
@@ -155,7 +170,7 @@ function draw(g, s, view) {
     g.strokeStyle = C(p.id); g.lineWidth = 3; g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
   }
   for (const p of s.players) {
-    g.beginPath(); for (const t of s.troops) if (t.o === p.id) { g.moveTo(X(t) + 6.4, Y(t)); g.arc(X(t), Y(t), 6.4, 0, TAU); }
+    g.beginPath(); for (const t of s.troops) if (t.o === p.id) { const x = X(t), y = Y(t), r = 6.4 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
     g.fillStyle = C(p.id); g.fill();
   }
   if (z > 0.55) { g.beginPath(); for (const t of s.troops) { const a = X(t) + Math.cos(t.a) * 2.9, b = Y(t) + Math.sin(t.a) * 2.9; g.moveTo(a + 1.9, b); g.arc(a, b, 1.9, 0, TAU); } g.fillStyle = '#fff'; g.fill(); }
@@ -164,16 +179,22 @@ function draw(g, s, view) {
   for (const m of s.bombs || []) { const u = Math.max(0, (m.at - s.t) / RULES.strike.delay), R = RULES.strike.r, c = C(m.o);
     g.globalAlpha = 0.16; g.fillStyle = c; g.beginPath(); g.arc(m.x, m.y, R, 0, TAU); g.fill(); g.globalAlpha = 1; g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(m.x, m.y, R, 0, TAU); g.stroke();
     g.lineWidth = 3; g.beginPath(); g.arc(m.x, m.y, 8 + (R + 60) * u, 0, TAU); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(m.x + i * 12, m.y + j * 12); g.lineTo(m.x + i * 26, m.y + j * 26); } g.stroke(); }
+  // Your last order: a streak from the troops to the spot, and a mark that stays until they get there
+  const T = view.trail, O = view.goal;
+  if (O) { g.globalAlpha = 0.75; g.strokeStyle = C(view.me); g.lineWidth = 3; g.setLineDash([5, 7]); g.lineDashOffset = view.calm ? 0 : -now * 16; g.beginPath(); g.arc(O.x, O.y, O.r, 0, TAU); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 1; }
+  if (T && now - T.t < 0.5 && !view.calm) { const u = (now - T.t) / 0.5, a = 1 - (1 - Math.min(1, u * 1.6)) ** 3, b = Math.max(0, u * 1.5 - 0.5), at = k => [T.x0 + (T.x - T.x0) * k, T.y0 + (T.y - T.y0) * k];
+    g.globalAlpha = 0.55 * (1 - u); g.strokeStyle = C(view.me); g.lineWidth = 10 * (1 - u) + 2; g.beginPath(); g.moveTo(...at(b)); g.lineTo(...at(a)); g.stroke(); g.globalAlpha = 1; }
   // Effects
   let dice = 0;
   for (let i = fx.length - 1; i >= 0; i--) {
     const e = fx[i], u = (now - e.t) / e.d; if (u >= 1 || u < 0) { fx.splice(i, 1); continue; }
     if (e.k === 'duel') {
       if (z < 0.6 || ++dice > 26) continue;
-      g.globalAlpha = u > 0.7 ? (1 - u) / 0.3 : 1; const y = e.y - 20 - (view.calm ? 0 : Math.sin(Math.min(1, u * 2.4) * Math.PI) * 4);
+      g.globalAlpha = u > 0.7 ? (1 - u) / 0.3 : 1; const y = e.y - 25 - (view.calm ? 0 : Math.sin(Math.min(1, u * 2.4) * Math.PI) * 4);
       const A = LINES[s.players[e.a[0]].color], B = LINES[s.players[e.b[0]].color];
       for (const [n, side, L] of [[e.a[2], -1, A], [e.b[2], 1, B]]) for (let i = Math.min(2, n || 0); i > 0; i--) { g.fillStyle = L.c; g.strokeStyle = P.land; g.lineWidth = 1.5; g.beginPath(); g.roundRect(e.x + side * (8 + i * 4) - 7, y - i * 5 - 7, 14, 14, 3.4); g.fill(); g.stroke(); } // the extra dice, stacked behind
-      die(g, e.x - 8, y, e.a[1], A.c, A.on); die(g, e.x + 8, y, e.b[1], B.c, B.on);
+      const fade = g.globalAlpha, win = view.calm ? 0 : Math.max(0, Math.sin(Math.min(1, u * 2.2) * Math.PI)) * 0.3; // the winning die jumps, the losing one dims
+      [[e.a, -8, A], [e.b, 8, B]].forEach(([d, dx, L], i) => { const k = e.w === i ? 1 + win : 1; g.globalAlpha = e.w >= 0 && e.w !== i ? fade * 0.55 : fade; g.save(); g.translate(e.x + dx, y); g.scale(k, k); die(g, 0, 0, d[1], L.c, L.on); g.restore(); }); g.globalAlpha = fade;
     } else if (e.k === 'die') { g.globalAlpha = 1 - u; g.strokeStyle = C(e.o); g.lineWidth = 3 * (1 - u) + 0.5; g.beginPath(); g.arc(e.x, e.y, 6 + u * 11, 0, TAU); g.stroke(); }
     else if (e.k === 'hit') { g.globalAlpha = 0.5 * (1 - u); g.strokeStyle = P.ink; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, 9, 0, TAU); g.stroke(); }
     else if (e.k === 'bit') { const q = 1 - (1 - u) * (1 - u); g.globalAlpha = 1 - u; g.fillStyle = C(e.o); g.beginPath(); g.arc(e.x + e.vx * q * 0.7, e.y + e.vy * q * 0.7, e.r * (1 - u * 0.6), 0, TAU); g.fill(); }
@@ -217,10 +238,12 @@ function draw(g, s, view) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sx = x => (x - cam.x) * z + W / 2, sy = y => (y - cam.y) * z + H / 2;
   if (G && G.why && G.sx !== undefined) label(g, G.why, G.sx, G.sy - 48, P.no, '#fff', W);
+  const h = view.touch; // something under the finger from the first moment
+  if (h && !view.gather) { const u = Math.min(1, (now - h.t) / 0.17); g.globalAlpha = 0.35 * u; g.strokeStyle = C(view.me); g.lineWidth = 4; g.beginPath(); g.arc(h.x, h.y, 44 - 28 * u, 0, TAU); g.stroke(); g.globalAlpha = 1; }
   const q = view.gather;
   if (q) {
     g.beginPath(); g.arc(q.sx, q.sy, q.r, 0, TAU); g.globalAlpha = 0.13; g.fillStyle = C(view.me); g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = C(view.me); g.stroke();
-    label(g, String(view.sel.size), q.sx, Math.max(26, q.sy - q.r - 20), P.ink, P.land, W);
+    const n = view.sel.size, pop = view.calm ? 0 : Math.max(0, 1 - (now - (q.t || 0)) / 0.16) * 0.28, ly = Math.max(26 + (view.top || 0), Math.min(q.sy - q.r - 20, q.sy - 74)); g.save(); g.translate(q.sx, ly); g.scale(1.25 + pop, 1.25 + pop); label(g, String(n), 0, 0, P.ink, P.land, 0); g.restore();
   }
   // Supply drops off screen
   if (view.me !== null) for (const d of s.drops || []) { const x = sx(d.x), y = sy(d.y); if (x > -20 && x < W + 20 && y > -20 && y < H + 20) continue;
@@ -241,6 +264,6 @@ function label(g, text, x, y, bg, fg, W) {
   g.fillStyle = bg; g.beginPath(); g.roundRect(x - w / 2, y - 14, w, 28, 14); g.fill();
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 1.5);
 }
-root.Render = { draw, LINES, clear: () => { fx.length = 0; quake = 0; } };
+root.Render = { draw, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('ed1a4e9c'); // written by test/stamp.js
+globalThis.build?.('aee3d0f3'); // written by test/stamp.js

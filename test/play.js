@@ -25,6 +25,7 @@ async function run(browser, tag, opts, touch) {
   const cx = await get(() => __game.cam.x); await down(box.width / 2, box.height / 2); for (let i = 1; i < 6; i++) await move(box.width / 2 - i * 12 * (cx < 800 ? 1 : -1), box.height / 2); await up();
   T('drag pans', Math.abs(await get(() => __game.cam.x) - cx) > 20);
   T('pan keeps selection', await get(() => __game.view.sel.size) > 0);
+  await p.waitForTimeout(1300); // the map coasts to a stop
   // place a barracks on the first legal spot that is on screen
   await get(() => { const b = __game.s.structs[0]; __game.cam.x = b.x; __game.cam.y = b.y; });
   const spot = await get(() => { const s = __game.s, b = s.structs[0], c = __game.cam; for (let r = 60; r < 330; r += 12) for (let a = 0; a < 6.28; a += 0.2) { const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r, X = (x - c.x) * c.z + innerWidth / 2, Y = (y - c.y) * c.z + innerHeight / 2; if (X > 40 && X < innerWidth - 40 && Y > 150 && Y < innerHeight - 220 && !Sim.blockedAt(s, 0, 'barracks', x, y)) return [X, Y]; } });

@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>Skirmish war game</title>
 <meta name="claude:search" content="Skirmish is a playable real-time strategy war game drawn like a transit map. Hold to gather troops in a growing circle, tap to send them, build barracks, castles and walls, pick a new resource each day, and take every rival base. Play alone against the computer, or with up to eight people on the game's own site by sharing a four-letter room code. Has a short playable tutorial and a generative score that follows the fighting. Flat coloured shapes on a pale map with a river and a day clock. Inspired by Mini Metro, Multiwinia and Risk dice.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f6f1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1c2226" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -76,7 +77,7 @@
 <script>
 // While an update spreads, a browser can be handed some old files and some new. Every script reports the
 // build it belongs to; if they do not all match this page, load it again shortly.
-{ const mine = 'ed1a4e9c', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+{ const mine = 'aee3d0f3', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
   const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
   self.build = b => { if (b === mine) n++; else again(); };
   addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }

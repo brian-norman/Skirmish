@@ -14,6 +14,8 @@ const KIT = {
   wall:     { name: 'Walls', about: 'Your troops walk through. Rivals must break them', svg: '<path class="ico line" d="M5 33Q12 9 39 9"/>' },
   strike:   { name: 'Airstrike', about: 'Hits half of everyone in the ring, yours too. Flattens walls', svg: '<circle class="ico" cx="22" cy="22" r="12"/><path class="ico line ink" d="M22 2v11M22 31v11M2 22h11M31 22h11"/>' },
 };
+// A short buzz, on phones that have one. Never more than one at a time.
+let buzzed = 0; const buzz = p => { const t = performance.now(); if (demo || view.calm || t - buzzed < 45) return; buzzed = t; try { navigator.vibrate?.(p); } catch {} };
 const icon = k => `<svg viewBox="0 0 44 44" aria-hidden="true">${KIT[k].svg}</svg>`;
 
 let lesson = null, glide = null, s, level = 'normal', demo = true, speed = 1, acc = 0, endShown = false, W = 0, H = 0, dpr = 1;
@@ -29,9 +31,10 @@ function clampCam() {
   cam.x = Math.max(0, Math.min(s.w, cam.x)); cam.y = Math.max(0, Math.min(s.h, cam.y));
 }
 const looked = () => { if (lesson) { lesson.way = (lesson.at === lesson.i ? lesson.way : 0) + 1; lesson.at = lesson.i; if (lesson.way > 7) lesson.looked = true; } };
-function zoomAt(x, y, k) { glide = null; looked(); const a = wx(x), b = wy(y); cam.z *= k; clampCam(); cam.x = a - (x - W / 2) / cam.z; cam.y = b - (y - H / 2) / cam.z; clampCam(); }
+let fling = null, wheel = null; // the map keeps some speed when let go; the wheel zooms in smoothly
+function zoomAt(x, y, k) { glide = fling = null; looked(); const a = wx(x), b = wy(y); cam.z *= k; clampCam(); cam.x = a - (x - W / 2) / cam.z; cam.y = b - (y - H / 2) / cam.z; clampCam(); }
 function resize() {
-  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr;
+  W = innerWidth; H = innerHeight; view.top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr;
   if (s) demo ? frameDemo() : clampCam();
 }
 function frameDemo() { // keep the live battle clear of the menu panel
@@ -45,7 +48,7 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { lesson = null; $('paused').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = false; Render.clear(); }
+function reset() { fling = wheel = null; view.trail = view.goal = view.touch = null; lesson = null; $('paused').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = false; Render.clear(); }
 function toMenu() {
   if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
@@ -76,7 +79,7 @@ function hud(force) {
   s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me ' : '') + (s.crown === i ? 'crown ' : '') + (p.stand ? 'stand' : '');
     b.children[1].textContent = net?.names[i] && i !== ME ? net.names[i] : ''; b.lastChild.textContent = (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
     b.setAttribute('aria-label', `${net?.names[i] ? net.names[i] + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}`); });
-  for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; b.lastChild.textContent = q; b.disabled = !q; if (b.dataset.k === 'strike') b.hidden = !q; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
+  for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; if (q > +b.lastChild.textContent) { const c = b.lastChild; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } b.lastChild.textContent = q; b.disabled = !q; if (b.dataset.k === 'strike') b.hidden = !q; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
   $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
   $('allBtn').hidden = !!view.sel.size;
 }
@@ -84,9 +87,9 @@ function setSpeed(v) { speed = v; for (const b of $('speed').children) b.setAttr
 let before = 1;
 const togglePause = () => { if (net) return; if (speed) { before = speed; setSpeed(0); } else setSpeed(before || 1); };
 $('speed').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v); };
-$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { cam.x = q.x; cam.y = q.y; } };
+$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = null; glide = { x: q.x, y: q.y, z: cam.z }; } };
 $('selChip').onclick = () => { view.sel = new Set(); };
-const selectAll = () => { view.sel = new Set(s.troops.filter(t => t.o === ME).map(t => t.id)); did(0); };
+const selectAll = () => { const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
 $('allBtn').onclick = selectAll; $('menuBtn').onclick = toMenu;
 
 // Tips move on when you do the thing.
@@ -244,12 +247,12 @@ $('resume').onclick = () => { const o = store.get(SAVE); if (o) begin(o.s, o.lev
 const r1 = v => Math.round(v * 10) / 10;
 const act = cmd => net ? Net.send(cmd) : Sim.apply(s, ME, cmd);
 // ---- building --------------------------------------------------------------------------
-let tool = null, press = null;
+let tool = null, press = null, carried = false; // carried: a piece is being dragged out of the tray
 function ghostAt(x, y, touch) { // fingers hide what is under them, so lift the piece above the touch
   const sy = y - (touch ? 56 : 0), X = wx(x), Y = wy(sy);
   view.ghost = { k: tool, x: X, y: Y, sx: x, sy, why: Sim.blockedAt(s, ME, tool, X, Y) };
 }
-function drop() { const G = view.ghost; view.ghost = null; if (G && G.k !== 'wall' && !G.why && act(['put', G.k, r1(G.x), r1(G.y)])) { if (G.k === 'barracks') did(2); tool = null; } }
+function drop() { const G = view.ghost; view.ghost = null; if (G && G.k !== 'wall' && !G.why && act(['put', G.k, r1(G.x), r1(G.y)])) { Music.touch('place'); buzz(22); if (G.k === 'barracks') did(2); tool = null; } else if (G?.why) { Music.touch('no'); buzz([10, 40, 10]); } }
 function planWalls(nodes) { let left = s.players[ME].inv.wall;
   return nodes.slice(1).map((n, i) => { const w = { x1: nodes[i][0], y1: nodes[i][1], x2: n[0], y2: n[1] }; w.why = Sim.wallBlockedAt(s, ME, w) || (left-- > 0 ? '' : 'Out of walls'); return w; }); }
 function extend(x, y) { // walls are drawn like a metro line; pull back to undo
@@ -258,21 +261,23 @@ function extend(x, y) { // walls are drawn like a metro line; pull back to undo
     const a = N[N.length - 1], b = N[N.length - 2]; if (b && Math.hypot(b[0] - X, b[1] - Y) < L * 0.6) { N.pop(); continue; }
     const d = Math.hypot(X - a[0], Y - a[1]); if (d < L) break; N.push([a[0] + (X - a[0]) / d * L, a[1] + (Y - a[1]) / d * L]);
   }
+  if (press.n !== N.length) { if (press.n) { Music.touch('button'); buzz(5); } press.n = N.length; }
   const plan = planWalls(N), bad = plan.length ? plan[plan.length - 1].why : ''; view.ghost = { k: 'wall', plan, why: bad, sx: x, sy: y };
 }
 function layWalls() { const ok = (view.ghost?.plan || []).filter(w => !w.why).map(w => [w.x1, w.y1, w.x2, w.y2].map(r1)); view.ghost = null;
+  if (ok.length) { Music.touch('place'); buzz(18); }
   for (let i = 0; i < ok.length; i += 20) act(['wall', ok.slice(i, i + 20)]); if (s.players[ME].inv.wall <= (net ? ok.length : 0)) tool = null; }
 const wallStart = (x, y) => { let X = wx(x), Y = wy(y), d = 22; for (const w of s.walls) if (w.o === ME) for (const [a, b] of [[w.x1, w.y1], [w.x2, w.y2]]) { const q = Math.hypot(a - X, b - Y); if (q < d) { d = q; X = a; Y = b; } } return [X, Y]; };
 
 for (const b of $('tray').children) { // drag from the tray, or tap to arm and then use the map
   let from = null, out = false; const k = b.dataset.k;
   b.onpointerdown = e => { if (b.disabled) return; b.setPointerCapture(e.pointerId); from = [e.clientX, e.clientY]; out = false; };
-  b.onpointermove = e => { if (!from) return; if (!out && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 14) { out = true; tool = k; }
+  b.onpointermove = e => { if (!from) return; if (!out && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 14) { out = carried = true; tool = k; buzz(8); Music.touch('button'); }
     if (!out) return; const over = b.getBoundingClientRect().top > e.clientY;
     if (k !== 'wall') { over ? ghostAt(e.clientX, e.clientY, e.pointerType === 'touch') : view.ghost = null; return; }
     if (over && !press) press = { wall: true, tray: true, nodes: [wallStart(e.clientX, e.clientY)] }; if (press) extend(e.clientX, e.clientY); };
-  b.onpointerup = () => { if (!from) return; from = null; if (!out) { tool = tool === k ? null : k; return; } if (k === 'wall') { if (press) layWalls(); press = null; } else { drop(); tool = null; } };
-  b.onpointercancel = () => { from = null; press = null; view.ghost = null; tool = null; };
+  b.onpointerup = () => { if (!from) return; from = null; carried = false; if (!out) { tool = tool === k ? null : k; return; } if (k === 'wall') { if (press) layWalls(); press = null; } else { drop(); tool = null; } };
+  b.onpointercancel = () => { from = null; carried = false; press = null; view.ghost = null; tool = null; };
   b.onclick = e => { if (e.detail === 0 && !b.disabled) tool = tool === k ? null : k; };
 }
 
@@ -281,7 +286,7 @@ const HOLD = 0.17, ptrs = new Map(); let pinch = null;
 const frozen = () => demo || !$('paused').hidden || !$('dawn').hidden || !$('end').hidden;
 cv.oncontextmenu = e => { e.preventDefault(); view.sel = new Set(); tool = null; };
 cv.onpointerdown = e => {
-  if (frozen()) return; glide = null; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (frozen()) return; glide = fling = null; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2) { press = null; view.gather = view.ghost = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
   if (ptrs.size > 1 || e.button === 2) return;
   press = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() / 1000, mode: e.button === 1 ? 'pan' : tool ? 'build' : 'wait', touch: e.pointerType === 'touch' };
@@ -295,21 +300,37 @@ cv.onpointermove = e => {
     cam.x -= (x - pinch.x) / cam.z; cam.y -= (y - pinch.y) / cam.z; zoomAt(x, y, d / (pinch.d || 1)); pinch = { d, x, y }; return; }
   if (!press) return; press.x = e.clientX; press.y = e.clientY;
   if (press.mode === 'wait' && Math.hypot(press.x - press.sx, press.y - press.sy) > (press.touch ? 11 : 6)) { press.mode = 'pan'; cv.classList.add('pan'); cam.x -= (press.x - press.sx - dx) / cam.z; cam.y -= (press.y - press.sy - dy) / cam.z; }
-  if (press.mode === 'pan') { cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); looked(); }
+  if (press.mode === 'pan') { cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); looked();
+    const t = performance.now() / 1000, d = Math.max(0.004, t - (press.at || t - 0.016)), k = Math.min(1, d * 18); press.vx = (press.vx || 0) * (1 - k) + dx / d * k; press.vy = (press.vy || 0) * (1 - k) + dy / d * k; press.at = t; }
   else if (press.mode === 'build' && tool) tool === 'wall' ? extend(press.x, press.y) : ghostAt(press.x, press.y, press.touch);
 };
 function lift(e, cancelled) {
   if (!ptrs.delete(e.pointerId)) return; cv.classList.remove('pan');
-  if (pinch) { if (!ptrs.size) pinch = null; return; }
+  if (pinch) { pinch = null; // lifting one finger of two carries on as a drag
+    if (ptrs.size === 1) { const [q] = ptrs.values(); press = { x: q.x, y: q.y, sx: q.x, sy: q.y, t: performance.now() / 1000, mode: 'pan', touch: true }; cv.classList.add('pan'); } else ptrs.clear(); return; }
   const p = press; press = null; if (!p) return;
   if (cancelled) { view.gather = view.ghost = null; return; }
   if (p.mode === 'build' && tool) tool === 'wall' ? layWalls() : drop();
+  else if (p.mode === 'pan') { if (p.at && performance.now() / 1000 - p.at < 0.07 && Math.hypot(p.vx, p.vy) > 90 && !view.calm) { const v = Math.min(1, 3200 / Math.hypot(p.vx, p.vy)); fling = { x: p.vx * v, y: p.vy * v }; } }
   else if (p.mode === 'gather') { view.gather = null; if (view.sel.size) did(0); }
-  else if (p.mode === 'wait' && view.sel.size) { const x = r1(wx(p.x)), y = r1(wy(p.y)), b = Sim.structAt(s, x, y);
-    if (act(['go', x, y, view.sel.size === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) view.pings.push({ x: b ? b.x : x, y: b ? b.y : y, t: view.now }); Music.accent('send'); did(1); }
+  else if (p.mode === 'wait') view.sel.size ? send(p) : touchTroops(p);
+}
+function send(p) {
+  const x = r1(wx(p.x)), y = r1(wy(p.y)), b = Sim.structAt(s, x, y), at = b || { x, y }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
+  if (!act(['go', x, y, n === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) return;
+  view.pings.push({ x: at.x, y: at.y, t: view.now }); view.trail = { x0: go.reduce((q, t) => q + t.x, 0) / n, y0: go.reduce((q, t) => q + t.y, 0) / n, x: at.x, y: at.y, t: view.now };
+  view.goal = { x: at.x, y: at.y, r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10), t: view.now, ids: new Set(view.sel) };
+  Render.hop(go, view.now); Music.touch('send'); buzz(14); Music.accent('send'); did(1);
+}
+// A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all.
+function touchTroops(p) {
+  const X = wx(p.x), Y = wy(p.y), mine = s.troops.filter(t => t.o === ME), hit = mine.filter(t => Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / cam.z);
+  if (!hit.length) { if (!mine.length) return; Music.touch('no'); const b = $('allBtn'); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
+  const got = new Set(hit), todo = [...hit]; while (todo.length) { const a = todo.pop(); for (const t of mine) if (!got.has(t) && Math.hypot(t.x - a.x, t.y - a.y) < 34) { got.add(t); todo.push(t); } }
+  view.sel = new Set([...got].map(t => t.id)); Render.hop([...got], view.now); Music.touch('gather', 4); buzz(10); did(0);
 }
 cv.onpointerup = e => lift(e); cv.onpointercancel = e => lift(e, true);
-cv.addEventListener('wheel', e => { e.preventDefault(); if (!frozen()) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.0016))); }, { passive: false });
+cv.addEventListener('wheel', e => { e.preventDefault(); if (frozen()) return; const k = -e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.0016); if (view.calm || e.ctrlKey) zoomAt(e.clientX, e.clientY, Math.exp(k)); else wheel = { x: e.clientX, y: e.clientY, k: (wheel?.k || 0) + k }; }, { passive: false });
 
 const keys = new Set();
 addEventListener('keydown', e => {
@@ -321,25 +342,53 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.key)); addEventListener('blur', () => keys.clear());
 
+// Carrying a building to the edge of the screen moves the map along.
+function edge(dt) {
+  const G = view.ghost; if (!G || G.sx === undefined || !ptrs.size && !carried) { edge.t = 0; return; } const M = 46, y0 = view.top + 70, v = 520 * dt / cam.z, x = G.sx, y = G.sy, H1 = H - 150; let dx = x < M ? -1 : x > W - M ? 1 : 0, dy = y < y0 ? -1 : y > H1 && G.k !== 'wall' && !carried ? 1 : 0; if (!dx && !dy) { edge.t = 0; return; }
+  if (!edge.t) edge.t = view.now; if (view.now - edge.t < 0.25) return; // passing by is not asking
+  cam.x += dx * v; cam.y += dy * v; clampCam(); if (G.k !== 'wall') { const X = wx(x), Y = wy(y); view.ghost = { ...G, x: X, y: Y, why: Sim.blockedAt(s, ME, G.k, X, Y) }; }
+}
 function gather(dt) {
   if (!press || press.wall) return;
+  if (press.mode === 'wait' && view.now - press.t > 0.05) view.touch = { x: press.x, y: press.y, t: press.t };
   if (press.mode === 'wait' && view.now - press.t > HOLD) { press.mode = 'gather'; press.r = 16; }
   if (press.mode !== 'gather') return;
   press.r = Math.min(Math.max(W, H) * 0.7, press.r + (90 + press.r * 1.1) * dt);
   view.gather = { sx: press.x, sy: press.y, r: press.r };
-  const X = wx(press.x), Y = wy(press.y), R = press.r / cam.z; view.sel = new Set();
-  for (const t of s.troops) if (t.o === ME && Math.hypot(t.x - X, t.y - Y) < R) view.sel.add(t.id);
+  const X = wx(press.x), Y = wy(press.y), R = press.r / cam.z, had = press.got ||= new Set(), fresh = []; view.sel = new Set();
+  for (const t of s.troops) if (t.o === ME && Math.hypot(t.x - X, t.y - Y) < R) { view.sel.add(t.id); if (!had.has(t.id)) { had.add(t.id); fresh.push(t); } }
+  if (fresh.length) { Render.hop(fresh, view.now); press.pop = view.now; if (view.now - (press.tick || 0) > 0.055) { press.tick = view.now; Music.touch('gather', press.count = (press.count ?? -1) + 1); buzz(6); } }
+  view.gather.t = press.pop;
 }
+
+// Buttons answer the moment they are touched. (Safari only shows :active if something listens for touches.)
+document.addEventListener('touchstart', () => {}, { passive: true });
+document.addEventListener('pointerdown', e => { fling = wheel = null; const b = e.target.closest?.('button,label'); if (b && !b.disabled) { Music.touch('button'); buzz(6); } });
+document.addEventListener('gesturestart', e => { if (!demo) e.preventDefault(); }); // no page zoom in the middle of a war
 
 // ---- main loop --------------------------------------------------------------------------------
 const dark = matchMedia('(prefers-color-scheme: dark)');
-let prev = 0, saveAt = 0;
+let prev = 0, saveAt = 0, slowTill = 0;
+// Big moments land in the hand too, and solo wars hold their breath for a blink.
+function weigh() {
+  for (const e of s.ev) {
+    const mine = e.o === ME || e.was === ME || e.by === ME;
+    if (e.k === 'out' || e.k === 'take' && e.b === 'base' && mine) { buzz(e.was === ME ? [50, 50, 90] : [30, 40, 60]); if (!net && !view.calm && !lesson) slowTill = view.now + 0.4; }
+    else if (e.k === 'boom') { if (Math.hypot(e.x - cam.x, e.y - cam.y) * cam.z < Math.max(W, H)) buzz(45); }
+    else if (e.k === 'take' && mine) buzz(e.o === ME ? 25 : [20, 40, 20]); else if (e.k === 'open' && e.o === ME) buzz([15, 40, 25]);
+    else if (e.k === 'stand' && e.on && e.o === ME) buzz([40, 60, 40, 60, 40]);
+  }
+}
+// Keep the phone awake while a war is on.
+let awake = null, waking = false;
+async function stayAwake() { const want = !demo && !document.hidden && $('paused').hidden && $('end').hidden && (net || speed > 0); if (waking || !navigator.wakeLock || want === !!awake) return; waking = true;
+  try { if (want) { awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => { awake = null; }); } else { await awake.release(); awake = null; } } catch { awake = null; stayAwake.no = (stayAwake.no || 0) + 1; } waking = false; }
 function frame(ms) {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - prev); prev = now; view.now = now;
   const th = document.documentElement.dataset.theme; view.night = th ? th === 'dark' : dark.matches;
   if (net) { if (!net.cut) { view.lerp = Net.drive(s, dt, () => { if (s.ev.some(e => e.k === 'take' && e.o === ME)) did(3); }); if (net && !net.cut) online(); } }
   else if (!frozen() || demo || $('end').hidden === false && s.over === null) {
-    acc += dt * (demo || endShown && !speed ? 1 : speed);
+    acc += dt * (demo || endShown && !speed ? 1 : speed) * (now < slowTill ? 0.22 : 1);
     while (acc >= STEP) {
       acc -= STEP;
       if (lesson) { if (s.day > 1) s.players[ME].offer = null; const end = (s.day + 1) * RULES.daySeconds, st = Lesson.STEPS[lesson.i]; if (st.clock && s.day < 1) s.t += STEP * 13; else if (s.day < 1 && s.t > end - 3) s.t = end - 3; } // the day turns when the lesson gets to it
@@ -353,7 +402,11 @@ function frame(ms) {
   else {
     if (view.sel.size) { const live = new Set(); for (const t of s.troops) if (view.sel.has(t.id)) live.add(t.id); view.sel = live; }
     if (!$('dawn').hidden || !$('end').hidden) keys.clear();
-    if (keys.size) { glide = null; looked(); }
+    if (keys.size) { glide = fling = null; looked(); }
+    if (fling) { cam.x -= fling.x * dt / cam.z; cam.y -= fling.y * dt / cam.z; const k = Math.exp(-dt * 4.4); fling.x *= k; fling.y *= k; const x = cam.x, y = cam.y; clampCam(); if (cam.x !== x) fling.x = 0; if (cam.y !== y) fling.y = 0; if (Math.hypot(fling.x, fling.y) < 14) fling = null; }
+    if (wheel) { const w = wheel, k = w.k * (1 - Math.exp(-dt * 16)); zoomAt(w.x, w.y, Math.exp(k)); w.k -= k; wheel = Math.abs(w.k) < 0.002 ? null : w; }
+    edge(dt); view.touch = null;
+    if (view.goal && (now - view.goal.t > 45 || now - view.goal.t > 0.6 && s.troops.reduce((n, t) => n + (t.moving && view.goal.ids.has(t.id)), 0) <= view.goal.ids.size * 0.15)) view.goal = null;
     for (const k of keys) { const v = 700 * dt / cam.z; cam.x += k === 'ArrowRight' ? v : k === 'ArrowLeft' ? -v : 0; cam.y += k === 'ArrowDown' ? v : k === 'ArrowUp' ? -v : 0; }
     if (keys.size) clampCam();
     if (glide) { const k = view.calm ? 1 : 1 - Math.exp(-dt * 5); for (const c of ['x', 'y', 'z']) cam[c] += (glide[c] - cam[c]) * k; if (Math.abs(glide.x - cam.x) + Math.abs(glide.y - cam.y) < 1 && Math.abs(glide.z - cam.z) < 0.004) glide = null; }
@@ -364,7 +417,9 @@ function frame(ms) {
     if (!endShown && !net?.cut && (!s.players[ME].alive || s.over !== null)) finish(s.over === ME);
     else if (endShown && s.over !== null && $('end').hidden && !net?.cut) finish(false);
     if (now - saveAt > 5) { saveAt = now; save(); }
+    if (s.ev.length) weigh();
   }
+  if ((stayAwake.no || 0) < 3) stayAwake();
   view.pings = view.pings.filter(p => now - p.t < 0.7);
   if (!demo && !lesson && s.ev.length) report();
   Music.feed(s, view.me, { dt, calm: !demo && (!speed && !net || !$('dawn').hidden || !$('end').hidden) });
@@ -393,4 +448,4 @@ hot?.snapshot?.(() => demo || lesson || net ? {} : { game: packed() });
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('ed1a4e9c'); // written by test/stamp.js
+globalThis.build?.('aee3d0f3'); // written by test/stamp.js

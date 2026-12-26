@@ -59,3 +59,4 @@ The relay stores nothing. It limits each connection's message size and rate, eac
     node test/lesson.js shots       # plays the tutorial
     node test/net.js shots          # several players in one stand-in room
     node test/play.js shots         # real browser, mouse and touch (needs Playwright and an existing shots/ folder)
+    node test/feel.js shots         # touch: flicks, pinches, taps, buzzes, on a phone
