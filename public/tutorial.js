@@ -7,7 +7,8 @@ function build(portrait, colors) {
   const s = JSON.parse(JSON.stringify(Sim.create({ players: 2, seed: 7, colors })));
   P = portrait ? { w: 800, h: 1240, me: [400, 940], post: [400, 600], foe: [400, 250], spot: [165, 760], line: [[320, 768], [480, 768]] }
                : { w: 1320, h: 820, me: [270, 420], post: [645, 420], foe: [1040, 420], spot: [380, 180], line: [[455, 340], [455, 500]] };
-  s.w = P.w; s.h = P.h; s.river = []; s.players[RED].ai = false;
+  s.w = P.w; s.h = P.h; s.river = []; s.nextDrop = 1e9; // no crates here
+  s.players[RED].ai = false;
   for (const o of [ME, RED]) {
     const b = s.structs.find(b => b.k === 'base' && b.o === o), [x, y] = o === ME ? P.me : P.foe, dx = x - b.x, dy = y - b.y;
     b.x = x; b.y = y;

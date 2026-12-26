@@ -25,8 +25,34 @@ function absorb(s, view) {
     else if (e.k === 'die') { if (fx.length < 360) fx.push({ ...e, t: now, d: 0.4 }); }
     else if (e.k === 'hit') { if (fx.length < 200) fx.push({ ...e, t: now, d: 0.2 }); }
     else if (e.k === 'take' || e.k === 'break' || e.k === 'build') fx.push({ ...e, t: now, d: e.k === 'take' ? 0.9 : 0.5 });
+    else if (e.k === 'boom' || e.k === 'open') fx.push({ ...e, t: now, d: e.k === 'boom' ? 0.8 : 1.6 });
+    else if (e.k === 'turn') fx.push({ ...e, t: now, d: 0.7 });
+    else if (e.k === 'out') fx.push({ ...e, o: e.by, t: now, d: 1.5 });
+    // Weight: how hard the ground shakes, less when it is somebody else's trouble off screen.
+    if (view.me === null || view.calm || e.x === undefined) continue;
+    const seen = Math.abs(e.x - view.cam.x) < view.W / 2 / view.cam.z + 80 && Math.abs(e.y - view.cam.y) < view.H / 2 / view.cam.z + 80, mine = e.o === view.me || e.was === view.me;
+    const hit = e.k === 'out' ? 16 : e.k === 'boom' ? 11 : e.k === 'take' && e.b === 'base' ? 12 : e.k === 'take' && mine ? 4 : e.k === 'break' ? 2 : 0;
+    if (hit) quake = Math.min(18, Math.max(quake, hit * (seen ? 1 : 0.25)));
+    if (e.k === 'take' && e.b === 'base' && seen || e.k === 'out') burst(e, e.k === 'out' ? 54 : 30, now);
   }
 }
+let quake = 0, was = 0;
+function burst(e, n, now) { for (let i = 0; i < n && fx.length < 420; i++) { const a = Math.random() * TAU, v = 90 + Math.random() * (n > 40 ? 420 : 230); fx.push({ k: 'bit', x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 6, o: i % 3 && e.k === 'out' ? e.who : e.k === 'out' ? e.by : e.o, t: now, d: 0.7 + Math.random() * 0.6 }); } }
+// What is in a crate, as a small picture
+function prize(g, k, x, y, r, c) {
+  g.save(); g.translate(x, y); g.scale(r / 10, r / 10); g.fillStyle = g.strokeStyle = c; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.beginPath();
+  if (k === 'reinforce') { for (const [i, j] of [[0, -5], [-5.5, 4], [5.5, 4]]) { g.moveTo(i + 3.7, j); g.arc(i, j, 3.7, 0, TAU); } g.fill(); }
+  else if (k === 'strike') { g.arc(0, 0, 5, 0, TAU); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(i * 3, j * 3); g.lineTo(i * 9, j * 9); } g.stroke(); }
+  else if (k === 'rush') { for (const i of [-6, 1]) { g.moveTo(i, -6); g.lineTo(i + 6, 0); g.lineTo(i, 6); } g.stroke(); }
+  else { g.moveTo(-8, -3.5); g.lineTo(7, -3.5); g.moveTo(3, -7.5); g.lineTo(7, -3.5); g.lineTo(3, 0.5); g.moveTo(8, 4); g.lineTo(-7, 4); g.moveTo(-3, 0); g.lineTo(-7, 4); g.lineTo(-3, 8); g.stroke(); }
+  g.restore();
+}
+function crate(g, d, x, y, P, up) { // up: 1 high in the air, 0 on the ground
+  if (up > 0) { const h = y - 46; g.strokeStyle = P.ink; g.lineWidth = 2; g.beginPath(); for (const i of [-24, -8, 8, 24]) { g.moveTo(x + i, h); g.lineTo(x + i * 0.35, y - 12); } g.stroke();
+    g.fillStyle = P.paper; g.lineWidth = 4; g.beginPath(); g.arc(x, h, 26, Math.PI, TAU); g.quadraticCurveTo(x + 17, h - 7, x + 9, h); g.quadraticCurveTo(x, h - 7, x - 9, h); g.quadraticCurveTo(x - 17, h - 7, x - 26, h); g.closePath(); g.fill(); g.stroke(); }
+  g.fillStyle = P.paper; g.strokeStyle = P.ink; g.lineWidth = 4.5; g.beginPath(); g.roundRect(x - 15, y - 15, 30, 30, 5); g.fill(); g.stroke(); prize(g, d.k, x, y, 9, P.ink);
+}
+const PRIZE = { reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
 const color = (s, o, P) => o < 0 ? P.none : LINES[s.players[o].color].c;
 
 function shape(g, k, r) {
@@ -58,8 +84,10 @@ function die(g, x, y, n, c, on) { // one little die, with pips
 function draw(g, s, view) {
   const P = view.night ? NIGHT : DAY, { cam, W, H, dpr, now } = view, z = cam.z;
   absorb(s, view);
+  quake *= Math.exp(-Math.min(0.1, now - was) * 5.5); was = now; if (quake < 0.2) quake = 0;
+  const jx = quake * Math.sin(now * 61), jy = quake * Math.sin(now * 47 + 2);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = P.off; g.fillRect(0, 0, W, H);
-  g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z), dpr * (H / 2 - cam.y * z));
+  g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + jx), dpr * (H / 2 - cam.y * z + jy));
   g.lineCap = 'round'; g.lineJoin = 'round';
   const C = o => color(s, o, P);
 
@@ -84,6 +112,14 @@ function draw(g, s, view) {
   }
   g.globalAlpha = 1;
 
+  // Supply drops on the ground: a ring to hold, with a dial like any other takeover
+  for (const d of s.drops || []) {
+    const R = RULES.supply.r, landed = s.t >= d.at, c = d.capBy >= 0 && !d.mixed ? C(d.capBy) : P.ink;
+    g.globalAlpha = landed ? 0.1 : 0.05; g.fillStyle = c; g.beginPath(); g.arc(d.x, d.y, R, 0, TAU); g.fill();
+    g.globalAlpha = landed ? 0.75 : 0.4; g.strokeStyle = c; g.lineWidth = 3; g.setLineDash([3, 9]); g.beginPath(); g.arc(d.x, d.y, R, 0, TAU); g.stroke(); g.setLineDash([]);
+    if (d.cap > 0) { g.globalAlpha = d.mixed ? 0.3 : 0.85; g.strokeStyle = C(d.capBy); g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(d.x, d.y, R, -TAU / 4, -TAU / 4 + TAU * Math.min(1, d.cap)); g.stroke(); g.lineCap = 'round'; }
+    g.globalAlpha = 1; if (landed) crate(g, d, d.x, d.y, P, 0);
+  }
   // Takeover dial: fills clockwise from twelve in the attacker's colour
   for (const b of s.structs) if (b.capBy >= 0) {
     const R = RULES[b.k].r + 19, c = C(b.capBy);
@@ -102,12 +138,20 @@ function draw(g, s, view) {
     g.beginPath(); for (const t of s.troops) if (view.sel.has(t.id)) { g.moveTo(X(t) + 9, Y(t)); g.arc(X(t), Y(t), 9, 0, TAU); }
     g.fillStyle = P.ink; g.fill();
   }
+  if (z > 0.45) for (const p of s.players) { // speed lines on anyone ready to charge
+    g.beginPath(); for (const t of s.troops) if (t.o === p.id && (t.x !== t.px || t.y !== t.py) && Sim.charging(s, t)) { const c = Math.cos(t.a), q = Math.sin(t.a); g.moveTo(X(t) - c * 8, Y(t) - q * 8); g.lineTo(X(t) - c * 17, Y(t) - q * 17); }
+    g.strokeStyle = C(p.id); g.lineWidth = 3; g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
+  }
   for (const p of s.players) {
     g.beginPath(); for (const t of s.troops) if (t.o === p.id) { g.moveTo(X(t) + 6.4, Y(t)); g.arc(X(t), Y(t), 6.4, 0, TAU); }
     g.fillStyle = C(p.id); g.fill();
   }
   if (z > 0.55) { g.beginPath(); for (const t of s.troops) { const a = X(t) + Math.cos(t.a) * 2.9, b = Y(t) + Math.sin(t.a) * 2.9; g.moveTo(a + 1.9, b); g.arc(a, b, 1.9, 0, TAU); } g.fillStyle = '#fff'; g.fill(); }
 
+  // Airstrikes on their way in, for everyone to see
+  for (const m of s.bombs || []) { const u = Math.max(0, (m.at - s.t) / RULES.strike.delay), R = RULES.strike.r, c = C(m.o);
+    g.globalAlpha = 0.16; g.fillStyle = c; g.beginPath(); g.arc(m.x, m.y, R, 0, TAU); g.fill(); g.globalAlpha = 1; g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(m.x, m.y, R, 0, TAU); g.stroke();
+    g.lineWidth = 3; g.beginPath(); g.arc(m.x, m.y, 8 + (R + 60) * u, 0, TAU); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(m.x + i * 12, m.y + j * 12); g.lineTo(m.x + i * 26, m.y + j * 26); } g.stroke(); }
   // Effects
   let dice = 0;
   for (let i = fx.length - 1; i >= 0; i--) {
@@ -116,12 +160,22 @@ function draw(g, s, view) {
       if (z < 0.6 || ++dice > 26) continue;
       g.globalAlpha = u > 0.7 ? (1 - u) / 0.3 : 1; const y = e.y - 20 - (view.calm ? 0 : Math.sin(Math.min(1, u * 2.4) * Math.PI) * 4);
       const A = LINES[s.players[e.a[0]].color], B = LINES[s.players[e.b[0]].color];
+      for (const [n, side, L] of [[e.a[2], -1, A], [e.b[2], 1, B]]) for (let i = Math.min(2, n || 0); i > 0; i--) { g.fillStyle = L.c; g.strokeStyle = P.land; g.lineWidth = 1.5; g.beginPath(); g.roundRect(e.x + side * (8 + i * 4) - 7, y - i * 5 - 7, 14, 14, 3.4); g.fill(); g.stroke(); } // the extra dice, stacked behind
       die(g, e.x - 8, y, e.a[1], A.c, A.on); die(g, e.x + 8, y, e.b[1], B.c, B.on);
     } else if (e.k === 'die') { g.globalAlpha = 1 - u; g.strokeStyle = C(e.o); g.lineWidth = 3 * (1 - u) + 0.5; g.beginPath(); g.arc(e.x, e.y, 6 + u * 11, 0, TAU); g.stroke(); }
     else if (e.k === 'hit') { g.globalAlpha = 0.5 * (1 - u); g.strokeStyle = P.ink; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, 9, 0, TAU); g.stroke(); }
+    else if (e.k === 'bit') { const q = 1 - (1 - u) * (1 - u); g.globalAlpha = 1 - u; g.fillStyle = C(e.o); g.beginPath(); g.arc(e.x + e.vx * q * 0.7, e.y + e.vy * q * 0.7, e.r * (1 - u * 0.6), 0, TAU); g.fill(); }
+    else if (e.k === 'turn') { g.globalAlpha = 1 - u; g.strokeStyle = C(e.o); g.lineWidth = 3; g.beginPath(); g.arc(e.x, e.y, 26 - 18 * u, 0, TAU); g.stroke(); }
+    else if (e.k === 'boom') { const R = RULES.strike.r, q = 1 - (1 - u) ** 3; g.globalAlpha = (1 - u) * 0.75; g.fillStyle = C(e.o); g.beginPath(); g.arc(e.x, e.y, R * (0.4 + 0.75 * q), 0, TAU); g.fill();
+      g.globalAlpha = 1 - u; g.strokeStyle = P.ink; g.lineWidth = 12 * (1 - u); g.beginPath(); g.arc(e.x, e.y, R * (0.5 + 1.3 * q), 0, TAU); g.stroke(); }
+    else if (e.k === 'open') { g.globalAlpha = Math.max(0, 1 - u * 2.2); g.strokeStyle = C(e.o); g.lineWidth = 10 * (1 - u); g.beginPath(); g.arc(e.x, e.y, 20 + u * 200, 0, TAU); g.stroke();
+      g.globalAlpha = u > 0.75 ? (1 - u) * 4 : 1; const K = LINES[s.players[e.o].color], h = view.calm ? 0 : 26 * (1 - (1 - u) ** 2); g.save(); g.translate(e.x, e.y - 24 - h); g.scale(1 / Math.min(1, z), 1 / Math.min(1, z)); label(g, PRIZE[e.kind], 0, 0, K.c, K.on, 0); g.restore(); }
+    else if (e.k === 'out') { const q = 1 - (1 - u) ** 2; for (const i of [0, 1]) { g.globalAlpha = (1 - u) * (i ? 0.9 : 0.16); g.beginPath(); g.arc(e.x, e.y, 30 + q * 760, 0, TAU); if (i) { g.strokeStyle = C(e.o); g.lineWidth = 26 * (1 - u); g.stroke(); } else { g.fillStyle = C(e.o); g.fill(); } } }
+    else if (e.k === 'take' && e.b === 'base') { const q = 1 - (1 - u) ** 2; g.globalAlpha = (1 - u) * 0.3; g.fillStyle = C(e.o); g.beginPath(); g.arc(e.x, e.y, 30 + q * 260, 0, TAU); g.fill(); g.globalAlpha = 1 - u; g.strokeStyle = C(e.o); g.lineWidth = 14 * (1 - u); g.stroke(); }
     else { g.globalAlpha = (1 - u) * 0.8; g.strokeStyle = C(e.o); g.lineWidth = 6 * (1 - u); g.beginPath(); g.arc(e.x, e.y, 20 + u * (e.k === 'take' ? 120 : 34), 0, TAU); g.stroke(); }
     g.globalAlpha = 1;
   }
+  for (const d of s.drops || []) if (s.t < d.at) { const u = (d.at - s.t) / RULES.supply.fall; crate(g, d, d.x + (view.calm ? 0 : Math.sin(now * 1.7) * 12 * u), d.y - 230 * u, P, 1); }
   for (const p of view.pings) { const u = (now - p.t) / 0.7; if (u >= 1) continue; g.globalAlpha = 1 - u; g.strokeStyle = P.ink; g.lineWidth = 3 / z; g.beginPath(); g.arc(p.x, p.y, (24 - 18 * u) / z, 0, TAU); g.stroke(); g.globalAlpha = 1; }
 
   // Tutorial pointers
@@ -137,8 +191,9 @@ function draw(g, s, view) {
   const G = view.ghost;
   if (G && G.k !== 'wall' && G.x !== undefined) {
     const R = RULES[G.k], c = G.why ? P.no : C(view.me);
+    if (G.k === 'strike') { g.globalAlpha = 0.22; g.fillStyle = c; g.beginPath(); g.arc(G.x, G.y, R.r, 0, TAU); g.fill(); g.globalAlpha = 1; g.strokeStyle = c; g.lineWidth = 4; g.stroke(); prize(g, 'strike', G.x, G.y, 26, c); } else {
     g.globalAlpha = 0.14; g.fillStyle = c; g.beginPath(); g.arc(G.x, G.y, R.aura || R.attackRadius, 0, TAU); g.fill();
-    g.globalAlpha = G.why ? 0.45 : 0.9; building(g, G.k, G.x, G.y, G.why ? P.none : c, P); g.globalAlpha = 1;
+    g.globalAlpha = G.why ? 0.45 : 0.9; building(g, G.k, G.x, G.y, G.why ? P.none : c, P); g.globalAlpha = 1; }
   }
   if (G && G.k === 'wall' && G.plan) for (const w of G.plan) {
     g.globalAlpha = w.why ? 0.5 : 0.85; g.strokeStyle = w.why ? P.no : C(view.me); g.lineWidth = w.why ? 3 : 8;
@@ -154,6 +209,11 @@ function draw(g, s, view) {
     g.beginPath(); g.arc(q.sx, q.sy, q.r, 0, TAU); g.globalAlpha = 0.13; g.fillStyle = C(view.me); g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = C(view.me); g.stroke();
     label(g, String(view.sel.size), q.sx, Math.max(26, q.sy - q.r - 20), P.ink, P.land, W);
   }
+  // Supply drops off screen
+  if (view.me !== null) for (const d of s.drops || []) { const x = sx(d.x), y = sy(d.y); if (x > -20 && x < W + 20 && y > -20 && y < H + 20) continue;
+    const ex = Math.max(34, Math.min(W - 34, x)), ey = Math.max(150, Math.min(H - 160, y)), a = Math.atan2(y - ey, x - ex); g.fillStyle = P.ink; g.beginPath(); g.arc(ex, ey, 20, 0, TAU); g.fill();
+    g.beginPath(); g.moveTo(ex + Math.cos(a) * 29, ey + Math.sin(a) * 29); g.lineTo(ex + Math.cos(a + 0.6) * 19, ey + Math.sin(a + 0.6) * 19); g.lineTo(ex + Math.cos(a - 0.6) * 19, ey + Math.sin(a - 0.6) * 19); g.fill(); prize(g, d.k, ex, ey, 11, P.land);
+    if (d.capBy >= 0) { g.strokeStyle = C(d.capBy); g.lineWidth = 5; g.beginPath(); g.arc(ex, ey, 20, -TAU / 4, -TAU / 4 + TAU * Math.min(1, d.cap)); g.stroke(); } }
   // Your buildings under attack off screen
   if (view.me !== null) for (const b of s.structs) if (b.o === view.me && b.capBy >= 0) {
     const x = sx(b.x), y = sy(b.y); if (x > 0 && x < W && y > 0 && y < H) continue;
@@ -164,9 +224,9 @@ function draw(g, s, view) {
   }
 }
 function label(g, text, x, y, bg, fg, W) {
-  g.font = '700 16px Overpass, system-ui, sans-serif'; const w = g.measureText(text).width + 22; x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
+  g.font = '700 16px Overpass, system-ui, sans-serif'; const w = g.measureText(text).width + 22; if (W) x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
   g.fillStyle = bg; g.beginPath(); g.roundRect(x - w / 2, y - 14, w, 28, 14); g.fill();
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 1.5);
 }
-root.Render = { draw, LINES, clear: () => { fx.length = 0; } };
+root.Render = { draw, LINES, clear: () => { fx.length = 0; quake = 0; } };
 })(self);

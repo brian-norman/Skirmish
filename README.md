@@ -22,6 +22,8 @@ Everything the browser needs is in `public/`. `worker/relay.mjs` is the small se
 `sim.js` and `ai.js` must stay exactly repeatable for online play: no `Math.random`, `Math.sin` and friends, `**` or clocks. Use `Sim.rnd`, `Sim.sin`, `Sim.cos`, `Sim.atan2`.
 
 In `RULES`: X is `barracks.spawnHours`, Y is `captureHours`, Z is `wall.hp`. Set `river.on` or `neutrals` to `false` to drop those.
+Fights are Risk dice, best die counts. A castle, a run-up (`charge`) and a hit from behind (`flank`) each add a die. Idle troops help anything of theirs under attack within `troop.help` of their post, then walk back.
+Crates (`supply`) parachute onto ground two players can reach, leaning towards whoever is behind: reinforcements, an airstrike (`strike`), double time or turncoats. Set `supply.on` to `false` to drop them.
 To add a building, add it to `RULES` and `blockedAt` handles the rest of placement; give it a shape in `render.js` and a card in `KIT` in `main.js`.
 
 ## Putting it online with Cloudflare
@@ -45,6 +47,8 @@ The relay stores nothing. It limits each connection's message size and rate, eac
 
     npm test                        # exact.js, then relay.js: the real relay, attacked and played through
     node test/balance.js 4 normal   # AI-only games: length, winners, speed
+    node test/drama.js normal 4     # lead changes, comebacks, fights over crates
+    node test/fights.js             # does good play beat numbers? idle troops, crates, old saves
     node test/bias.js               # is any seat or side favoured?
     node test/idle.js               # how long does a player who does nothing last?
     node test/exact.js              # repeatable maths, and bad commands are ignored

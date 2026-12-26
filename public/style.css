@@ -32,15 +32,20 @@ h1,h2,p{margin:0}
 .speed button[aria-pressed=true]{opacity:1}
 .speed svg{width:22px;height:22px;fill:currentColor}
 .foot{position:absolute;left:0;right:0;bottom:16px;display:grid;justify-items:center;gap:12px}
+.news{position:absolute;top:clamp(150px,21vh,200px);left:12px;right:12px;display:grid;justify-items:center;gap:6px}
+.news p{background:var(--c,var(--ink));color:var(--o,var(--land));border-radius:22px;padding:9px 20px 7px;font-weight:700;line-height:1.25;text-align:center;animation:news 3s both}
+.news .big{font-size:clamp(26px,6vw,40px);font-weight:800;padding:12px 30px 9px;border-radius:40px;animation-duration:3.6s}
+@keyframes news{0%{opacity:0;transform:scale(.7)}6%{opacity:1;transform:scale(1.06)}11%{transform:none}86%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.news p{animation-name:newsCalm}@keyframes newsCalm{0%,100%{opacity:0}8%,88%{opacity:1}}}
 .tray{display:flex;gap:18px}
 .tray button{position:relative;width:68px;height:68px;border-radius:50%;background:var(--paper);border:5px solid var(--ink);display:grid;place-items:center;touch-action:none}
 .tray svg,.cards svg{width:36px;height:36px;overflow:visible}
 .ico{fill:var(--me);stroke:var(--ink);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
-.ico.line{fill:none;stroke:var(--me);stroke-width:8}
+.ico.line{fill:none;stroke:var(--me);stroke-width:8}.ico.ink{stroke:var(--ink);stroke-width:5}
 .tray b{position:absolute;right:-10px;top:-8px;min-width:28px;height:28px;padding:2px 7px 0;border-radius:14px;background:var(--ink);color:var(--land);font-size:16px;line-height:26px}
 .tray button[disabled]{cursor:default;border-color:color-mix(in srgb,var(--ink) 35%,var(--paper))}
 .tray button[disabled]>*{opacity:.3}.tray button[disabled] b{visibility:hidden}
-body:has(.veil:not([hidden])) .foot{visibility:hidden}
+body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .tray button[aria-pressed=true]{background:var(--me)}
 .tray button[aria-pressed=true] .ico{fill:var(--on);stroke:var(--on)}.tray button[aria-pressed=true] .ico.line{fill:none}
 .row{display:flex;gap:8px;justify-content:center}
@@ -137,3 +142,4 @@ body:has(.veil:not([hidden])) .foot{visibility:hidden}
 }
 @media(max-height:480px){.foot{bottom:8px;gap:6px}.tray button{width:56px;height:56px}.cards{margin-top:12px}.cards span{width:84px;height:84px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.nudge{animation:none;box-shadow:0 0 0 5px var(--me)}}
+@media(max-width:360px){.tray{gap:12px}.tray button{width:62px;height:62px}}

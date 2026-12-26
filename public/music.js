@@ -71,6 +71,11 @@ function engine(ctx, seed = 1) {
     build(t, n, note) { mallet(t, note(0) + 12, 0.18, 0); mallet(t + BEAT, note(3) + 12, 0.14, 0); },
     send(t, n, note) { mallet(t, note(4) + 24, 0.08, 0.1); },
     break(t, n, note, root) { kick(t, 0.34); timp(t, root, 0.3); tick(t, 0.09, 0, 900, 0.14); },
+    drop(t, n, note) { roll(t, 3, 0.05); each([4, 3, 2, 1], (i, j) => glass(t + j * 2 * BEAT, note(i) + 24, 0.05, -0.4 + j * 0.25)); }, // floating down
+    open(t, n, note, root) { timp(t, root, 0.26); each([0, 2, 4], (i, j) => brass(t + j * BEAT, note(i) + 12, 0.06, (j === 2 ? 4 : 0.8) * BEAT)); },
+    boom(t, n, note, root) { kick(t, 0.5); kick(t + BEAT / 2, 0.3); timp(t, root - 12, 0.42); tick(t, 0.22, 0, 260, 0.5); tick(t, 0.12, 0, 900, 0.22); },
+    base(t, n, note, root) { each([0, 1, 2], j => { timp(t + j * BEAT, j === 2 ? root - 12 : root, 0.2 + j * 0.11); }); kick(t + 2 * BEAT, 0.42); tick(t + 2 * BEAT, 0.13, 0.1, 5200, 0.9); }, // three drums and a cymbal
+    out(t, n, note, root) { open = n + 20; roll(t, 2, 0.08); each([0, 2, 5], (at, j) => { kick(t + at * BEAT, 0.45); timp(t + at * BEAT, root - (j === 2 ? 12 : 0), 0.4); }); each([0, 1, 2], (i, j) => brass(t + 2 * BEAT, note(i), 0.08, 8 * BEAT, j * 0.25 - 0.25)); tick(t + 2 * BEAT, 0.15, 0, 4800, 1.3); },
     win(t, n) { // a fanfare, and at last a major chord
       const d = 50 + key; open = solo = n + 24; duck.gain.setTargetAtTime(0, t, 0.03); duck.gain.setTargetAtTime(1, t + 22 * BEAT, 0.6); roll(t + 4 * BEAT, 8, 0.06);
       each([[0, 0, -5, 1.6], [2, 4, 0, 0.8], [3, 7, 4, 0.8], [4, 12, 7, 14]], ([at, hi, lo, long]) => { brass(t + at * BEAT, d + hi, 0.09, long * BEAT, -0.25); brass(t + at * BEAT, d + lo, 0.06, long * BEAT, 0.25); timp(t + at * BEAT, d, 0.3); });
@@ -99,7 +104,7 @@ function engine(ctx, seed = 1) {
     for (const a of accents.splice(0)) ANSWER[a]?.(t, n, note, root);
     tone.frequency.setTargetAtTime(m.calm && n >= open ? 750 : 5200 + m.heat * 6000, t, 0.25);
   }
-  return { step, accent: a => { if (accents.length < 3 && !accents.includes(a)) accents.push(a); }, master };
+  return { step, accent: a => { if (accents.length < 4 && !accents.includes(a)) accents.push(a); }, master };
 }
 
 // ---- live player ---------------------------------------------------------------
@@ -123,6 +128,8 @@ function feed(s, me, { calm = false, dt = 0.016 } = {}) {
   for (const e of s.ev) {
     if (e.k === 'duel') duels += me === null || e.a[0] === me || e.b[0] === me ? 1 : 0.25;
     if (!eng || me === null) continue;
+    if (e.k === 'drop' || e.k === 'boom' || e.k === 'out') eng.accent(e.k); else if (e.k === 'open') { if (e.o === me) eng.accent('open'); }
+    if (e.k === 'take' && e.b === 'base') eng.accent('base');
     if (e.k === 'take' && e.o === me) eng.accent('rise'); else if (e.k === 'take' && e.was === me) eng.accent('fall');
     else if (e.k === 'build' && e.o === me) eng.accent('build'); else if (e.k === 'break') eng.accent('break');
   }

@@ -38,7 +38,7 @@ async function screens() {
   ok('the claude.ai copy sends people to the site', /^https:.*workers\.dev\/$/.test(await d.getAttribute('#frAway a', 'href')) && await d.isVisible('#frAway a') && !await d.isVisible('#frHost')); await d.waitForTimeout(300); await d.screenshot({ path: `${out}/R-away.png` }); await d.click('#frBack'); ok('and Back returns to the menu', await d.isVisible('#play')); srv.close(); await b.close();
 }
 const play = c => new Promise(r => cp.spawn(process.execPath, [path.join(__dirname, 'net.js'), out, c], { stdio: 'inherit', env: { ...env, RELAY: site } }).on('close', x => { if (x) process.exitCode = 1; r(); }));
-async function guesses() { const tries = []; for (let i = 0; i < 50; i++) tries.push(dial('mnpq', null)); const r = await Promise.all(tries); ok('guessing codes is slowed down', r.some(c => c.shut !== null && !c.got.length)); r.forEach(c => c.ws.close()); }
+async function guesses() { const tries = []; for (let i = 0; i < 90; i++) /* over 40 even if a minute ticks over halfway */ tries.push(dial('mnpq', null)); const r = await Promise.all(tries); ok('guessing codes is slowed down', r.some(c => c.shut !== null && !c.got.length)); r.forEach(c => c.ws.close()); }
 const each = async fs => { for (const r of await Promise.allSettled(fs)) if (r.reason) ok(r.reason.stack, false); };
 (async () => {
   [site, target] = await Promise.all([serve(P0), serve(P0 + 1)]);

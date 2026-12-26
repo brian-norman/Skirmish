@@ -6,9 +6,9 @@ const { RULES, rnd, sin, cos, atan2 } = Sim, hyp = (x, y) => Math.sqrt(x * x + y
 
 // think: seconds between decisions. nerve: how much of an edge it wants before attacking.
 const LEVELS = {
-  easy:   { think: 6,   nerve: 3,   guard: 14, firstRaid: 2.5, share: 0, posts: 3 },  // cautious, and never builds much
-  normal: { think: 2.6, nerve: 1.5, guard: 7,  firstRaid: 0.6, share: 0.75 },
-  hard:   { think: 1.2, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75 },
+  easy:   { think: 6,   nerve: 3,   guard: 14, firstRaid: 2.5, share: 0, posts: 3, loot: 0.3, aim: 0.25, crowd: 14 },  // cautious, and never builds much
+  normal: { think: 2.6, nerve: 1.5, guard: 7,  firstRaid: 0.6, share: 0.75, loot: 0.8, aim: 0.5, crowd: 9 },
+  hard:   { think: 1.2, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8 },
 };
 const clocks = new WeakMap();
 
@@ -18,12 +18,12 @@ function step(s, dt, level = 'normal') {
   if (!c) clocks.set(s, c = s.players.map(() => rnd(s) * L.think));
   for (const p of s.players) if (p.ai && p.alive) {
     if (p.offer) pick(s, p);
-    if ((c[p.id] -= dt) <= 0) { c[p.id] = L.think * (0.8 + rnd(s) * 0.4); build(s, p, L); command(s, p, L); }
+    if ((c[p.id] -= dt) <= 0) { c[p.id] = L.think * (0.8 + rnd(s) * 0.4); build(s, p, L); if (p.inv.strike > 0 && rnd(s) < L.aim) strike(s, p, L); command(s, p, L); }
   }
 }
 function pick(s, p) {
   const have = k => s.structs.filter(b => b.o === p.id && b.k === k).length;
-  const want = { barracks: 3 - have('barracks') * 0.35, castle: 1.9 - have('castle') * 0.8, wall: 1 };
+  const want = { barracks: 3 - have('barracks') * 0.35, castle: 1.9 - have('castle') * 0.8, wall: 1, strike: 1.7 };
   const [a, b] = p.offer; Sim.choose(s, p.id, want[a] + rnd(s) >= want[b] + rnd(s) ? 0 : 1);
 }
 function nearestRival(s, p, x, y) {
@@ -46,11 +46,18 @@ function build(s, p, L) {
       Sim.placeWall(s, p.id, { x1: c.x + cos(a) * r, y1: c.y + sin(a) * r, x2: c.x + cos(b) * r, y2: c.y + sin(b) * r }); }
   }
 }
+// Aim an airstrike at the thickest crowd of rivals that is clear of our own troops.
+function strike(s, p, L) {
+  const R = RULES.strike.r; let best = null, most = L.crowd - 1;
+  const foes = s.troops.filter(t => t.o !== p.id && !t.moving);
+  for (let i = 0; i < foes.length; i += 4) { const f = foes[i]; let n = 0; for (const t of s.troops) if (hyp(t.x - f.x, t.y - f.y) < R) n += t.o === p.id ? -2 : 1; if (n > most) { most = n; best = f; } }
+  if (best) Sim.place(s, p.id, 'strike', best.x + (rnd(s) - 0.5) * 40, best.y + (rnd(s) - 0.5) * 40);
+}
 function command(s, p, L) {
   const near = (x, y, r, f) => s.troops.filter(t => f(t) && hyp(t.x - x, t.y - y) < r);
   const mine = s.structs.filter(b => b.o === p.id), others = s.structs.filter(b => b.o !== p.id);
   // Free hands: standing still, and not busy taking a building.
-  let free = s.troops.filter(t => t.o === p.id && !t.moving && !others.some(b => b.capBy === p.id && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius));
+  let free = s.troops.filter(t => t.o === p.id && !t.moving && !others.some(b => b.capBy === p.id && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) && !s.drops.some(d => hyp(d.x - t.x, d.y - t.y) < RULES.supply.r));
   const closest = (x, y, n) => { free.sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y)); return free.splice(0, n).map(t => t.id); };
 
   for (const b of mine) {
@@ -59,13 +66,25 @@ function command(s, p, L) {
     if (need > 0) Sim.order(s, p.id, closest(b.x, b.y, need + (b.k === 'base' ? 6 : 0)), b.x, b.y);
     else free = free.filter(t => hyp(t.x - b.x, t.y - b.y) > 90);
   }
+  // A crate is worth a squad, if one can get there with a fair chance.
+  const might = s.players.map(q => q.alive ? Sim.strength(s, q.id) : 0), top = Math.max(...might), behind = might[p.id] < 0.6 * top;
+  const crates = () => { for (const d of s.drops) {
+    if (rnd(s) > L.loot || s.troops.some(t => t.o === p.id && hyp(t.tx - d.x, t.ty - d.y) < 60)) continue;
+    const need = Math.ceil(near(d.x, d.y, 160, t => t.o !== p.id).length * Math.min(1.2, L.nerve)) + 5, squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
+    if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < 900) Sim.order(s, p.id, closest(d.x, d.y, need + 2), d.x, d.y);
+  } };
+  if (behind) crates(); // nothing to lose
   // Leave a guard at each base.
   for (const b of mine) if (b.k === 'base') closest(b.x, b.y, L.guard);
+  if (free.length < 4) return;
+  if (!behind) crates();
   if (free.length < 4) return;
 
   const full = Sim.troopCount(s, p.id) >= Sim.housing(s, p.id) * 0.9;
   const power = s.players.map(q => Sim.troopCount(s, q.id));
   const cx = free.reduce((n, t) => n + t.x, 0) / free.length, cy = free.reduce((n, t) => n + t.y, 0) / free.length;
+  // Everyone gangs up on a runaway leader.
+  const second = [...might].sort((a, b) => b - a)[1], giant = top > second * 1.3 && top !== might[p.id] ? might.indexOf(top) : -9;
   let best = null, score = 0;
   for (const b of others) {
     if (b.o >= 0 && s.t < L.firstRaid * RULES.daySeconds) continue;
@@ -78,7 +97,7 @@ function command(s, p, L) {
     // Go for the throat once clearly stronger; otherwise nibble at outposts.
     const ahead = b.o >= 0 ? power[p.id] / (power[b.o] + 8) : 1;
     const worth = { base: ahead > 1.25 ? 5 : 1.4, barracks: 1.5, castle: 0.9 }[b.k];
-    const q = worth * (0.7 + rnd(s) * 0.6) / (hyp(b.x - cx, b.y - cy) + 260) / (1 + def * 0.04);
+    const q = worth * (b.o === giant ? 1.8 : 1) * (0.7 + rnd(s) * 0.6) / (hyp(b.x - cx, b.y - cy) + 260) / (1 + def * 0.04);
     if (q > score) { score = q; best = { b, n: b.o < 0 ? need + 2 : Math.max(need * 1.3, free.length * L.share) }; }
   }
   if (best) Sim.order(s, p.id, closest(best.b.x, best.b.y, Math.ceil(best.n)), best.b.x, best.b.y);

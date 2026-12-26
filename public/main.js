@@ -10,8 +10,9 @@ const prefs = { color: 0, rivals: 3, level: 'normal', tips: 0, sound: true, ...s
 
 const KIT = {
   barracks: { name: 'Barracks', about: `Trains a troop every ${RULES.barracks.spawnHours} hours`, svg: '<path class="ico" d="M22 3L41 37H3Z"/>' },
-  castle:   { name: 'Castle', about: 'Nearby troops roll two dice and keep the best', svg: '<path class="ico" d="M5 39V6h8v8h5V6h8v8h5V6h8v33z"/>' },
+  castle:   { name: 'Castle', about: 'Nearby troops roll an extra die and keep the best', svg: '<path class="ico" d="M5 39V6h8v8h5V6h8v8h5V6h8v33z"/>' },
   wall:     { name: 'Walls', about: 'Your troops walk through. Rivals must break them', svg: '<path class="ico line" d="M5 33Q12 9 39 9"/>' },
+  strike:   { name: 'Airstrike', about: 'Hits half of everyone in the ring, yours too. Flattens walls', svg: '<circle class="ico" cx="22" cy="22" r="12"/><path class="ico line ink" d="M22 2v11M22 31v11M2 22h11M31 22h11"/>' },
 };
 const icon = k => `<svg viewBox="0 0 44 44" aria-hidden="true">${KIT[k].svg}</svg>`;
 
@@ -55,7 +56,7 @@ function toMenu() {
   frameDemo();
 }
 function begin(state, lv, sp = 1) {
-  s = state; s.ev = []; level = lv; demo = false; if (!net) ME = 0; view.me = ME; reset(); tint(s.players[ME].color); setSpeed(sp);
+  s = Sim.fit(state); s.ev = []; $('news').replaceChildren(); level = lv; demo = false; if (!net) ME = 0; view.me = ME; reset(); tint(s.players[ME].color); setSpeed(sp);
   $('speed').hidden = !!net; $('netNote').hidden = true; $('friends').hidden = $('menu').hidden = $('dawn').hidden = $('end').hidden = true; $('hud').hidden = false; goHome(); hud(true); tip();
 }
 const packed = () => ({ s: { ...s, ev: [] }, level });
@@ -68,14 +69,14 @@ let last = '';
 function hud(force) {
   $('hand').setAttribute('transform', `rotate(${(s.t / RULES.daySeconds % 1) * 360} 50 50)`);
   const n = s.players.map(() => 0); for (const t of s.troops) n[t.o]++;
-  const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, view.sel.size, tool, s.players.map(p => p.alive)].join();
+  const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.players.map(p => p.alive)].join();
   if (k === last && !force) return; last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
   if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('many', s.players.length > 5);
   s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me' : '');
     b.children[1].textContent = net?.names[i] && i !== ME ? net.names[i] : ''; b.lastChild.textContent = (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
     b.setAttribute('aria-label', `${net?.names[i] ? net.names[i] + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}`); });
-  for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; b.lastChild.textContent = q; b.disabled = !q; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
+  for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; b.lastChild.textContent = q; b.disabled = !q; if (b.dataset.k === 'strike') b.hidden = !q; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
   $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
   $('allBtn').hidden = !!view.sel.size;
 }
@@ -90,11 +91,29 @@ $('allBtn').onclick = selectAll; $('menuBtn').onclick = toMenu;
 
 // Tips move on when you do the thing.
 const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywhere on the map to send them', 'Drag a barracks from the tray onto open ground',
-              'Grey posts belong to no one. Keep troops beside one until its dial fills', 'Take a rival base the same way. Break their gate first'];
+              'Grey posts belong to no one. Keep troops beside one until its dial fills', 'Take a rival base the same way. Break their gate first',
+              'Crates parachute in. Keep troops inside the ring to open one', 'A run-up or a hit from behind rolls an extra die. Attack from two sides'];
 let tipAt = 0;
 function tip() { const i = prefs.tips; $('hint').hidden = !(i < TIPS.length); if (i < TIPS.length) $('hintText').textContent = TIPS[i]; tipAt = view.now; }
 function did(i) { if (demo || lesson || prefs.tips !== i) return; prefs.tips++; store.set(PREF, prefs); tip(); }
 $('hintX').onclick = () => { prefs.tips = 99; store.set(PREF, prefs); tip(); };
+
+// ---- news: big moments, in words -----------------------------------------------------------
+const PRIZE = { reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
+const called = i => i === ME ? 'You' : net?.names[i] || LINES[s.players[i]?.color]?.name || 'Nobody';
+function news(text, o = -1, big = false) {
+  const p = document.createElement('p'); p.textContent = text; p.className = big ? 'big' : ''; if (o >= 0) { const l = LINES[s.players[o].color]; p.style.setProperty('--c', l.c); p.style.setProperty('--o', l.on); }
+  $('news').append(p); while ($('news').childElementCount > 3) $('news').firstChild.remove(); setTimeout(() => p.remove(), big ? 3600 : 3000);
+}
+function report() {
+  for (const e of s.ev) {
+    if (e.k === 'drop') news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`);
+    else if (e.k === 'open' && e.o === ME) { did(5); news({ reinforce: `${e.n} reinforcements join you`, strike: 'Airstrike ready. Drag it from the tray', rush: 'Double time! Your troops move faster', turncoat: `${e.n} of ${called(e.from)}'s troops join you` }[e.kind], ME); }
+    else if (e.k === 'open' && e.from === ME && e.n) news(`${called(e.o)} turned ${e.n} of your troops`, e.o);
+    else if (e.k === 'take' && e.b === 'base' && e.was >= 0 && s.players[e.was].alive) { if (e.o === ME) news(`You took a base from ${called(e.was)}`, ME); else if (e.was === ME) news(`${called(e.o)} took one of your bases`, e.o); }
+    else if (e.k === 'out' && e.who !== ME && s.over === null) news(`${called(e.who)} is out`, e.who, true);
+  }
+}
 
 // ---- tutorial: its own little map, one instruction at a time ----------------------------
 function nudge(...on) { for (const el of [...$('tray').children, $('allBtn'), document.querySelector('.date')]) el.classList.toggle('nudge', on.includes(el)); }
@@ -226,7 +245,7 @@ function ghostAt(x, y, touch) { // fingers hide what is under them, so lift the 
   const sy = y - (touch ? 56 : 0), X = wx(x), Y = wy(sy);
   view.ghost = { k: tool, x: X, y: Y, sx: x, sy, why: Sim.blockedAt(s, ME, tool, X, Y) };
 }
-function drop() { const G = view.ghost; view.ghost = null; if (G && G.k !== 'wall' && !G.why && act(['put', G.k, r1(G.x), r1(G.y)])) { did(2); tool = null; } }
+function drop() { const G = view.ghost; view.ghost = null; if (G && G.k !== 'wall' && !G.why && act(['put', G.k, r1(G.x), r1(G.y)])) { if (G.k === 'barracks') did(2); tool = null; } }
 function planWalls(nodes) { let left = s.players[ME].inv.wall;
   return nodes.slice(1).map((n, i) => { const w = { x1: nodes[i][0], y1: nodes[i][1], x2: n[0], y2: n[1] }; w.why = Sim.wallBlockedAt(s, ME, w) || (left-- > 0 ? '' : 'Out of walls'); return w; }); }
 function extend(x, y) { // walls are drawn like a metro line; pull back to undo
@@ -337,12 +356,13 @@ function frame(ms) {
     gather(dt); hud(); if (lesson && s.over === null) teach(); else if (lesson) $('lesson').hidden = true;
     if (tool && !s.players[ME].inv[tool]) tool = null;
     if (!tool && !press) view.ghost = null;
-    if (prefs.tips === 4 && now - tipAt > 14) did(4);
+    if ((prefs.tips === 4 || prefs.tips === 6) && now - tipAt > 14) did(prefs.tips);
     if (!endShown && !net?.cut && (!s.players[ME].alive || s.over !== null)) finish(s.over === ME);
     else if (endShown && s.over !== null && $('end').hidden && !net?.cut) finish(false);
     if (now - saveAt > 5) { saveAt = now; save(); }
   }
   view.pings = view.pings.filter(p => now - p.t < 0.7);
+  if (!demo && !lesson && s.ev.length) report();
   Music.feed(s, view.me, { dt, calm: !demo && (!speed && !net || !$('dawn').hidden || !$('end').hidden) });
   Render.draw(g, s, { ...view, W, H, dpr }); s.ev.length = 0;
   requestAnimationFrame(frame);
