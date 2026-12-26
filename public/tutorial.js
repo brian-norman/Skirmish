@@ -1,15 +1,15 @@
 'use strict';
-// A small practice map and seventeen things to do on it. Each step finishes when you have done it.
+// A small practice map and twenty-one things to do on it, in two parts: the basics, then tactics. Each step finishes when you have done it.
 (root => {
 const ME = 0, RED = 1, { RULES } = Sim, hyp = Math.hypot;
 let P; // where things are on this map
 function build(portrait, colors) {
   const s = JSON.parse(JSON.stringify(Sim.create({ players: 2, seed: 7, colors })));
-  P = portrait ? { w: 800, h: 1240, me: [400, 940], post: [400, 600], foe: [400, 250], spot: [165, 760], line: [[320, 768], [480, 768]],
-                   keep: [575, 765], raid: [620, 330], camp: [150, 590], crate: [665, 610], gate: [400, 382], river: [[-40, 452], [400, 452], [1400, 452]],
+  P = portrait ? { w: 800, h: 1240, me: [400, 940], post: [400, 600], foe: [400, 250], spot: [165, 760], line: [[320, 1105], [480, 1105]], storm: [400, 1215], face: [400, 765], past: [165, 600],
+                   keep: [575, 765], camp: [150, 590], crate: [665, 610], gate: [400, 382], river: [[-40, 452], [400, 452], [1400, 452]],
                    wood: [655, 905], bait: [735, 700], lure: [735, 1100], hill: [130, 965], bridge: [655, 452, 0, 1], over: [655, 345] }
-               : { w: 1320, h: 820, me: [270, 420], post: [645, 420], foe: [1040, 420], spot: [380, 180], line: [[455, 340], [455, 500]],
-                   keep: [560, 580], raid: [905, 235], camp: [640, 165], crate: [700, 645], gate: [908, 420], river: [[832, -40], [832, 410], [832, 1500]],
+               : { w: 1320, h: 820, me: [270, 420], post: [645, 420], foe: [1040, 420], spot: [380, 180], line: [[190, 610], [350, 610]], storm: [270, 785], face: [500, 420], past: [645, 190],
+                   keep: [560, 580], camp: [640, 165], crate: [700, 645], gate: [908, 420], river: [[832, -40], [832, 410], [832, 1500]],
                    wood: [470, 715], bait: [690, 765], lure: [250, 765], hill: [150, 145], bridge: [832, 640, 1, 0], over: [945, 640] };
   s.w = P.w; s.h = P.h; s.river = P.river; s.bridges = [P.bridge]; // ground is one forest, one hill and one bridge
   s.woods = [[0, -8, 50], [42, 14, 34], [-42, 14, 34]].map(([x, y, r]) => [P.wood[0] + x, P.wood[1] + y, r]); s.hills = [[...P.hill, 78]];
@@ -41,47 +41,105 @@ function squad(s, o, n, [x, y], face) {
 }
 const muster = (s, n, at = P.post) => { const have = s.troops.filter(t => t.o === ME && hyp(t.x - at[0], t.y - at[1]) < 240).length; if (have < n) squad(s, ME, n - have, [at[0], at[1] + 45]); };
 const mine = (s, [x, y], r) => s.troops.filter(t => t.o === ME && hyp(t.x - x, t.y - y) < r).length;
-const reds = s => s.troops.filter(t => t.o === RED && hyp(t.tx - P.foe[0], t.ty - P.foe[1]) > 150).length;
 const crate = s => { const d = { id: s.next++, k: 'strike', x: P.crate[0], y: P.crate[1], at: s.t + RULES.supply.fall, capBy: -1, cap: 0 }; s.drops = [d]; s.ev.push({ k: 'drop', x: d.x, y: d.y, kind: d.k }); };
-const pick = 'Hold beside your troops, or press Select all. ';
+const pick = 'Select all your troops, then tap';
+const strays = s => s.troops.filter(t => t.o === RED && hyp(t.tx - P.foe[0], t.ty - P.foe[1]) > 150);
+const reds = s => strays(s).length;
+const clear = s => { const gone = new Set(strays(s)); s.troops = s.troops.filter(t => !gone.has(t)); };
 
-// e: {s, sel, busy, looked, foe}. enter(s) sets the scene, tick(s) keeps it going.
+// Two troops face each other on the map and the learner rolls for them, slowly. Nothing here touches the war:
+// main.js draws s.duel. Rounds are fixed, [our dice, their dice], so that each shows what it is meant to.
+const ROLL = 0.9, face = (s, at, rounds) => { s.duel = { x: at[0], y: at[1], rounds, n: 0, rolled: 0, over: false }; };
+const next = d => { if (d.n + 1 < d.rounds.length) { d.n++; d.rolled = 0; } else d.over = true; };
+const roll = (s, x, y, now) => { const d = s.duel; if (!d.rolled) d.rolled = now; else if (now - d.rolled > ROLL + 0.8) next(d); else return false; return true; };
+const settle = (s, e) => { const d = s.duel; if (d.rolled && e.now - d.rolled > ROLL + 4) next(d); };
+const phase = e => { const d = e.s.duel; return !d.rolled ? 'wait' : e.now - d.rolled < ROLL ? 'roll' : 'shown'; };
+const raze = s => { s.walls = s.walls.filter(w => !s.breach?.includes(w.id)); }; // what is left of the practice ring
+const rivalWall = s => s.walls.filter(w => s.breach?.includes(w.id));
+
+// What everything is, before anything is asked of anyone: one thing at a time, named on the map, tapped to go on.
+const TOUR = [
+  { at: 'me', r: 40, wide: 150, tag: () => 'Your base', say: e => `Welcome! You are ${e.me}. The big circle is your base: your home, where new troops are trained. Tap it.` },
+  { at: 'me', r: 84, wide: 150, tag: () => 'Your troops', say: () => 'The small dots around it are your troops. They walk, fight and capture things for you. Tap them.' },
+  { at: 'post', r: 44, wide: 120, tag: () => 'Barracks', say: () => 'A triangle is a barracks. It trains more troops for whoever owns it. Grey means nobody does yet. Tap it.' },
+  { at: 'foe', r: 56, wide: 150, tag: e => `${e.foe}'s base`, say: e => `This is ${e.foe}, your rival. Capture every rival base to win. Lose your last one and you are out. Tap it.` },
+];
+
+// e: {s, sel, busy, looked, touch, me, foe, wait, now}. enter(s) sets the scene, tick(s, e) keeps it going (true: frame the view again),
+// tap(s, x, y, now) takes over taps on the map, pace slows the war down, and
+// skip(s) leaves the map as if the step had been done, so that any step can be passed over.
 const STEPS = [
-  { id: 'gather', say: () => 'Press and hold beside your base. Let go when the circle covers your troops.',
+  { id: 'tour', say: e => TOUR[e.s.stage || 0].say(e), view: s => near(P[TOUR[s.stage].at], TOUR[s.stage].wide), mark: e => { const q = TOUR[e.s.stage || 0]; return [{ at: P[q.at], r: q.r, tag: q.tag(e) }]; }, done: e => e.s.stage >= TOUR.length,
+    tap: (s, x, y) => { const q = TOUR[s.stage], at = P[q.at]; if (hyp(x - at[0], y - at[1]) > q.r + 40) return false; s.stage++; s.pan = s.stage < TOUR.length; return q.at === 'me' ? 'hop' : true; }, tick: s => { const p = s.pan; s.pan = false; return p; } },
+  { id: 'gather', say: e => (e.touch ? 'Now pick up your troops. Hold a finger down beside your base until the circle covers them, then let go.' : 'Now pick up your troops. Hold the mouse button down beside your base until the circle covers them, then let go.') + (e.wait > 12 ? ' Or press Select all.' : ''),
     view: () => near(P.me, 150), mark: () => [{ at: P.me, r: 92 }], done: e => e.sel > 0 && !e.busy },
-  { id: 'send', say: e => e.sel ? 'Tap the grey barracks to send them there.' : 'Hold beside your troops to select them again, then tap the grey barracks.',
-    view: () => [...near(P.me, 120), ...near(P.post, 60)], mark: () => [{ at: P.post, r: 44 }], done: e => post(e.s).o === ME || heading(e.s, P.post, RULES.barracks.attackRadius + 20) },
-  { id: 'hold', say: e => post(e.s).capBy === ME ? 'The dial is filling. Keep at least one troop alive here until it is full.' : heading(e.s, P.post, 95) ? 'Troops walk through your own gate. Let them get there.' : 'Send your troops back to the grey barracks.',
-    mark: e => post(e.s).capBy === ME ? [] : [{ at: P.post, r: 44 }], done: e => post(e.s).o === ME },
-  { id: 'build', say: () => `It is yours. It trains troops and houses ${RULES.barracks.houses} more. Drag a second barracks onto open ground.`, tray: 'barracks',
-    view: () => [...near(P.me, 130), ...near(P.spot, 50)], mark: () => [{ at: P.spot, r: 34 }], done: e => e.s.players[ME].inv.barracks < 1 },
-  { id: 'wall', say: () => 'Tap the wall button, then draw along the dotted line. Only your colour can walk through.', tray: 'wall',
-    view: () => [...near(P.me, 130), ...P.line], mark: () => [{ line: P.line }], done: e => e.s.players[ME].inv.wall <= 4 && !e.busy },
-  { id: 'day', say: () => 'One lap of the clock is a day. Every morning brings walls and a choice, the same for everyone.', clock: true, done: e => e.s.day > 0 && !e.s.players[ME].offer },
-  { id: 'castle', say: () => 'Drag this castle here. Your troops inside its circle roll an extra die in every fight.', tray: 'castle',
-    enter: s => { s.players[ME].inv.castle = Math.max(1, s.players[ME].inv.castle); }, view: () => [...near(P.post, 90), ...near(P.keep, 90)], mark: () => [{ at: P.keep, r: 34 }], done: e => e.s.structs.some(b => b.k === 'castle' && b.o === ME) },
-  { id: 'raid', say: e => `${e.foe} is raiding! Idle troops nearby run to help by themselves. Each clash rolls dice, and the high roll lives.`,
-    enter: s => { muster(s, 10); Sim.order(s, RED, squad(s, RED, 5, P.raid), ...P.post); }, view: () => [...near(P.post, 110), ...near(P.raid, 30)], done: e => !reds(e.s) },
-  { id: 'charge', say: e => reds(e.s) && e.s.troops.some(t => t.o === ME && t.moving) ? 'Tails show a charge: a run-up earns an extra die. So does hitting someone from behind.' : `${e.sel ? '' : pick}${e.sel ? 'Tap' : 'Then tap'} this camp to charge it. A long run-up earns an extra die.`,
-    all: true, enter: s => { muster(s, 12); squad(s, RED, 6, P.camp, -Math.PI / 2); s.structs.push({ id: s.next++, k: 'barracks', o: RED, x: P.camp[0], y: P.camp[1] - 34, spawn: -1e6, capBy: -1, cap: 0 }); s.crown = RED; }, view: () => [...near(P.post, 90), ...near(P.camp, 70)], mark: e => e.s.troops.some(t => t.o === ME && t.moving) ? [] : [{ at: P.camp, r: 40 }], done: e => !reds(e.s) },
-  { id: 'crown', say: e => camp(e.s).capBy === ME ? 'Hold it. A building taken from the crown brings you fresh troops on the spot.' : `${e.foe} wears the crown: the strongest player. ${e.sel ? 'Tap' : pick + 'Then tap'} this barracks to take it.`,
-    all: true, view: () => [...near(P.post, 80), ...near(P.camp, 100)], mark: e => camp(e.s).capBy === ME ? [] : [{ at: [camp(e.s).x, camp(e.s).y], r: 44 }], done: e => camp(e.s).o === ME },
-  { id: 'crate', say: e => e.s.drops[0]?.capBy === ME ? 'Keep rivals out until the dial fills. Crates bring troops, an airstrike, a burst of speed, or rivals who switch sides.' : heading(e.s, P.crate, 60) ? 'Hold the ring when it lands. Rivals will want it too.' : `A supply drop! ${e.sel ? 'Tap' : pick + 'Then tap'} the ring.`,
+  { id: 'send', say: e => e.sel ? `Got them! Now ${e.touch ? 'tap' : 'click'} the grey barracks to send them there and capture it.` : 'Pick up your troops again, or press Select all. Then tap the grey barracks.',
+    view: () => [...near(P.me, 120), ...near(P.post, 60)], mark: () => [{ at: P.post, r: 44, tag: 'Barracks' }], done: e => post(e.s).o === ME || heading(e.s, P.post, RULES.barracks.attackRadius + 20) },
+  { id: 'hold', say: e => post(e.s).capBy === ME ? 'You are capturing it. Stay close until the dial is full.' : heading(e.s, P.post, 95) ? 'On their way. Your own troops walk straight through your walls.' : 'Send your troops back to the grey barracks.',
+    mark: e => post(e.s).capBy === ME ? [] : [{ at: P.post, r: 44 }], done: e => post(e.s).o === ME, skip: s => { const b = post(s); b.o = ME; b.capBy = -1; b.cap = 0; } },
+  { id: 'build', say: () => `It is yours! It trains troops and makes room for ${RULES.barracks.houses} more. Drag another from below into the dotted ring.`, tray: 'barracks',
+    view: () => [...near(P.me, 130), ...near(P.spot, 50)], mark: () => [{ at: P.spot, r: 34, tag: 'Barracks here' }], done: e => e.s.players[ME].inv.barracks < 1, skip: s => { Sim.place(s, ME, 'barracks', ...P.spot); s.players[ME].inv.barracks = 0; } },
+  { id: 'look', say: e => `Now look around. Drag the map to move, and ${e.touch ? 'pinch' : 'scroll'} to zoom.`, done: e => e.looked },
+  { id: 'dice', note: 'dice', say: e => ({ wait: e.s.duel.n ? 'Once more. Tap to roll.' : 'When two troops meet, each rolls a die. Tap to roll for yours.', roll: 'Rolling…', shown: e.s.duel.n ? '2 against 6. This time yours is gone. Luck turns, so bring more troops than they have.' : '5 beats 3. The higher number lives, the lower one is gone.' })[phase(e)],
+    enter: s => face(s, P.face, [[[5], [3]], [[2], [6]]]), view: () => near(P.face, 90), tap: roll, tick: settle, done: e => e.s.duel.over },
+  { id: 'wall', say: e => `${e.foe} is coming from below! ${e.touch ? 'Tap' : 'Click'} the wall button, then draw a wall along the dotted line.`, tray: 'wall',
+    view: () => [...near(P.me, 130), ...near(P.line[0], 25), ...near(P.line[1], 25)], mark: () => [{ line: P.line }], done: e => e.s.players[ME].inv.wall <= 4 && !e.busy,
+    skip: s => { const [[x, y], [z]] = P.line; for (let i = x; i < z; i += RULES.wall.length) Sim.placeWall(s, ME, { x1: i, y1: y, x2: i + RULES.wall.length, y2: y }); } },
+  { id: 'raid', pace: 0.45, say: e => strays(e.s).some(t => t.wall) ? 'Stuck! Rivals must break a wall or find a way round it. Your own troops walk straight through.' : e.s.troops.some(t => t.o === ME && t.aid) ? 'Your troops run to help by themselves. Watch the dice over each fight.' : 'Here they come. Watch what your wall does.',
+    enter: s => { const have = mine(s, P.me, 130); if (have < 8) squad(s, ME, 8 - have, [P.me[0], P.me[1] - 60]); Sim.order(s, RED, squad(s, RED, 4, P.storm, -Math.PI / 2), ...P.me); }, view: () => [...near(P.me, 110), ...near(P.storm, 20)], done: e => !reds(e.s), skip: clear },
+  { id: 'break', note: 'walls', pace: 0.75, all: true, say: e => e.s.troops.some(t => t.o === ME && t.wall) ? 'They are breaking it. The more troops you send, the faster it falls.' : `This ring is ${e.foe}'s wall, so it stops you. ${e.sel ? 'Tap' : pick} inside it to break in.`,
+    enter: s => { muster(s, 10); s.breach = Array.from({ length: 8 }, (_, i) => { const c = k => [P.past[0] + Math.cos((k + 0.5) * Math.PI / 4) * 52, P.past[1] + Math.sin((k + 0.5) * Math.PI / 4) * 52], w = Sim.addWall(s, RED, ...c(i), ...c(i + 1)); w.hp = 60; return w.id; }); }, // a closed ring, because troops go round a wall when they can
+    view: () => [...near(P.post, 70), ...near(P.past, 75)], mark: e => e.s.troops.some(t => t.o === ME && t.wall) ? [] : [{ at: P.past, r: 26 }], done: e => rivalWall(e.s).length < 8, skip: s => raze(s) },
+  { id: 'day', enter: s => raze(s), say: () => 'Watch the clock: one lap is a day. Each morning everyone gets walls and picks one more thing to build.', clock: true, done: e => e.s.day > 0 && !e.s.players[ME].offer,
+    skip: s => { if (s.day < 1) { s.day = 1; s.t = RULES.daySeconds + 0.01; s.players[ME].inv.wall += RULES.dailyWalls; } s.players[ME].offer = null; } },
+  { id: 'castle', say: () => 'A castle helps the troops inside its circle win. Drag it into the dotted ring.', tray: 'castle',
+    enter: s => { s.players[ME].inv.castle = Math.max(1, s.players[ME].inv.castle); }, view: () => [...near(P.post, 90), ...near(P.keep, 90)], mark: () => [{ at: P.keep, r: 34, tag: 'Castle here' }], done: e => e.s.structs.some(b => b.k === 'castle' && b.o === ME),
+    skip: s => { s.players[ME].inv.castle = 1; Sim.place(s, ME, 'castle', ...P.keep); s.players[ME].inv.castle = 0; } },
+  { id: 'extra', say: e => ({ wait: 'Inside the circle you roll two dice, and only the best one counts. Tap to roll.', roll: 'Rolling…', shown: 'Your 6 counts, so you win. Hills, long run-ups and attacks from behind earn extra dice too.' })[phase(e)],
+    enter: s => { const b = s.structs.find(b => b.k === 'castle' && b.o === ME); face(s, b ? [b.x, b.y - 66] : P.keep, [[[2, 6], [4]]]); }, view: s => near([s.duel.x, s.duel.y + 30], 100), tap: roll, tick: settle, done: e => e.s.duel.over },
+  // ---- the basics end here ----
+  { id: 'charge', part: 1, say: e => reds(e.s) && e.s.troops.some(t => t.o === ME && t.moving) ? 'See the tails? That is a charge. Hitting someone from behind earns an extra die too.' : `Troops that run a good way before they hit roll an extra die. ${e.sel ? 'Tap' : pick} this camp to charge it.`,
+    all: true, enter: s => { muster(s, 12); squad(s, RED, 6, P.camp, -Math.PI / 2); s.structs.push({ id: s.next++, k: 'barracks', o: RED, x: P.camp[0], y: P.camp[1] - 34, spawn: -1e6, capBy: -1, cap: 0 }); s.crown = RED; }, view: () => [...near(P.post, 90), ...near(P.camp, 70)], mark: e => e.s.troops.some(t => t.o === ME && t.moving) ? [] : [{ at: P.camp, r: 40 }], done: e => !reds(e.s), skip: clear },
+  { id: 'crown', note: 'crown', say: e => camp(e.s).capBy === ME ? 'Stay close until the dial is full. Fresh troops will join you on the spot.' : `The crown marks the strongest player, and robbing them pays. ${e.sel ? 'Tap' : pick} this barracks to take it.`,
+    all: true, view: () => [...near(P.post, 80), ...near(P.camp, 100)], mark: e => camp(e.s).capBy === ME ? [] : [{ at: [camp(e.s).x, camp(e.s).y], r: 44 }], done: e => camp(e.s).o === ME, skip: s => { const b = camp(s); b.o = ME; b.capBy = -1; b.cap = 0; } },
+  { id: 'crate', note: 'crate', say: e => e.s.drops[0]?.capBy === ME ? 'Opening. Crates bring troops, an airstrike, a burst of speed, or rivals who switch sides.' : heading(e.s, P.crate, 60) ? 'Stay in the ring when it lands. In a real war, rivals will want it too.' : `A supply crate is falling! ${e.sel ? 'Tap' : pick} the ring.`,
     all: true, enter: s => { s.crown = -1; muster(s, 10); s.players[ME].inv.strike = 0; crate(s); }, tick: s => { if (!s.drops.length && !s.players[ME].inv.strike) crate(s); },
-    view: () => [...near(P.post, 80), ...near(P.crate, 80)], mark: e => e.s.drops[0]?.capBy === ME || heading(e.s, P.crate, 60) ? [] : [{ at: P.crate, r: 66 }], done: e => e.s.players[ME].inv.strike > 0 },
-  { id: 'strike', say: e => e.s.bombs.length ? 'Incoming. Everyone can see where it will land, and has a moment to run.' : `You got an airstrike! Drag it onto ${e.foe}'s gate. It flattens walls and hits half of everyone inside, yours too.`, tray: 'strike',
-    view: () => [...near(P.gate, 100), ...near(P.foe, 140)], mark: e => e.s.bombs.length ? [] : [{ at: P.gate, r: RULES.strike.r }], done: e => e.s.players[ME].inv.strike < 1 && !e.s.bombs.length },
-  { id: 'look', say: e => `Look around. Drag the map to move, and ${e.touch ? 'pinch' : 'scroll'} to zoom.`, enter: s => muster(s, 16), done: e => e.looked },
-  { id: 'wood', say: e => e.s.lured ? 'Here they come, and they cannot see you. The first blow from the trees rolls an extra die.' : heading(e.s, P.wood, 90) ? 'Nobody can charge in a forest, and rivals cannot see who is inside until they are close.' : `${e.sel ? 'Tap' : pick + 'Then tap'} the forest to hide there.`,
+    view: () => [...near(P.post, 80), ...near(P.crate, 80)], mark: e => e.s.drops[0]?.capBy === ME || heading(e.s, P.crate, 60) ? [] : [{ at: P.crate, r: 66 }], done: e => e.s.players[ME].inv.strike > 0, skip: s => { s.drops = []; s.players[ME].inv.strike = 1; } },
+  { id: 'strike', say: e => e.s.bombs.length ? 'Incoming! Everyone sees where it will land, and has a moment to run.' : `You got an airstrike! Drag it onto ${e.foe}'s wall. It breaks walls and hits half of the troops there, even yours.`, tray: 'strike',
+    view: () => [...near(P.gate, 100), ...near(P.foe, 140)], mark: e => e.s.bombs.length ? [] : [{ at: P.gate, r: RULES.strike.r }], done: e => e.s.players[ME].inv.strike < 1 && !e.s.bombs.length, skip: s => { s.players[ME].inv.strike = 0; s.bombs = []; } },
+  { id: 'wood', note: 'wood', say: e => e.s.lured ? 'Here they come, and they cannot see you! The first blow from the trees rolls an extra die.' : heading(e.s, P.wood, 90) ? 'Forests hide troops until a rival is close. Nobody can charge in there.' : `Set an ambush. ${e.sel ? 'Tap' : pick} the forest.`,
     all: true, enter: s => { muster(s, 12); s.lured = false; }, tick: s => { if (!s.lured && mine(s, P.wood, 80) >= 8) { s.lured = true; Sim.order(s, RED, squad(s, RED, 5, P.bait), ...P.lure); } },
-    view: () => [...near(P.wood, 110), P.bait, P.post], mark: e => heading(e.s, P.wood, 90) ? [] : [{ at: P.wood, r: 60 }], done: e => e.s.lured && !reds(e.s) },
-  { id: 'hill', say: e => heading(e.s, P.hill, 80) ? 'Wait for them to climb up.' : `This is high ground. Whoever stands higher rolls an extra die, so hold the top. ${e.sel ? 'Tap' : pick + 'Then tap'} the hill.`,
+    view: () => [...near(P.wood, 110), P.bait, P.post], mark: e => heading(e.s, P.wood, 90) ? [] : [{ at: P.wood, r: 60 }], done: e => e.s.lured && !reds(e.s), skip: clear },
+  { id: 'hill', note: 'hill', say: e => heading(e.s, P.hill, 80) ? 'Wait for them to climb up.' : `Whoever stands higher rolls an extra die. ${e.sel ? 'Tap' : pick} the hill to hold the top.`,
     all: true, enter: s => muster(s, 12), view: () => [...near(P.hill, 110), ...near(P.me, 100)], mark: e => heading(e.s, P.hill, 80) ? [] : [{ at: P.hill, r: 78 }], done: e => mine(e.s, P.hill, 78) >= 5 },
-  { id: 'bridge', say: e => heading(e.s, P.over, 70) ? 'They go round by the bridge, because it is quicker.' : `Rivers slow troops to a third and end a charge. Bridges do neither. ${e.sel ? 'Tap' : pick + 'Then tap'} across the river.`,
+  { id: 'bridge', note: 'river', say: e => heading(e.s, P.over, 70) ? 'They find the bridge by themselves when it is quicker.' : `Rivers make troops slow and stop a charge. Bridges do not. ${e.sel ? 'Tap' : pick} across the river.`,
     all: true, enter: s => muster(s, 16), view: () => [...near(P.post, 80), ...near(P.over, 70)], mark: e => heading(e.s, P.over, 70) ? [] : [{ at: P.over, r: 50 }], done: e => mine(e.s, P.over, 90) >= 5 },
-  { id: 'take', say: e => red(e.s).capBy === ME ? 'Hold on until the dial fills. Anyone who loses their last base is out.' : e.sel || heading(e.s, P.foe, 150) ? `Tap ${e.foe}'s base. This is a last stand: outnumbered at a last base, troops near it roll an extra die. Take it to win.` : 'Press Select all to call up everyone.',
+  { id: 'take', say: e => red(e.s).capBy === ME ? 'Stay until the dial is full. Whoever loses their last base is out.' : heading(e.s, P.foe, 150) ? `${e.foe} makes a last stand: cornered at their last base, their troops roll an extra die.` : `Now win the war! ${e.sel ? 'Tap' : pick} ${e.foe}'s base.`,
     all: true, enter: s => { s.players[RED].stand = true; }, view: () => [...near(P.post, 60), ...near(P.foe, 150)], mark: e => red(e.s).capBy === ME ? [] : [{ at: P.foe, r: 56 }], done: () => false }, // ends when the base falls
 ];
-root.Lesson = { build, STEPS };
+const BASICS = STEPS.findIndex(q => q.part);
+
+// Keeps the lesson from coming to a dead end, whatever the learner does.
+function care(s, i) {
+  if (STEPS[i].id !== 'take') { const b = red(s); b.capBy = -1; b.cap = 0; } // taking the base would end the lesson early
+  for (const b of s.structs) if (b.o === ME && b.capBy === RED) { b.capBy = -1; b.cap = 0; }
+  if (i > 3 && s.troops.filter(t => t.o === ME).length < 6) muster(s, 10);
+  if (STEPS[i].id === 'charge') return; // that camp is meant to sit still
+  const idle = strays(s).filter(t => !t.moving && hyp(t.x - t.tx, t.y - t.ty) < 30);
+  if (idle.length && !(s.t < s.hunt)) { // a raider with nothing to do comes looking for you
+    s.hunt = s.t + 4; const r = idle[0]; let n = null, d = 1e9; for (const t of s.troops) if (t.o === ME && hyp(t.x - r.x, t.y - r.y) < d) { d = hyp(t.x - r.x, t.y - r.y); n = t; }
+    if (n) Sim.order(s, RED, idle.map(t => t.id), n.x, n.y);
+  }
+}
+// What to say when something else happened than the learner meant. Nothing means carry on as before.
+function slip(k, e, st, why) {
+  if (k === 'spot') return `${why}. ${st.tray === 'barracks' || st.tray === 'castle' ? 'Try the dotted ring.' : 'Try another place.'}`;
+  if (e.sel || !(st.all || st.id === 'gather' || st.id === 'send')) return '';
+  if (k === 'free') return 'A right-click lets your troops go. Pick them up again, then left-click where they should go.';
+  if (k === 'tap') return `Nearly! ${e.touch ? 'Keep your finger down' : 'Keep the button down'} beside your troops. A circle grows and picks up everyone inside it.`;
+  if (k === 'drag' && st.id === 'gather') return 'Dragging moves the map. To pick up troops, hold still beside them until the circle covers them.';
+  return '';
+}
+root.Lesson = { build, STEPS, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('b2e7b570'); // written by test/stamp.js
+globalThis.build?.('81cdf10b'); // written by test/stamp.js

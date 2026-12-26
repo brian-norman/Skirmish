@@ -269,6 +269,16 @@ function draw(g, s, view) {
     g.beginPath(); g.arc(q.sx, q.sy, q.r, 0, TAU); g.globalAlpha = 0.13; g.fillStyle = C(view.me); g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = C(view.me); g.stroke();
     const n = view.sel.size, pop = view.calm ? 0 : Math.max(0, 1 - (now - (q.t || 0)) / 0.16) * 0.28, ly = Math.max(26 + (view.top || 0), Math.min(q.sy - q.r - 20, q.sy - 74)); g.save(); g.translate(q.sx, ly); g.scale(1.25 + pop, 1.25 + pop); label(g, String(n), 0, 0, P.ink, P.land, 0); g.restore();
   }
+  for (const m of view.marks || []) if (m.tag) label(g, m.tag, sx(m.at[0]), sy(m.at[1] - m.r) - 34, P.ink, P.land, W);
+  if (view.duel) { // the tutorial's slow fight: two troops, with dice big enough to read
+    const d = view.duel, R = 0.9, since = d.rolled ? now - d.rolled : -1, shown = since >= R, X = sx(d.x), Y = sy(d.y), best = d.rounds[d.n].map(r => Math.max(...r)), win = best[0] > best[1] ? 0 : 1;
+    d.rounds[d.n].forEach((dice, i) => { const L = LINES[s.players[i ? 1 - view.me : view.me].color], x = X + (i ? 58 : -58), out = shown && i !== win, hop = shown && i === win && !view.calm ? Math.max(0, Math.sin(Math.min(1, (since - R) * 2.5) * Math.PI)) * 12 : 0;
+      g.globalAlpha = out ? Math.max(0.12, 1 - (since - R) * 1.4) : 1; g.fillStyle = L.c; g.strokeStyle = P.ink; g.lineWidth = 4; g.beginPath(); g.arc(x, Y + 34 - hop, 15, 0, TAU); g.fill(); g.stroke();
+      dice.forEach((n, j) => { const lost = shown && (i !== win || n !== best[i]), pip = since < 0 ? 0 : shown ? n : view.calm ? 0 : 1 + (Math.floor(now * 13) * 5 + i * 3 + j * 2) % 6, w = dice.length > 1 ? 3 : 3.6;
+        g.save(); g.globalAlpha = lost ? 0.35 : 1; g.translate(x + (j - (dice.length - 1) / 2) * 50, Y - 30 - hop); g.scale(w, w); if (since >= 0 && !shown && !view.calm) g.rotate(Math.sin(now * 22 + i * 2 + j) * 0.22);
+        if (pip) die(g, 0, 0, pip, L.c, L.on); else { g.fillStyle = L.c; g.beginPath(); g.roundRect(-7, -7, 14, 14, 3.4); g.fill(); g.fillStyle = L.on; g.font = '800 10px Overpass, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 0.6); } g.restore(); }); });
+    g.globalAlpha = 1;
+  }
   // Supply drops off screen
   if (view.me !== null) for (const d of s.drops || []) { if (d.own >= 0 && !d.band?.length) continue; // a hoard is for finding
      const x = sx(d.x), y = sy(d.y); if (x > -20 && x < W + 20 && y > -20 && y < H + 20) continue;
@@ -291,4 +301,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('b2e7b570'); // written by test/stamp.js
+globalThis.build?.('81cdf10b'); // written by test/stamp.js
