@@ -44,7 +44,7 @@
   <div class="row"><button class="go" type="button" id="unpause">Resume</button><button class="pill" type="button" id="pausedMenu">Menu</button></div></div></div>
 
 <div class="veil end" id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden><div>
-  <h2 id="endTitle"></h2><p id="endText"></p><div class="tally" id="tally"></div>
+  <div class="face" id="endFace" hidden></div><h2 id="endTitle"></h2><p id="endText"></p><div class="tally" id="tally"></div>
   <div class="row"><button class="go" id="again">Play again</button><button class="pill" id="watch">Keep watching</button><button class="pill" id="toMenu">Menu</button></div></div></div>
 
 <form class="menu" id="menu">
@@ -58,7 +58,9 @@
 
 <section class="menu" id="campaign" aria-labelledby="cpTitle" hidden>
   <button class="back" type="button" id="cpBack">Back</button>
-  <div><h2 id="cpTitle"></h2><p id="cpAbout"></p></div>
+  <div class="rivals" id="cpRivals" role="group" aria-label="Rival"></div>
+  <div class="who"><div class="face" id="cpFace"></div><div><h2 id="cpTitle"></h2><q id="cpQuote"></q></div></div>
+  <p id="cpAbout"></p>
   <ol class="stations" id="cpList"></ol>
   <div class="brief" id="cpBrief" aria-live="polite"></div>
   <fieldset><legend>Difficulty</legend><div class="stops" id="cpLevels"></div></fieldset>
@@ -86,7 +88,7 @@
 <script>
 // While an update spreads, a browser can be handed some old files and some new. Every script reports the
 // build it belongs to; if they do not all match this page, load it again shortly.
-{ const mine = '9191dc02', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+{ const mine = '5932de82', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
   const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
   self.build = b => { if (b === mine) n++; else again(); };
   addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }
@@ -96,6 +98,7 @@
 <script src="render.js"></script>
 <script src="music.js"></script>
 <script src="tutorial.js"></script>
+<script src="faces.js"></script>
 <script src="campaign.js"></script>
 <script src="relay-client.js"></script>
 <script src="net.js"></script>

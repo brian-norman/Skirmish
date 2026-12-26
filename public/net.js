@@ -179,4 +179,4 @@ setInterval(beat, 40);
 root.Net = { open, create, join, close, profile, setup, start, send, drive, tick, cb, SEATS, LETTERS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get stalled() { return !!P && (P.wait || !P.run && now() - P.heard > 1.5 || !!offAir); }, get debug() { return P; } };
 })(self);
-globalThis.build?.('9191dc02'); // written by test/stamp.js
+globalThis.build?.('5932de82'); // written by test/stamp.js
