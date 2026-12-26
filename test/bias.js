@@ -1,5 +1,5 @@
 // Is any seat favoured? Mirror duels, split over 4 processes: node test/bias.js
-const Sim = require('../sim.js'), AI = require('../ai.js'), part = process.argv[2];
+const Sim = require('../public/sim.js'), AI = require('../public/ai.js'), part = process.argv[2];
 if (part === undefined) for (let i = 0; i < 4; i++) require('child_process').spawn(process.execPath, [__filename, i], { stdio: 'inherit' });
 else { const w = [0, 0, 0]; const t0 = Date.now(); 
   for (let g = 0; g < 25 && Date.now() - t0 < 50000; g++) { const s = Sim.create({ players: 2, seed: 5000 + g * 13 + part * 999, human: false });

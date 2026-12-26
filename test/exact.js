@@ -1,5 +1,5 @@
 // The simulation must be repeatable to the last bit. node test/exact.js
-const Sim = require('../sim.js'), AI = require('../ai.js'); let e = 0;
+const Sim = require('../public/sim.js'), AI = require('../public/ai.js'); let e = 0;
 for (let i = 0; i < 2e5; i++) { const x = (Math.random() - .5) * 60, y = (Math.random() - .5) * 60; e = Math.max(e, Math.abs(Sim.sin(x) - Math.sin(x)), Math.abs(Sim.cos(x) - Math.cos(x)), Math.abs(Sim.atan2(y, x) - Math.atan2(y, x))); }
 console.log('own sin/cos/atan2 largest error', e); if (e > 1e-7) process.exitCode = 1;
 const ids = [3, 900, 17, 18, 4021]; if (Sim.unpack(Sim.pack(ids)).join() !== [...ids].sort((a, b) => a - b).join()) { console.log('FAIL pack'); process.exitCode = 1; }

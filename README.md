@@ -1,6 +1,8 @@
 # Skirmish
 
-The game calls itself Terminus on screen. A minimalist real-time war game. Plain HTML, CSS and JavaScript with no build step: open `index.html`.
+The game calls itself Terminus on screen. A minimalist real-time war game. Plain HTML, CSS and JavaScript with no build step: open `public/index.html` to play alone.
+
+Everything the browser needs is in `public/`. `worker/relay.mjs` is the small server that connects online players.
 
 | File | Job |
 | --- | --- |
@@ -10,13 +12,34 @@ The game calls itself Terminus on screen. A minimalist real-time war game. Plain
 | `main.js` | Input, camera, menus, room screen, saving |
 | `music.js` | The generative score |
 | `tutorial.js` | Practice map and its eight steps |
-| `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the artifact `room` capability |
+| `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over Claude's live rooms on claude.ai or our own relay anywhere else |
+| `relay-client.js` | The browser's side of the relay |
 
 `sim.js` and `ai.js` must stay exactly repeatable for online play: no `Math.random`, `Math.sin` and friends, `**` or clocks. Use `Sim.rnd`, `Sim.sin`, `Sim.cos`, `Sim.atan2`.
 
 In `RULES`: X is `barracks.spawnHours`, Y is `captureHours`, Z is `wall.hp`. Set `river.on` or `neutrals` to `false` to drop those.
 To add a building, add it to `RULES` and `blockedAt` handles the rest of placement; give it a shape in `render.js` and a card in `KIT` in `main.js`.
 
+## Putting it online with Cloudflare
+
+One Cloudflare Worker serves the game and runs the rooms. It fits the Workers Free plan.
+
+1. In the Cloudflare dashboard open **Workers & Pages**, choose **Create application**, then **GitHub**, and pick this repository.
+2. Keep the project name `skirmish` (it must match `name` in `wrangler.jsonc`), leave the build command empty and the deploy command as `npx wrangler deploy`.
+3. **Save and Deploy**. The game is then at `https://skirmish.<your subdomain>.workers.dev`, and every push to `main` updates it.
+
+Friends open that address and type the 4-letter code, or use the host's **Copy link**. No accounts.
+
+What free covers: 100,000 room requests a day, where 20 messages count as one, and 13,000 GB-seconds of room time. Measured here, a war with four people sends about 38 messages a second, so that is roughly 14 hours of four-player war a day across all rooms. Past the limit, rooms stop working until midnight UTC; on the free plan nothing is charged. Solo play keeps working because plain files are not counted.
+
+The relay stores nothing. It limits each connection's message size and rate, each address to about 40 new connections a minute, and each room to 8 people, and it only accepts pages from its own address.
+
+    npm install
+    npm run dev                     # the game and its rooms on this computer
+
+## Tests
+
+    npm test                        # exact.js, then relay.js: the real relay, attacked and played through
     node test/balance.js 4 normal   # AI-only games: length, winners, speed
     node test/bias.js               # is any seat or side favoured?
     node test/idle.js               # how long does a player who does nothing last?
