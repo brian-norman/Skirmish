@@ -9,5 +9,10 @@
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // Stops one address from hammering through room codes.
-  "ratelimits": [{ "name": "JOINS", "namespace_id": "4101", "simple": { "limit": 40, "period": 60 } }]
+  "ratelimits": [{ "name": "JOINS", "namespace_id": "4101", "simple": { "limit": 40, "period": 60 } }],
+  // Cloudflare builds a preview of each branch. Previews need their own bindings, and get their own separate rooms.
+  "previews": {
+    "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+    "ratelimits": [{ "name": "JOINS", "namespace_id": "4102", "simple": { "limit": 40, "period": 60 } }]
+  }
 }
