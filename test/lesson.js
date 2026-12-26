@@ -4,7 +4,7 @@ const ok = (tag, n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) pr
 async function run(b, tag, opts, touch) {
   const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v); p.on('pageerror', e => errs.push(e.message));
   await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500);
-  await p.evaluate(() => localStorage.setItem('terminus.v1', JSON.stringify({ keep: 1, s: { day: 6 } })));
+  await p.evaluate(() => localStorage.setItem('skirmish.v1', JSON.stringify({ keep: 1, s: { day: 6 } })));
   await p.screenshot({ path: `${out}/L-${tag}-0menu.png` }); await p.click('#learn');
   const cdp = touch && await ctx.newCDPSession(p), pt = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
   const down = (x, y) => touch ? pt('touchStart', x, y) : p.mouse.move(x, y).then(() => p.mouse.down()), move = (x, y) => touch ? pt('touchMove', x, y) : p.mouse.move(x, y), up = () => touch ? pt('touchEnd') : p.mouse.up();
@@ -23,7 +23,7 @@ async function run(b, tag, opts, touch) {
   await reach(6); const v = p.viewportSize(); await down(v.width / 2, v.height * .4); for (let i = 1; i < 14; i++) await move(v.width / 2 - i * 8, v.height * .4 + i * 3); await up();
   await reach(7); await p.click('#allBtn'); await p.waitForTimeout(150); c = await at(...await mark()); await clear('rival base', ...c); await tap(...c); await p.waitForTimeout(8000); await p.screenshot({ path: `${out}/L-${tag}-9fight.png` });
   await p.waitForSelector('#end:not([hidden])', { timeout: 60000 }); await p.waitForTimeout(150); T('ends ready', /ready/.test(await p.textContent('#endTitle'))); await p.screenshot({ path: `${out}/L-${tag}-end.png` });
-  T('a saved war is untouched', await p.evaluate(() => JSON.parse(localStorage.getItem('terminus.v1'))?.keep === 1));
+  T('a saved war is untouched', await p.evaluate(() => JSON.parse(localStorage.getItem('skirmish.v1'))?.keep === 1));
   T('music is running', await p.evaluate(() => Music.state === 'running' && Music.steps > 100)); await p.evaluate(() => document.querySelector('#again').click()); await p.waitForTimeout(200);
   T('real game follows', await p.evaluate(() => document.querySelector('#lesson').hidden && __game.s.players.length === 4)); await p.click('.pill.snd'); await p.waitForTimeout(200); T('sound button silences it', await p.evaluate(() => Music.state === 'suspended'));
   T('no script errors ' + errs, !errs.length);

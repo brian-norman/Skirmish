@@ -1,10 +1,13 @@
 'use strict';
 // A score that plays itself. No recordings: every note is synthesised, on one shared beat.
-// The army's size adds notes, fighting adds drums, each new day changes key, and captures
+// A march in a minor key: distant drums while it is quiet, low brass as the army grows, then full
+// snare, timpani and driving strings as the fighting builds. Each new day changes key, and captures
 // and buildings answer in tune with whatever chord is sounding.
 (root => {
 const BEAT = 60 / 100 / 4;                          // one sixteenth at 100 bpm
-const CHORDS = [[50, 57, 61, 64, 66], [47, 54, 57, 62, 66], [43, 50, 57, 59, 66], [45, 52, 57, 59, 64]];
+const CHORDS = [[50, 57, 62, 65, 69], [46, 53, 58, 62, 65], [43, 50, 58, 62, 67], [45, 52, 57, 61, 64]]; // Dm, Bb, Gm, A
+const THEME = [[0, 0, 6], [6, 1, 2], [8, 2, 8], [16, 3, 6], [22, 2, 2], [24, 1, 8]]; // the brass call over two bars: when, which chord note, how long
+const MARCH = [1, 0, 0, .35, .8, 0, .35, .35, 1, 0, .35, 0, .8, .35, .5, .5];     // snare, one bar
 const KEYS = [0, 5, -2, 3, -4, 1, -5];              // one per weekday
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 function dice(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -12,7 +15,8 @@ const spread = (hits, len) => Array.from({ length: len }, (_, i) => (i * hits) %
 
 function engine(ctx, seed = 1) {
   const rnd = dice(seed), node = (k, set, to) => { const n = ctx['create' + k](); for (const p in set) n[p] instanceof AudioParam ? n[p].value = set[p] : n[p] = set[p]; if (to) n.connect(to); return n; };
-  const master = node('Gain', { gain: 1.5 }, ctx.destination);
+  const curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = (i / 512 - 1) * 2, y = Math.abs(x); return Math.sign(x) * (y < 0.6 ? y : 0.6 + 0.36 * Math.tanh((y - 0.6) / 0.36)); }); // rounds off peaks
+  const master = node('Gain', { gain: 0.7 }, node('WaveShaper', { curve }, ctx.destination)); // the curve spans -2..2, so this is a gain of 1.4
   const comp = node('DynamicsCompressor', { threshold: -16, ratio: 3.5, attack: 0.01, release: 0.25 }, master);
   const tone = node('BiquadFilter', { type: 'lowpass', frequency: 9000, Q: 0.3 }, comp);
   // Room and echo
@@ -35,11 +39,18 @@ function engine(ctx, seed = 1) {
   const mallet = (t, m, v, pan) => { const o = out(pan, 0.35, 0.3), f = hz(m); osc('sine', f, t, 0.004, v, 0.55, o); osc('sine', f * 3.93, t, 0.002, v * 0.22, 0.09, o); osc('triangle', f, t, 0.004, v * 0.18, 0.2, o); };
   const glass = (t, m, v, pan) => { const o = out(pan, 0.8, 0.35), f = hz(m); osc('sine', f, t, 0.012, v, 1.5, o); osc('sine', f * 2.005, t, 0.01, v * 0.25, 0.7, o); };
   const bass = (t, m, v, d) => { const o = out(0, 0.05, 0), f = hz(m); osc('sine', f, t, 0.012, v, d, o); osc('triangle', f * 2, t, 0.01, v * 0.22, d * 0.5, o); };
-  const soft = node('BiquadFilter', { type: 'lowpass', frequency: 900, Q: 0.4 }, out(0, 0.6, 0));
+  const duck = node('Gain', { gain: 1 }, out(0, 0.6, 0)), soft = node('BiquadFilter', { type: 'lowpass', frequency: 900, Q: 0.4 }, duck);
   const pad = (t, notes, v, d) => { const f = soft;
     notes.forEach((m, i) => [-6, 6].forEach(det => { const g = node('Gain', { gain: 0 }, f), o = node('Oscillator', { type: i ? 'triangle' : 'sine', frequency: hz(m + 12), detune: det }, g);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + d * 0.4); g.gain.setValueAtTime(v, t + d * 0.75); g.gain.linearRampToValueAtTime(0, t + d * 1.3); o.start(t); o.stop(t + d * 1.3 + 0.05); free(o, g); })); };
   const kick = (t, v) => { const o = osc('sine', 110, t, 0.003, v, 0.24, out(0, 0.05, 0)); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(43, t + 0.1); };
+  const timp = (t, m, v) => { while (m > 47) m -= 12; const f = hz(m), o = osc('sine', f, t, 0.004, v, 0.75, out(-0.25, 0.5, 0)); o.frequency.setValueAtTime(f * 1.35, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.06); tick(t, v * 0.12, -0.25, 420, 0.06); };
+  const snare = (t, v) => { tick(t, v * 3.2, 0.25, 3000, 0.12); tick(t, v * 1.2, 0.25, 6500, 0.07); osc('triangle', 190, t, 0.002, v * 0.6, 0.06, out(0.25, 0.12, 0)); };
+  const roll = (t, beats, v) => { for (let i = 0; i < beats * 2; i++) snare(t + i * BEAT / 2, v * (0.25 + 0.75 * i / (beats * 2))); };
+  const brass = (t, m, v, d, pan = -0.25) => { const f = node('BiquadFilter', { type: 'lowpass', frequency: 300, Q: 0.7 }, out(pan, 0.5, 0)), g = node('Gain', { gain: 0 }, f), end = t + d + 0.18, o = [-7, 7].map(det => node('Oscillator', { type: 'sawtooth', frequency: hz(m), detune: det }, g));
+    f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(900 + v * 14000, t + 0.09); f.frequency.linearRampToValueAtTime(480, end); // opens as it is blown harder
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.06); g.gain.linearRampToValueAtTime(v * 0.75, t + d); g.gain.linearRampToValueAtTime(0, end); for (const x of o) { x.start(t); x.stop(end + 0.02); } free(o[0], o[1], g, f); };
+  const bow = node('BiquadFilter', { type: 'lowpass', frequency: 1900, Q: 0.5 }, out(0.25, 0.3, 0)), chug = (t, m, v) => osc('sawtooth', hz(m), t, 0.008, v, 0.13, bow, 5);
   const tick = (t, v, pan, f = 7000, d = 0.05) => { const g = node('Gain', { gain: 0 }, out(pan, 0.12, 0)), q = node('BiquadFilter', { type: 'bandpass', frequency: f, Q: 1.1 }, g), n = node('BufferSource', { buffer: hiss }, q);
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); n.start(t); n.stop(t + d + 0.02); free(n, q, g); };
 
@@ -51,31 +62,42 @@ function engine(ctx, seed = 1) {
     tune = on.map((_, i) => { if (!on[(i + turn) % 16]) return null; at = Math.max(0, Math.min(7, at + Math.floor(rnd() * 5) - 2)); return at; });
     const h = spread(2 + Math.round(size * 2), 12); high = h.map(x => x ? 2 + Math.floor(rnd() * 3) : null);
   }
-  const accents = [];
+  const accents = []; let open = 0, solo = 0; // steps until which the sound stays bright, or the march makes way
+  const each = (list, f) => list.forEach(f);
+  const ANSWER = {
+    rise(t, n, note, root) { each([0, 1, 2], (i, j) => brass(t + j * BEAT, note(i) + 12, 0.07, (j === 2 ? 5 : 0.8) * BEAT)); timp(t + 2 * BEAT, root, 0.3); each([2, 4, 6, 8], (i, j) => glass(t + j * BEAT, note(i) + 12, 0.06, -0.3 + j * 0.2)); },
+    fall(t, n, note, root) { open = n + 28; each([2, 1, 0], (i, j) => { brass(t + j * BEAT * 3, note(i), 0.085, BEAT * (j === 2 ? 8 : 2.6), 0); timp(t + j * BEAT * 3, root, 0.28); }); },
+    dawn(t, n, note) { roll(t, 4, 0.05); each([0, 2, 4, 6, 7], (i, j) => glass(t + j * BEAT, note(i) + 12, 0.08, -0.4 + j * 0.2)); },
+    build(t, n, note) { mallet(t, note(0) + 12, 0.18, 0); mallet(t + BEAT, note(3) + 12, 0.14, 0); },
+    send(t, n, note) { mallet(t, note(4) + 24, 0.08, 0.1); },
+    break(t, n, note, root) { kick(t, 0.34); timp(t, root, 0.3); tick(t, 0.09, 0, 900, 0.14); },
+    win(t, n) { // a fanfare, and at last a major chord
+      const d = 50 + key; open = solo = n + 24; duck.gain.setTargetAtTime(0, t, 0.03); duck.gain.setTargetAtTime(1, t + 22 * BEAT, 0.6); roll(t + 4 * BEAT, 8, 0.06);
+      each([[0, 0, -5, 1.6], [2, 4, 0, 0.8], [3, 7, 4, 0.8], [4, 12, 7, 14]], ([at, hi, lo, long]) => { brass(t + at * BEAT, d + hi, 0.09, long * BEAT, -0.25); brass(t + at * BEAT, d + lo, 0.06, long * BEAT, 0.25); timp(t + at * BEAT, d, 0.3); });
+      each([0, 4, 7, 12, 16], (i, j) => glass(t + (5 + j) * BEAT, d + 12 + i, 0.09, -0.4 + j * 0.2)); },
+  };
   function step(n, t, m) { // m: {size 0..1, heat 0..1, day, calm, demo}
     const at = n % 16, bar = Math.floor(n / 16), chord = CHORDS[Math.floor(bar / 2) % 4];
     if (n % 128 === 0) write(m.size);
     if (n % 32 === 0) { key = KEYS[m.day % 7]; pad(t, chord.slice(1).map(x => x + key), 0.028, 32 * BEAT); }
     const note = i => chord[i % 5] + 12 * Math.floor(i / 5) + key, lift = m.calm ? 0.45 : 1;
-    if (tune[at] !== null) mallet(t, note(tune[at]) + 12, (at % 4 ? 0.105 : 0.15) * lift, at % 2 ? 0.28 : -0.22);
-    const h = high[n % 12]; if (h !== null && (bar % 4 > 0 || m.size > 0.3)) glass(t, note(h) + 24, 0.045 * lift, 0.5 * Math.sin(n * 0.7));
-    if (at === 0) bass(t, chord[0] - 12 + key, 0.24, 1.1); else if (at === 10) bass(t, chord[0] - 12 + key, 0.13, 0.5);
-    else if (m.heat > 0.3 && at % 4 === 2 && !m.calm) bass(t, chord[0] - (at === 14 ? 0 : 12) + key, 0.12 * m.heat, 0.22);
-    if (!m.calm) {
-      if (m.heat > 0.12 && at % 2) tick(t, 0.05 * m.heat, at % 4 === 1 ? -0.35 : 0.35);
-      if (m.heat > 0.3 && at % 4 === 0) kick(t, 0.34 * m.heat);
-      if (m.heat > 0.6 && (at === 4 || at === 12)) tick(t, 0.1 * m.heat, 0, 1900, 0.13);
+    const hot = m.calm ? 0 : m.heat, force = m.calm ? 0 : Math.min(1, 0.2 + m.size * 0.45 + hot * 0.7), root = chord[0] + key; // how much of the army is playing
+    if (n >= solo) {
+      if (tune[at] !== null) mallet(t, note(tune[at]) + 12, (at % 4 ? 0.08 : 0.12) * lift * (1 - hot * 0.35), at % 2 ? 0.28 : -0.22);
+      const h = high[n % 12]; if (h !== null && bar % 4 > 1) glass(t, note(h) + 12, 0.032 * lift, 0.5 * Math.sin(n * 0.7));
+      if (at === 0) bass(t, root - 12, 0.22 - 0.08 * hot, 1.1); else if (at === 10) bass(t, root - 12, 0.12, 0.5);
+      if (!m.calm) {
+        if (at === 0 || at === 8) timp(t, at ? root + 7 : root, 0.1 + 0.12 * force); // left, right
+        if (hot > 0.45 && (at === 6 || at === 14)) timp(t, root, 0.14 * hot);
+        const s = MARCH[at] * (0.012 + 0.075 * force); if (s && (force > 0.35 || at % 4 === 0)) snare(t, s);
+        if (hot > 0.3 && bar % 4 === 3 && at === 8) roll(t, 8, 0.07 * hot); // into the next phrase
+        if (force > 0.4 && (hot > 0.5 || !(bar & 2))) for (const [when, i, long] of THEME) if (when === n % 32) { const v = 0.045 + 0.055 * force; brass(t, note(i), v, long * BEAT * 0.85); if (hot > 0.35) brass(t, note(i) - 12, v * 0.9, long * BEAT * 0.85, 0.25); }
+        if (hot > 0.15 && at % 2 === 0) chug(t, at % 8 === 6 ? root + 7 : root, (at % 4 ? 0.05 : 0.08) * hot);
+        if (hot > 0.3 && at % 4 === 0) kick(t, 0.2 * hot);
+      }
     }
-    for (const a of accents.splice(0)) {
-      if (a === 'rise') [2, 4, 6, 8].forEach((i, j) => glass(t + j * BEAT, note(i) + 12, 0.11, -0.3 + j * 0.2));
-      else if (a === 'fall') [7, 4, 2].forEach((i, j) => mallet(t + j * BEAT * 2, note(i), 0.17, 0));
-      else if (a === 'dawn') [0, 2, 4, 6, 7].forEach((i, j) => glass(t + j * BEAT, note(i) + 12, 0.08, -0.4 + j * 0.2));
-      else if (a === 'build') { mallet(t, note(0) + 12, 0.18, 0); mallet(t + BEAT, note(3) + 12, 0.14, 0); }
-      else if (a === 'send') mallet(t, note(4) + 24, 0.08, 0.1);
-      else if (a === 'break') { kick(t, 0.3); tick(t, 0.09, 0, 900, 0.14); }
-      else if (a === 'win') [0, 2, 4, 5, 7, 9].forEach((i, j) => { glass(t + j * BEAT * 2, note(i) + 12, 0.12, -0.4 + j * 0.16); mallet(t + j * BEAT * 2, note(i), 0.13, 0); });
-    }
-    tone.frequency.setTargetAtTime(m.calm ? 750 : 5200 + m.heat * 6000, t, 0.25);
+    for (const a of accents.splice(0)) ANSWER[a]?.(t, n, note, root);
+    tone.frequency.setTargetAtTime(m.calm && n >= open ? 750 : 5200 + m.heat * 6000, t, 0.25);
   }
   return { step, accent: a => { if (accents.length < 3 && !accents.includes(a)) accents.push(a); }, master };
 }

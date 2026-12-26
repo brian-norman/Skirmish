@@ -27,7 +27,7 @@ async function open() {
 function quit(why) { const was = phase; close(); if (was === 'play' || was === 'lobby') cb.lost(why, was); }
 let entry = 0;
 function close() { entry++; const g = G; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } }
-async function enter(c) { const mineNow = ++entry, g = await R.join('terminus-' + c.toLowerCase()); if (mineNow !== entry) { g.leave(); throw new Error('gone'); } G = g; code = c; joined = seenBoss = now(); G.onPeers(hear, () => { if (G === g) quit('gone'); }); }
+async function enter(c) { const mineNow = ++entry, g = await R.join('skirmish-' + c.toLowerCase()); if (mineNow !== entry) { g.leave(); throw new Error('gone'); } G = g; code = c; joined = seenBoss = now(); G.onPeers(hear, () => { if (G === g) quit('gone'); }); }
 const nap = ms => new Promise(r => setTimeout(r, ms));
 
 async function create(me) {
@@ -172,7 +172,7 @@ function tick(s, dt, level) {
 }
 function check(s) {
   const m = root.Sim.mark(s); P.mark = [P.at, m]; if (P.lead !== P.seat) return; P.marks.set('me:' + P.at, m);
-  for (const i of others()) for (const [k, v] of P.marks) if (k.startsWith(i + ':')) { const own = P.marks.get('me:' + k.split(':')[1]); if (own !== undefined) { P.marks.delete(k); if (own !== v) { console.warn('Terminus: seat', i, 'drifted at turn', k); drop(i); } } }
+  for (const i of others()) for (const [k, v] of P.marks) if (k.startsWith(i + ':')) { const own = P.marks.get('me:' + k.split(':')[1]); if (own !== undefined) { P.marks.delete(k); if (own !== v) { console.warn('Skirmish: seat', i, 'drifted at turn', k); drop(i); } } }
   if (P.marks.size > 80) for (const k of [...P.marks.keys()].slice(0, 30)) P.marks.delete(k);
 }
 setInterval(beat, 40);
