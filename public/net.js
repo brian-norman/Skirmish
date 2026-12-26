@@ -13,7 +13,7 @@ const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 
 let R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal' }, mine = { name: '', color: 0 }, P = null, offAir = 0, joined = 0, seenBoss = 0;
 const cb = { change() {}, start() {}, lost() {} };
-const peers = () => G ? G.peers().filter(p => p.kind !== 'agent') : [], self = () => peers().find(p => p.sameTab)?.peer;
+const peers = () => G ? G.peers() : [], self = () => peers().find(p => p.sameTab)?.peer;
 const say = o => G?.presence(o).catch(() => {});
 
 async function open() {
@@ -179,4 +179,4 @@ setInterval(beat, 40);
 root.Net = { open, create, join, close, profile, setup, start, send, drive, tick, cb, SEATS, LETTERS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get stalled() { return !!P && (P.wait || !P.run && now() - P.heard > 1.5 || !!offAir); }, get debug() { return P; } };
 })(self);
-globalThis.build?.('aee3d0f3'); // written by test/stamp.js
+globalThis.build?.('216cdf22'); // written by test/stamp.js

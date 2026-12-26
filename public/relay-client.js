@@ -21,7 +21,7 @@ class Room {
   }
   again() { if (this.closed) return; clearTimeout(this.wait); this.wait = setTimeout(() => this.dial(), Math.min(4000, 300 * 2 ** this.tries++)); }
   end() { this.closed = true; clearInterval(this.beat); clearTimeout(this.wait); this.fns.forEach(([, bad]) => bad?.({ code: 'upstream_error' })); }
-  peer(id, p) { return { peer: id, presence: p && typeof p === 'object' ? p : {}, sameTab: id === this.me, isMe: id === this.me, kind: 'viewer' }; }
+  peer(id, p) { return { peer: id, presence: p && typeof p === 'object' ? p : {}, sameTab: id === this.me }; }
   set(up) { if (this.up === up) return; this.up = up; if (cur === this) conn.forEach(f => f(up)); }
   tell() { if (this.due) return; this.due = true; setTimeout(() => { this.due = false; this.fns.forEach(([f]) => f({ peers: this.peers() })); }, 8); }
   peers() { return this.me ? [this.peer(this.me, this.mine), ...(this.up ? this.all.values() : [])] : []; }
@@ -43,4 +43,4 @@ const api = {
 };
 root.Relay = Relay;
 })(self);
-globalThis.build?.('aee3d0f3'); // written by test/stamp.js
+globalThis.build?.('216cdf22'); // written by test/stamp.js

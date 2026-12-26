@@ -266,4 +266,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('aee3d0f3'); // written by test/stamp.js
+globalThis.build?.('216cdf22'); // written by test/stamp.js

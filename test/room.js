@@ -2,9 +2,9 @@
 module.exports = ({ min = 40, max = 160, drop = 0.1 } = {}) => {
   const id = Math.random().toString(36).slice(2, 12), wait = ms => new Promise(r => setTimeout(r, ms)), rooms = new Map(); let up = true; const conn = [];
   self.__peer = id; self.__wire = { max: 0, sent: 0 }; self.__cut = v => { up = !v; conn.forEach(f => f(up)); };
-  class Room { constructor(name) { this.name = name; this.bc = new BroadcastChannel('mock-' + name); this.all = new Map([[id, { peer: id, sameTab: true, isMe: true, kind: 'viewer', presence: {}, n: 0, at: Infinity }]]); this.fns = []; this.n = 0; this.q = false; this.late = new Map();
+  class Room { constructor(name) { this.name = name; this.bc = new BroadcastChannel('mock-' + name); this.all = new Map([[id, { peer: id, sameTab: true, presence: {}, n: 0, at: Infinity }]]); this.fns = []; this.n = 0; this.q = false; this.late = new Map();
       this.bc.onmessage = async ({ data }) => { if (!up || Math.random() < drop) return; await wait(min + Math.random() * (max - min)); if (!up || this.closed) return; if (data.left) { this.all.delete(data.left); return this.tell(); }
-        const old = this.all.get(data.peer); if (old && old.n > data.n) return; const same = old && old.n === data.n; if (same) { old.at = Date.now(); return; } this.all.set(data.peer, { peer: data.peer, sameTab: false, isMe: false, kind: 'viewer', presence: JSON.parse(data.p), n: data.n, at: Date.now() }); this.tell(); };
+        const old = this.all.get(data.peer); if (old && old.n > data.n) return; const same = old && old.n === data.n; if (same) { old.at = Date.now(); return; } this.all.set(data.peer, { peer: data.peer, sameTab: false, presence: JSON.parse(data.p), n: data.n, at: Date.now() }); this.tell(); };
       this.beat = setInterval(() => { this.push(); for (const [k, p] of this.all) if (Date.now() - p.at > 4000) { this.all.delete(k); this.tell(); } }, 700); this.push(); }
     push() { if (up && !this.closed) { self.__wire.sent++; this.bc.postMessage({ peer: id, p: JSON.stringify(this.all.get(id).presence), n: this.n }); } }
     tell() { this.snap = null; if (this.due) return; this.due = true; setTimeout(() => { this.due = false; this.fns.forEach(f => f({ peers: this.peers() })); }, 16); }

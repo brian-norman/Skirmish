@@ -16,7 +16,7 @@ Everything the browser needs is in `public/`. `worker/relay.mjs` is the small se
 | `main.js` | Input, camera, menus, room screen, saving |
 | `music.js` | The generative score: a march that builds with the fighting |
 | `tutorial.js` | Practice map and its fourteen steps, one for every rule in the game |
-| `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. The claude.ai copy cannot reach it, so there **Play with friends** links to the live site (address in `index.html`) |
+| `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. |
 | `relay-client.js` | The browser's side of the relay |
 
 `sim.js` and `ai.js` must stay exactly repeatable for online play: no `Math.random`, `Math.sin` and friends, `**` or clocks. Use `Sim.rnd`, `Sim.sin`, `Sim.cos`, `Sim.atan2`.

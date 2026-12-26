@@ -1,5 +1,4 @@
 :root{color-scheme:light dark;--land:light-dark(#f7f6f1,#1c2226);--ink:light-dark(#1d1d1b,#f2f0e8);--paper:light-dark(#fff,#2a3237);--soft:light-dark(#5c5a53,#b4b8b3);--me:#0b6fc4;--on:#fff}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 @property --st{syntax:'<length>';inherits:true;initial-value:0px}
 :root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
@@ -112,8 +111,6 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .menu .pill{background:var(--on);color:var(--me);height:58px;border-radius:29px}
 .menu[data-dark-on] .pill{color:#fff}
 /* friends: the same panel, for hosting and joining rooms */
-#frAway a{display:grid;place-items:center;text-decoration:none}
-#frAway p{margin:14px 0 0;text-align:center;overflow-wrap:anywhere}
 .menu h2{font-size:clamp(32px,4vw,42px);font-weight:800;line-height:1.05}
 .menu h2+p{margin-top:8px;min-height:1.4em}
 .menu .wide{flex:1 1 100%;height:52px}

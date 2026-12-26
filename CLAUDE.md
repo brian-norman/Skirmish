@@ -22,6 +22,7 @@ Every file in `test/` except the helpers `room.js` and `serve.js` is a standalon
 | `music.js` | `music.js` (clipping, loudness) |
 | Online play | `net.js <dir> [case]`, `relay.js <dir>` |
 
+- To play the running game from a script and take screenshots, use the `run-skirmish` skill.
 - `<dir>` is an existing folder for screenshots.
 - `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `eight`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
 - `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
@@ -55,6 +56,5 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Music`, `Lesson`, `Relay`, `N
 ## Things to keep working
 
 - `view.calm` (reduced motion) must switch off shake, slow motion, vibration and decorative movement.
-- A copy of the game also runs as a claude.ai artifact. `main.js` detects it by `window.claude.use` and links to the live site instead of opening rooms, because it cannot reach the relay.
 - `wrangler.jsonc` needs its own bindings under `previews`, or branch builds fail.
 - The relay allows about 40 new connections a minute from one address, which is why `relay.js` starts two relays.
