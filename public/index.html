@@ -37,6 +37,10 @@
   <h2 id="dawnTitle"></h2><p class="gift" id="gift"></p><p>Choose one more thing to build with.</p>
   <div class="cards" id="cards"></div><p id="dawnWait" role="status"></p></div></div>
 
+<div class="veil end" id="paused" role="dialog" aria-modal="true" aria-labelledby="pausedTitle" hidden><div>
+  <h2 id="pausedTitle">Paused</h2><p id="pausedText">The war waited while you were away.</p>
+  <div class="row"><button class="go" type="button" id="unpause">Resume</button><button class="pill" type="button" id="pausedMenu">Menu</button></div></div></div>
+
 <div class="veil end" id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden><div>
   <h2 id="endTitle"></h2><p id="endText"></p><div class="tally" id="tally"></div>
   <div class="row"><button class="go" id="again">Play again</button><button class="pill" id="watch">Keep watching</button><button class="pill" id="toMenu">Menu</button></div></div></div>
@@ -69,6 +73,14 @@
   </div>
 </section>
 
+<script>
+// While an update spreads, a browser can be handed some old files and some new. Every script reports the
+// build it belongs to; if they do not all match this page, load it again shortly.
+{ const mine = '785c8289', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+  const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
+  self.build = b => { if (b === mine) n++; else again(); };
+  addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }
+</script>
 <script src="sim.js"></script>
 <script src="ai.js"></script>
 <script src="render.js"></script>

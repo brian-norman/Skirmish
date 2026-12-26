@@ -143,3 +143,5 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 @media(max-height:480px){.foot{bottom:8px;gap:6px}.tray button{width:56px;height:56px}.cards{margin-top:12px}.cards span{width:84px;height:84px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.nudge{animation:none;box-shadow:0 0 0 5px var(--me)}}
 @media(max-width:360px){.tray{gap:12px}.tray button{width:62px;height:62px}}
+.stale body>*{display:none}.stale body::after{content:"Getting the latest version…";position:fixed;inset:0;display:grid;place-items:center;font-size:20px;font-weight:700}
+#paused .row{margin-top:26px}

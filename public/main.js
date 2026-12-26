@@ -45,7 +45,7 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { lesson = null; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = false; Render.clear(); }
+function reset() { lesson = null; $('paused').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = false; Render.clear(); }
 function toMenu() {
   if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
@@ -126,7 +126,7 @@ function nextStep(jump) {
   const st = Lesson.STEPS[++lesson.i]; tool = null; press = null; view.gather = view.ghost = null; lesson.looked = false; lesson.said = ''; if (st.all) view.sel = new Set();
   [...$('route').children].forEach((d, i) => { d.className = i < lesson.i ? 'on' : i === lesson.i ? 'now' : ''; });
   $('route').setAttribute('aria-label', `Step ${lesson.i + 1} of ${Lesson.STEPS.length}`); $('route').setAttribute('role', 'img');
-  if (st.view) { frameOn(st.view()); if (jump) { Object.assign(cam, glide); glide = null; } }
+  st.enter?.(s); if (st.view) { frameOn(st.view()); if (jump) { Object.assign(cam, glide); glide = null; } }
 }
 function frameOn(pts) { // fit these points into the space between the clock and the tutorial card
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -135,7 +135,7 @@ function frameOn(pts) { // fit these points into the space between the clock and
 }
 function teach() {
   const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, looked: lesson.looked, touch: matchMedia('(pointer: coarse)').matches, foe: LINES[s.players[1].color].name };
-  if (st.done(e)) { nextStep(); return teach(); }
+  if (st.done(e)) { nextStep(); return teach(); } st.tick?.(s);
   const say = st.say(e); if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
   view.marks = st.mark ? st.mark(e) : [];
   nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && $('allBtn'), st.clock && document.querySelector('.date'));
@@ -274,7 +274,7 @@ for (const b of $('tray').children) { // drag from the tray, or tap to arm and t
 
 // ---- the map: hold to gather, tap to send, drag to pan, pinch or wheel to zoom ---------------
 const HOLD = 0.17, ptrs = new Map(); let pinch = null;
-const frozen = () => demo || !$('dawn').hidden || !$('end').hidden;
+const frozen = () => demo || !$('paused').hidden || !$('dawn').hidden || !$('end').hidden;
 cv.oncontextmenu = e => { e.preventDefault(); view.sel = new Set(); tool = null; };
 cv.onpointerdown = e => {
   if (frozen()) return; glide = null; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -338,9 +338,9 @@ function frame(ms) {
     acc += dt * (demo || endShown && !speed ? 1 : speed);
     while (acc >= STEP) {
       acc -= STEP;
-      if (lesson) { const end = (s.day + 1) * RULES.daySeconds, st = Lesson.STEPS[lesson.i]; if (st.clock && s.day < 1) s.t += STEP * 13; else if (s.t > end - 3) s.t = end - 3; } // the day turns when the lesson gets to it
+      if (lesson) { if (s.day > 1) s.players[ME].offer = null; const end = (s.day + 1) * RULES.daySeconds, st = Lesson.STEPS[lesson.i]; if (st.clock && s.day < 1) s.t += STEP * 13; else if (s.day < 1 && s.t > end - 3) s.t = end - 3; } // the day turns when the lesson gets to it
       Sim.step(s, STEP); AI.step(s, STEP, demo ? 'hard' : level);
-      if (!demo) { if (s.ev.some(e => e.k === 'take' && e.o === ME)) did(3); if (s.players[ME].offer) { dawn(); acc = 0; break; } }
+      if (!demo) { if (s.ev.some(e => e.k === 'take' && e.o === ME)) did(3); if (s.players[ME].offer && !(lesson && s.day > 1)) { dawn(); acc = 0; break; } }
       if (s.over !== null) { acc = 0; break; }
     }
   }
@@ -368,14 +368,17 @@ function frame(ms) {
   requestAnimationFrame(frame);
 }
 addEventListener('resize', resize);
-document.addEventListener('visibilitychange', () => { if (document.hidden && !demo) { save(); if (speed) togglePause(); } });
+// Leaving the page pauses a solo war, and says so when you come back. The morning and end screens already wait.
+function hold() { press = null; ptrs.clear(); pinch = null; view.gather = view.ghost = null; keys.clear(); setSpeed(0); $('paused').hidden = false; $('unpause').focus({ preventScroll: true }); }
+$('unpause').onclick = () => { $('paused').hidden = true; setSpeed(before || 1); }; $('pausedMenu').onclick = toMenu;
+document.addEventListener('visibilitychange', () => { if (!document.hidden || demo) return; save(); if (speed && !net && !frozen()) { before = speed; hold(); } });
 
 // A new version of the page reloads it: carry the war across.
 const hot = window.claude?.hot;
 function boot(data) {
   sound(prefs.sound);
   s = null; resize(); toMenu();
-  if (data?.game) begin(data.game.s, data.game.level, 0);
+  if (data?.game) { begin(data.game.s, data.game.level, 0); if (!frozen() && !s.players[ME].offer) hold(); }
   invited(); addEventListener('hashchange', invited);
   prev = performance.now() / 1000; requestAnimationFrame(frame);
 }
@@ -386,3 +389,4 @@ hot?.snapshot?.(() => demo || lesson || net ? {} : { game: packed() });
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
+globalThis.build?.('785c8289'); // written by test/stamp.js

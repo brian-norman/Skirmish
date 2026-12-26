@@ -15,7 +15,7 @@ Everything the browser needs is in `public/`. `worker/relay.mjs` is the small se
 | `render.js` | Draws a state to a canvas |
 | `main.js` | Input, camera, menus, room screen, saving |
 | `music.js` | The generative score: a march that builds with the fighting |
-| `tutorial.js` | Practice map and its eight steps |
+| `tutorial.js` | Practice map and its thirteen steps, one for every rule in the game |
 | `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. The claude.ai copy cannot reach it, so there **Play with friends** links to the live site (address in `index.html`) |
 | `relay-client.js` | The browser's side of the relay |
 
@@ -25,6 +25,8 @@ In `RULES`: X is `barracks.spawnHours`, Y is `captureHours`, Z is `wall.hp`. Set
 Fights are Risk dice, best die counts. A castle, a run-up (`charge`) and a hit from behind (`flank`) each add a die. Idle troops help anything of theirs under attack within `troop.help` of their post, then walk back.
 Crates (`supply`) parachute onto ground two players can reach, leaning towards whoever is behind: reinforcements, an airstrike (`strike`), double time or turncoats. Set `supply.on` to `false` to drop them.
 To add a building, add it to `RULES` and `blockedAt` handles the rest of placement; give it a shape in `render.js` and a card in `KIT` in `main.js`.
+
+After changing anything in `public/`, run `node test/stamp.js`. It marks every script with one build code, so a browser handed a mix of old and new files while an update spreads notices and loads the page again.
 
 ## Putting it online with Cloudflare
 
@@ -45,7 +47,7 @@ The relay stores nothing. It limits each connection's message size and rate, eac
 
 ## Tests
 
-    npm test                        # exact.js, then relay.js: the real relay, attacked and played through
+    npm test                        # stamp.js, mixed.js, exact.js, then relay.js: the real relay, attacked and played through
     node test/balance.js 4 normal   # AI-only games: length, winners, speed
     node test/drama.js normal 4     # lead changes, comebacks, fights over crates
     node test/fights.js             # does good play beat numbers? idle troops, crates, old saves

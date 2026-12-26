@@ -33,6 +33,11 @@ async function run(browser, tag, opts, touch) {
   await down(...t1); await move(t1[0], t1[1] - 30); await move(c[0], c[1] + lift); await p.waitForTimeout(80); T('building on the base is refused', await get(() => !!__game.view.ghost?.why));
   await p.screenshot({ path: `${out}/${tag}-3blocked.png` });
   await move(spot[0], spot[1] + lift); await p.waitForTimeout(60); await up(); T('barracks placed by dragging', await get(() => __game.s.structs.some(b => b.k === 'barracks' && b.o === 0)));
+  // leaving the page pauses, and says so on return
+  const leave = hidden => p.evaluate(h => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, hidden), shown = () => p.isVisible('#paused');
+  await leave(true); await leave(false); T('coming back shows the paused popup', await shown()); const t0 = await get(() => __game.s.t); await p.waitForTimeout(400); T('time stands still meanwhile', t0 === await get(() => __game.s.t)); await p.screenshot({ path: `${out}/${tag}-paused.png` });
+  await p.click('#unpause'); await p.waitForTimeout(400); T('Resume carries on', !await shown() && await get(() => __game.s.t) > t0);
+  await p.click('#speed button >> nth=0'); await leave(true); await leave(false); T('no popup if you had paused it yourself', !await shown()); await p.click('#speed button >> nth=1');
   // draw walls: tap the tray, then drag on the map
   const t2 = await tb('wall'); touch ? await p.touchscreen.tap(...t2) : await p.mouse.click(...t2);
   const w0 = await get(() => __game.s.walls.filter(w => w.o === 0).length), z = await get(() => __game.cam.z);

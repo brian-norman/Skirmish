@@ -540,3 +540,4 @@ const Sim = { fit, charging, RULES, HOUR, DAYS, NOBODY, create, step, order, pla
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
+globalThis.build?.('785c8289'); // written by test/stamp.js
