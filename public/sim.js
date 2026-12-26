@@ -661,4 +661,4 @@ const Sim = { fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, m
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('d49c21fb'); // written by test/stamp.js
+globalThis.build?.('6fd005f4'); // written by test/stamp.js

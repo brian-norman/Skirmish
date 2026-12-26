@@ -1,6 +1,6 @@
 // Drives the real page with real input. node test/play.js [screenshot dir]
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
-const out = process.argv[2] || '.', root = path.join(__dirname, '..', 'public'), mime = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const out = process.argv[2] || '.', root = path.join(__dirname, '..', 'public'), mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png' };
 const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.slice(1)); if (!f.startsWith(root) || !fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': mime[f.split('.').pop()] }); fs.createReadStream(f).pipe(r); });
 const ok = (tag, name, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, name); if (!v) process.exitCode = 1; };
 async function run(browser, tag, opts, touch) {
