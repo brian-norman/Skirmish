@@ -141,6 +141,8 @@ function draw(g, s, view) {
   }
 
   for (const [m, d] of [[lunge, 0.26], [rattle, 0.16], [beat, 0.3]]) for (const [k, v] of m) if (now - (v[0] ?? v) > d) m.delete(k);
+  // Rubble: walls that will stand again at dawn unless somebody is in the way
+  for (const p of s.players) if (p.rubble?.length) { g.beginPath(); for (const [x1, y1, x2, y2] of p.rubble) { g.moveTo(x1, y1); g.lineTo(x2, y2); } g.globalAlpha = 0.55; g.strokeStyle = C(p.id); g.lineWidth = 5; g.setLineDash([1, 9]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
   // Walls: pale track, solid part shrinks with health
   for (const pass of [0, 1]) for (const w of s.walls) {
     const u = view.calm ? 1 : Math.min(1, age(w, now) / 0.25), sh = rattle.has(w.id) ? Math.sin(now * 90 + w.id) * 1.8 : 0;
@@ -151,6 +153,10 @@ function draw(g, s, view) {
   }
   g.globalAlpha = 1;
 
+  // A mission's ground to hold: the arc shows how far along whoever stands there is
+  const Z = s.mission?.zone; if (Z) { const c = Z.who >= 0 ? C(Z.who) : P.ink;
+    g.globalAlpha = 0.12; g.fillStyle = c; g.beginPath(); g.arc(Z.x, Z.y, Z.r, 0, TAU); g.fill(); g.globalAlpha = 0.8; g.strokeStyle = c; g.lineWidth = 3; g.setLineDash([3, 9]); g.stroke(); g.setLineDash([]);
+    if (Z.k > 0 && Z.who >= 0) { g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(Z.x, Z.y, Z.r, -TAU / 4, -TAU / 4 + TAU * Math.min(1, Z.k)); g.stroke(); g.lineCap = 'round'; } g.globalAlpha = 1; }
   // Supply drops on the ground: a ring to hold, with a dial like any other takeover
   for (const d of s.drops || []) {
     const R = RULES.supply.r, landed = s.t >= d.at, c = d.capBy >= 0 && !d.mixed ? C(d.capBy) : P.ink;
@@ -284,4 +290,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('d49c21fb'); // written by test/stamp.js
+globalThis.build?.('7ee562e4'); // written by test/stamp.js
