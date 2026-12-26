@@ -1,0 +1,60 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, with no build step, bundler or linter, plus one Cloudflare Worker (`worker/relay.mjs`) that serves it and runs online rooms. See `README.md` for the rules, what each file does and how it is hosted.
+
+## Commands
+
+    npm install
+    npm run dev                     # game and rooms locally (wrangler dev)
+    node test/stamp.js              # REQUIRED after any change in public/, see below
+    npm test                        # stamp check, mixed.js, exact.js, relay.js (takes a few minutes)
+
+Every file in `test/` except the helpers `room.js` and `serve.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `drama`, `balance`, `bias` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
+
+| Changed | Run |
+| --- | --- |
+| Rules in `sim.js` | `fights.js` (staged fights, crates, crown, old saves), `exact.js` |
+| Balance or `ai.js` | `drama.js normal 4`, `balance.js 4 normal`, `bias.js`, `idle.js` |
+| Input, HUD, menus | `play.js <dir>`, `feel.js <dir>` (touch) |
+| Tutorial, or anything it teaches | `lesson.js <dir>` |
+| `music.js` | `music.js` (clipping, loudness) |
+| Online play | `net.js <dir> [case]`, `relay.js <dir>` |
+
+- `<dir>` is an existing folder for screenshots.
+- `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `eight`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
+- `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
+- Browser tests need Playwright, which is not in `package.json`. `stamp`, `exact`, `fights`, `bias`, `idle`, `balance` and `drama` run in Node alone.
+- `drama.js` and `balance.js` play random wars and are noisy. Compare rule changes on the same seeds, over dozens of wars, before believing a difference.
+
+## Deploying
+
+Every push to `main` goes live through Cloudflare Workers Builds; other branches get a preview.
+
+While an update spreads, a browser can be handed old and new files together. `test/stamp.js` writes one hash of `public/` into `index.html` and the last line of each script, and the page reloads itself if they disagree. A forgotten stamp therefore defeats that check; `npm test` fails on it. Do not edit the stamp lines by hand.
+
+## Architecture
+
+Scripts are plain globals (`Sim`, `AI`, `Render`, `Music`, `Lesson`, `Relay`, `Net`), loaded in the order listed in `index.html`. `sim.js` and `ai.js` also export through `module.exports` so tests can run them in Node.
+
+**The simulation is the centre.** `Sim.create()` returns a plain JSON state `s`; `Sim.step(s, 1/30)` advances it. All balance numbers are in `RULES` at the top of `sim.js`. Everything a player does, whether from a finger, the network or the AI, uses the same functions in `sim.js`; people's commands go through `Sim.apply(s, pid, cmd)`, which must treat its input as untrusted.
+
+**Online play is deterministic lockstep.** Every browser runs the same simulation and only commands travel (`net.js`). One player leads and orders the commands; if they leave, the others elect a new leader. The relay knows nothing about the game. This leads to hard rules for `sim.js` and `ai.js`:
+
+- No `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos`, `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
+- State must survive `JSON.stringify`: solo wars are saved to `localStorage` and the tutorial clones its state.
+- New state that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.
+
+**Everything else reacts to events.** The simulation pushes events with `emit(s, kind, data)` into `s.ev`; `render.js` (effects, shake), `music.js` (`feed`) and `main.js` (messages, vibration, tips) read them each frame, then `main.js` empties the list. Kinds in the `BIG` set are never dropped when the list is full. These readers must never change the state, so visual-only motion lives in `render.js`, keyed by object or id.
+
+**`main.js`** holds input, camera, HUD, saving and the frame loop. Solo wars are stepped there; online ones by `Net.drive`. A player's action goes through `act(cmd)`, which picks `Sim.apply` or `Net.send`. `__game` in the browser console exposes the current state, camera and view, and the tests rely on it.
+
+**The tutorial** (`tutorial.js`) is a small scripted map. `s.scripted` stops the crown and last stand from triggering by themselves and `nextDrop` is pushed out of reach, so steps hand these out in `enter(s)`. It is meant to cover every rule, so a new mechanic needs a step, and `lesson.js` plays the steps by index.
+
+## Things to keep working
+
+- `view.calm` (reduced motion) must switch off shake, slow motion, vibration and decorative movement.
+- A copy of the game also runs as a claude.ai artifact. `main.js` detects it by `window.claude.use` and links to the live site instead of opening rooms, because it cannot reach the relay.
+- `wrangler.jsonc` needs its own bindings under `previews`, or branch builds fail.
+- The relay allows about 40 new connections a minute from one address, which is why `relay.js` starts two relays.
