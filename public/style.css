@@ -101,6 +101,7 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .menu h1+p{margin-top:12px;max-width:32ch}
 .menu fieldset{border:0;margin:0;padding:0}
 .menu legend{padding:0;font-weight:700;margin-bottom:8px}
+.menu legend small{font-size:inherit;font-weight:400;margin-left:6px}
 .stops{display:flex;justify-content:space-between;position:relative}
 .stops::before{content:"";position:absolute;left:22px;right:22px;top:18px;height:8px;border-radius:4px;background:var(--on)}
 .stops label{position:relative;display:grid;justify-items:center;gap:2px;flex:0 1 44px;min-width:0;cursor:pointer;font-weight:600}
