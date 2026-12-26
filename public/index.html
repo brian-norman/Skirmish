@@ -13,7 +13,8 @@
 <canvas id="map" aria-label="Battle map"></canvas>
 
 <div class="hud" id="hud" hidden>
-  <div class="powers" id="powers" aria-label="Troops per player"></div>
+  <div class="left"><div class="powers" id="powers" aria-label="Troops per player"></div>
+    <div class="goal" id="goal" hidden><b id="goalText"></b><i><u id="goalBar"></u></i><span id="goalFoe"></span><i class="foe"><u id="goalFoeBar"></u></i></div></div>
   <div class="time">
     <div class="date"><div><b id="dayName">Monday</b><span id="dayNo">Day 1</span></div>
       <svg class="dial" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/>
@@ -52,8 +53,17 @@
   <fieldset><legend>Your colour</legend><div class="inks" id="inks"></div></fieldset>
   <fieldset><legend>Rivals</legend><div class="stops" id="rivals"></div></fieldset>
   <fieldset><legend>Difficulty</legend><div class="stops" id="levels"></div></fieldset>
-  <div class="row"><button class="go" id="play">Play</button><button class="pill" type="button" id="learn">Tutorial</button><button class="pill wide" type="button" id="friendsBtn">Play with friends</button><button class="pill" type="button" id="resume" hidden></button></div>
+  <div class="row"><button class="go" id="play">Play</button><button class="pill" type="button" id="learn">Tutorial</button><button class="pill wide" type="button" id="campaignBtn">Campaign</button><button class="pill wide" type="button" id="friendsBtn">Play with friends</button><button class="pill" type="button" id="resume" hidden></button></div>
 </form>
+
+<section class="menu" id="campaign" aria-labelledby="cpTitle" hidden>
+  <button class="back" type="button" id="cpBack">Back</button>
+  <div><h2 id="cpTitle"></h2><p id="cpAbout"></p></div>
+  <ol class="stations" id="cpList"></ol>
+  <div class="brief" id="cpBrief" aria-live="polite"></div>
+  <fieldset><legend>Difficulty</legend><div class="stops" id="cpLevels"></div></fieldset>
+  <div class="row"><button class="go" type="button" id="cpGo">Start</button><button class="pill" type="button" id="cpOver" hidden>Start over</button></div>
+</section>
 
 <section class="menu" id="friends" aria-labelledby="frTitle" hidden>
   <button class="back" type="button" id="frBack">Back</button>
@@ -76,7 +86,7 @@
 <script>
 // While an update spreads, a browser can be handed some old files and some new. Every script reports the
 // build it belongs to; if they do not all match this page, load it again shortly.
-{ const mine = '6fd005f4', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+{ const mine = '7815198b', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
   const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
   self.build = b => { if (b === mine) n++; else again(); };
   addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }
@@ -86,6 +96,7 @@
 <script src="render.js"></script>
 <script src="music.js"></script>
 <script src="tutorial.js"></script>
+<script src="campaign.js"></script>
 <script src="relay-client.js"></script>
 <script src="net.js"></script>
 <script src="main.js"></script>

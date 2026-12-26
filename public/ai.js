@@ -11,20 +11,26 @@ const LEVELS = {
   normal: { think: 2.6, nerve: 1.5, guard: 7,  firstRaid: 0.6, share: 0.75, loot: 0.8, aim: 0.5, crowd: 9, lurk: 0.12 },
   hard:   { think: 1.2, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15 },
 };
+// Campaign rivals have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.js
+// decides when it marches. want: what it fancies more of in the morning.
+const MINDS = {
+  mason: { guard: 10, stay: true, posts: 2, loot: 0, lurk: 0, want: { wall: 1.4, castle: 0.8 } },
+};
 const clocks = new WeakMap();
 
 function step(s, dt, level = 'normal') {
   if (s.over !== null) return;
-  const L = LEVELS[level]; let c = clocks.get(s);
-  if (!c) clocks.set(s, c = s.players.map(() => rnd(s) * L.think));
+  let c = clocks.get(s);
+  if (!c) clocks.set(s, c = s.players.map(() => rnd(s) * LEVELS[level].think));
   for (const p of s.players) if (p.ai && p.alive) {
-    if (p.offer) pick(s, p);
+    const L = p.mind ? { ...LEVELS[level], ...MINDS[p.mind] } : LEVELS[level];
+    if (p.offer) pick(s, p, L);
     if ((c[p.id] -= dt) <= 0) { c[p.id] = L.think * (0.8 + rnd(s) * 0.4); build(s, p, L); if (p.inv.strike > 0 && rnd(s) < L.aim) strike(s, p, L); command(s, p, L); }
   }
 }
-function pick(s, p) {
+function pick(s, p, L) {
   const have = k => s.structs.filter(b => b.o === p.id && b.k === k).length;
-  const want = { barracks: 3 - have('barracks') * 0.35, castle: 1.9 - have('castle') * 0.8, wall: 1, strike: 1.7 };
+  const want = { barracks: 3 - have('barracks') * 0.35, castle: 1.9 - have('castle') * 0.8, wall: 1, strike: 1.7 }; for (const k in L.want) want[k] += L.want[k];
   const [a, b] = p.offer; Sim.choose(s, p.id, want[a] + rnd(s) >= want[b] + rnd(s) ? 0 : 1);
 }
 function nearestRival(s, p, x, y) {
@@ -84,7 +90,7 @@ function command(s, p, L) {
   for (const b of mine) if (b.k === 'base') closest(b.x, b.y, L.guard);
   if (free.length < 4) return;
   if (!behind) crates();
-  if (free.length < 4) return;
+  if (L.stay || free.length < 4) return;
 
   if (L.lurk && free.length >= 14 && s.woods.length && rnd(s) < L.lurk) { // lie in wait in the trees nearest home
     const w = nearest(s.woods.filter(w => !s.troops.some(t => t.o === p.id && hyp(t.tx - w[0], t.ty - w[1]) < 90)), mine, 420);
@@ -112,7 +118,7 @@ function command(s, p, L) {
   }
   if (best) Sim.order(s, p.id, closest(best.b.x, best.b.y, Math.ceil(best.n)), best.b.x, best.b.y);
 }
-const AI = { step, LEVELS };
+const AI = { step, LEVELS, MINDS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('6fd005f4'); // written by test/stamp.js
+globalThis.build?.('7815198b'); // written by test/stamp.js

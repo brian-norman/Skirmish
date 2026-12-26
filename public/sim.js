@@ -35,6 +35,7 @@ const RULES = {
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
   castle:   { r: 23, captureHours: 6, attackRadius: 74, aura: 150, dice: 2 },
   wall:     { length: 40, hp: 80, thick: 9 },   // hp = Z, one point per attacker per tick
+  mend:     { clear: 24 },   // a player who `mends` gets broken walls back at dawn, except where a rival stands this close
   gate:     { radius: 132, segments: 20 },
   river:    { on: true, width: 64 },
   bridge:   { on: true, half: 46, wide: 24 },   // dry ground over the river: half its length, half its width
@@ -116,7 +117,7 @@ function fords(s, x1, y1, x2, y2) { // how often a straight walk crosses the riv
 // Walk round by a bridge when that is quicker than wading.
 function route(s, t) {
   if (!s.bridges.length) return; const n = fords(s, t.x, t.y, t.tx, t.ty); if (n % 2 === 0) return;
-  const slow = RULES.river.width * (1 / RULES.troop.wade - 1), leg = (a, b, c, d) => hyp(c - a, d - b) + fords(s, a, b, c, d) * slow, h = RULES.bridge.half, lane = (t.id % 3 - 1) * 13;
+  const slow = RULES.river.width * (1 / (s.wade || RULES.troop.wade) - 1), leg = (a, b, c, d) => hyp(c - a, d - b) + fords(s, a, b, c, d) * slow, h = RULES.bridge.half, lane = (t.id % 3 - 1) * 13;
   let best = hyp(t.tx - t.x, t.ty - t.y) + n * slow;
   for (const [x, y, ux, uy] of s.bridges) for (const g of [h, -h]) {
     const ax = x + ux * g, ay = y + uy * g, zx = x - ux * g, zy = y - uy * g, c = leg(t.x, t.y, ax, ay) + 2 * h + leg(zx, zy, t.tx, t.ty);
@@ -171,14 +172,17 @@ const BIG = new Set(['take', 'out', 'over', 'day', 'drop', 'open', 'aim', 'boom'
 const emit = (s, k, o) => { if (s.ev.length < 400 || BIG.has(k)) s.ev.push({ k, ...o }); };
 
 // ---- new game --------------------------------------------------------------
-function create({ players = 4, seed = 1, colors = null, human = true } = {}) {
-  const n = players, w = Math.round(1250 + n * 160), h = Math.round(w * 0.74);
+// An empty map with players and nothing else. create() fills it by chance, campaign.js by hand.
+function blank({ players: n, w, h, seed = 1, colors = null, human = true }) {
   const s = { v: 1, n: 0, seed, rng: seed | 0, t: 0, day: 0, battle: 0, w, h, next: 1, over: null,
               players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, ev: [] };
   for (let i = 0; i < n; i++) s.players.push({
     id: i, color: colors ? colors[i] : i, ai: !(human && i === 0), alive: true,
     inv: { ...RULES.startKit }, offer: null, kills: 0, lost: 0, taken: 0 });
-
+  return s;
+}
+function create({ players = 4, seed = 1, colors = null, human = true } = {}) {
+  const n = players, w = Math.round(1250 + n * 160), h = Math.round(w * 0.74), s = blank({ players, w, h, seed, colors, human });
   const a0 = rnd(s) * TAU, G = RULES.gate, cx = w / 2, cy = h / 2;
   for (let i = 0; i < n; i++) {
     const a = a0 + i * TAU / n;
@@ -352,7 +356,7 @@ function apply(s, pid, c) {
 const pack = ids => { let p = 0; return [...ids].sort((a, b) => a - b).map(i => { const d = i - p; p = i; return d.toString(36); }).join('.'); };
 const unpack = t => { let p = 0; return typeof t === 'string' ? t.slice(0, 4000).split('.').map(x => p += parseInt(x, 36) || 0) : []; };
 // A short fingerprint of a state, to notice if two players ever drift apart.
-function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const p of s.players) f(p.stand ? 1 : 0); return h >>> 0; }
+function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const p of s.players) { f(p.stand ? 1 : 0); f(p.rubble?.length || 0); } return h >>> 0; }
 
 const housing = (s, pid) => s.structs.reduce((n, b) => n + (b.o === pid ? RULES[b.k].houses || 0 : 0), 0);
 const troopCount = (s, pid) => s.troops.reduce((n, t) => n + (t.o === pid), 0);
@@ -376,15 +380,25 @@ function morning(s) {
     p.inv.wall += RULES.dailyWalls;
     const pool = ['barracks', 'castle', 'wall']; pool.splice(Math.floor(rnd(s) * 3), 1); if (rnd(s) < 0.25) pool[Math.floor(rnd(s) * 2)] = 'strike'; p.offer = pool;
     if (p.stand) mendGate(s, p.id);
+    if (p.mends) mend(s, p);
   }
   emit(s, 'day', { day: s.day });
+}
+// Whoever mends keeps the plan of every wall they lose, and has it back at dawn. Standing in the gap prevents it.
+const fell = (s, w) => { const p = s.players[w.o]; if (p?.mends) (p.rubble ||= []).push([w.x1, w.y1, w.x2, w.y2]); };
+function mend(s, p) {
+  let n = 0; for (const w of s.walls) if (w.o === p.id) w.hp = RULES.wall.hp;
+  p.rubble = (p.rubble || []).filter(([x1, y1, x2, y2]) => {
+    if (s.troops.some(t => t.o !== p.id && segDist(t.x, t.y, x1, y1, x2, y2) < RULES.mend.clear)) return true;
+    if (!wallBlockedAt(s, p.id, { x1, y1, x2, y2 })) { addWall(s, p.id, x1, y1, x2, y2); n++; } return false; });
+  if (n) emit(s, 'mend', { o: p.id, n });
 }
 function spawn(s, dt) {
   const count = s.players.map(() => 0); for (const t of s.troops) count[t.o]++;
   const room = s.players.map(p => housing(s, p.id));
   for (const b of s.structs) {
     const R = RULES[b.k]; if (b.o < 0 || !R.spawnHours || count[b.o] >= room[b.o]) continue;
-    b.spawn += dt / (R.spawnHours * HOUR);
+    b.spawn += dt / (R.spawnHours * HOUR) * (s.players[b.o].pace || 1); // campaign rivals train to a pace
     if (b.spawn >= 1) {
       b.spawn -= 1; count[b.o]++;
       const a = rnd(s) * TAU, r = R.r + 14 + rnd(s) * 18, t = addTroop(s, b.o, b.x + cos(a) * R.r * 0.6, b.y + sin(a) * R.r * 0.6);
@@ -448,7 +462,7 @@ function move(s, dt) {
       const d = hyp(gx - t.x, gy - t.y);
       if (t.moving && !t.wp && d < 4) { t.moving = false; }
       else if (d > 0.01) {
-        const wet = inWater(s, t.x, t.y), v = T.speed * (wet ? T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
+        const wet = inWater(s, t.x, t.y), v = T.speed * (wet ? s.wade || T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
         t.run = wet || t.land === WOOD ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + m);
         vx = (gx - t.x) / d * m; vy = (gy - t.y) / d * m;
         const na = atan2(vy, vx); let da = na - t.a; da -= TAU * Math.round(da / TAU); const q = (t.moving ? 9 : T.turn) * dt; t.a += Math.max(-q, Math.min(q, da));
@@ -534,7 +548,7 @@ function battle(s) {
     if (!w && !t.moving) w = wallsNear(s, t.x, t.y).find(v => v.o !== t.o && segDist(t.x, t.y, v.x1, v.y1, v.x2, v.y2) < 17);
     if (w && w.hp > 0 && (t.moving || (Math.floor(s.n / 15) + t.id) % RULES.troop.slack === 0)) {
       w.hp--; emit(s, 'hit', { x: t.x, y: t.y, o: w.o, id: w.id, by: t.id });
-      if (w.hp <= 0) { broke = true; emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
+      if (w.hp <= 0) { broke = true; fell(s, w); emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
     }
   }
   if (died) s.troops = s.troops.filter(t => !t.dead);
@@ -639,13 +653,13 @@ function bombs(s) {
   for (const m of s.bombs) if (s.t >= m.at) {
     m.gone = hit = true; emit(s, 'boom', { x: m.x, y: m.y, o: m.o });
     for (const t of s.troops) if (hyp(t.x - m.x, t.y - m.y) < R.r && d6(s) <= R.dies) { t.dead = true; s.players[t.o].lost++; if (t.o !== m.o) s.players[m.o].kills++; emit(s, 'die', { x: t.x, y: t.y, o: t.o }); }
-    for (const w of s.walls) if (segDist(m.x, m.y, w.x1, w.y1, w.x2, w.y2) < R.r) { w.hp -= R.wall; if (w.hp <= 0) emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
+    for (const w of s.walls) if (segDist(m.x, m.y, w.x1, w.y1, w.x2, w.y2) < R.r) { const up = w.hp > 0; w.hp -= R.wall; if (up && w.hp <= 0) { fell(s, w); emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); } }
   }
   if (hit) { s.bombs = s.bombs.filter(m => !m.gone); s.troops = s.troops.filter(t => !t.dead); s.walls = s.walls.filter(w => w.hp > 0); cache(s).walls = null; }
 }
 // Losing your last base ends you: outposts go grey for anyone to take, walls fall, troops scatter.
 function knockOut(s, who, by, at) {
-  const p = s.players[who]; p.alive = p.stand = false; if (s.crown === who) s.crown = NOBODY; p.offer = null; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
+  const p = s.players[who]; p.alive = p.stand = false; if (s.crown === who) s.crown = NOBODY; p.offer = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
   for (const b of s.structs) { if (b.o === who) { b.o = NOBODY; b.spawn = 0; } if (b.capBy === who) { b.capBy = NOBODY; b.cap = 0; } if (b.capBy === b.o) { b.capBy = NOBODY; b.cap = 0; } }
   for (const t of s.troops) if (t.o === who) emit(s, 'die', { x: t.x, y: t.y, o: who });
   s.troops = s.troops.filter(t => t.o !== who);
@@ -655,10 +669,10 @@ function knockOut(s, who, by, at) {
 }
 
 // Wars saved before drops, or forests and hills, existed
-function fit(s) { s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; for (const p of s.players) p.inv.strike ||= 0; return s; }
+function fit(s) { s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; for (const p of s.players) { p.inv.strike ||= 0; p.rubble ||= []; } return s; }
 
-const Sim = { fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, RULES, HOUR, DAYS, NOBODY, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, structAt,
+const Sim = { fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('6fd005f4'); // written by test/stamp.js
+globalThis.build?.('7815198b'); // written by test/stamp.js

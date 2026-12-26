@@ -16,6 +16,7 @@ Everything the browser needs is in `public/`. The logo is `icon.svg`; `icon.png`
 | `main.js` | Input, camera, menus, room screen, saving |
 | `music.js` | The generative score: a march that builds with the fighting |
 | `tutorial.js` | Practice map and its seventeen steps, one for every rule in the game |
+| `campaign.js` | The campaign: rivals with a character, hand-made maps, and each mission's goal and script |
 | `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. |
 | `relay-client.js` | The browser's side of the relay |
 
@@ -26,6 +27,7 @@ Fights are Risk dice, best die counts. A castle, a run-up (`charge`) and a hit f
 Rivers slow troops to `troop.wade` of their speed; orders go round by a bridge when that is quicker. On a hill, whoever stands on a higher ring (`hill.rings`) rolls an extra die. In a forest (`wood`) nobody can charge, rivals cannot see who is inside until they are `spot` away, and the first blow from the trees at someone outside them rolls an extra die.
 Every player gets the same hills and forests in the same places as seen from their base, except where the river is in the way.
 The strongest player wears a crown (`crown`): taking one of their buildings brings troops on the spot. Someone outnumbered at their last base makes a last stand (`stand`): an extra die near it and a mended gate, for a day.
+In the campaign, a player who `mends` (the Mason, and you once you have beaten them) gets broken walls back at dawn, except within `mend.clear` of a rival. A map can put its river in flood with `s.wade`, and a rival trains at their own `pace`.
 Crates (`supply`) parachute onto ground two players can reach, leaning towards whoever is behind: reinforcements, an airstrike (`strike`), double time or turncoats. Set `supply.on` to `false` to drop them.
 To add a building, add it to `RULES` and `blockedAt` handles the rest of placement; give it a shape in `render.js` and a card in `KIT` in `main.js`.
 
@@ -54,6 +56,8 @@ The relay stores nothing. It limits each connection's message size and rate, eac
     node test/balance.js 4 normal   # AI-only games: length, winners, speed
     node test/drama.js normal 4     # lead changes, comebacks, fights over crates
     node test/fights.js             # does good play beat numbers? idle troops, crates, old saves
+    node test/mason.js              # can bots of different skill win the Mason's missions, and does idling lose them?
+    node test/campaign.js shots     # campaign screens, saving, winning and losing, in a real browser
     node test/bias.js               # is any seat or side favoured?
     node test/idle.js               # how long does a player who does nothing last?
     node test/exact.js              # repeatable maths, and bad commands are ignored

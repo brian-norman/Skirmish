@@ -14,7 +14,8 @@ h1,h2,p{margin:0}
 /* in-game furniture: only the controls catch the pointer */
 .hud{position:fixed;inset:var(--st) var(--sr) var(--sb) var(--sl);pointer-events:none}
 .hud button,.hud .card{pointer-events:auto}
-.powers{position:absolute;top:14px;left:14px;right:214px;display:flex;flex-wrap:wrap;gap:6px}
+.left{position:absolute;top:14px;left:14px;right:214px;display:grid;gap:10px;justify-items:start}
+.powers{display:flex;flex-wrap:wrap;gap:6px}
 .powers button{display:flex;align-items:center;gap:7px;height:44px;padding:0 13px 0 8px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--paper);border-radius:22px}
 .powers i{width:26px;height:26px;border-radius:50%;background:var(--c);border:4px solid var(--ink);flex:none}
 .powers em{font-style:normal}.powers em:empty{display:none}
@@ -113,7 +114,7 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 /* friends: the same panel, for hosting and joining rooms */
 .menu h2{font-size:clamp(32px,4vw,42px);font-weight:800;line-height:1.05}
 .menu h2+p{margin-top:8px;min-height:1.4em}
-.menu .wide{flex:1 1 100%;height:52px}
+.menu .wide{flex:1 1 auto;height:52px;padding-inline:14px}
 .back{align-self:flex-start;height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .field{display:grid;gap:8px;font-weight:700}
 .menu input:not([type=radio]){font:700 20px/1 Overpass,system-ui,sans-serif;height:56px;width:100%;padding:3px 18px 0;border:0;border-radius:16px;background:#fff;color:#1d1d1b;-webkit-user-select:text;user-select:text}
@@ -136,7 +137,7 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
   .date b{font-size:18px}.date{gap:8px;padding-left:14px}
   .menu{inset:auto 0 0 0;width:auto;max-height:86%;border-radius:28px 28px 0 0;padding-block:20px;gap:12px}
   .menu h1+p{margin-top:6px}
-  .powers{right:200px}.powers button{padding-right:9px;gap:5px}
+  .left{right:200px}.left:has(.goal:not([hidden])) em{display:none}.powers button{padding-right:9px;gap:5px}
   .powers.many{gap:5px}.powers.many em{display:none}.powers.many button{height:34px;padding:0 8px 0 5px;gap:4px;font-size:15px}.powers.many i{width:20px;height:20px;border-width:3px}
 }
 @media(max-height:480px){.foot{bottom:8px;gap:6px}.tray button{width:56px;height:56px}.cards{margin-top:12px}.cards span{width:84px;height:84px}}
@@ -148,10 +149,26 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .powers .crown::before{content:"";position:absolute;left:10px;top:-7px;width:23px;height:17px;background:#1d1d1b;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}
 .powers .crown::after{content:"";position:absolute;left:13px;top:-2px;width:17px;height:10px;background:#ffd34d;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}
 .powers .stand i{outline:3px dashed var(--c);outline-offset:1px}
+/* campaign: missions as stops on a line, and the goal under the troop counts */
+.stations{list-style:none;margin:0;padding:0;position:relative}
+.stations::before{content:"";position:absolute;left:14px;top:28px;bottom:28px;width:8px;border-radius:4px;background:var(--on)}
+.stations button{position:relative;display:grid;grid-template-columns:36px 1fr;align-items:center;gap:0 14px;width:100%;min-height:56px;text-align:left}
+.stations i{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,var(--me) 0 8px,var(--on) 8.8px 14px,transparent 14.8px)}
+.stations .done i{background:radial-gradient(circle,var(--on) 0 14px,transparent 14.8px)}
+.stations [aria-pressed=true] i{background:radial-gradient(circle,var(--on) 0 9px,#1d1d1b 9.8px 18px,transparent 18.8px)}
+.stations b{display:block;font-size:19px;font-weight:800;line-height:1.2}.stations span{display:block;line-height:1.25}
+.stations button[disabled]{opacity:1}.stations button[disabled] :is(b,span){opacity:.6}
+#campaign .row{position:sticky;bottom:calc(-1*clamp(20px,4vh,44px));padding:12px 0 clamp(20px,4vh,44px);margin-bottom:calc(-1*clamp(20px,4vh,44px));background:var(--me)}
+.brief{display:grid;gap:10px}.brief q{font-weight:800;font-size:20px;line-height:1.25}
+.goal{width:min(300px,100%);padding:9px 14px 12px;border-radius:20px;background:var(--paper);font-size:15px;line-height:1.25}
+.goal b{display:block;font-weight:700}.goal span{display:block;margin-top:8px;color:var(--soft)}
+.goal i{display:block;height:8px;margin-top:5px;border-radius:4px;background:color-mix(in srgb,var(--ink) 16%,var(--paper));overflow:hidden}
+.goal u{display:block;height:100%;width:100%;border-radius:4px;background:var(--me);transform-origin:left;transform:scaleX(0)}.goal .foe u{background:var(--foe)}
+.left:has(.goal:not([hidden]))~.news{top:clamp(200px,28vh,240px)}.news .say{animation-duration:5s}
 /* notches and home bars */
 .veil{padding:max(20px,var(--st)) max(20px,var(--sr)) max(20px,var(--sb)) max(20px,var(--sl))}
 .menu{padding-left:calc(clamp(20px,3vw,40px) + var(--sl))}
-@media(max-width:640px){.menu{padding-bottom:calc(20px + var(--sb))}}
+@media(max-width:640px){.menu{padding-bottom:calc(20px + var(--sb))}#campaign .row{bottom:calc(-20px - var(--sb));margin-bottom:calc(-20px - var(--sb));padding-bottom:calc(20px + var(--sb))}}
 /* everything you press gives a little */
 button,.stops label,.inks input{transition:transform .16s cubic-bezier(.2,1.8,.4,1)}
 button:not([disabled]):active,.stops label:active,.inks input:active{transform:scale(.92);transition-duration:.04s}
