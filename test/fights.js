@@ -54,3 +54,13 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 }
 { const s = JSON.parse(JSON.stringify(Sim.create({ players: 4, seed: 3 }))); for (const k of ['drops', 'bombs', 'nextDrop', 'crates']) delete s[k]; for (const p of s.players) { delete p.inv.strike; delete p.rush; } for (const t of s.troops) delete t.run;
   Sim.fit(s); let dropped = false; for (let n = 0; n < 1500; n++) { Sim.step(s, 1 / 30); dropped ||= s.drops.length > 0; s.ev.length = 0; } say(dropped && s.troops.every(t => Number.isFinite(t.x + t.y)), 'a war saved before crates carries on'); }
+
+// The crown and the last stand.
+{ const s = Sim.create({ players: 3, seed: 5, human: false }), proto = s.troops[0], C = Sim.RULES.crown, S = Sim.RULES.stand; s.nextDrop = 1e9; s.river = []; for (const b of s.structs) b.spawn = -1e6;
+  const base = o => s.structs.find(b => b.k === 'base' && b.o === o), add = (o, n, x, y) => { for (let i = 0; i < n; i++) { const X = x + (i % 8) * 13, Y = y + (i >> 3) * 13; s.troops.push({ ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, moving: false }); } }, seen = [], run = secs => { for (let n = 0; n < secs * 30; n++) { s.ev.length = 0; Sim.step(s, 1 / 30); seen.push(...s.ev.filter(e => /crown|stand|take/.test(e.k))); } };
+  run(5); say(s.crown === -1 && !s.players.some(p => p.stand), 'an even start has no crown and no last stand'); s.t = C.from; const b0 = base(0); add(0, 60, b0.x - 50, b0.y - 50); run(1.1);
+  say(s.crown === 0 && s.players[1].stand && s.players[2].stand && !s.players[0].stand, 'the strongest is crowned and the outnumbered make a last stand');
+  const post = s.structs.find(b => b.k === 'barracks'); post.o = 0; const near = (o, r) => s.troops.filter(t => t.o === o && Math.hypot(t.x - post.x, t.y - post.y) < r).length; s.troops = s.troops.filter(t => t.o !== 2 || Math.hypot(t.x - post.x, t.y - post.y) > 300); add(1, 5, post.x - 30, post.y + 30); const was = Sim.troopCount(s, 1); run(13);
+  say(post.o === 1 && Sim.troopCount(s, 1) === was + C.barracks, 'taking a building from the crown brings troops');
+  const b2 = base(2), gate = () => s.walls.filter(w => w.o === 2).length, full = gate(); s.walls = s.walls.filter(w => w.o !== 2 || w.id % 2); const holed = gate(); Sim.mendGate(s, 2); say(holed < full && gate() === full, 'its gate is mended whole'); 
+  s.t = 3 * Sim.RULES.daySeconds + 5; s.day = 3; run(S.days * Sim.RULES.daySeconds); say(!s.players[2].stand, 'a last stand runs out'); }

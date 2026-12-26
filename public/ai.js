@@ -84,13 +84,13 @@ function command(s, p, L) {
   const power = s.players.map(q => Sim.troopCount(s, q.id));
   const cx = free.reduce((n, t) => n + t.x, 0) / free.length, cy = free.reduce((n, t) => n + t.y, 0) / free.length;
   // Everyone gangs up on a runaway leader.
-  const second = [...might].sort((a, b) => b - a)[1], giant = top > second * 1.3 && top !== might[p.id] ? might.indexOf(top) : -9;
+  const second = [...might].sort((a, b) => b - a)[1], giant = s.crown >= 0 && s.crown !== p.id ? s.crown : top > second * 1.3 && top !== might[p.id] ? might.indexOf(top) : -9;
   let best = null, score = 0;
   for (const b of others) {
     if (b.o >= 0 && s.t < L.firstRaid * RULES.daySeconds) continue;
     if (s.troops.some(t => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 60)) continue;
     const def = near(b.x, b.y, 170, t => t.o !== p.id).length;
-    const castle = s.structs.some(c => c.k === 'castle' && c.o === b.o && c.o >= 0 && hyp(c.x - b.x, c.y - b.y) < RULES.castle.aura);
+    const castle = s.structs.some(c => c.k === 'castle' && c.o === b.o && c.o >= 0 && hyp(c.x - b.x, c.y - b.y) < RULES.castle.aura) || b.k === 'base' && b.o >= 0 && s.players[b.o].stand;
     const walls = s.walls.filter(w => w.o !== p.id && Sim.cross(cx, cy, b.x, b.y, w)).length;
     const need = Math.ceil(def * L.nerve * (castle ? 1.5 : 1)) + 4 + walls * 2;
     if (free.length < need && !(full && L.share && free.length > 20 && power[p.id] > power[b.o])) continue;
@@ -105,4 +105,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('763eaa08'); // written by test/stamp.js
+globalThis.build?.('ed1a4e9c'); // written by test/stamp.js

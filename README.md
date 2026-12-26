@@ -15,7 +15,7 @@ Everything the browser needs is in `public/`. `worker/relay.mjs` is the small se
 | `render.js` | Draws a state to a canvas |
 | `main.js` | Input, camera, menus, room screen, saving |
 | `music.js` | The generative score: a march that builds with the fighting |
-| `tutorial.js` | Practice map and its thirteen steps, one for every rule in the game |
+| `tutorial.js` | Practice map and its fourteen steps, one for every rule in the game |
 | `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. The claude.ai copy cannot reach it, so there **Play with friends** links to the live site (address in `index.html`) |
 | `relay-client.js` | The browser's side of the relay |
 
@@ -23,6 +23,7 @@ Everything the browser needs is in `public/`. `worker/relay.mjs` is the small se
 
 In `RULES`: X is `barracks.spawnHours`, Y is `captureHours`, Z is `wall.hp`. Set `river.on` or `neutrals` to `false` to drop those.
 Fights are Risk dice, best die counts. A castle, a run-up (`charge`) and a hit from behind (`flank`) each add a die. Idle troops help anything of theirs under attack within `troop.help` of their post, then walk back. With nothing to defend they pull down rival walls within `troop.raze`, at half the speed of an ordered attack.
+The strongest player wears a crown (`crown`): taking one of their buildings brings troops on the spot. Someone outnumbered at their last base makes a last stand (`stand`): an extra die near it and a mended gate, for a day.
 Crates (`supply`) parachute onto ground two players can reach, leaning towards whoever is behind: reinforcements, an airstrike (`strike`), double time or turncoats. Set `supply.on` to `false` to drop them.
 To add a building, add it to `RULES` and `blockedAt` handles the rest of placement; give it a shape in `render.js` and a card in `KIT` in `main.js`.
 

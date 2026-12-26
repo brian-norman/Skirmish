@@ -25,6 +25,7 @@ function absorb(s, view) {
     else if (e.k === 'die') { if (fx.length < 360) fx.push({ ...e, t: now, d: 0.4 }); }
     else if (e.k === 'hit') { if (fx.length < 200) fx.push({ ...e, t: now, d: 0.2 }); }
     else if (e.k === 'take' || e.k === 'break' || e.k === 'build') fx.push({ ...e, t: now, d: e.k === 'take' ? 0.9 : 0.5 });
+    else if (e.k === 'stand' && e.on) fx.push({ ...e, t: now, d: 1 });
     else if (e.k === 'boom' || e.k === 'open') fx.push({ ...e, t: now, d: e.k === 'boom' ? 0.8 : 1.6 });
     else if (e.k === 'turn') fx.push({ ...e, t: now, d: 0.7 });
     else if (e.k === 'out') fx.push({ ...e, o: e.by, t: now, d: 1.5 });
@@ -46,6 +47,10 @@ function prize(g, k, x, y, r, c) {
   else if (k === 'rush') { for (const i of [-6, 1]) { g.moveTo(i, -6); g.lineTo(i + 6, 0); g.lineTo(i, 6); } g.stroke(); }
   else { g.moveTo(-8, -3.5); g.lineTo(7, -3.5); g.moveTo(3, -7.5); g.lineTo(7, -3.5); g.lineTo(3, 0.5); g.moveTo(8, 4); g.lineTo(-7, 4); g.moveTo(-3, 0); g.lineTo(-7, 4); g.lineTo(-3, 8); g.stroke(); }
   g.restore();
+}
+function crown(g, x, y, r, P) { // gold, so it reads on every colour
+  g.save(); g.translate(x, y); g.scale(r / 10, r / 10); g.beginPath(); g.moveTo(-10, 6); g.lineTo(-11, -5); g.lineTo(-5, 0); g.lineTo(0, -9); g.lineTo(5, 0); g.lineTo(11, -5); g.lineTo(10, 6); g.closePath();
+  g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = P.ink; g.stroke(); g.fillStyle = '#ffd34d'; g.fill(); g.restore();
 }
 function crate(g, d, x, y, P, up) { // up: 1 high in the air, 0 on the ground
   if (up > 0) { const h = y - 46; g.strokeStyle = P.ink; g.lineWidth = 2; g.beginPath(); for (const i of [-24, -8, 8, 24]) { g.moveTo(x + i, h); g.lineTo(x + i * 0.35, y - 12); } g.stroke();
@@ -103,6 +108,12 @@ function draw(g, s, view) {
   }
   g.restore();
 
+  // A last stand: the ground where its troops roll an extra die
+  for (const p of s.players) if (p.stand) for (const b of s.structs) if (b.k === 'base' && b.o === p.id) {
+    const R = RULES.stand.aura, k = view.calm ? 0.5 : 0.5 + 0.5 * Math.sin(now * 4); g.globalAlpha = 0.12; g.fillStyle = C(p.id); g.beginPath(); g.arc(b.x, b.y, R, 0, TAU); g.fill();
+    g.globalAlpha = 0.45 + 0.4 * k; g.strokeStyle = C(p.id); g.lineWidth = 5; g.setLineDash([22, 14]); g.lineDashOffset = view.calm ? 0 : -now * 14; g.beginPath(); g.arc(b.x, b.y, R, 0, TAU); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 1;
+  }
+
   // Walls: pale track, solid part shrinks with health
   for (const pass of [0, 1]) for (const w of s.walls) {
     const k = pass ? Math.max(0.06, w.hp / RULES.wall.hp) : 1; if (!pass && w.hp >= RULES.wall.hp) continue;
@@ -130,6 +141,7 @@ function draw(g, s, view) {
   for (const b of s.structs) {
     const f = fx.find(e => e.id === b.id && e.k === 'take'), q = f && !view.calm ? 1 + 0.3 * Math.sin(Math.min(1, (now - f.t) / f.d) * Math.PI) : 1;
     building(g, b.k, b.x, b.y, C(b.o), P, q);
+    if (b.o >= 0 && b.o === s.crown) crown(g, b.x, b.y - RULES[b.k].r - (b.k === 'base' ? 13 : 10), b.k === 'base' ? 15 : 9, P);
   }
 
   // Troops, batched by colour. The pip shows which way they face.
@@ -171,6 +183,7 @@ function draw(g, s, view) {
     else if (e.k === 'open') { g.globalAlpha = Math.max(0, 1 - u * 2.2); g.strokeStyle = C(e.o); g.lineWidth = 10 * (1 - u); g.beginPath(); g.arc(e.x, e.y, 20 + u * 200, 0, TAU); g.stroke();
       g.globalAlpha = u > 0.75 ? (1 - u) * 4 : 1; const K = LINES[s.players[e.o].color], h = view.calm ? 0 : 26 * (1 - (1 - u) ** 2); g.save(); g.translate(e.x, e.y - 24 - h); g.scale(1 / Math.min(1, z), 1 / Math.min(1, z)); label(g, PRIZE[e.kind], 0, 0, K.c, K.on, 0); g.restore(); }
     else if (e.k === 'out') { const q = 1 - (1 - u) ** 2; for (const i of [0, 1]) { g.globalAlpha = (1 - u) * (i ? 0.9 : 0.16); g.beginPath(); g.arc(e.x, e.y, 30 + q * 760, 0, TAU); if (i) { g.strokeStyle = C(e.o); g.lineWidth = 26 * (1 - u); g.stroke(); } else { g.fillStyle = C(e.o); g.fill(); } } }
+    else if (e.k === 'stand') { const q = 1 - (1 - u) ** 2; g.globalAlpha = 1 - u; g.strokeStyle = C(e.o); g.lineWidth = 16 * (1 - u); g.beginPath(); g.arc(e.x, e.y, 30 + q * (RULES.stand.aura - 30), 0, TAU); g.stroke(); }
     else if (e.k === 'take' && e.b === 'base') { const q = 1 - (1 - u) ** 2; g.globalAlpha = (1 - u) * 0.3; g.fillStyle = C(e.o); g.beginPath(); g.arc(e.x, e.y, 30 + q * 260, 0, TAU); g.fill(); g.globalAlpha = 1 - u; g.strokeStyle = C(e.o); g.lineWidth = 14 * (1 - u); g.stroke(); }
     else { g.globalAlpha = (1 - u) * 0.8; g.strokeStyle = C(e.o); g.lineWidth = 6 * (1 - u); g.beginPath(); g.arc(e.x, e.y, 20 + u * (e.k === 'take' ? 120 : 34), 0, TAU); g.stroke(); }
     g.globalAlpha = 1;
@@ -230,4 +243,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, LINES, clear: () => { fx.length = 0; quake = 0; } };
 })(self);
-globalThis.build?.('763eaa08'); // written by test/stamp.js
+globalThis.build?.('ed1a4e9c'); // written by test/stamp.js

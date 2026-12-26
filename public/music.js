@@ -76,6 +76,8 @@ function engine(ctx, seed = 1) {
     boom(t, n, note, root) { kick(t, 0.5); kick(t + BEAT / 2, 0.3); timp(t, root - 12, 0.42); tick(t, 0.22, 0, 260, 0.5); tick(t, 0.12, 0, 900, 0.22); },
     base(t, n, note, root) { each([0, 1, 2], j => { timp(t + j * BEAT, j === 2 ? root - 12 : root, 0.2 + j * 0.11); }); kick(t + 2 * BEAT, 0.42); tick(t + 2 * BEAT, 0.13, 0.1, 5200, 0.9); }, // three drums and a cymbal
     out(t, n, note, root) { open = n + 20; roll(t, 2, 0.08); each([0, 2, 5], (at, j) => { kick(t + at * BEAT, 0.45); timp(t + at * BEAT, root - (j === 2 ? 12 : 0), 0.4); }); each([0, 1, 2], (i, j) => brass(t + 2 * BEAT, note(i), 0.08, 8 * BEAT, j * 0.25 - 0.25)); tick(t + 2 * BEAT, 0.15, 0, 4800, 1.3); },
+    crown(t, n, note, root) { each([0, 2, 4, 5], (i, j) => brass(t + [0, 1.5, 2, 4][j] * BEAT, note(i) + 12, 0.055, (j === 3 ? 5 : 1) * BEAT, 0.25)); timp(t + 4 * BEAT, root, 0.28); },
+    stand(t, n, note, root) { open = n + 24; each([0, 1, 2, 3], j => timp(t + j * 2 * BEAT, root, 0.2 + j * 0.06)); roll(t, 8, 0.07); each([0, 2], (i, j) => brass(t + 8 * BEAT, note(i), 0.085, 6 * BEAT, j * 0.5 - 0.25)); kick(t + 8 * BEAT, 0.4); },
     win(t, n) { // a fanfare, and at last a major chord
       const d = 50 + key; open = solo = n + 24; duck.gain.setTargetAtTime(0, t, 0.03); duck.gain.setTargetAtTime(1, t + 22 * BEAT, 0.6); roll(t + 4 * BEAT, 8, 0.06);
       each([[0, 0, -5, 1.6], [2, 4, 0, 0.8], [3, 7, 4, 0.8], [4, 12, 7, 14]], ([at, hi, lo, long]) => { brass(t + at * BEAT, d + hi, 0.09, long * BEAT, -0.25); brass(t + at * BEAT, d + lo, 0.06, long * BEAT, 0.25); timp(t + at * BEAT, d, 0.3); });
@@ -129,6 +131,7 @@ function feed(s, me, { calm = false, dt = 0.016 } = {}) {
     if (e.k === 'duel') duels += me === null || e.a[0] === me || e.b[0] === me ? 1 : 0.25;
     if (!eng || me === null) continue;
     if (e.k === 'drop' || e.k === 'boom' || e.k === 'out') eng.accent(e.k); else if (e.k === 'open') { if (e.o === me) eng.accent('open'); }
+    if (e.k === 'crown' && e.o >= 0) eng.accent('crown'); if (e.k === 'stand' && e.on && e.o === me) eng.accent('stand');
     if (e.k === 'take' && e.b === 'base') eng.accent('base');
     if (e.k === 'take' && e.o === me) eng.accent('rise'); else if (e.k === 'take' && e.was === me) eng.accent('fall');
     else if (e.k === 'build' && e.o === me) eng.accent('build'); else if (e.k === 'break') eng.accent('break');
@@ -141,4 +144,4 @@ function feed(s, me, { calm = false, dt = 0.016 } = {}) {
 if (root.document) document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else if (ctx) wake(); }); // never the first start: that needs a tap
 root.Music = { wake, set, feed, accent: a => eng?.accent(a), engine, BEAT, get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; }, mood };
 })(self);
-globalThis.build?.('763eaa08'); // written by test/stamp.js
+globalThis.build?.('ed1a4e9c'); // written by test/stamp.js

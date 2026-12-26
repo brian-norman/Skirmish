@@ -1,5 +1,5 @@
 'use strict';
-// A small practice map and thirteen things to do on it. Each step finishes when you have done it.
+// A small practice map and fourteen things to do on it. Each step finishes when you have done it.
 (root => {
 const ME = 0, RED = 1, { RULES } = Sim, hyp = Math.hypot;
 let P; // where things are on this map
@@ -9,7 +9,7 @@ function build(portrait, colors) {
                    keep: [575, 765], raid: [620, 330], camp: [150, 590], crate: [665, 610], gate: [400, 382], river: [[-40, 452], [400, 452], [1400, 452]] }
                : { w: 1320, h: 820, me: [270, 420], post: [645, 420], foe: [1040, 420], spot: [380, 180], line: [[455, 340], [455, 500]],
                    keep: [560, 580], raid: [905, 235], camp: [640, 165], crate: [700, 645], gate: [908, 420], river: [[832, -40], [832, 410], [832, 1500]] };
-  s.w = P.w; s.h = P.h; s.river = P.river; s.nextDrop = 1e9; // the only crate is the one in the lesson
+  s.w = P.w; s.h = P.h; s.river = P.river; s.nextDrop = 1e9; s.scripted = true; // the only crate is the one in the lesson
   s.players[RED].ai = false;
   for (const o of [ME, RED]) {
     const b = s.structs.find(b => b.k === 'base' && b.o === o), [x, y] = o === ME ? P.me : P.foe, dx = x - b.x, dy = y - b.y;
@@ -24,6 +24,7 @@ function build(portrait, colors) {
   return s;
 }
 const post = s => s.structs.find(b => b.x === P.post[0] && b.y === P.post[1]);
+const camp = s => s.structs.find(b => b.x === P.camp[0] && b.y === P.camp[1] - 34);
 const red = s => s.structs.find(b => b.x === P.foe[0] && b.y === P.foe[1]);
 const near = ([x, y], r) => [[x - r, y - r], [x + r, y + r]];
 const heading = (s, [x, y], r) => s.troops.some(t => t.o === ME && hyp(t.tx - x, t.ty - y) < r);
@@ -57,16 +58,18 @@ const STEPS = [
   { id: 'raid', say: e => `${e.foe} is raiding! Idle troops nearby run to help by themselves. Each clash rolls dice, and the high roll lives.`,
     enter: s => { muster(s, 10); Sim.order(s, RED, squad(s, RED, 5, P.raid), ...P.post); }, view: () => [...near(P.post, 110), ...near(P.raid, 30)], done: e => !reds(e.s) },
   { id: 'charge', say: e => reds(e.s) && e.s.troops.some(t => t.o === ME && t.moving) ? 'Tails show a charge: a run-up earns an extra die. So does hitting someone from behind.' : `${e.sel ? '' : pick}${e.sel ? 'Tap' : 'Then tap'} this camp to charge it. A long run-up earns an extra die.`,
-    all: true, enter: s => { muster(s, 12); squad(s, RED, 6, P.camp, -Math.PI / 2); }, view: () => [...near(P.post, 90), ...near(P.camp, 70)], mark: e => e.s.troops.some(t => t.o === ME && t.moving) ? [] : [{ at: P.camp, r: 40 }], done: e => !reds(e.s) },
+    all: true, enter: s => { muster(s, 12); squad(s, RED, 6, P.camp, -Math.PI / 2); s.structs.push({ id: s.next++, k: 'barracks', o: RED, x: P.camp[0], y: P.camp[1] - 34, spawn: -1e6, capBy: -1, cap: 0 }); s.crown = RED; }, view: () => [...near(P.post, 90), ...near(P.camp, 70)], mark: e => e.s.troops.some(t => t.o === ME && t.moving) ? [] : [{ at: P.camp, r: 40 }], done: e => !reds(e.s) },
+  { id: 'crown', say: e => camp(e.s).capBy === ME ? 'Hold it. A building taken from the crown brings you fresh troops on the spot.' : `${e.foe} wears the crown: the strongest player. ${e.sel ? 'Tap' : pick + 'Then tap'} this barracks to take it.`,
+    all: true, view: () => [...near(P.post, 80), ...near(P.camp, 100)], mark: e => camp(e.s).capBy === ME ? [] : [{ at: [camp(e.s).x, camp(e.s).y], r: 44 }], done: e => camp(e.s).o === ME },
   { id: 'crate', say: e => e.s.drops[0]?.capBy === ME ? 'Keep rivals out until the dial fills. Crates bring troops, an airstrike, a burst of speed, or rivals who switch sides.' : heading(e.s, P.crate, 60) ? 'Hold the ring when it lands. Rivals will want it too.' : `A supply drop! ${e.sel ? 'Tap' : pick + 'Then tap'} the ring.`,
-    all: true, enter: s => { muster(s, 10); s.players[ME].inv.strike = 0; crate(s); }, tick: s => { if (!s.drops.length && !s.players[ME].inv.strike) crate(s); },
+    all: true, enter: s => { s.crown = -1; muster(s, 10); s.players[ME].inv.strike = 0; crate(s); }, tick: s => { if (!s.drops.length && !s.players[ME].inv.strike) crate(s); },
     view: () => [...near(P.post, 80), ...near(P.crate, 80)], mark: e => e.s.drops[0]?.capBy === ME || heading(e.s, P.crate, 60) ? [] : [{ at: P.crate, r: 66 }], done: e => e.s.players[ME].inv.strike > 0 },
   { id: 'strike', say: e => e.s.bombs.length ? 'Incoming. Everyone can see where it will land, and has a moment to run.' : `You got an airstrike! Drag it onto ${e.foe}'s gate. It flattens walls and hits half of everyone inside, yours too.`, tray: 'strike',
     view: () => [...near(P.gate, 100), ...near(P.foe, 140)], mark: e => e.s.bombs.length ? [] : [{ at: P.gate, r: RULES.strike.r }], done: e => e.s.players[ME].inv.strike < 1 && !e.s.bombs.length },
   { id: 'look', say: e => `Look around. Drag the map to move, and ${e.touch ? 'pinch' : 'scroll'} to zoom. Rivers halve your speed and end a charge.`, enter: s => muster(s, 16), done: e => e.looked },
-  { id: 'take', say: e => red(e.s).capBy === ME ? 'Hold on until the dial fills. Anyone who loses their last base is out.' : e.sel || heading(e.s, P.foe, 150) ? `Tap ${e.foe}'s base. Troops break any wall in the way. Take every rival base to win.` : 'Press Select all to call up everyone.',
-    all: true, view: () => [...near(P.post, 60), ...near(P.foe, 150)], mark: e => red(e.s).capBy === ME ? [] : [{ at: P.foe, r: 56 }], done: () => false }, // ends when the base falls
+  { id: 'take', say: e => red(e.s).capBy === ME ? 'Hold on until the dial fills. Anyone who loses their last base is out.' : e.sel || heading(e.s, P.foe, 150) ? `Tap ${e.foe}'s base. This is a last stand: outnumbered at a last base, troops near it roll an extra die. Take it to win.` : 'Press Select all to call up everyone.',
+    all: true, enter: s => { s.players[RED].stand = true; }, view: () => [...near(P.post, 60), ...near(P.foe, 150)], mark: e => red(e.s).capBy === ME ? [] : [{ at: P.foe, r: 56 }], done: () => false }, // ends when the base falls
 ];
 root.Lesson = { build, STEPS };
 })(self);
-globalThis.build?.('763eaa08'); // written by test/stamp.js
+globalThis.build?.('ed1a4e9c'); // written by test/stamp.js

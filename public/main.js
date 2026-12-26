@@ -69,13 +69,13 @@ let last = '';
 function hud(force) {
   $('hand').setAttribute('transform', `rotate(${(s.t / RULES.daySeconds % 1) * 360} 50 50)`);
   const n = s.players.map(() => 0); for (const t of s.troops) n[t.o]++;
-  const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.players.map(p => p.alive)].join();
+  const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand])].join();
   if (k === last && !force) return; last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
   if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('many', s.players.length > 5);
-  s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me' : '');
+  s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me ' : '') + (s.crown === i ? 'crown ' : '') + (p.stand ? 'stand' : '');
     b.children[1].textContent = net?.names[i] && i !== ME ? net.names[i] : ''; b.lastChild.textContent = (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
-    b.setAttribute('aria-label', `${net?.names[i] ? net.names[i] + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}`); });
+    b.setAttribute('aria-label', `${net?.names[i] ? net.names[i] + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}`); });
   for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; b.lastChild.textContent = q; b.disabled = !q; if (b.dataset.k === 'strike') b.hidden = !q; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
   $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
   $('allBtn').hidden = !!view.sel.size;
@@ -92,7 +92,8 @@ $('allBtn').onclick = selectAll; $('menuBtn').onclick = toMenu;
 // Tips move on when you do the thing.
 const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywhere on the map to send them', 'Drag a barracks from the tray onto open ground',
               'Grey posts belong to no one. Keep troops beside one until its dial fills', 'Take a rival base the same way. Break their gate first',
-              'Crates parachute in. Keep troops inside the ring to open one', 'A run-up or a hit from behind rolls an extra die. Attack from two sides'];
+              'Crates parachute in. Keep troops inside the ring to open one', 'A run-up or a hit from behind rolls an extra die. Attack from two sides',
+              'The strongest player wears a crown. Take their buildings and fresh troops join you'];
 let tipAt = 0;
 function tip() { const i = prefs.tips; $('hint').hidden = !(i < TIPS.length); if (i < TIPS.length) $('hintText').textContent = TIPS[i]; tipAt = view.now; }
 function did(i) { if (demo || lesson || prefs.tips !== i) return; prefs.tips++; store.set(PREF, prefs); tip(); }
@@ -110,7 +111,10 @@ function report() {
     if (e.k === 'drop') news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`);
     else if (e.k === 'open' && e.o === ME) { did(5); news({ reinforce: `${e.n} reinforcements join you`, strike: 'Airstrike ready. Drag it from the tray', rush: 'Double time! Your troops move faster', turncoat: `${e.n} of ${called(e.from)}'s troops join you` }[e.kind], ME); }
     else if (e.k === 'open' && e.from === ME && e.n) news(`${called(e.o)} turned ${e.n} of your troops`, e.o);
-    else if (e.k === 'take' && e.b === 'base' && e.was >= 0 && s.players[e.was].alive) { if (e.o === ME) news(`You took a base from ${called(e.was)}`, ME); else if (e.was === ME) news(`${called(e.o)} took one of your bases`, e.o); }
+    else if (e.k === 'crown' && e.o >= 0) news(e.o === ME ? 'You wear the crown. Watch your back' : `${called(e.o)} wears the crown. Rob them for troops`, e.o);
+    else if (e.k === 'stand' && e.on && e.o === ME) { news('Last stand!', ME, true); news('Extra die for troops near your base', ME); }
+    if (e.k === 'take' && e.prize && e.o === ME) news(`${e.prize} troops join you for robbing the crown`, ME);
+    if (e.k === 'take' && e.b === 'base' && e.was >= 0 && s.players[e.was].alive) { if (e.o === ME) news(`You took a base from ${called(e.was)}`, ME); else if (e.was === ME) news(`${called(e.o)} took one of your bases`, e.o); }
     else if (e.k === 'out' && e.who !== ME && s.over === null) news(`${called(e.who)} is out`, e.who, true);
   }
 }
@@ -356,7 +360,7 @@ function frame(ms) {
     gather(dt); hud(); if (lesson && s.over === null) teach(); else if (lesson) $('lesson').hidden = true;
     if (tool && !s.players[ME].inv[tool]) tool = null;
     if (!tool && !press) view.ghost = null;
-    if ((prefs.tips === 4 || prefs.tips === 6) && now - tipAt > 14) did(prefs.tips);
+    if ((prefs.tips === 4 || prefs.tips === 6 || prefs.tips === 7) && now - tipAt > 14) did(prefs.tips);
     if (!endShown && !net?.cut && (!s.players[ME].alive || s.over !== null)) finish(s.over === ME);
     else if (endShown && s.over !== null && $('end').hidden && !net?.cut) finish(false);
     if (now - saveAt > 5) { saveAt = now; save(); }
@@ -389,4 +393,4 @@ hot?.snapshot?.(() => demo || lesson || net ? {} : { game: packed() });
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('763eaa08'); // written by test/stamp.js
+globalThis.build?.('ed1a4e9c'); // written by test/stamp.js

@@ -24,6 +24,12 @@ const RULES = {
   // Crates that parachute onto contested ground. Seconds, except r (the ring to hold) and troop counts.
   supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5 },
   strike:   { r: 62, delay: 1.9, wall: 80, dies: 3 }, // an airstrike hits everyone in the ring, its owner too: roll this or less and die
+  // The leader wears a crown once `lead` times as strong as the next player, until below `keep` times, from `from`
+  // seconds on and with three or more players left. Taking one of their buildings brings this many troops on the spot.
+  crown:    { on: true, lead: 1.25, keep: 1.1, from: 40, base: 30, barracks: 14, castle: 14 },
+  // Down to one base and under `under` of the strongest player: an extra die near that base, and its gate is
+  // mended every morning. It lasts `days`, or until back to `until` of the strongest, which also earns another.
+  stand:    { on: true, under: 0.5, until: 0.7, aura: 170, days: 1 },
   // spawnHours = X, captureHours = Y, houses = how many troops the building supports
   base:     { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
@@ -123,14 +129,14 @@ function nearestEnemy(s, t, R) {
     }
   return best;
 }
-const BIG = new Set(['take', 'out', 'over', 'day', 'drop', 'open', 'aim', 'boom']); // never dropped, however busy the moment
+const BIG = new Set(['take', 'out', 'over', 'day', 'drop', 'open', 'aim', 'boom', 'crown', 'stand']); // never dropped, however busy the moment
 const emit = (s, k, o) => { if (s.ev.length < 400 || BIG.has(k)) s.ev.push({ k, ...o }); };
 
 // ---- new game --------------------------------------------------------------
 function create({ players = 4, seed = 1, colors = null, human = true } = {}) {
   const n = players, w = Math.round(1250 + n * 160), h = Math.round(w * 0.74);
   const s = { v: 1, n: 0, seed, rng: seed | 0, t: 0, day: 0, battle: 0, w, h, next: 1, over: null,
-              players: [], troops: [], structs: [], walls: [], river: [], drops: [], bombs: [], nextDrop: RULES.supply.first, ev: [] };
+              players: [], troops: [], structs: [], walls: [], river: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, ev: [] };
   for (let i = 0; i < n; i++) s.players.push({
     id: i, color: colors ? colors[i] : i, ai: !(human && i === 0), alive: true,
     inv: { ...RULES.startKit }, offer: null, kills: 0, lost: 0, taken: 0 });
@@ -272,7 +278,7 @@ function apply(s, pid, c) {
 const pack = ids => { let p = 0; return [...ids].sort((a, b) => a - b).map(i => { const d = i - p; p = i; return d.toString(36); }).join('.'); };
 const unpack = t => { let p = 0; return typeof t === 'string' ? t.slice(0, 4000).split('.').map(x => p += parseInt(x, 36) || 0) : []; };
 // A short fingerprint of a state, to notice if two players ever drift apart.
-function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } return h >>> 0; }
+function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } f(s.crown); for (const p of s.players) f(p.stand ? 1 : 0); return h >>> 0; }
 
 const housing = (s, pid) => s.structs.reduce((n, b) => n + (b.o === pid ? RULES[b.k].houses || 0 : 0), 0);
 const troopCount = (s, pid) => s.troops.reduce((n, t) => n + (t.o === pid), 0);
@@ -289,12 +295,13 @@ function step(s, dt) {
   s.battle += dt;
   if (s.battle >= RULES.battleTick) { s.battle -= RULES.battleTick; gridTroops(s); battle(s); gridTroops(s); rally(s); }
   capture(s, dt);
-  if (s.over === null) { supply(s, dt); bombs(s); }
+  if (s.over === null) { supply(s, dt); bombs(s); if (s.n % 30 === 0) fortunes(s); }
 }
 function morning(s) {
   for (const p of s.players) if (p.alive) {
     p.inv.wall += RULES.dailyWalls;
     const pool = ['barracks', 'castle', 'wall']; pool.splice(Math.floor(rnd(s) * 3), 1); if (rnd(s) < 0.25) pool[Math.floor(rnd(s) * 2)] = 'strike'; p.offer = pool;
+    if (p.stand) mendGate(s, p.id);
   }
   emit(s, 'day', { day: s.day });
 }
@@ -430,12 +437,12 @@ function battle(s) {
     const e = nearestEnemy(s, t, RULES.troop.contact);
     if (e) {
       const k = Math.min(t.id, e.id) * 1e7 + Math.max(t.id, e.id); if (seen.has(k)) continue; seen.add(k);
-      // Risk dice: high roll wins. A castle, a charge and a flank each add a die, and the best one counts.
+      // Risk dice: high roll wins. A castle, a charge, a flank and a last stand each add a die, and the best one counts.
       // On a tie a flank wins; failing that, the side holding its ground, unless it is being charged; if both or neither are, nothing happens.
       const d = hyp(e.x - t.x, e.y - t.y) || 1, ux = (e.x - t.x) / d, uy = (e.y - t.y) / d;
       const ran = u => charging(s, u), back = (v, side) => (cos(v.a) * ux + sin(v.a) * uy) * side < RULES.flank.side;
       const ct = ran(t), ce = ran(e), ft = back(e, -1), fe = back(t, 1), ta = ct + ft, eb = ce + fe;
-      const roll = (u, extra) => { let r = d6(s); for (let i = Math.min(RULES.mostDice, 1 + extra + inCastle(s, u)); i > 1; i--) r = Math.max(r, d6(s)); return r; };
+      const roll = (u, extra) => { let r = d6(s); for (let i = Math.min(RULES.mostDice, 1 + extra + inCastle(s, u) + atBay(s, u)); i > 1; i--) r = Math.max(r, d6(s)); return r; };
       const a = roll(t, ta), b = roll(e, eb); for (const u of [t, e]) u.run = Math.max(0, u.run - RULES.charge.run);
       const dead = a > b ? e : b > a ? t : ft !== fe ? (ft ? e : t) : ct || ce || t.moving === e.moving ? null : t.moving ? t : e;
       emit(s, 'duel', { x: (t.x + e.x) / 2, y: (t.y + e.y) / 2, a: [t.o, a, ta], b: [e.o, b, eb] });
@@ -467,8 +474,34 @@ function capture(s, dt) {
     if (b.cap < 1) continue;
     const was = b.o, now = b.capBy;
     b.o = now; b.capBy = NOBODY; b.cap = 0; b.spawn = 0; s.players[now].taken++;
-    emit(s, 'take', { id: b.id, x: b.x, y: b.y, o: now, was, b: b.k });
+    const prize = was >= 0 && was === s.crown ? RULES.crown[b.k] : 0;
+    for (let i = 0; i < prize; i++) { const a = i * 2.39996, r = R.r + 12 + Math.sqrt(i) * 9; addTroop(s, now, Math.max(8, Math.min(s.w - 8, b.x + cos(a) * r)), Math.max(8, Math.min(s.h - 8, b.y + sin(a) * r))); }
+    emit(s, 'take', { id: b.id, x: b.x, y: b.y, o: now, was, b: b.k, prize });
     if (b.k === 'base' && was >= 0 && !s.structs.some(q => q.k === 'base' && q.o === was)) return knockOut(s, was, now, b);
+  }
+}
+// ---- the crown and the last stand ---------------------------------------------
+const atBay = (s, t) => !!s.players[t.o].stand && s.structs.some(b => b.k === 'base' && b.o === t.o && hyp(b.x - t.x, b.y - t.y) < RULES.stand.aura);
+function fortunes(s) {
+  if (s.scripted) return; // the tutorial hands these out itself
+  const might = s.players.map(p => p.alive ? strength(s, p.id) : 0), top = Math.max(...might), C = RULES.crown, S = RULES.stand;
+  const o = might.indexOf(top), next = Math.max(...might.filter((_, i) => i !== o)), many = s.players.filter(p => p.alive).length > 2;
+  const now = !C.on || !many || s.t < C.from ? NOBODY : top >= next * (o === s.crown ? C.keep : C.lead) ? o : NOBODY;
+  if (now !== s.crown) { const was = s.crown; s.crown = now; emit(s, 'crown', { o: now, was }); }
+  for (const p of s.players) {
+    const last = p.alive && S.on && s.structs.reduce((n, b) => n + (b.k === 'base' && b.o === p.id), 0) === 1;
+    if (!last || might[p.id] >= top * S.until) p.stood = 0;
+    const v = last && might[p.id] < top * (p.stand ? S.until : S.under) && (!p.stood || s.t - p.stood < S.days * RULES.daySeconds);
+    if (v !== !!p.stand) { p.stand = v; if (v) p.stood = s.t; const b = s.structs.find(q => q.k === 'base' && q.o === p.id); if (p.alive) emit(s, 'stand', { o: p.id, on: v, x: b.x, y: b.y }); }
+  }
+}
+function mendGate(s, o) {
+  const b = s.structs.find(q => q.k === 'base' && q.o === o), G = RULES.gate; if (!b) return;
+  for (let k = 0; k < G.segments; k++) {
+    const p = k * TAU / G.segments, q = (k + 1) * TAU / G.segments, w = { x1: b.x + cos(p) * G.radius, y1: b.y + sin(p) * G.radius, x2: b.x + cos(q) * G.radius, y2: b.y + sin(q) * G.radius };
+    const old = s.walls.find(v => v.o === o && hyp((v.x1 + v.x2 - w.x1 - w.x2) / 2, (v.y1 + v.y2 - w.y1 - w.y2) / 2) < 6);
+    if (old) old.hp = RULES.wall.hp;
+    else if (!wallBlockedAt(s, o, w) && !s.troops.some(t => t.o !== o && segDist(t.x, t.y, w.x1, w.y1, w.x2, w.y2) < 16)) addWall(s, o, w.x1, w.y1, w.x2, w.y2);
   }
 }
 // ---- supply drops and airstrikes -----------------------------------------------
@@ -534,7 +567,7 @@ function bombs(s) {
 }
 // Losing your last base ends you: outposts go grey for anyone to take, walls fall, troops scatter.
 function knockOut(s, who, by, at) {
-  const p = s.players[who]; p.alive = false; p.offer = null; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
+  const p = s.players[who]; p.alive = p.stand = false; if (s.crown === who) s.crown = NOBODY; p.offer = null; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
   for (const b of s.structs) { if (b.o === who) { b.o = NOBODY; b.spawn = 0; } if (b.capBy === who) { b.capBy = NOBODY; b.cap = 0; } if (b.capBy === b.o) { b.capBy = NOBODY; b.cap = 0; } }
   for (const t of s.troops) if (t.o === who) emit(s, 'die', { x: t.x, y: t.y, o: who });
   s.troops = s.troops.filter(t => t.o !== who);
@@ -544,10 +577,10 @@ function knockOut(s, who, by, at) {
 }
 
 // Wars saved before drops existed
-function fit(s) { s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; for (const p of s.players) p.inv.strike ||= 0; return s; }
+function fit(s) { s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; for (const p of s.players) p.inv.strike ||= 0; return s; }
 
-const Sim = { fit, charging, RULES, HOUR, DAYS, NOBODY, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, structAt,
+const Sim = { fit, charging, mendGate, RULES, HOUR, DAYS, NOBODY, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('763eaa08'); // written by test/stamp.js
+globalThis.build?.('ed1a4e9c'); // written by test/stamp.js

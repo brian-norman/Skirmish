@@ -145,3 +145,7 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 @media(max-width:360px){.tray{gap:12px}.tray button{width:62px;height:62px}}
 .stale body>*{display:none}.stale body::after{content:"Getting the latest version…";position:fixed;inset:0;display:grid;place-items:center;font-size:20px;font-weight:700}
 #paused .row{margin-top:26px}
+.powers button{position:relative}
+.powers .crown::before{content:"";position:absolute;left:10px;top:-7px;width:23px;height:17px;background:#1d1d1b;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}
+.powers .crown::after{content:"";position:absolute;left:13px;top:-2px;width:17px;height:10px;background:#ffd34d;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}
+.powers .stand i{outline:3px dashed var(--c);outline-offset:1px}

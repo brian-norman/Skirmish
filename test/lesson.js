@@ -25,11 +25,12 @@ async function run(b, tag, opts, touch) {
   await reach(6); await pull('castle', 'castle spot');
   await reach(7); await p.waitForTimeout(6500); await p.screenshot({ path: `${out}/L-${tag}-8raid.png` });
   await reach(8, 40000); await rush('camp'); await p.waitForTimeout(1500); await p.screenshot({ path: `${out}/L-${tag}-9charge.png` });
-  await reach(9, 30000); await rush('crate'); await p.waitForTimeout(11000); await p.screenshot({ path: `${out}/L-${tag}-10hold.png` });
-  await reach(10, 30000); await pull('strike', 'gate'); await p.waitForTimeout(1000); await p.screenshot({ path: `${out}/L-${tag}-11aim.png` });
-  await reach(11); T('the airstrike breached the gate', await p.evaluate(() => __game.s.walls.filter(w => w.o === 1).length < 20)); await p.evaluate(() => { const s = __game.s; s.t = (s.day + 1) * 45 - 0.3; }); await p.waitForTimeout(900); T('later mornings do not interrupt', await p.evaluate(() => __game.s.day > 1 && document.querySelector('#dawn').hidden));
+  await reach(9, 30000); if (await p.evaluate(() => __game.view.marks.length)) await rush('crowned barracks'); await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/L-${tag}-10crown.png` });
+  await reach(10, 40000); await rush('crate'); await p.waitForTimeout(11000); await p.screenshot({ path: `${out}/L-${tag}-11hold.png` });
+  await reach(11, 30000); await pull('strike', 'gate'); await p.waitForTimeout(1000); await p.screenshot({ path: `${out}/L-${tag}-12aim.png` });
+  await reach(12); T('the airstrike breached the gate', await p.evaluate(() => __game.s.walls.filter(w => w.o === 1).length < 20)); await p.evaluate(() => { const s = __game.s; s.t = (s.day + 1) * 45 - 0.3; }); await p.waitForTimeout(900); T('later mornings do not interrupt', await p.evaluate(() => __game.s.day > 1 && document.querySelector('#dawn').hidden));
   const v = p.viewportSize(); await down(v.width / 2, v.height * .4); for (let i = 1; i < 14; i++) await move(v.width / 2 - i * 8, v.height * .4 + i * 3); await up();
-  await reach(12); await rush('rival base'); await p.waitForTimeout(8000); await p.screenshot({ path: `${out}/L-${tag}-13fight.png` });
+  await reach(13); await rush('rival base'); await p.waitForTimeout(8000); await p.screenshot({ path: `${out}/L-${tag}-14fight.png` });
   await p.waitForSelector('#end:not([hidden])', { timeout: 60000 }); await p.waitForTimeout(150); T('ends ready', /ready/.test(await p.textContent('#endTitle'))); await p.screenshot({ path: `${out}/L-${tag}-end.png` });
   T('a saved war is untouched', await p.evaluate(() => JSON.parse(localStorage.getItem('skirmish.v1'))?.keep === 1));
   T('music is running', await p.evaluate(() => Music.state === 'running' && Music.steps > 100)); await p.evaluate(() => document.querySelector('#again').click()); await p.waitForTimeout(200);
