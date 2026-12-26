@@ -54,9 +54,10 @@ const SONGS = {
     snare: '9...7.339...7.55', toms: 'A.......a.b.c...', timp: 'R.....r.R.......', bass: 'R.......R...f...', chug: 'R.r.R.r.R.r.R.f.' },
 };
 for (const k in SONGS) { const p = SONGS[k]; p.name = k; p.tune = line(p.tune); p.chords = p.chords.split(' ').map(c => CHORD[c]); }
-// Which pieces take turns, and when. The first is always heard first; the rest come round shuffled.
-const SETS = { war: ['march', 'ride', 'road', 'ford', 'watch', 'drums'], last: ['last', 'ride', 'march'], stand: ['stand'], mason: ['mason', 'watch', 'ford', 'drums'] };
+// Which pieces take turns, and when. The first is always heard first; the rest come round shuffled. Campaign rivals go by their `mind`.
+const SETS = { war: ['march', 'ride', 'road', 'ford', 'watch', 'drums'], last: ['last', 'ride', 'march'], stand: ['stand'], 
+  mason: ['mason', 'watch', 'ford', 'drums'], magpie: ['ford', 'ride', 'watch', 'road'] };
 const Songs = { SONGS, SETS };
 if (typeof module !== 'undefined') module.exports = Songs; else root.Songs = Songs;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('18f9dd95'); // written by test/stamp.js
+globalThis.build?.('908d543f'); // written by test/stamp.js

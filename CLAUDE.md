@@ -19,7 +19,7 @@ Every file in `test/` except the helpers `room.js` and `serve.js` is a standalon
 | Balance or `ai.js` | `drama.js normal 4`, `balance.js 4 normal`, `bias.js`, `idle.js` |
 | Input, HUD, menus | `play.js <dir>`, `feel.js <dir>` (touch) |
 | Tutorial, or anything it teaches | `lesson.js <dir>` |
-| Campaign | `mason.js [wars] [mission]` (can bots win it?), `campaign.js <dir>` (screens, saving) |
+| Campaign | `missions.js [wars] [mission or rival]` (can bots win it?), `campaign.js <dir>` (screens, saving) |
 | `music.js`, `songs.js` | `music.js [dir]` (every piece and sound: clipping, loudness; `dir` gets WAV files to listen to) |
 | Online play | `net.js <dir> [case]`, `relay.js <dir>` |
 
@@ -38,7 +38,7 @@ While an update spreads, a browser can be handed old and new files together. `te
 
 ## Architecture
 
-Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `Campaign`, `Relay`, `Net`), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `campaign.js` and `songs.js` also export through `module.exports` so tests can run them in Node.
+Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `Faces`, `Campaign`, `Relay`, `Net`), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `campaign.js` and `songs.js` also export through `module.exports` so tests can run them in Node.
 
 **The simulation is the centre.** `Sim.create()` returns a plain JSON state `s`; `Sim.step(s, 1/30)` advances it. All balance numbers are in `RULES` at the top of `sim.js`. Everything a player does, whether from a finger, the network or the AI, uses the same functions in `sim.js`; people's commands go through `Sim.apply(s, pid, cmd)`, which must treat its input as untrusted.
 
@@ -51,13 +51,13 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `C
 
 **Everything else reacts to events.** The simulation pushes events with `emit(s, kind, data)` into `s.ev`; `render.js` (effects, shake), `music.js` (`feed`) and `main.js` (messages, vibration, tips) read them each frame, then `main.js` empties the list. Kinds in the `BIG` set are never dropped when the list is full. These readers must never change the state, so visual-only motion lives in `render.js`, keyed by object or id.
 
-**Sound** is all synthesised. `songs.js` holds the pieces as data; `SETS` says which take turns in an ordinary war, against the Mason, with two players left, and in a last stand. A piece changes at the end of a phrase, usually after a new day. In `music.js`, a sound is an `accent` (played by the score, in tune and on the beat), an `fx` (a noise from a place on the map, panned and faded by the camera) or a `touch` (the player's own hand). `feed` turns events into these, and `watch` covers what has no event, such as dials filling. A new event should get a sound there. Limit frequent ones in `HUSH`. `Music.counts` in the console shows what has been heard.
+**Sound** is all synthesised. `songs.js` holds the pieces as data; `SETS` says which take turns in an ordinary war, against each campaign rival, with two players left, and in a last stand. A piece changes at the end of a phrase, usually after a new day. In `music.js`, a sound is an `accent` (played by the score, in tune and on the beat), an `fx` (a noise from a place on the map, panned and faded by the camera) or a `touch` (the player's own hand). `feed` turns events into these, and `watch` covers what has no event, such as dials filling. A new event should get a sound there. Limit frequent ones in `HUSH`. `Music.counts` in the console shows what has been heard.
 
 **`main.js`** holds input, camera, HUD, saving and the frame loop. Solo wars are stepped there; online ones by `Net.drive`. A player's action goes through `act(cmd)`, which picks `Sim.apply` or `Net.send`. `__game` in the browser console exposes the current state, camera and view, and the tests rely on it.
 
 **The tutorial** (`tutorial.js`) is a small scripted map. `s.scripted` stops the crown and last stand from triggering by themselves and `nextDrop` is pushed out of reach, so steps hand these out in `enter(s)`. It is meant to cover every rule, so a new mechanic needs a step, and `lesson.js` plays the steps by index.
 
-**The campaign** (`campaign.js`) is solo only. A mission is an ordinary war with `s.mission = { id, … }`, saved in its own slot; `Campaign.step` runs after `AI.step`, scripts the rival, and ends the war by setting `s.over`. Progress must be plain data on `s.mission`, because functions are looked up again by id after a load. A rival's character is three things: a mind in `MINDS` (`ai.js`), a rule flag on the player (`mends`), and the mission script. Check any balance change with `mason.js`.
+**The campaign** (`campaign.js`) is solo only. A mission is an ordinary war with `s.mission = { id, … }`, saved in its own slot; `Campaign.step` runs after `AI.step`, scripts the rival, and ends the war by setting `s.over`. Progress must be plain data on `s.mission`, because functions are looked up again by id after a load. A rival's character is three things: a mind in `MINDS` (`ai.js`), a rule flag on the player (`mends`, `quick`), and the mission script (`raid` for the Mason's marches, `flock` for the Magpie's bands). Each rival also needs a face in `HEADS` (`faces.js`): built from one simple shape in flat colours with a thick ink line, like the buildings on the map. `Faces.svg(id, colour, mood)` draws it, with `calm`, `glad` and `cross` moods that `say` picks between. It must still be recognisable at 44 px. Any rival can be played first. Several steps can run before `s.ev` is emptied, so never count events in a mission; keep counts in the state (`p.opened`). Check any balance change with `missions.js`.
 
 ## Things to keep working
 
