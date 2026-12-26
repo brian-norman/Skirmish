@@ -53,7 +53,7 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .row{display:flex;gap:8px;justify-content:center}
 .pill{height:44px;padding:2px 18px 0;border-radius:22px;background:var(--paper);font-weight:700}
 .pill.dark{background:var(--ink);color:var(--land)}
-.hint{display:flex;align-items:center;max-width:min(440px,calc(100vw - 24px));background:var(--ink);color:var(--land);border-radius:24px;padding:3px 4px 3px 20px;font-weight:600;line-height:1.25}
+.hint span{padding-block:8px}.hint{display:flex;align-items:center;max-width:min(440px,calc(100vw - 24px));background:var(--ink);color:var(--land);border-radius:24px;padding:3px 4px 3px 20px;font-weight:600;line-height:1.25}
 .hint button{width:44px;height:44px;font-size:24px;flex:none}
 
 .lesson{pointer-events:auto;width:min(440px,calc(100vw - 24px));background:var(--ink);color:var(--land);border-radius:24px;padding:14px 8px 4px 20px;font-weight:600;line-height:1.3}

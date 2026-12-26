@@ -137,8 +137,8 @@ const cache = s => { let c = caches.get(s); if (!c) caches.set(s, c = { walls: n
 const TC = 40, WC = 60, key = (i, j) => i * 4096 + j;
 function wallGrid(s) {
   const c = cache(s);
-  if (c.walls) return c.walls;
-  const g = c.walls = { cells: new Map(), byId: new Map() };
+  if (c.walls && c.list === s.walls) return c.walls; // a list swapped for another counts as changed
+  c.list = s.walls; const g = c.walls = { cells: new Map(), byId: new Map() };
   for (const w of s.walls) {
     g.byId.set(w.id, w);
     const p = RULES.wall.thick + 8;
@@ -681,4 +681,4 @@ const Sim = { fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, m
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('36095342'); // written by test/stamp.js
+globalThis.build?.('81cdf10b'); // written by test/stamp.js
