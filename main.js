@@ -1,0 +1,358 @@
+'use strict';
+{
+const $ = id => document.getElementById(id), { RULES } = Sim, { LINES } = Render;
+const cv = $('map'), g = cv.getContext('2d'), STEP = 1 / 30, SAVE = 'terminus.v1', PREF = 'terminus.prefs';
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+                set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const prefs = { color: 0, rivals: 3, level: 'normal', tips: 0, sound: true, ...store.get(PREF) };
+
+const KIT = {
+  barracks: { name: 'Barracks', about: `Trains a troop every ${RULES.barracks.spawnHours} hours`, svg: '<path class="ico" d="M22 3L41 37H3Z"/>' },
+  castle:   { name: 'Castle', about: 'Nearby troops roll two dice and keep the best', svg: '<path class="ico" d="M5 39V6h8v8h5V6h8v8h5V6h8v33z"/>' },
+  wall:     { name: 'Walls', about: 'Your troops walk through. Rivals must break them', svg: '<path class="ico line" d="M5 33Q12 9 39 9"/>' },
+};
+const icon = k => `<svg viewBox="0 0 44 44" aria-hidden="true">${KIT[k].svg}</svg>`;
+
+let lesson = null, glide = null, s, level = 'normal', demo = true, speed = 1, acc = 0, endShown = false, W = 0, H = 0, dpr = 1;
+const cam = { x: 0, y: 0, z: 1 }; let ME = 0, net = null; // net: {names} while playing online
+const view = { cam, sel: new Set(), pings: [], me: null, gather: null, ghost: null, night: false, lerp: 1, now: 0,
+               calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
+
+// ---- camera ------------------------------------------------------------------
+const wx = x => (x - W / 2) / cam.z + cam.x, wy = y => (y - H / 2) / cam.z + cam.y;
+const fitZ = () => Math.min(W / (s.w + 60), H / (s.h + 60));
+function clampCam() {
+  cam.z = Math.max(fitZ() * 0.85, Math.min(2.6, cam.z));
+  cam.x = Math.max(0, Math.min(s.w, cam.x)); cam.y = Math.max(0, Math.min(s.h, cam.y));
+}
+const looked = () => { if (lesson) { lesson.way = (lesson.at === lesson.i ? lesson.way : 0) + 1; lesson.at = lesson.i; if (lesson.way > 7) lesson.looked = true; } };
+function zoomAt(x, y, k) { glide = null; looked(); const a = wx(x), b = wy(y); cam.z *= k; clampCam(); cam.x = a - (x - W / 2) / cam.z; cam.y = b - (y - H / 2) / cam.z; clampCam(); }
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr;
+  if (s) demo ? frameDemo() : clampCam();
+}
+function frameDemo() { // keep the live battle clear of the menu panel
+  const tall = W <= 640, mw = tall ? 0 : Math.min(430, W * 0.46), mh = tall ? Math.min(H * 0.86, $('menu').offsetHeight || $('friends').offsetHeight) : 0;
+  cam.z = tall ? Math.max(0.5, (H - mh) / s.h) : Math.max((W - mw) / s.w, H / s.h);
+  cam.x = s.w / 2 - mw / 2 / cam.z; cam.y = s.h / 2 + mh / 2 / cam.z;
+}
+function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME); cam.z = Math.max(fitZ(), Math.min(1.15, Math.max(0.62, Math.min(W, H) / 760))); if (b) { cam.x = b.x; cam.y = b.y; } clampCam(); }
+
+// ---- starting and stopping -----------------------------------------------------
+function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
+function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); }
+const seed = () => Math.floor(Math.random() * 1e9);
+function reset() { lesson = null; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = false; Render.clear(); }
+function toMenu() {
+  if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
+  demo = true; view.me = null; speed = 1;
+  s = Sim.create({ players: 4, seed: seed(), human: false, colors: palette(prefs.color, 4) });
+  for (let i = 0; i < 30 * 40; i++) { Sim.step(s, STEP); AI.step(s, STEP, 'hard'); s.ev.length = 0; }
+  reset(); $('hud').hidden = $('dawn').hidden = $('end').hidden = true; $('friends').hidden = true; $('menu').hidden = false; tint(prefs.color);
+  const old = store.get(SAVE); $('resume').hidden = !old; if (old) $('resume').textContent = `Resume day ${old.s.day + 1}`;
+  frameDemo();
+}
+function begin(state, lv, sp = 1) {
+  s = state; s.ev = []; level = lv; demo = false; if (!net) ME = 0; view.me = ME; reset(); tint(s.players[ME].color); setSpeed(sp);
+  $('speed').hidden = !!net; $('netNote').hidden = true; $('friends').hidden = $('menu').hidden = $('dawn').hidden = $('end').hidden = true; $('hud').hidden = false; goHome(); hud(true); tip();
+}
+const packed = () => ({ s: { ...s, ev: [] }, level });
+function save() { if (!demo && !lesson && !net) store.set(SAVE, s.over === null && s.players[ME].alive ? packed() : null); }
+
+// ---- heads-up display ------------------------------------------------------------
+$('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`).join('');
+$('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<b>0</b></button>`).join('');
+let last = '';
+function hud(force) {
+  $('hand').setAttribute('transform', `rotate(${(s.t / RULES.daySeconds % 1) * 360} 50 50)`);
+  const n = s.players.map(() => 0); for (const t of s.troops) n[t.o]++;
+  const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, view.sel.size, tool, s.players.map(p => p.alive)].join();
+  if (k === last && !force) return; last = k;
+  $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
+  if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><span></span></button>`).join('');
+  s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me' : '');
+    b.lastChild.textContent = (net?.names[i] && i !== ME ? net.names[i] + ' ' : '') + (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
+    b.setAttribute('aria-label', `${net?.names[i] ? net.names[i] + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}`); });
+  for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; b.lastChild.textContent = q; b.disabled = !q; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
+  $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
+  $('allBtn').hidden = !!view.sel.size;
+}
+function setSpeed(v) { speed = v; for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.v === v); }
+let before = 1;
+const togglePause = () => { if (net) return; if (speed) { before = speed; setSpeed(0); } else setSpeed(before || 1); };
+$('speed').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v); };
+$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { cam.x = q.x; cam.y = q.y; } };
+$('selChip').onclick = () => { view.sel = new Set(); };
+const selectAll = () => { view.sel = new Set(s.troops.filter(t => t.o === ME).map(t => t.id)); did(0); };
+$('allBtn').onclick = selectAll; $('menuBtn').onclick = toMenu;
+
+// Tips move on when you do the thing.
+const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywhere on the map to send them', 'Drag a barracks from the tray onto open ground',
+              'Grey posts belong to no one. Keep troops beside one until its dial fills', 'Take a rival base the same way. Break their gate first'];
+let tipAt = 0;
+function tip() { const i = prefs.tips; $('hint').hidden = !(i < TIPS.length); if (i < TIPS.length) $('hintText').textContent = TIPS[i]; tipAt = view.now; }
+function did(i) { if (demo || lesson || prefs.tips !== i) return; prefs.tips++; store.set(PREF, prefs); tip(); }
+$('hintX').onclick = () => { prefs.tips = 99; store.set(PREF, prefs); tip(); };
+
+// ---- tutorial: its own little map, one instruction at a time ----------------------------
+function nudge(...on) { for (const el of [...$('tray').children, $('allBtn'), document.querySelector('.date')]) el.classList.toggle('nudge', on.includes(el)); }
+function learn() {
+  begin(Lesson.build(H > W, palette(prefs.color, 2)), 'easy');
+  lesson = { i: -1, looked: false }; $('hint').hidden = true; $('lesson').hidden = false;
+  $('route').innerHTML = Lesson.STEPS.map(() => '<i></i>').join(''); nextStep(true);
+}
+function nextStep(jump) {
+  const st = Lesson.STEPS[++lesson.i]; tool = null; press = null; view.gather = view.ghost = null; lesson.looked = false; lesson.said = ''; if (st.all) view.sel = new Set();
+  [...$('route').children].forEach((d, i) => { d.className = i < lesson.i ? 'on' : i === lesson.i ? 'now' : ''; });
+  $('route').setAttribute('aria-label', `Step ${lesson.i + 1} of ${Lesson.STEPS.length}`); $('route').setAttribute('role', 'img');
+  if (st.view) { frameOn(st.view()); if (jump) { Object.assign(cam, glide); glide = null; } }
+}
+function frameOn(pts) { // fit these points into the space between the clock and the tutorial card
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const top = Math.min(152, H * 0.2), bot = Math.min(256, H * 0.45), z = Math.max(fitZ() * 0.85, Math.min(1.25, (W - 40) / (x1 - x0), (H - top - bot) / (y1 - y0)));
+  glide = { z, x: (x0 + x1) / 2, y: (y0 + y1) / 2 + (bot - top) / 2 / z };
+}
+function teach() {
+  const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, looked: lesson.looked, touch: matchMedia('(pointer: coarse)').matches, foe: LINES[s.players[1].color].name };
+  if (st.done(e)) { nextStep(); return teach(); }
+  const say = st.say(e); if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
+  view.marks = st.mark ? st.mark(e) : [];
+  nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && $('allBtn'), st.clock && document.querySelector('.date'));
+}
+$('learn').onclick = learn; $('lessonSkip').onclick = toMenu;
+
+// ---- friends: host a room, share its code, or type one in --------------------------------
+const WHY = { none: 'Live rooms are not available to you here. They work for people who are signed in to Claude and were invited to this page. A public link is not enough.',
+  nobody: 'No room has that code right now. Check it with the host.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.' };
+const who = () => ({ name: prefs.name || '', color: prefs.color });
+function friends(say = '') { toMenu(); $('menu').hidden = true; $('friends').hidden = false; $('friends').scrollTop = 0; Net.open(); room(say); }
+let doing = '';
+function room(say) {
+  if ($('friends').hidden) return; const live = Net.status === 'ready', inside = Net.phase === 'lobby', v = Net.view;
+  if (say !== undefined) $('frSay').textContent = say;
+  if (!live && !inside) $('frSay').textContent = Net.status === 'none' ? WHY.none : 'Connecting…'; else if ($('frSay').textContent === 'Connecting…') $('frSay').textContent = '';
+  $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = $('frGo').disabled = !live || !!doing; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
+  if (!inside || !v) return frameDemo();
+  $('frShown').textContent = Net.code; $('frOpts').hidden = $('frStart').hidden = !Net.host;
+  $('frSay').textContent = Net.host ? (v.seats.length < 2 ? 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to start.`;
+  $('frSeats').replaceChildren(...v.seats.map(([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, name + (id === Net.me ? ' (you)' : i ? '' : ' (host)')); return li; }),
+    ...(v.bots ? [Object.assign(document.createElement('li'), { textContent: `and ${v.bots} computer ${v.bots > 1 ? 'rivals' : 'rival'}` })] : []));
+  const my = v.seats.find(x => x[0] === Net.me); if (my) { tint(my[1]); $('frC' + my[1]).checked = true; }
+  for (const r of $('frInks').children) r.disabled = v.seats.some(x => x[0] !== Net.me && x[1] === +r.value);
+  for (const r of $('frBots').querySelectorAll('input')) { r.checked = +r.value === v.bots; r.disabled = +r.value + v.seats.length > Net.SEATS || (v.seats.length < 2 && r.value === '0'); }
+  for (const r of $('frLevels').querySelectorAll('input')) r.checked = r.value === v.level; frameDemo();
+}
+async function tryRoom(f, label) { if (doing) return; doing = label; room(label); try { await f(); doing = ''; room(''); } catch (e) { doing = ''; Net.close(); room(WHY[e.message] || 'That did not work. Try again in a moment.'); } }
+$('friendsBtn').onclick = () => friends(); $('frBack').onclick = () => { if (Net.phase === 'lobby' || doing) { Net.close(); doing = ''; room(''); } else toMenu(); };
+$('frName').oninput = () => { prefs.name = $('frName').value; store.set(PREF, prefs); Net.profile(who()); };
+$('frHost').onclick = () => tryRoom(() => Net.create(who()), 'Opening a room…');
+$('frCode').oninput = () => { $('frCode').value = $('frCode').value.toUpperCase().replace(/[^A-Z]/g, ''); };
+$('frJoin').onsubmit = e => { e.preventDefault(); const c = $('frCode').value; if (c.length !== 4) return room('Codes are four letters.'); $('frCode').blur(); tryRoom(() => Net.join(c, who()), 'Looking for the room…'); };
+$('frCopy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(Net.code); } catch { ok = false; } $('frCopy').textContent = ok ? 'Copied' : 'Select it'; setTimeout(() => { $('frCopy').textContent = 'Copy'; }, 1500); };
+$('frStart').onclick = () => Net.start();
+$('frInks').innerHTML = LINES.map((l, i) => `<input type="radio" name="frColor" id="frC${i}" value="${i}" style="--c:${l.c}" aria-label="${l.name}">`).join('');
+const frStops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join('');
+frStops('frBots', 'frBot', [0, 1, 2, 3].map(n => [n, n])); frStops('frLevels', 'frLevel', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
+$('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, prefs); $('menu').elements.color.value = prefs.color; Net.profile(who()); };
+$('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
+Net.cb.change = () => room();
+Net.cb.start = ({ seat, seed, level: lv, bots, seats }) => {
+  const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
+  const st = Sim.create({ players: colors.length, seed, colors, human: false }); seats.forEach((_, i) => { st.players[i].ai = false; });
+  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv);
+};
+Net.cb.lost = (why, was) => {
+  if (was === 'lobby') return room(WHY[why] || WHY.gone);
+  endShown = true; tool = null; view.gather = view.ghost = null; press = null; $('end').dataset.net = 1; $('again').textContent = 'New room'; $('endTitle').textContent = 'You were cut off';
+  $('endText').textContent = why === 'replaced' ? 'You were out of touch for too long, so the computer took over your colour.' : 'The connection to the room was lost.';
+  $('tally').hidden = $('watch').hidden = true; $('dawn').hidden = true; $('end').hidden = false; net.cut = true;
+};
+function online() { // things only an online war needs on screen
+  const p = s.players[ME], wait = s.players.some(q => !q.ai && q.alive && q.offer), left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
+  if (p.offer && p.alive && $('dawn').hidden && $('end').hidden) { dawn(); acc = 0; }
+  if (!$('dawn').hidden) { if (!p.offer) { $('dawn').hidden = true; hud(true); } else $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`; }
+  const note = Net.stalled ? 'Waiting for a player to reconnect…' : wait && !p.offer ? 'Waiting for the others to choose…' : ''; $('netNote').hidden = !note || !$('end').hidden; if ($('netNote').textContent !== note) $('netNote').textContent = note;
+}
+
+// ---- sound ---------------------------------------------------------------------------------
+function sound(v) { prefs.sound = v; store.set(PREF, prefs); Music.set(v); for (const b of document.querySelectorAll('[data-sound]')) { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', 'Sound'); b.title = v ? 'Sound on' : 'Sound off'; } }
+for (const b of document.querySelectorAll('[data-sound]')) b.onclick = () => sound(!prefs.sound);
+for (const k of ['pointerup', 'click', 'keydown']) addEventListener(k, () => { if (prefs.sound) Music.wake(); }, true);
+
+// ---- morning and the end ------------------------------------------------------------
+function dawn() {
+  const p = s.players[ME]; if (lesson) p.offer = ['barracks', 'castle']; Music.accent('dawn'); tool = null; view.gather = view.ghost = null; press = null;
+  $('dawnTitle').textContent = Sim.DAYS[s.day % 7]; $('gift').textContent = `You receive ${RULES.dailyWalls} walls.`;
+  $('cards').innerHTML = p.offer.map((k, i) => `<button type="button" data-i="${i}"><span>${icon(k)}</span><b>${k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name}</b><small>${KIT[k].about}</small></button>`).join('');
+  $('cards').inert = false; $('dawnWait').textContent = ''; $('dawn').hidden = false; $('cards').firstChild.focus({ preventScroll: true });
+}
+$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; if (net) { if (act(['pick', +b.dataset.i])) $('cards').inert = true; return; }
+  act(['pick', +b.dataset.i]); $('dawn').hidden = true; hud(true); save(); };
+function finish(won) {
+  $('end').dataset.net = net ? 1 : ''; endShown = true; const p = s.players[ME]; if (!lesson) store.set(SAVE, null); Music.accent(won ? 'win' : 'fall'); tool = null; view.gather = view.ghost = null; press = null;
+  $('endTitle').textContent = won ? 'Last colour standing' : 'End of the line';
+  $('endText').textContent = won ? 'Every base on the map is yours.' : 'Your last base has been taken.';
+  $('tally').innerHTML = [[s.day + 1, s.day ? 'days' : 'day'], [p.kills, 'duels won'], [p.lost, 'troops lost'], [p.taken, 'captures']].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
+  $('tally').hidden = !!lesson; $('again').textContent = lesson ? 'Play for real' : 'Play again';
+  if (net) { $('again').textContent = 'New room'; if (!won) $('endText').textContent = s.over !== null ? `${net.names[s.over] || LINES[s.players[s.over].color].name} took the whole map.` : 'Your last base has been taken. The others fight on.'; }
+  if (lesson) { prefs.tips = 99; store.set(PREF, prefs); $('endTitle').textContent = 'You are ready'; $('endText').textContent = 'That is the whole game. Real rivals train troops, build castles and come for you too.'; }
+  $('watch').hidden = s.over !== null; $('dawn').hidden = true; $('end').hidden = false; $('again').focus({ preventScroll: true });
+}
+const fresh = () => begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level);
+$('again').onclick = () => { if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
+
+// ---- menu ----------------------------------------------------------------------------
+$('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${l.c}" aria-label="${l.name}">`).join('');
+const stops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join('');
+stops('rivals', 'rivals', [1, 2, 3, 4].map(n => [n, n])); stops('levels', 'level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
+for (const k of ['color', 'rivals', 'level']) $('menu').elements[k].value = prefs[k];
+$('menu').onchange = () => { const f = $('menu').elements; prefs.color = +f.color.value; prefs.rivals = +f.rivals.value; prefs.level = f.level.value; store.set(PREF, prefs); tint(prefs.color);
+  if (demo) palette(prefs.color, s.players.length).forEach((c, i) => { s.players[i].color = c; }); };
+$('menu').onsubmit = e => { e.preventDefault(); fresh(); };
+$('resume').onclick = () => { const o = store.get(SAVE); if (o) begin(o.s, o.level); };
+
+// Every command goes through here: straight into the game, or out to the room first.
+const r1 = v => Math.round(v * 10) / 10;
+const act = cmd => net ? Net.send(cmd) : Sim.apply(s, ME, cmd);
+// ---- building --------------------------------------------------------------------------
+let tool = null, press = null;
+function ghostAt(x, y, touch) { // fingers hide what is under them, so lift the piece above the touch
+  const sy = y - (touch ? 56 : 0), X = wx(x), Y = wy(sy);
+  view.ghost = { k: tool, x: X, y: Y, sx: x, sy, why: Sim.blockedAt(s, ME, tool, X, Y) };
+}
+function drop() { const G = view.ghost; view.ghost = null; if (G && G.k !== 'wall' && !G.why && act(['put', G.k, r1(G.x), r1(G.y)])) { did(2); tool = null; } }
+function planWalls(nodes) { let left = s.players[ME].inv.wall;
+  return nodes.slice(1).map((n, i) => { const w = { x1: nodes[i][0], y1: nodes[i][1], x2: n[0], y2: n[1] }; w.why = Sim.wallBlockedAt(s, ME, w) || (left-- > 0 ? '' : 'Out of walls'); return w; }); }
+function extend(x, y) { // walls are drawn like a metro line; pull back to undo
+  const N = press.nodes, L = RULES.wall.length, X = wx(x), Y = wy(y);
+  for (let i = 0; i < 40; i++) {
+    const a = N[N.length - 1], b = N[N.length - 2]; if (b && Math.hypot(b[0] - X, b[1] - Y) < L * 0.6) { N.pop(); continue; }
+    const d = Math.hypot(X - a[0], Y - a[1]); if (d < L) break; N.push([a[0] + (X - a[0]) / d * L, a[1] + (Y - a[1]) / d * L]);
+  }
+  const plan = planWalls(N), bad = plan.length ? plan[plan.length - 1].why : ''; view.ghost = { k: 'wall', plan, why: bad, sx: x, sy: y };
+}
+function layWalls() { const ok = (view.ghost?.plan || []).filter(w => !w.why).map(w => [w.x1, w.y1, w.x2, w.y2].map(r1)); view.ghost = null;
+  for (let i = 0; i < ok.length; i += 20) act(['wall', ok.slice(i, i + 20)]); if (s.players[ME].inv.wall <= (net ? ok.length : 0)) tool = null; }
+const wallStart = (x, y) => { let X = wx(x), Y = wy(y), d = 22; for (const w of s.walls) if (w.o === ME) for (const [a, b] of [[w.x1, w.y1], [w.x2, w.y2]]) { const q = Math.hypot(a - X, b - Y); if (q < d) { d = q; X = a; Y = b; } } return [X, Y]; };
+
+for (const b of $('tray').children) { // drag from the tray, or tap to arm and then use the map
+  let from = null, out = false; const k = b.dataset.k;
+  b.onpointerdown = e => { if (b.disabled) return; b.setPointerCapture(e.pointerId); from = [e.clientX, e.clientY]; out = false; };
+  b.onpointermove = e => { if (!from) return; if (!out && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 14) { out = true; tool = k; }
+    if (!out) return; const over = b.getBoundingClientRect().top > e.clientY;
+    if (k !== 'wall') { over ? ghostAt(e.clientX, e.clientY, e.pointerType === 'touch') : view.ghost = null; return; }
+    if (over && !press) press = { wall: true, tray: true, nodes: [wallStart(e.clientX, e.clientY)] }; if (press) extend(e.clientX, e.clientY); };
+  b.onpointerup = () => { if (!from) return; from = null; if (!out) { tool = tool === k ? null : k; return; } if (k === 'wall') { if (press) layWalls(); press = null; } else { drop(); tool = null; } };
+  b.onpointercancel = () => { from = null; press = null; view.ghost = null; tool = null; };
+  b.onclick = e => { if (e.detail === 0 && !b.disabled) tool = tool === k ? null : k; };
+}
+
+// ---- the map: hold to gather, tap to send, drag to pan, pinch or wheel to zoom ---------------
+const HOLD = 0.17, ptrs = new Map(); let pinch = null;
+const frozen = () => demo || !$('dawn').hidden || !$('end').hidden;
+cv.oncontextmenu = e => { e.preventDefault(); view.sel = new Set(); tool = null; };
+cv.onpointerdown = e => {
+  if (frozen()) return; glide = null; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { press = null; view.gather = view.ghost = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
+  if (ptrs.size > 1 || e.button === 2) return;
+  press = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() / 1000, mode: e.button === 1 ? 'pan' : tool ? 'build' : 'wait', touch: e.pointerType === 'touch' };
+  if (press.mode === 'build' && s.players[ME].alive) { if (tool === 'wall') { press.nodes = [wallStart(e.clientX, e.clientY)]; extend(e.clientX, e.clientY); } else ghostAt(e.clientX, e.clientY, press.touch); }
+};
+cv.onpointermove = e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) { if (tool && tool !== 'wall' && e.pointerType === 'mouse' && !frozen()) ghostAt(e.clientX, e.clientY); return; }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+    cam.x -= (x - pinch.x) / cam.z; cam.y -= (y - pinch.y) / cam.z; zoomAt(x, y, d / (pinch.d || 1)); pinch = { d, x, y }; return; }
+  if (!press) return; press.x = e.clientX; press.y = e.clientY;
+  if (press.mode === 'wait' && Math.hypot(press.x - press.sx, press.y - press.sy) > (press.touch ? 11 : 6)) { press.mode = 'pan'; cv.classList.add('pan'); cam.x -= (press.x - press.sx - dx) / cam.z; cam.y -= (press.y - press.sy - dy) / cam.z; }
+  if (press.mode === 'pan') { cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); looked(); }
+  else if (press.mode === 'build' && tool) tool === 'wall' ? extend(press.x, press.y) : ghostAt(press.x, press.y, press.touch);
+};
+function lift(e, cancelled) {
+  if (!ptrs.delete(e.pointerId)) return; cv.classList.remove('pan');
+  if (pinch) { if (!ptrs.size) pinch = null; return; }
+  const p = press; press = null; if (!p) return;
+  if (cancelled) { view.gather = view.ghost = null; return; }
+  if (p.mode === 'build' && tool) tool === 'wall' ? layWalls() : drop();
+  else if (p.mode === 'gather') { view.gather = null; if (view.sel.size) did(0); }
+  else if (p.mode === 'wait' && view.sel.size) { const x = r1(wx(p.x)), y = r1(wy(p.y)), b = Sim.structAt(s, x, y);
+    if (act(['go', x, y, view.sel.size === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) view.pings.push({ x: b ? b.x : x, y: b ? b.y : y, t: view.now }); Music.accent('send'); did(1); }
+}
+cv.onpointerup = e => lift(e); cv.onpointercancel = e => lift(e, true);
+cv.addEventListener('wheel', e => { e.preventDefault(); if (!frozen()) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.0016))); }, { passive: false });
+
+const keys = new Set();
+addEventListener('keydown', e => {
+  if (frozen() || e.metaKey || e.ctrlKey || e.target.tagName === 'INPUT') return; const k = e.key;
+  if (k.startsWith('Arrow')) { keys.add(k); e.preventDefault(); }
+  else if (k === ' ' && e.target.tagName !== 'BUTTON') { togglePause(); e.preventDefault(); }
+  else if (k === 'Escape') { tool = null; view.ghost = null; view.sel = new Set(); } else if (k === 'a') selectAll(); else if (k === 'm') sound(!prefs.sound);
+  else if (k === '1' && !net) setSpeed(1); else if (k === '2' && !net) setSpeed(2.5); else if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2);
+});
+addEventListener('keyup', e => keys.delete(e.key)); addEventListener('blur', () => keys.clear());
+
+function gather(dt) {
+  if (!press || press.wall) return;
+  if (press.mode === 'wait' && view.now - press.t > HOLD) { press.mode = 'gather'; press.r = 16; }
+  if (press.mode !== 'gather') return;
+  press.r = Math.min(Math.max(W, H) * 0.7, press.r + (90 + press.r * 1.1) * dt);
+  view.gather = { sx: press.x, sy: press.y, r: press.r };
+  const X = wx(press.x), Y = wy(press.y), R = press.r / cam.z; view.sel = new Set();
+  for (const t of s.troops) if (t.o === ME && Math.hypot(t.x - X, t.y - Y) < R) view.sel.add(t.id);
+}
+
+// ---- main loop --------------------------------------------------------------------------------
+const dark = matchMedia('(prefers-color-scheme: dark)');
+let prev = 0, saveAt = 0;
+function frame(ms) {
+  const now = performance.now() / 1000, dt = Math.min(0.1, now - prev); prev = now; view.now = now;
+  const th = document.documentElement.dataset.theme; view.night = th ? th === 'dark' : dark.matches;
+  if (net) { if (!net.cut) { view.lerp = Net.drive(s, dt, () => { if (s.ev.some(e => e.k === 'take' && e.o === ME)) did(3); }); if (net && !net.cut) online(); } }
+  else if (!frozen() || demo || $('end').hidden === false && s.over === null) {
+    acc += dt * (demo || endShown && !speed ? 1 : speed);
+    while (acc >= STEP) {
+      acc -= STEP;
+      if (lesson) { const end = (s.day + 1) * RULES.daySeconds, st = Lesson.STEPS[lesson.i]; if (st.clock && s.day < 1) s.t += STEP * 13; else if (s.t > end - 3) s.t = end - 3; } // the day turns when the lesson gets to it
+      Sim.step(s, STEP); AI.step(s, STEP, demo ? 'hard' : level);
+      if (!demo) { if (s.ev.some(e => e.k === 'take' && e.o === ME)) did(3); if (s.players[ME].offer) { dawn(); acc = 0; break; } }
+      if (s.over !== null) { acc = 0; break; }
+    }
+  }
+  if (!net) view.lerp = Math.min(1, acc / STEP);
+  if (demo) { if (s.over !== null || s.day > 25) toMenu(); }
+  else {
+    if (view.sel.size) { const live = new Set(); for (const t of s.troops) if (view.sel.has(t.id)) live.add(t.id); view.sel = live; }
+    if (!$('dawn').hidden || !$('end').hidden) keys.clear();
+    if (keys.size) { glide = null; looked(); }
+    for (const k of keys) { const v = 700 * dt / cam.z; cam.x += k === 'ArrowRight' ? v : k === 'ArrowLeft' ? -v : 0; cam.y += k === 'ArrowDown' ? v : k === 'ArrowUp' ? -v : 0; }
+    if (keys.size) clampCam();
+    if (glide) { const k = view.calm ? 1 : 1 - Math.exp(-dt * 5); for (const c of ['x', 'y', 'z']) cam[c] += (glide[c] - cam[c]) * k; if (Math.abs(glide.x - cam.x) + Math.abs(glide.y - cam.y) < 1 && Math.abs(glide.z - cam.z) < 0.004) glide = null; }
+    gather(dt); hud(); if (lesson && s.over === null) teach(); else if (lesson) $('lesson').hidden = true;
+    if (tool && !s.players[ME].inv[tool]) tool = null;
+    if (!tool && !press) view.ghost = null;
+    if (prefs.tips === 4 && now - tipAt > 14) did(4);
+    if (!endShown && !net?.cut && (!s.players[ME].alive || s.over !== null)) finish(s.over === ME);
+    else if (endShown && s.over !== null && $('end').hidden && !net?.cut) finish(false);
+    if (now - saveAt > 5) { saveAt = now; save(); }
+  }
+  view.pings = view.pings.filter(p => now - p.t < 0.7);
+  Music.feed(s, view.me, { dt, calm: !demo && (!speed && !net || !$('dawn').hidden || !$('end').hidden) });
+  Render.draw(g, s, { ...view, W, H, dpr }); s.ev.length = 0;
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => { if (document.hidden && !demo) { save(); if (speed) togglePause(); } });
+
+// A new version of the page reloads it: carry the war across.
+const hot = window.claude?.hot;
+function boot(data) {
+  sound(prefs.sound);
+  s = null; resize(); toMenu();
+  if (data?.game) begin(data.game.s, data.game.level, 0);
+  prev = performance.now() / 1000; requestAnimationFrame(frame);
+}
+hot?.snapshot?.(() => demo || lesson || net ? {} : { game: packed() });
+if (hot?.ready) hot.ready(boot); else boot(hot?.data);
+self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
+}

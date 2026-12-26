@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Terminus war game</title>
+<meta name="claude:search" content="Terminus is a playable real-time strategy war game drawn like a transit map. Hold to gather troops in a growing circle, tap to send them, build barracks, castles and walls, pick a new resource each day, and take every rival base. Play alone against the computer or host a room and share its four-letter code for live multiplayer with up to five players. Has a short playable tutorial and a generative score that follows the fighting. Flat coloured shapes on a pale map with a river and a day clock. Inspired by Mini Metro, Multiwinia and Risk dice.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="map" aria-label="Battle map"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div class="powers" id="powers" aria-label="Troops per player"></div>
+  <div class="time">
+    <div class="date"><div><b id="dayName">Monday</b><span id="dayNo">Day 1</span></div>
+      <svg class="dial" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/>
+        <g id="ticks"></g><line id="hand" x1="50" y1="50" x2="50" y2="20"/></svg></div>
+    <div class="speed" id="speed">
+      <button data-v="0" aria-label="Pause" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+      <button data-v="1" aria-label="Play" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M5 2l12 8-12 8z"/></svg></button>
+      <button data-v="2.5" aria-label="Fast" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M1 3l9 7-9 7zM10 3l9 7-9 7z"/></svg></button>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="lesson" id="lesson" hidden><p id="lessonText" aria-live="polite"></p><div><span class="route" id="route"></span><button type="button" id="lessonSkip">Skip tutorial</button></div></div>
+    <div class="pill dark note" id="netNote" role="status" hidden></div>
+    <div class="hint" id="hint" hidden><span id="hintText"></span><button id="hintX" aria-label="Hide tips">×</button></div>
+    <div class="row"><button class="pill dark" id="selChip" hidden></button><button class="pill" id="allBtn">Select all</button><button class="pill" id="menuBtn">Menu</button><button class="pill snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg></button></div>
+    <div class="tray" id="tray"></div>
+  </div>
+</div>
+
+<div class="veil" id="dawn" role="dialog" aria-modal="true" aria-labelledby="dawnTitle" hidden><div>
+  <h2 id="dawnTitle"></h2><p class="gift" id="gift"></p><p>Choose one more thing to build with.</p>
+  <div class="cards" id="cards"></div><p id="dawnWait" role="status"></p></div></div>
+
+<div class="veil end" id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden><div>
+  <h2 id="endTitle"></h2><p id="endText"></p><div class="tally" id="tally"></div>
+  <div class="row"><button class="go" id="again">Play again</button><button class="pill" id="watch">Keep watching</button><button class="pill" id="toMenu">Menu</button></div></div></div>
+
+<form class="menu" id="menu">
+  <button class="snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg></button>
+  <div><h1>Terminus</h1><p>Every line ends somewhere. Take every rival base and be the last colour on the map.</p></div>
+  <fieldset><legend>Your colour</legend><div class="inks" id="inks"></div></fieldset>
+  <fieldset><legend>Rivals</legend><div class="stops" id="rivals"></div></fieldset>
+  <fieldset><legend>Difficulty</legend><div class="stops" id="levels"></div></fieldset>
+  <div class="row"><button class="go" id="play">Play</button><button class="pill" type="button" id="learn">Tutorial</button><button class="pill wide" type="button" id="friendsBtn">Play with friends</button><button class="pill" type="button" id="resume" hidden></button></div>
+</form>
+
+<section class="menu" id="friends" aria-labelledby="frTitle" hidden>
+  <button class="back" type="button" id="frBack">Back</button>
+  <div><h2 id="frTitle">Play with friends</h2><p id="frSay" role="status"></p></div>
+  <div id="frDoor">
+    <label class="field">Your name<input id="frName" maxlength="14" autocomplete="nickname" placeholder="Player"></label>
+    <button class="go" type="button" id="frHost">Host a room</button>
+    <form id="frJoin"><label class="field" for="frCode">Or join with a code</label><div class="row"><input id="frCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="pill" id="frGo">Join</button></div></form>
+  </div>
+  <div id="frRoom" hidden>
+    <div class="code"><div><span>Room code</span><b id="frShown"></b></div><button class="pill" type="button" id="frCopy">Copy</button></div>
+    <ul id="frSeats"></ul>
+    <button class="go" type="button" id="frStart">Start the war</button>
+    <fieldset><legend>Your colour</legend><div class="inks" id="frInks"></div></fieldset>
+    <div id="frOpts"><fieldset><legend>Computer rivals</legend><div class="stops" id="frBots"></div></fieldset>
+      <fieldset><legend>Difficulty</legend><div class="stops" id="frLevels"></div></fieldset></div>
+  </div>
+</section>
+
+<script src="sim.js"></script>
+<script src="ai.js"></script>
+<script src="render.js"></script>
+<script src="music.js"></script>
+<script src="tutorial.js"></script>
+<script src="net.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

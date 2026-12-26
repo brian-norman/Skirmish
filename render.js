@@ -1,0 +1,170 @@
+'use strict';
+// Draws a Sim state to a canvas. Reads the state, never changes it.
+(root => {
+const { RULES, segDist } = Sim, TAU = Math.PI * 2;
+
+// Player colours, in the flat inks of a transit map. `on` is the text colour that reads on top.
+const LINES = [
+  { name: 'Blue',   c: '#0b6fc4', on: '#fff' },
+  { name: 'Red',    c: '#d92b26', on: '#fff' },
+  { name: 'Yellow', c: '#f5b60a', on: '#1d1d1b' },
+  { name: 'Green',  c: '#0b8449', on: '#fff' },
+  { name: 'Purple', c: '#8f3f9e', on: '#fff' },
+  { name: 'Pink',   c: '#f07fae', on: '#1d1d1b' },
+];
+const DAY   = { land: '#f7f6f1', off: '#e6e4dc', water: '#c5e2ee', ink: '#1d1d1b', paper: '#ffffff', none: '#aeaba2', no: '#d92b26' };
+const NIGHT = { land: '#1c2226', off: '#12171a', water: '#28434f', ink: '#f2f0e8', paper: '#1c2226', none: '#78807f', no: '#ff6f61' };
+
+const fx = [];
+function absorb(s, view) {
+  const now = view.now;
+  for (const e of s.ev) {
+    if (e.k === 'duel') { if (fx.length < 260) fx.push({ ...e, t: now, d: 0.42 }); }
+    else if (e.k === 'die') { if (fx.length < 360) fx.push({ ...e, t: now, d: 0.4 }); }
+    else if (e.k === 'hit') { if (fx.length < 200) fx.push({ ...e, t: now, d: 0.2 }); }
+    else if (e.k === 'take' || e.k === 'break' || e.k === 'build') fx.push({ ...e, t: now, d: e.k === 'take' ? 0.9 : 0.5 });
+  }
+}
+const color = (s, o, P) => o < 0 ? P.none : LINES[s.players[o].color].c;
+
+function shape(g, k, r) {
+  g.beginPath();
+  if (k === 'base') g.arc(0, 0, r, 0, TAU);
+  else if (k === 'barracks') { g.moveTo(0, -r * 1.02); g.lineTo(r * 1.05, r * 0.78); g.lineTo(-r * 1.05, r * 0.78); g.closePath(); }
+  else { // a square with battlements
+    const a = r * 0.86, m = a * 0.4;
+    g.moveTo(-a, a); g.lineTo(-a, -a); g.lineTo(-a + m, -a); g.lineTo(-a + m, -a + m); g.lineTo(-m / 2, -a + m); g.lineTo(-m / 2, -a);
+    g.lineTo(m / 2, -a); g.lineTo(m / 2, -a + m); g.lineTo(a - m, -a + m); g.lineTo(a - m, -a); g.lineTo(a, -a); g.lineTo(a, a); g.closePath();
+  }
+}
+function building(g, k, x, y, fill, P, scale = 1) {
+  const r = RULES[k].r;
+  g.save(); g.translate(x, y); g.scale(scale, scale); g.lineJoin = 'round';
+  shape(g, k, r - 3); g.fillStyle = fill; g.fill(); g.lineWidth = 6; g.strokeStyle = P.ink; g.stroke();
+  g.fillStyle = P.paper; g.beginPath();
+  if (k === 'base') { g.arc(0, 0, 9, 0, TAU); g.fill(); }
+  g.restore();
+}
+function die(g, x, y, n, c, on) { // one little die, with pips
+  g.fillStyle = c; g.beginPath(); g.roundRect(x - 7, y - 7, 14, 14, 3.4); g.fill(); g.fillStyle = on;
+  const p = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+              5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]] }[n];
+  g.beginPath(); for (const [i, j] of p) { g.moveTo(x + i * 3.8 + 1.5, y + j * 3.8); g.arc(x + i * 3.8, y + j * 3.8, 1.5, 0, TAU); } g.fill();
+}
+
+// view: {cam:{x,y,z}, W,H,dpr, now, lerp, night, me, sel:Set, gather, ghost, pings, calm}
+function draw(g, s, view) {
+  const P = view.night ? NIGHT : DAY, { cam, W, H, dpr, now } = view, z = cam.z;
+  absorb(s, view);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = P.off; g.fillRect(0, 0, W, H);
+  g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z), dpr * (H / 2 - cam.y * z));
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const C = o => color(s, o, P);
+
+  // Land and water
+  g.save(); g.beginPath(); g.roundRect(0, 0, s.w, s.h, 46); g.fillStyle = P.land; g.fill(); g.clip();
+  if (s.river.length) {
+    const v = s.river; g.beginPath(); g.moveTo(...v[0]); for (let i = 1; i < v.length - 1; i++) g.quadraticCurveTo(v[i][0], v[i][1], (v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2);
+    g.strokeStyle = P.water; g.lineWidth = RULES.river.width; g.stroke();
+  }
+  // Castle reach
+  for (const b of s.structs) if (b.k === 'castle') {
+    g.beginPath(); g.arc(b.x, b.y, RULES.castle.aura, 0, TAU); g.globalAlpha = view.night ? 0.16 : 0.1; g.fillStyle = C(b.o); g.fill(); g.globalAlpha = 1;
+  }
+  g.restore();
+
+  // Walls: pale track, solid part shrinks with health
+  for (const pass of [0, 1]) for (const w of s.walls) {
+    const k = pass ? Math.max(0.06, w.hp / RULES.wall.hp) : 1; if (!pass && w.hp >= RULES.wall.hp) continue;
+    const mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, dx = (w.x2 - w.x1) / 2 * k, dy = (w.y2 - w.y1) / 2 * k;
+    g.globalAlpha = pass ? 1 : 0.28; g.strokeStyle = C(w.o); g.lineWidth = 8;
+    g.beginPath(); g.moveTo(mx - dx, my - dy); g.lineTo(mx + dx, my + dy); g.stroke();
+  }
+  g.globalAlpha = 1;
+
+  // Takeover dial: fills clockwise from twelve in the attacker's colour
+  for (const b of s.structs) if (b.capBy >= 0) {
+    const R = RULES[b.k].r + 19, c = C(b.capBy);
+    g.setLineDash([3, 9]); g.lineWidth = 2; g.strokeStyle = c; g.globalAlpha = 0.6; g.beginPath(); g.arc(b.x, b.y, RULES[b.k].attackRadius, 0, TAU); g.stroke(); g.setLineDash([]);
+    g.globalAlpha = 0.28; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, R, 0, TAU); g.fill();
+    g.globalAlpha = 1; g.beginPath(); g.moveTo(b.x, b.y); g.arc(b.x, b.y, R, -TAU / 4, -TAU / 4 + TAU * b.cap); g.closePath(); g.fill();
+  }
+  for (const b of s.structs) {
+    const f = fx.find(e => e.id === b.id && e.k === 'take'), q = f && !view.calm ? 1 + 0.3 * Math.sin(Math.min(1, (now - f.t) / f.d) * Math.PI) : 1;
+    building(g, b.k, b.x, b.y, C(b.o), P, q);
+  }
+
+  // Troops, batched by colour. The pip shows which way they face.
+  const L = view.lerp, X = t => t.px + (t.x - t.px) * L, Y = t => t.py + (t.y - t.py) * L;
+  if (view.sel.size) {
+    g.beginPath(); for (const t of s.troops) if (view.sel.has(t.id)) { g.moveTo(X(t) + 9, Y(t)); g.arc(X(t), Y(t), 9, 0, TAU); }
+    g.fillStyle = P.ink; g.fill();
+  }
+  for (const p of s.players) {
+    g.beginPath(); for (const t of s.troops) if (t.o === p.id) { g.moveTo(X(t) + 6.4, Y(t)); g.arc(X(t), Y(t), 6.4, 0, TAU); }
+    g.fillStyle = C(p.id); g.fill();
+  }
+  if (z > 0.55) { g.beginPath(); for (const t of s.troops) { const a = X(t) + Math.cos(t.a) * 2.9, b = Y(t) + Math.sin(t.a) * 2.9; g.moveTo(a + 1.9, b); g.arc(a, b, 1.9, 0, TAU); } g.fillStyle = '#fff'; g.fill(); }
+
+  // Effects
+  let dice = 0;
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const e = fx[i], u = (now - e.t) / e.d; if (u >= 1 || u < 0) { fx.splice(i, 1); continue; }
+    if (e.k === 'duel') {
+      if (z < 0.6 || ++dice > 26) continue;
+      g.globalAlpha = u > 0.7 ? (1 - u) / 0.3 : 1; const y = e.y - 20 - (view.calm ? 0 : Math.sin(Math.min(1, u * 2.4) * Math.PI) * 4);
+      const A = LINES[s.players[e.a[0]].color], B = LINES[s.players[e.b[0]].color];
+      die(g, e.x - 8, y, e.a[1], A.c, A.on); die(g, e.x + 8, y, e.b[1], B.c, B.on);
+    } else if (e.k === 'die') { g.globalAlpha = 1 - u; g.strokeStyle = C(e.o); g.lineWidth = 3 * (1 - u) + 0.5; g.beginPath(); g.arc(e.x, e.y, 6 + u * 11, 0, TAU); g.stroke(); }
+    else if (e.k === 'hit') { g.globalAlpha = 0.5 * (1 - u); g.strokeStyle = P.ink; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, 9, 0, TAU); g.stroke(); }
+    else { g.globalAlpha = (1 - u) * 0.8; g.strokeStyle = C(e.o); g.lineWidth = 6 * (1 - u); g.beginPath(); g.arc(e.x, e.y, 20 + u * (e.k === 'take' ? 120 : 34), 0, TAU); g.stroke(); }
+    g.globalAlpha = 1;
+  }
+  for (const p of view.pings) { const u = (now - p.t) / 0.7; if (u >= 1) continue; g.globalAlpha = 1 - u; g.strokeStyle = P.ink; g.lineWidth = 3 / z; g.beginPath(); g.arc(p.x, p.y, (24 - 18 * u) / z, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+
+  // Tutorial pointers
+  for (const m of view.marks || []) {
+    const u = view.calm ? 0.4 : (now * 0.8) % 1;
+    if (m.line) { g.globalAlpha = 0.45; g.strokeStyle = C(view.me); g.lineWidth = 7; g.setLineDash([1, 14]); g.beginPath(); g.moveTo(...m.line[0]); g.lineTo(...m.line[1]); g.stroke(); g.setLineDash([]); }
+    else { g.strokeStyle = P.ink; g.lineWidth = 4; g.globalAlpha = 0.9 - u * 0.9; g.beginPath(); g.arc(m.at[0], m.at[1], m.r + u * 22, 0, TAU); g.stroke();
+      g.globalAlpha = 0.6; g.lineWidth = 3; g.setLineDash([2, 10]); g.beginPath(); g.arc(m.at[0], m.at[1], m.r, 0, TAU); g.stroke(); g.setLineDash([]); }
+    g.globalAlpha = 1;
+  }
+
+  // Something about to be built
+  const G = view.ghost;
+  if (G && G.k !== 'wall' && G.x !== undefined) {
+    const R = RULES[G.k], c = G.why ? P.no : C(view.me);
+    g.globalAlpha = 0.14; g.fillStyle = c; g.beginPath(); g.arc(G.x, G.y, R.aura || R.attackRadius, 0, TAU); g.fill();
+    g.globalAlpha = G.why ? 0.45 : 0.9; building(g, G.k, G.x, G.y, G.why ? P.none : c, P); g.globalAlpha = 1;
+  }
+  if (G && G.k === 'wall' && G.plan) for (const w of G.plan) {
+    g.globalAlpha = w.why ? 0.5 : 0.85; g.strokeStyle = w.why ? P.no : C(view.me); g.lineWidth = w.why ? 3 : 8;
+    g.beginPath(); g.moveTo(w.x1, w.y1); g.lineTo(w.x2, w.y2); g.stroke(); g.globalAlpha = 1;
+  }
+
+  // Screen-space overlays
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sx = x => (x - cam.x) * z + W / 2, sy = y => (y - cam.y) * z + H / 2;
+  if (G && G.why && G.sx !== undefined) label(g, G.why, G.sx, G.sy - 48, P.no, '#fff', W);
+  const q = view.gather;
+  if (q) {
+    g.beginPath(); g.arc(q.sx, q.sy, q.r, 0, TAU); g.globalAlpha = 0.13; g.fillStyle = C(view.me); g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = C(view.me); g.stroke();
+    label(g, String(view.sel.size), q.sx, Math.max(26, q.sy - q.r - 20), P.ink, P.land, W);
+  }
+  // Your buildings under attack off screen
+  if (view.me !== null) for (const b of s.structs) if (b.o === view.me && b.capBy >= 0) {
+    const x = sx(b.x), y = sy(b.y); if (x > 0 && x < W && y > 0 && y < H) continue;
+    const ex = Math.max(34, Math.min(W - 34, x)), ey = Math.max(120, Math.min(H - 130, y)), c = C(b.capBy);
+    g.fillStyle = P.paper; g.beginPath(); g.arc(ex, ey, 21, 0, TAU); g.fill();
+    g.fillStyle = c; g.beginPath(); g.moveTo(ex, ey); g.arc(ex, ey, 21, -TAU / 4, -TAU / 4 + TAU * b.cap); g.fill();
+    building(g, b.k, ex, ey, C(b.o), P, 0.42);
+  }
+}
+function label(g, text, x, y, bg, fg, W) {
+  g.font = '700 16px Overpass, system-ui, sans-serif'; const w = g.measureText(text).width + 22; x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
+  g.fillStyle = bg; g.beginPath(); g.roundRect(x - w / 2, y - 14, w, 28, 14); g.fill();
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 1.5);
+}
+root.Render = { draw, LINES, clear: () => { fx.length = 0; } };
+})(self);

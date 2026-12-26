@@ -1,0 +1,61 @@
+// Drives the real page with real input. node test/play.js [screenshot dir]
+const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const out = process.argv[2] || '.', root = path.join(__dirname, '..'), mime = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.slice(1)); if (!f.startsWith(root) || !fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': mime[f.split('.').pop()] }); fs.createReadStream(f).pipe(r); });
+const ok = (tag, name, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, name); if (!v) process.exitCode = 1; };
+async function run(browser, tag, opts, touch) {
+  const ctx = await browser.newContext(opts), p = await ctx.newPage(), T = (n, v) => ok(tag, n, v);
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_/.test(m.text()) && errs.push(m.text()));
+  await p.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'load' }); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${tag}-1menu.png` });
+  await p.click('#play'); await p.waitForTimeout(500);
+  const get = f => p.evaluate(f), box = p.viewportSize();
+  const cdp = touch && await ctx.newCDPSession(p), pt = (x, y) => [{ x, y }];
+  const down = (x, y) => touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x, y) }) : p.mouse.move(x, y).then(() => p.mouse.down());
+  const move = (x, y) => touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(x, y) }) : p.mouse.move(x, y);
+  const up = () => touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : p.mouse.up();
+  const toScreen = (x, y) => p.evaluate(([x, y]) => { const c = __game.cam; return [(x - c.x) * c.z + innerWidth / 2, (y - c.y) * c.z + innerHeight / 2]; }, [x, y]);
+  const base = await get(() => { const b = __game.s.structs[0]; return [b.x, b.y]; }), c = await toScreen(...base);
+  // hold to gather
+  await down(...c); await p.waitForTimeout(750); await p.screenshot({ path: `${out}/${tag}-2gather.png` }); await p.waitForTimeout(250); await up();
+  const sel = await get(() => __game.view.sel.size); T('hold gathers troops: ' + sel, sel >= 12);
+  // tap to send
+  await down(c[0] + 90, c[1] - 90); await up(); await p.waitForTimeout(150);
+  T('tap sends them', await get(() => __game.s.troops.some(t => t.o === 0 && t.moving)));
+  // drag to pan
+  const cx = await get(() => __game.cam.x); await down(box.width / 2, box.height / 2); for (let i = 1; i < 6; i++) await move(box.width / 2 - i * 12 * (cx < 800 ? 1 : -1), box.height / 2); await up();
+  T('drag pans', Math.abs(await get(() => __game.cam.x) - cx) > 20);
+  T('pan keeps selection', await get(() => __game.view.sel.size) > 0);
+  // place a barracks on the first legal spot that is on screen
+  await get(() => { const b = __game.s.structs[0]; __game.cam.x = b.x; __game.cam.y = b.y; });
+  const spot = await get(() => { const s = __game.s, b = s.structs[0], c = __game.cam; for (let r = 60; r < 330; r += 12) for (let a = 0; a < 6.28; a += 0.2) { const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r, X = (x - c.x) * c.z + innerWidth / 2, Y = (y - c.y) * c.z + innerHeight / 2; if (X > 40 && X < innerWidth - 40 && Y > 150 && Y < innerHeight - 220 && !Sim.blockedAt(s, 0, 'barracks', x, y)) return [X, Y]; } });
+  const tb = async k => { const b = await p.locator('#t-' + k).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const lift = touch ? 56 : 0, t1 = await tb('barracks');
+  await down(...t1); await move(t1[0], t1[1] - 30); await move(c[0], c[1] + lift); await p.waitForTimeout(80); T('building on the base is refused', await get(() => !!__game.view.ghost?.why));
+  await p.screenshot({ path: `${out}/${tag}-3blocked.png` });
+  await move(spot[0], spot[1] + lift); await p.waitForTimeout(60); await up(); T('barracks placed by dragging', await get(() => __game.s.structs.some(b => b.k === 'barracks' && b.o === 0)));
+  // draw walls: tap the tray, then drag on the map
+  const t2 = await tb('wall'); touch ? await p.touchscreen.tap(...t2) : await p.mouse.click(...t2);
+  const w0 = await get(() => __game.s.walls.filter(w => w.o === 0).length), z = await get(() => __game.cam.z);
+  const line = await get(() => { const s = __game.s, b = s.structs[0], c = __game.cam; for (let r = 180; r < 330; r += 15) for (let a = 0; a < 6.28; a += 0.15) { const x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r, L = i => ({ x1: x + i * 40, y1: y, x2: x + i * 40 + 40, y2: y }), X = (x - c.x) * c.z + innerWidth / 2, Y = (y - c.y) * c.z + innerHeight / 2; if (X > 20 && X + 125 * c.z < innerWidth - 20 && Y > 150 && Y < innerHeight - 220 && [0, 1, 2].every(i => !Sim.wallBlockedAt(s, 0, L(i)))) return [X, Y]; } });
+  if (line) { await down(...line); for (let i = 1; i <= 10; i++) await move(line[0] + i * 12.6 * z, line[1]); await p.waitForTimeout(60); await p.screenshot({ path: `${out}/${tag}-4walls.png` }); await up(); T('walls drawn', await get(() => __game.s.walls.filter(w => w.o === 0).length) === w0 + 3); } else T('found room for walls', false);
+  await p.keyboard.press('Escape');
+  // the morning choice
+  await get(() => { __game.s.t = 44.9; }); await p.waitForSelector('#dawn:not([hidden])'); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/${tag}-5dawn.png` });
+  const inv = await get(() => JSON.stringify(__game.s.players[0].inv)); await p.click('#cards button >> nth=0'); T('choice adds stock', inv !== await get(() => JSON.stringify(__game.s.players[0].inv)));
+  // a real mid-game: let the AI fight for me, then look
+  await get(() => { const s = __game.s; s.players[0].ai = true; for (let i = 0; i < 30 * 45 * 3.4 && s.over === null && s.players[0].alive; i++) { Sim.step(s, 1 / 30); AI.step(s, 1 / 30); } s.players[0].ai = false; s.ev.length = 0;
+    const fight = s.structs.find(b => b.capBy >= 0) || s.structs[0]; __game.cam.x = fight.x; __game.cam.y = fight.y; });
+  await p.waitForTimeout(900); await p.screenshot({ path: `${out}/${tag}-6war.png` });
+  // reload keeps the war
+  const day = await get(() => { document.querySelector('#menuBtn').click(); return document.querySelector('#resume').textContent; }); await p.reload(); await p.waitForTimeout(400); await p.click('#resume'); T('resume after reload: ' + day, await get(() => __game.s.day >= 3));
+  // winning
+  await get(() => { const s = __game.s; for (const b of s.structs) if (b.k === 'base' && b.o !== 0) { b.cap = 0.999; b.capBy = 0; for (let i = 0; i < 8; i++) s.troops.push({ ...s.troops.find(t => t.o === 0), id: s.next++, x: b.x + i, y: b.y, px: b.x, py: b.y, tx: b.x, ty: b.y }); } s.troops = s.troops.filter(t => t.o === 0); });
+  await p.waitForSelector('#end:not([hidden])', { timeout: 5000 }).catch(async e => { throw new Error(tag + ' no win: ' + errs.join(';') + ' ' + await get(() => { const s = __game.s; return JSON.stringify({ t: s.t, over: s.over, alive: s.players.map(p => p.alive), n: s.players.map(p => Sim.troopCount(s, p.id)), offer: s.players[0].offer, dawn: !document.querySelector('#dawn').hidden, menu: !document.querySelector('#menu').hidden, hidden: document.hidden, speed: document.querySelector('#speed [aria-pressed=true]')?.dataset.v, bases: s.structs.filter(b => b.k === 'base').map(b => [b.o, b.capBy, b.cap]) }); })); }); await p.waitForTimeout(150); T('win screen', /Last colour/.test(await p.textContent('#endTitle'))); await p.screenshot({ path: `${out}/${tag}-7end.png` });
+  T('no sideways scroll', await get(() => document.documentElement.scrollWidth <= innerWidth)); T('no script errors ' + errs.join('; '), !errs.length);
+}
+srv.listen(0, async () => {
+  const b = await chromium.launch();
+  const r = await Promise.allSettled([run(b, 'desk', { viewport: { width: 1280, height: 800 } }), run(b, 'phone', { ...devices['iPhone 13'], defaultBrowserType: undefined, colorScheme: 'light' }, true), run(b, 'night', { viewport: { width: 740, height: 700 }, colorScheme: 'dark' })]);
+  for (const x of r) if (x.status === 'rejected') { console.log('FAIL', x.reason.message.slice(0, 600)); process.exitCode = 1; }
+  await b.close(); srv.close();
+});
