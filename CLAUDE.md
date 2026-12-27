@@ -2,14 +2,13 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, with no build step, bundler or linter, plus one Cloudflare Worker (`worker/relay.mjs`) that serves it and runs online rooms. See `README.md` for the rules, what each file does and how it is hosted.
+Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, with no bundler or linter, plus one Cloudflare Worker (`worker/relay.mjs`) that serves it and runs online rooms. See `README.md` for the rules, what each file does and how it is hosted.
 
 ## Commands
 
     npm install
     npm run dev                     # game and rooms locally (wrangler dev)
-    node test/stamp.js              # REQUIRED after any change in public/, see below
-    npm test                        # stamp check, mixed.js, exact.js, teams.js, maps.js, relay.js, stats.js, lab.js check (takes a few minutes)
+    npm test                        # mixed.js, exact.js, teams.js, maps.js, relay.js, stats.js, lab.js check (takes a few minutes)
 
 Every file in `test/` except the helpers `room.js`, `serve.js` and `metrics.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `lab`, `balance`, `bias`, `fair` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
 
@@ -31,14 +30,14 @@ Every file in `test/` except the helpers `room.js`, `serve.js` and `metrics.js` 
 - `<dir>` is an existing folder for screenshots.
 - `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `dropout`, `asleep`, `reload`, `alone`, `eight`, `teams`, `concede`, `coop`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
 - `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
-- Browser tests need Playwright, which is not in `package.json`. `stamp`, `exact`, `teams`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `lab` run in Node alone.
+- Browser tests need Playwright, which is not in `package.json`. `exact`, `teams`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `lab` run in Node alone.
 - `lab.js` is how to judge a change to the rules. `test/METRICS.md` defines what the game aims for (short, dramatic, fair) and how to decide: raise *In doubt* and *Days with a twist*, and keep length and fairness inside their aims. `metrics.js` holds the same definitions as code; change both together. It keeps wars in `test/.lab`, so more wars only cost the new ones. `balance.js` stops at a time limit, so do not compare rules with it.
 
 ## Deploying
 
 Every push to `main` goes live through Cloudflare Workers Builds; other branches get a preview.
 
-While an update spreads, a browser can be handed old and new files together. `test/stamp.js` writes one hash of `public/` into `index.html` and the last line of each script, and the page reloads itself if they disagree. A forgotten stamp therefore defeats that check; `npm test` fails on it. Do not edit the stamp lines by hand.
+While an update spreads, a browser can be handed old and new files together. So Cloudflare serves a copy: `worker/build.js` puts `public/` in `dist/` (not in git) with one hash of it all in `index.html` and the last line of each script, and the page reloads itself if they disagree. Wrangler runs it before every deploy, preview and `wrangler dev` (`build` in `wrangler.jsonc`), so there is nothing to do after a change. Edit `public/`, never `dist/`, and keep `const mine = ''` in `index.html`, or the build fails. `mixed.js` tests all this; run it after touching `worker/build.js` or that part of the page. If an old branch still has lines saying `globalThis.build?.(…)` at the end of its scripts, drop them when merging.
 
 ## Architecture
 

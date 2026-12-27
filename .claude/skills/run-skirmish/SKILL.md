@@ -99,7 +99,7 @@ console.log('day', s.day + 1, 'troops', s.players.map(p => Sim.troopCount(s, p.i
 `CLAUDE.md` lists which test fits which change. After editing anything in `public/`:
 
 ```bash
-node test/stamp.js && node test/exact.js
+node test/exact.js
 ```
 
 ## Gotchas
