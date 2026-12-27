@@ -34,12 +34,11 @@ const RULES = {
   // mended every morning. It lasts `days`, or until back to `until` of the strongest, which also earns another.
   stand:    { on: true, under: 0.5, until: 0.7, aura: 170, days: 1 },
   // The endgame, once two sides are left and `from` days have passed, or after `late` days with any number, so that no
-  // stand-off lasts: takeovers go `capture` times as fast, a building
-  // being taken trains nobody, mornings offer `cards` (no more barracks, or armies grow as fast as they fall), nobody is given walls, and every wall loses `wear` at dawn. A siege crate lands `first`
+  // stand-off lasts: takeovers go `capture` times as fast, mornings offer `cards` (no more barracks, or armies grow as fast as they fall), nobody is given walls, and every wall loses `wear` at dawn. A siege crate lands `first`
   // seconds in, then every dawn, announced `fall` seconds ahead: it takes `open` seconds in a ring of `r`, and brings `troops`
   // and, for `days`, siege power: walls break `raze` times and takeovers go `take` times as fast. Anyone may concede.
   final:    { on: true, from: 5, late: 8, capture: 2, cards: ['strike', 'castle'], wear: 40, first: 26, fall: 22.5, r: 90, open: 14, troops: 20, days: 1, raze: 4, take: 2 },
-  // spawnHours = X, captureHours = Y, houses = how many troops the building supports
+  // spawnHours = X, captureHours = Y, houses = how many troops the building supports. Nobody is trained while rivals are taking it
   base:     { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
   castle:   { r: 23, captureHours: 6, attackRadius: 74, aura: 150, dice: 2 },
@@ -565,7 +564,7 @@ const pack = ids => { let p = 0; return [...ids].sort((a, b) => a - b).map(i => 
 const unpack = t => { let p = 0; return typeof t === 'string' ? t.slice(0, 4000).split('.').map(x => p += parseInt(x, 36) || 0) : []; };
 // A short fingerprint of a state, to notice if two players ever drift apart.
 const KINDS = ['barracks', 'castle', 'wall', 'strike'];
-function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); f(p.spur); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
+function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); f(p.spur); f(p.temper ? p.temper.charCodeAt(0) * 16 + p.temper.length : 0); f(p.grudge ?? -1); f(p.plans?.length || 0); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
 
 const housing = (s, pid) => s.structs.reduce((n, b) => n + (b.o === pid ? RULES[b.k].houses || 0 : 0), 0);
 const troopCount = (s, pid) => s.troops.reduce((n, t) => n + (t.o === pid), 0);
@@ -619,7 +618,7 @@ function spawn(s, dt) {
   const count = s.players.map(() => 0); for (const t of s.troops) count[t.o]++;
   const room = s.players.map(() => 0); for (const b of s.structs) if (b.o >= 0) room[b.o] += RULES[b.k].houses || 0;
   for (const b of s.structs) {
-    const R = RULES[b.k]; if (b.o < 0 || !R.spawnHours || count[b.o] >= room[b.o] || s.final !== null && b.capBy >= 0) continue;
+    const R = RULES[b.k]; if (b.o < 0 || !R.spawnHours || count[b.o] >= room[b.o] || b.capBy >= 0) continue; // with rivals at the door nobody gets in to join
     b.spawn += dt / (R.spawnHours * HOUR) * (s.players[b.o].pace || 1) * s.players[b.o].spur; // campaign rivals train to a pace, and whoever is behind in a duel is spurred on
     if (b.spawn >= 1) {
       b.spawn -= 1; count[b.o]++;
