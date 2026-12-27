@@ -300,10 +300,10 @@ function survey(s, me, cam, W, H) {
   mood.march = mood.water = mood.wood = 0; if (!cam || me === null) return;
   const rx = W / 2 / cam.z, ry = H / 2 / cam.z, zoom = Math.min(1, cam.z), reach = Math.min(rx, ry); let feet = 0;
   for (const t of s.troops) if (t.moving && Math.abs(t.x - cam.x) < rx && Math.abs(t.y - cam.y) < ry) feet++;
-  mood.march = Math.min(1, feet / 45) * zoom; if (s.river.length) mood.water = Math.max(0, 1 - Sim.riverDist(s, cam.x, cam.y) / (reach + 60)) * zoom;
+  mood.march = Math.min(1, feet / 45) * zoom; if (s.river.length || s.lakes.length || s.coast.length) mood.water = Math.max(0, 1 - (Sim.deep(s, cam.x, cam.y) ? 0 : Math.min(Sim.riverDist(s, cam.x, cam.y), Sim.shoreDist(s, cam.x, cam.y))) / (reach + 60)) * zoom;
   for (const [x, y, r] of s.woods) mood.wood = Math.max(mood.wood, zoom * (1 - (Math.sqrt((x - cam.x) ** 2 + (y - cam.y) ** 2) - r) / (reach + 60))); mood.wood = Math.max(0, Math.min(1, mood.wood));
 }
 if (root.document) document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else if (ctx) wake(); }); // never the first start: that needs a tap
 root.Music = { wake, set, feed, engine, mood, counts, accent: (a, k) => play('accent', a, k), touch: (a, k) => play('touch', a, k), get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; }, get song() { return eng?.song; } };
 })(self);
-globalThis.build?.('11bb6532'); // written by test/stamp.js
+globalThis.build?.('2ff6f50e'); // written by test/stamp.js

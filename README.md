@@ -16,7 +16,7 @@ Everything the browser needs is in `public/`. The logo is `icon.svg`; `icon.png`
 | `main.js` | Input, camera, menus, room screen, saving |
 | `songs.js` | The pieces of music as plain data: chords, tunes, drum patterns, and which pieces suit which kind of war |
 | `music.js` | Plays them, building with the fighting, and makes every other sound: steel, stone, crates, birds, the touch of a button |
-| `tutorial.js` | Practice map and its twenty-three steps, one for every rule in the game, in two parts: the basics, then tactics |
+| `tutorial.js` | Practice map and its twenty-four steps, one for every rule in the game, in two parts: the basics, then tactics |
 | `faces.js` | The rivals' faces, drawn as SVG in the style of the map, in three moods |
 | `campaign.js` | The campaign: rivals with a character, hand-made maps, and each mission's goal and script |
 | `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. |
@@ -27,7 +27,9 @@ Everything the browser needs is in `public/`. The logo is `icon.svg`; `icon.png`
 In `RULES`: X is `barracks.spawnHours`, Y is `captureHours`, Z is `wall.hp`. Set `river.on`, `bridge.on`, `wood.on`, `hill.on` or `neutrals` to `false` to drop those.
 Fights are Risk dice, best die counts. A castle, a run-up (`charge`) and a hit from behind (`flank`) each add a die. Idle troops help anything of theirs under attack within `troop.help` of their post, then walk back. With nothing to defend they pull down rival walls within `troop.raze`, at half the speed of an ordered attack.
 Rivers slow troops to `troop.wade` of their speed; orders go round by a bridge when that is quicker. On a hill, whoever stands on a higher ring (`hill.rings`) rolls an extra die. In a forest (`wood`) nobody can charge, rivals cannot see who is inside until they are `spot` away, and the first blow from the trees at someone outside them rolls an extra die.
-Every player gets the same hills and forests in the same places as seen from their base, except where the river is in the way.
+Each war draws a country: a shape (`SHAPES`: plains, valley, island, bay, narrows, headlands, great lake) and a climate (`CLIMATES`: meadow, forest, highland, lakes). Maps for four or more are often mixed, with a different region between each two bases. `Sim.create({ shape, climate })` asks for a particular one.
+Lakes and the sea (`water`) are too deep to enter. Troops find the quickest way round, bridges included. Set `water.lakes` or `water.coast` to `false` to drop them.
+Every player gets the same hills, forests and small lakes in the same places as seen from their base, except where water is in the way. Bays only ever bite in halfway between two bases.
 The strongest player wears a crown (`crown`): taking one of their buildings brings troops on the spot. Someone outnumbered at their last base makes a last stand (`stand`): an extra die near it and a mended gate, for a day.
 In the campaign, a player who is `quick` (the Magpie, and you once you have beaten them) opens crates `supply.quick` times as fast, and a crate with an `own` belongs to that player's hoard: they guard it, never open it, and it does not go away. A player who `mends` (the Mason, and you once you have beaten them) gets broken walls back at dawn, except within `mend.clear` of a rival. A map can put its river in flood with `s.wade`, and a rival trains at their own `pace`.
 At dawn every player gets `dailyWalls` walls and chooses one of the same two things. The next day's two (`s.morrow`) are already drawn and shown below the choice.
@@ -55,10 +57,11 @@ The relay stores nothing. It limits each connection's message size and rate, eac
 
 ## Tests
 
-    npm test                        # stamp.js, mixed.js, exact.js, then relay.js: the real relay, attacked and played through
+    npm test                        # stamp.js, mixed.js, exact.js, maps.js, then relay.js: the real relay, attacked and played through
     node test/balance.js 4 normal   # AI-only games: length, winners, speed
     node test/drama.js normal 4     # lead changes, comebacks, fights over crates
     node test/fights.js             # does good play beat numbers? idle troops, crates, old saves
+    node test/maps.js                # every kind of map: nobody cut off or in the water, ways round lakes
     node test/missions.js           # can bots of different skill win each campaign mission, and does idling lose them?
     node test/campaign.js shots     # campaign screens, saving, winning and losing, in a real browser
     node test/bias.js               # is any seat or side favoured?

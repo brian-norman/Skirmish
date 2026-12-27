@@ -1,6 +1,6 @@
 // Does good play beat bigger numbers? Staged fights on open ground: node test/fights.js
 const Sim = require('../public/sim.js'), N = +process.env.N || 160; for (const kv of (process.env.SET || '').split(',').filter(Boolean)) { const [k, v] = kv.split('='), [x, y] = k.split('.'); Sim.RULES[x][y] = +v; } // SET=charge.run=60,troop.turn=2
-const flat = s => { s.river = []; s.bridges = []; s.woods = []; s.hills = []; };
+const flat = s => { s.river = []; s.bridges = []; s.woods = []; s.hills = []; s.coast = []; s.lakes = []; };
 // groups: [owner, count, x, y, then] ; then = [x, y] to run at, or null to stand still
 function fight(name, groups, want, land = {}) {
   let won = 0, kept = 0;

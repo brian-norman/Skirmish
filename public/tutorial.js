@@ -1,5 +1,5 @@
 'use strict';
-// A small practice map and twenty-three things to do on it, in two parts: the basics, then tactics. Each step finishes when you have done it.
+// A small practice map and twenty-four things to do on it, in two parts: the basics, then tactics. Each step finishes when you have done it.
 (root => {
 const ME = 0, RED = 1, { RULES } = Sim, hyp = Math.hypot;
 let P; // where things are on this map
@@ -7,11 +7,12 @@ function build(portrait, colors) {
   const s = JSON.parse(JSON.stringify(Sim.create({ players: 2, seed: 7, colors })));
   P = portrait ? { w: 800, h: 1240, me: [400, 940], post: [400, 600], foe: [400, 250], spot: [165, 760], line: [[320, 1105], [480, 1105]], storm: [400, 1215], face: [400, 765], past: [165, 600],
                    keep: [575, 765], camp: [150, 590], crate: [665, 610], gate: [400, 382], river: [[-40, 452], [400, 452], [1400, 452]],
-                   wood: [655, 905], bait: [735, 700], lure: [735, 1100], hill: [130, 965], climb: [130, 1115], bridge: [655, 452, 0, 1], over: [655, 345] }
+                   wood: [655, 905], bait: [735, 700], lure: [735, 1100], hill: [130, 965], climb: [130, 1115], bridge: [655, 452, 0, 1], over: [655, 345], lake: [690, 205, 68], shore: [690, 75] }
                : { w: 1320, h: 820, me: [270, 420], post: [645, 420], foe: [1040, 420], spot: [380, 180], line: [[190, 610], [350, 610]], storm: [270, 785], face: [500, 420], past: [645, 190],
                    keep: [560, 580], camp: [640, 165], crate: [700, 645], gate: [908, 420], river: [[832, -40], [832, 410], [832, 1500]],
-                   wood: [470, 715], bait: [690, 765], lure: [250, 765], hill: [150, 145], climb: [150, 16], bridge: [832, 640, 1, 0], over: [945, 640] };
-  s.w = P.w; s.h = P.h; s.river = P.river; s.bridges = [P.bridge]; // ground is one forest, one hill and one bridge
+                   wood: [470, 715], bait: [690, 765], lure: [250, 765], hill: [150, 145], climb: [150, 16], bridge: [832, 640, 1, 0], over: [945, 640], lake: [1090, 700, 72], shore: [1235, 700] };
+  s.w = P.w; s.h = P.h; s.river = P.river; s.bridges = [P.bridge]; s.coast = []; // ground is one forest, one hill, one bridge and one lake
+  s.lakes = [Array.from({ length: 18 }, (_, i) => { const a = i * Math.PI / 9, r = P.lake[2] * (1 + 0.06 * Math.cos(3 * a)); return [Math.round(P.lake[0] + Math.cos(a) * r), Math.round(P.lake[1] + Math.sin(a) * r)]; })];
   s.woods = [[0, -8, 50], [42, 14, 34], [-42, 14, 34]].map(([x, y, r]) => [P.wood[0] + x, P.wood[1] + y, r]); s.hills = [[...P.hill, 78]];
   s.nextDrop = 1e9; s.scripted = true; // the only crate is the one in the lesson
   s.players[RED].ai = false;
@@ -120,6 +121,8 @@ const STEPS = [
     enter: s => Sim.order(s, RED, squad(s, RED, 12, P.climb), ...P.hill), view: () => [...near(P.hill, 100), ...near(P.climb, 20)], done: e => !reds(e.s), skip: clear },
   { id: 'bridge', note: 'river', say: e => heading(e.s, P.over, 70) ? 'They find the bridge by themselves when it is quicker.' : `Rivers make troops slow and stop a charge. Bridges do not. ${e.sel ? 'Tap' : pick} across the river.`,
     all: true, enter: s => muster(s, 16), view: () => [...near(P.post, 80), ...near(P.over, 70)], mark: e => heading(e.s, P.over, 70) ? [] : [{ at: P.over, r: 50 }], done: e => mine(e.s, P.over, 90) >= 5 },
+  { id: 'lake', note: 'lake', say: e => heading(e.s, P.shore, 70) ? 'See them walk round? The ground between two shores is a good place to hold.' : `Lakes and the sea are too deep to cross. ${e.sel ? 'Tap' : pick} the far side of the lake.`,
+    all: true, enter: s => muster(s, 12, P.over), view: () => [...near(P.over, 70), ...near(P.shore, 60)], mark: e => heading(e.s, P.shore, 70) ? [] : [{ at: P.shore, r: 44 }], done: e => mine(e.s, P.shore, 80) >= 5, skip: s => { squad(s, ME, 8, P.shore); } },
   { id: 'take', say: e => red(e.s).capBy === ME ? 'Stay until the dial is full. Whoever loses their last base is out.' : heading(e.s, P.foe, 150) ? `${e.foe} makes a last stand: cornered at their last base, their troops roll an extra die.` : `Now win the war! ${e.sel ? 'Tap' : pick} ${e.foe}'s base.`,
     all: true, enter: s => { s.players[RED].stand = true; }, view: () => [...near(P.post, 60), ...near(P.foe, 150)], mark: e => red(e.s).capBy === ME ? [] : [{ at: P.foe, r: 56 }], done: () => false }, // ends when the base falls
 ];
@@ -150,4 +153,4 @@ function slip(k, e, st, why) {
 }
 root.Lesson = { build, STEPS, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('11bb6532'); // written by test/stamp.js
+globalThis.build?.('2ff6f50e'); // written by test/stamp.js
