@@ -88,4 +88,4 @@ function fill(box) {
 }
 root.Guide = { PAGES, fill };
 })(self);
-globalThis.build?.('526e5b21'); // written by test/stamp.js
+globalThis.build?.('a0f99e75'); // written by test/stamp.js
