@@ -111,6 +111,7 @@ const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywher
 const NOTES = { wood: 'Forest: rivals cannot see your troops until they are close, and your first blow from the trees rolls an extra die. Nobody can charge in here',
                 hill: 'Hill: each ring is a step up, and whoever stands higher rolls an extra die. Hold the top, and avoid attacking uphill',
                 river: 'River: wading slows troops to a third and ends a charge. Bridges do neither, and troops use one by themselves when it is quicker',
+                lake: 'Deep water: nobody can cross a lake or the sea. Troops walk round by themselves, so narrow ground between shores is worth holding',
                 crate: 'A supply crate is falling. Keep troops inside its ring, and rivals out, until it opens',
                 crown: 'The crown marks the strongest player. Take one of their buildings and fresh troops join you',
                 dice: 'Every fight is a roll of the dice, and the higher number lives. An extra die means the best of two rolls counts',
@@ -121,7 +122,7 @@ let notes = [], lookAt = 0;
 const seen = k => { if (NOTES[k] && !prefs.seen.includes(k)) { prefs.seen.push(k); store.set(PREF, prefs); } };
 const note = k => { if (!prefs.seen.includes(k) && !notes.includes(k)) { notes.push(k); if (notes.length === 1) tip(); } };
 function meet() { // what are your troops standing on?
-  for (const t of s.troops) if (t.o === ME) { if (t.land === Sim.WOOD) note('wood'); if (t.high) note('hill'); if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river'); }
+  for (const t of s.troops) if (t.o === ME) { if (t.land === Sim.WOOD) note('wood'); if (t.high) note('hill'); if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river'); if ((s.lakes.length || s.coast.length) && Sim.shoreDist(s, t.x, t.y) < 34) note('lake'); }
   if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full');
 }
 let tipAt = 0;
@@ -276,7 +277,7 @@ Net.cb.change = () => room();
 Net.cb.start = ({ seat, seed, level: lv, bots, seats }) => {
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
   const st = Sim.create({ players: colors.length, seed, colors, human: false }); seats.forEach((_, i) => { st.players[i].ai = false; });
-  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); counted('online', seats.length, Net.warId);
+  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); news(Sim.country(s)); counted('online', seats.length, Net.warId);
 };
 Net.cb.lost = (why, was) => {
   if (was === 'lobby') return room(WHY[why] || WHY.gone);
@@ -325,7 +326,7 @@ function finish(victory) {
 }
 const fresh = first => { // someone who comes out of the tutorial to their first war meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k]; howLong(); }
-  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); counted('solo'); if (prefs.wars <= 3) news('Take every rival base to win', -1, true); };
+  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); counted('solo'); news(Sim.country(s)); if (prefs.wars <= 3) news('Take every rival base to win', -1, true); };
 $('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (s.over !== ME) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
 
 // ---- menu ----------------------------------------------------------------------------
@@ -415,7 +416,7 @@ function lift(e, cancelled) {
 }
 function send(p) {
   const x = r1(wx(p.x)), y = r1(wy(p.y)); if (Sim.offMap(s, x, y)) { slip('off'); Music.touch('no'); buzz([10, 40, 10]); return; } // they stay selected, for another try
-  const b = Sim.structAt(s, x, y), at = b || { x, y }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
+  const b = Sim.structAt(s, x, y), dry = Sim.ashore(s, x, y), at = b || { x: dry[0], y: dry[1] }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
   if (!act(['go', x, y, n === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) return;
   view.pings.push({ x: at.x, y: at.y, t: view.now }); view.trail = { x0: go.reduce((q, t) => q + t.x, 0) / n, y0: go.reduce((q, t) => q + t.y, 0) / n, x: at.x, y: at.y, t: view.now };
   view.goal = { x: at.x, y: at.y, r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10), t: view.now, ids: view.sel };
@@ -540,4 +541,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('5b381bc0'); // written by test/stamp.js
+globalThis.build?.('b4bc3bd3'); // written by test/stamp.js

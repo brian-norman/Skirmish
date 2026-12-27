@@ -14,8 +14,8 @@ const LINES = [
   { name: 'Orange', c: '#f07d00', on: '#1d1d1b' },
   { name: 'Turquoise', c: '#14b0bd', on: '#1d1d1b' },
 ];
-const DAY   = { land: '#f7f6f1', off: '#e6e4dc', water: '#c5e2ee', ink: '#1d1d1b', paper: '#ffffff', none: '#aeaba2', no: '#d92b26', wood: '#d3e2c4', tree: '#a3bf8e', hill: ['#eee7d3', '#e5dabd', '#dbcca5'], rim: '#c2b187' };
-const NIGHT = { land: '#1c2226', off: '#12171a', water: '#28434f', ink: '#f2f0e8', paper: '#1c2226', none: '#78807f', no: '#ff6f61', wood: '#22362b', tree: '#3a5a45', hill: ['#2a2f2e', '#363936', '#43443d'], rim: '#6a6857' };
+const DAY   = { land: '#f7f6f1', off: '#e6e4dc', water: '#c5e2ee', shoal: '#dcedf3', shore: '#9cc7d8', ink: '#1d1d1b', paper: '#ffffff', none: '#aeaba2', no: '#d92b26', wood: '#d3e2c4', tree: '#a3bf8e', hill: ['#eee7d3', '#e5dabd', '#dbcca5'], rim: '#c2b187' };
+const NIGHT = { land: '#1c2226', off: '#12171a', water: '#28434f', shoal: '#2f4e5b', shore: '#47707f', ink: '#f2f0e8', paper: '#1c2226', none: '#78807f', no: '#ff6f61', wood: '#22362b', tree: '#3a5a45', hill: ['#2a2f2e', '#363936', '#43443d'], rim: '#6a6857' };
 
 const fx = [];
 function absorb(s, view) {
@@ -104,6 +104,11 @@ function land(g, s, P) {
   g.beginPath(); for (const [x, y, r] of s.woods) for (let i = 0, d; (d = 11 * Math.sqrt(i + 0.4)) < r - 7; i++) { const a = i * 2.4 + x, u = x + Math.cos(a) * d, v = y + Math.sin(a) * d; g.moveTo(u, v - 6.5); g.lineTo(u + 5, v + 4); g.lineTo(u - 5, v + 4); g.closePath(); }
   g.fillStyle = P.tree; g.fill();
 }
+// An outline with its corners rounded off, for coasts and lakes.
+function outline(g, v) { const n = v.length, m = i => [(v[i % n][0] + v[(i + 1) % n][0]) / 2, (v[i % n][1] + v[(i + 1) % n][1]) / 2]; g.moveTo(...m(0)); for (let i = 1; i <= n; i++) g.quadraticCurveTo(...v[i % n], ...m(i)); g.closePath(); }
+// Where the river runs into a lake there is no shore to draw.
+function mouth(g, s, l, P) { g.save(); g.beginPath(); trace(g, s.river); g.strokeStyle = P.water; g.lineWidth = RULES.river.width - 1; const xs = l.map(p => p[0]), ys = l.map(p => p[1]), a = Math.min(...xs) - 8, b = Math.min(...ys) - 8, c = new Path2D(); c.rect(a, b, Math.max(...xs) - a + 8, Math.max(...ys) - b + 8); g.clip(c); g.stroke(); g.restore(); }
+const trace = (g, v) => { g.moveTo(...v[0]); for (let i = 1; i < v.length - 1; i++) g.quadraticCurveTo(v[i][0], v[i][1], (v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2); };
 function bridge(g, [x, y, ux, uy], P) {
   const { half: h, wide: w } = RULES.bridge; g.save(); g.transform(ux, uy, -uy, ux, x, y); g.lineCap = 'butt';
   g.fillStyle = P.land; g.fillRect(-h, -w, h * 2, w * 2);
@@ -117,17 +122,21 @@ function draw(g, s, view) {
   absorb(s, view);
   quake *= Math.exp(-Math.min(0.1, now - was) * 5.5); was = now; if (quake < 0.2) quake = 0;
   const jx = quake * Math.sin(now * 61), jy = quake * Math.sin(now * 47 + 2);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = P.off; g.fillRect(0, 0, W, H);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = s.coast.length ? P.water : P.off; g.fillRect(0, 0, W, H);
   g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + jx), dpr * (H / 2 - cam.y * z + jy));
   g.lineCap = 'round'; g.lineJoin = 'round';
   const C = o => color(s, o, P);
 
   // Land and water
-  g.save(); g.beginPath(); g.roundRect(0, 0, s.w, s.h, 46); g.fillStyle = P.land; g.fill(); g.clip(); land(g, s, P);
+  const edge = () => { g.beginPath(); s.coast.length ? outline(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46); };
+  if (s.coast.length) { edge(); g.strokeStyle = P.shoal; g.lineWidth = 74; g.stroke(); g.strokeStyle = P.shore; g.lineWidth = 7; g.stroke(); } // shallows, then the waterline
+  g.save(); edge(); g.fillStyle = P.land; g.fill(); g.clip(); land(g, s, P);
   if (s.river.length) {
-    const v = s.river; g.beginPath(); g.moveTo(...v[0]); for (let i = 1; i < v.length - 1; i++) g.quadraticCurveTo(v[i][0], v[i][1], (v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2);
+    g.beginPath(); trace(g, s.river);
     g.strokeStyle = P.water; g.lineWidth = RULES.river.width; g.stroke();
   }
+  if (s.lakes.length) { g.beginPath(); for (const l of s.lakes) outline(g, l); g.strokeStyle = P.shore; g.lineWidth = 7; g.stroke(); g.fillStyle = P.water; g.fill();
+    g.save(); g.clip(); g.strokeStyle = P.shoal; g.lineWidth = 34; g.stroke(); g.restore(); if (s.river.length) for (const l of s.lakes) mouth(g, s, l, P); }
   for (const b of s.bridges) bridge(g, b, P);
   // Castle reach
   for (const b of s.structs) if (b.k === 'castle') {
@@ -302,4 +311,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, icon, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('5b381bc0'); // written by test/stamp.js
+globalThis.build?.('b4bc3bd3'); // written by test/stamp.js

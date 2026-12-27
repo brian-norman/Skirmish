@@ -9,13 +9,14 @@ Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, w
     npm install
     npm run dev                     # game and rooms locally (wrangler dev)
     node test/stamp.js              # REQUIRED after any change in public/, see below
-    npm test                        # stamp check, mixed.js, exact.js, relay.js, stats.js (takes a few minutes)
+    npm test                        # stamp check, mixed.js, exact.js, maps.js, relay.js, stats.js (takes a few minutes)
 
-Every file in `test/` except the helpers `room.js` and `serve.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `drama`, `balance`, `bias` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
+Every file in `test/` except the helpers `room.js` and `serve.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `drama`, `balance`, `bias`, `fair` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
 
 | Changed | Run |
 | --- | --- |
 | Rules in `sim.js` | `fights.js` (staged fights, terrain, crates, crown, old saves), `exact.js` |
+| Maps, water, ways round | `maps.js`, `bias.js`, `fair.js [players] [shape] [climate]` (does one seat keep winning the same map?) |
 | Balance or `ai.js` | `drama.js normal 4`, `balance.js 4 normal`, `bias.js`, `idle.js` |
 | Input, HUD, menus | `play.js <dir>`, `feel.js <dir>` (touch) |
 | Tutorial, or anything it teaches | `lesson.js <dir>` |
@@ -28,7 +29,7 @@ Every file in `test/` except the helpers `room.js` and `serve.js` is a standalon
 - `<dir>` is an existing folder for screenshots.
 - `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `eight`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
 - `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
-- Browser tests need Playwright, which is not in `package.json`. `stamp`, `exact`, `fights`, `bias`, `idle`, `balance` and `drama` run in Node alone.
+- Browser tests need Playwright, which is not in `package.json`. `stamp`, `exact`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `drama` run in Node alone.
 - `drama.js` and `balance.js` play random wars and are noisy. Compare rule changes on the same seeds, over dozens of wars, before believing a difference.
 
 ## Deploying
@@ -47,6 +48,7 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `F
 
 - No `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos`, `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
 - Terrain (`s.woods`, `s.hills`, `s.bridges`) is part of the state, listed in seat order. When picking from it, take the nearest, not the first, or seat 0 gains an edge.
+- Deep water is outlines: `s.coast` (empty when land fills the map) and `s.lakes`. Replace these lists, never edit them in place: `chart` and `ways` cache what follows from them. Anything that sets a position or a target needs `ashore`, and anything that sends troops at something near needs `dryWay`.
 - State must survive `JSON.stringify`: solo wars are saved to `localStorage` and the tutorial clones its state.
 - New state that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.
 
