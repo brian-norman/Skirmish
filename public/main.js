@@ -64,7 +64,7 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 
 // ---- starting and stopping -----------------------------------------------------
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
-function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); }
+function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); $('inkName').textContent = LINES[c].name; }
 const seed = () => Math.floor(Math.random() * 1e9);
 function reset() { more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
 function toMenu() {
@@ -73,12 +73,24 @@ function toMenu() {
   s = Sim.create({ players: 4, seed: seed(), human: false, colors: palette(prefs.color, 4) });
   for (let i = 0; i < 30 * 40; i++) { Sim.step(s, STEP); AI.step(s, STEP, 'hard'); s.ev.length = 0; }
   reset(); $('hud').hidden = $('dawn').hidden = $('end').hidden = true; $('friends').hidden = $('campaign').hidden = true; $('menu').hidden = false; tint(prefs.color);
-  const room = away(), fresher = !prefs.wars && !prefs.learnt && !room, left = halfway(); $('menu').classList.toggle('new', fresher); $('relearn').hidden = !left; $('learn').textContent = left ? 'Resume tutorial' : fresher ? 'Learn to play' : prefs.learnt === 1 ? 'Learn tactics' : 'Tutorial'; $('learn').className = fresher ? 'go' : 'pill';
-  const old = store.get(SAVE); $('rejoin').hidden = !room; if (room) $('rejoin').textContent = `Rejoin room ${room.code}`;
-  $('menu').classList.toggle('mid', !!(old || left || room)); $('resume').hidden = !old; $('resume').className = room ? 'pill' : 'go'; $('play').className = fresher || old || room ? 'pill' : 'go'; $('play').textContent = old ? 'New game' : 'Play'; // a war left behind comes first
-  if (old) $('resume').textContent = `Resume day ${old.s.day + 1}`;
-  frameDemo();
+  home();
 }
+// The menu leads with one thing: whatever was left behind, else the tutorial, else the campaign. The rest is smaller, and what a war needs to know is asked only once you want one.
+function home() {
+  const room = away(), old = store.get(SAVE), left = halfway(), done = won(), on = under(), next = Campaign.MISSIONS.find(m => !done[m.id]), tried = !!on || !!done[Campaign.MISSIONS[0].id];
+  const novice = !prefs.learnt && prefs.wars <= 3 && !tried, lead = room ? 'rejoin' : old ? 'resume' : left ? 'learn' : novice ? 'learn' : on || next ? 'campaignBtn' : 'soloBtn';
+  const all = { // what it says, a line below it when it leads, and whether it is a choice at all or only a link at the foot
+    rejoin: [`Rejoin room ${room?.code}`, 'Take your colour back', room], resume: ['Resume war', `You left on day ${old?.s.day + 1}`, old],
+    learn: [left ? 'Resume tutorial' : novice ? 'Learn to play' : prefs.learnt === 1 ? 'Learn tactics' : 'Tutorial', left ? 'Pick up where you left off' : 'A practice map, step by step', left || novice || prefs.learnt === 1],
+    campaignBtn: ['Campaign', on ? `Continue “${Campaign.of(on.s).name}”` : tried && next ? `Next: “${next.name}”` : `A story in ${Campaign.MISSIONS.length} missions`, true],
+    soloBtn: ['Single war', 'Pick your rivals and go', true], friendsBtn: ['Play with friends', '', true] };
+  const ids = [lead, ...Object.keys(all).filter(k => k !== lead && all[k][2])];
+  const el = Object.fromEntries([...Object.keys(all), 'relearn', 'guideBtn'].map(k => [k, $(k)])); // looked up first: moving one group takes the other off the page for a moment
+  for (const k in all) { const b = el[k], [name, more] = all[k]; b.hidden = !all[k][2] && k !== 'learn'; b.className = k === lead ? 'go' : ids.includes(k) ? 'pill' : ''; if (!b.hidden) b.replaceChildren(tag('b', name), ...k === lead ? [tag('small', more)] : []); }
+  el.relearn.hidden = !left; $('choices').replaceChildren(...ids.map(k => el[k])); $('links').replaceChildren(...Object.keys(el).filter(k => !ids.includes(k)).map(k => el[k])); // moved, not only restyled, so the keyboard meets them in the same order
+  $('setupSay').textContent = old ? `This replaces the war you left on day ${old.s.day + 1}.` : 'Every rival is out for themselves.'; setup(false);
+}
+function setup(on) { $('home').hidden = on; $('setup').hidden = !on; $('menu').scrollTop = 0; frameDemo(); }
 function begin(state, lv, sp = 1) {
   s = Sim.fit(state); s.ev = []; $('news').replaceChildren(); level = lv; demo = false; war = null; if (!net) ME = 0; view.me = ME; reset(); tint(s.players[ME].color); setSpeed(sp);
   document.body.toggleAttribute('data-teams', !!s.teams); $('speed').hidden = !!net; $('netNote').hidden = true; $('friends').hidden = $('campaign').hidden = $('menu').hidden = $('dawn').hidden = $('end').hidden = true; $('hud').hidden = false; goHome(); Music.accent('begin'); $('goal').hidden = !s.mission; hud(true); tip();
@@ -336,7 +348,7 @@ $('frJoin').onsubmit = e => { e.preventDefault(); const c = $('frCode').value; i
 let copied = 0;
 $('frCopy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(link()); } catch { ok = false; } $('frCopy').textContent = ok ? 'Copied' : 'Select it'; clearTimeout(copied); copied = setTimeout(() => { copied = 0; room(); }, 1500); };
 $('frStart').onclick = () => Net.start();
-$('frInks').innerHTML = LINES.map((l, i) => `<input type="radio" name="frColor" id="frC${i}" value="${i}" style="--c:${l.c}" aria-label="${l.name}">`).join('');
+$('frInks').innerHTML = LINES.map((l, i) => `<input type="radio" name="frColor" id="frC${i}" value="${i}" style="--c:${l.c};--t:${l.on}" aria-label="${l.name}">`).join('');
 const frStops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join('');
 frStops('frBots', 'frBot', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); frStops('frLevels', 'frLevel', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
 $('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, prefs); $('menu').elements.color.value = prefs.color; Net.profile(who()); };
@@ -416,7 +428,7 @@ const fresh = first => { // someone who comes out of the tutorial to their first
 $('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (net?.cut) rejoin(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
 
 // ---- menu ----------------------------------------------------------------------------
-$('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${l.c}" aria-label="${l.name}">`).join('');
+$('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${l.c};--t:${l.on}" aria-label="${l.name}">`).join('');
 const stops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join('');
 stops('rivals', 'rivals', [1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); stops('levels', 'level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
 for (const k of ['color', 'rivals', 'level']) $('menu').elements[k].value = prefs[k];
@@ -424,7 +436,8 @@ for (const k of ['color', 'rivals', 'level']) $('menu').elements[k].value = pref
 const howLong = () => { const n = prefs.rivals; $('howLong').textContent = n < 3 ? 'Small map, quick war' : n < 6 ? 'Medium map, longer war' : 'Big map, long war'; }; howLong();
 $('menu').onchange = () => { const f = $('menu').elements; prefs.color = +f.color.value; prefs.rivals = +f.rivals.value; prefs.level = f.level.value; store.set(PREF, prefs); tint(prefs.color); howLong();
   if (demo) palette(prefs.color, s.players.length).forEach((c, i) => { s.players[i].color = c; }); };
-$('menu').onsubmit = e => { e.preventDefault(); fresh(true); }; // from the menu, what it shows is what you get
+$('soloBtn').onclick = () => { setup(true); $('play').focus({ preventScroll: true }); }; $('setupBack').onclick = () => { setup(false); $('soloBtn').focus({ preventScroll: true }); };
+$('menu').onsubmit = e => { e.preventDefault(); if (!$('setup').hidden) fresh(true); }; // from the menu, what it shows is what you get
 $('resume').onclick = () => { const o = store.get(SAVE); if (o) resume(o); };
 
 // Every command goes through here: straight into the game, or out to the room first.
@@ -632,4 +645,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, get opening() { return !!intro; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('5d2fe2bf'); // written by test/stamp.js
+globalThis.build?.('036fd3c8'); // written by test/stamp.js
