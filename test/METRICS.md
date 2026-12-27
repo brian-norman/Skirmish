@@ -87,21 +87,21 @@ Two **controls** guard against winning this game the wrong way. The easiest way 
 
 **Add a strategy** as one entry in `CATALOG`: what it `uses`, how to recognise it (`shows`), how it leans on the ordinary computer (`mind`), and what it does by itself (`plan`). Common mixes of mechanics deserve one of their own. `lab.js check`, part of `npm test`, fails when `RULES` has an entry that no strategy uses and `AMBIENT` does not excuse. A rule tried with `--mod` can bring its own: return `strategies: [...]` beside `tick`. Changing one plan only replays the wars it is in.
 
-**Where we stood** when this was first measured (normal computers, 13 plans, 48 duels a pair and 480 tables of four, plus the controls):
+**Where we stand**, with hills slow to climb and fast to come down (normal computers, 13 plans, 48 duels a pair and 480 tables of four, plus the controls). In brackets: the same before that change.
 
 | | Duel | Four players |
 | --- | --- | --- |
-| Viable strategies | 10 (10–13) | 10 (8–13) |
-| Real choices | 10.4 | 8.5 |
-| Best against the rest | 1.34×: too strong | 1.44× |
-| Counterplay | 1.4 points: hardly any | - |
-| On top | warden, scavenger | kingslayer, rusher, boomer |
-| Weak | rusher, ambusher, finisher | vulture, castler, ambusher |
+| Viable strategies | 9, could be 7–11 (10) | 10, could be 8–12 (10) |
+| Real choices | 10.6 (10.4) | 9.8 (8.5) |
+| Best against the rest | 1.32×: too strong (1.34×) | 1.40× (1.44×) |
+| Counterplay | none found (1.4 points) | - |
+| On top | scavenger, warden | boomer, rusher |
+| Weak | rusher, ambusher, finisher, vulture | vulture, bomber, ambusher |
 
 **What to doubt:**
 
 - **A weak plan may only be a weak script.** The first rusher here won 7% of its duels; with barracks built near its victim it won 33%, under the same rules. Try to write it better before touching the rules, and see whether it is weak with `--level hard` too.
-- **A strong plan may owe it to something else.** Take its mechanic away and see what is left: the warden wins 69% of its duels, but so does the same temperament without walls round its outposts, so that is boldness and not walls. The scavenger falls from 67% to 56% without its dash for crates, so that one is real. `--mod` with a stripped copy in `strategies` does this.
+- **A strong plan may owe it to something else.** Take its mechanic away and see what is left: before the change to hills the warden won 69% of its duels, but so did the same temperament without walls round its outposts, so that is boldness and not walls. The scavenger fell from 67% to 56% without its dash for crates, so that one is real. `--mod` with a stripped copy in `strategies` does this.
 - *WHAT THEY DID* shows how each plan was really played, and a `note` says when a script does not do what its words say, or when two are so alike that they may be one plan counted twice. Never add near copies to raise a count.
 - Numbers from different catalogs do not compare. Under `--set`, `--mod` and `--vs` both sides use the catalog as it is now.
 - With few wars luck spreads the plans, so too few look viable and the best looks too good. More wars correct that. A single match-up of 8 wars says very little; *clearly loses to* lists only those beyond luck.
