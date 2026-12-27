@@ -2,14 +2,13 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, with no build step, bundler or linter, plus one Cloudflare Worker (`worker/relay.mjs`) that serves it and runs online rooms. See `README.md` for the rules, what each file does and how it is hosted.
+Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, with no bundler or linter, plus one Cloudflare Worker (`worker/relay.mjs`) that serves it and runs online rooms. See `README.md` for the rules, what each file does and how it is hosted.
 
 ## Commands
 
     npm install
     npm run dev                     # game and rooms locally (wrangler dev)
-    node test/stamp.js              # REQUIRED after any change in public/, see below
-    npm test                        # stamp check, mixed.js, exact.js, teams.js, maps.js, relay.js, stats.js, lab.js check (takes a few minutes)
+    npm test                        # mixed.js, exact.js, teams.js, maps.js, relay.js, stats.js, lab.js check (takes a few minutes)
 
 Every file in `test/` except the helpers `room.js`, `serve.js` and `metrics.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `lab`, `balance`, `bias`, `fair` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
 
@@ -31,14 +30,14 @@ Every file in `test/` except the helpers `room.js`, `serve.js` and `metrics.js` 
 - `<dir>` is an existing folder for screenshots.
 - `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `dropout`, `asleep`, `reload`, `alone`, `eight`, `teams`, `concede`, `coop`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
 - `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
-- Browser tests need Playwright, which is not in `package.json`. `stamp`, `exact`, `teams`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `lab` run in Node alone.
+- Browser tests need Playwright, which is not in `package.json`. `exact`, `teams`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `lab` run in Node alone.
 - `lab.js` is how to judge a change to the rules. `test/METRICS.md` defines what the game aims for (short, dramatic, fair) and how to decide: raise *In doubt* and *Days with a twist*, and keep length and fairness inside their aims. `metrics.js` holds the same definitions as code; change both together. It keeps wars in `test/.lab`, so more wars only cost the new ones. `balance.js` stops at a time limit, so do not compare rules with it.
 
 ## Deploying
 
 Every push to `main` goes live through Cloudflare Workers Builds; other branches get a preview.
 
-While an update spreads, a browser can be handed old and new files together. `test/stamp.js` writes one hash of `public/` into `index.html` and the last line of each script, and the page reloads itself if they disagree. A forgotten stamp therefore defeats that check; `npm test` fails on it. Do not edit the stamp lines by hand.
+While an update spreads, a browser can be handed old and new files together. So Cloudflare serves a copy: `worker/build.js` puts `public/` in `dist/` (not in git) with one hash of it all in `index.html` and the last line of each script, and the page reloads itself if they disagree. Wrangler runs it before every deploy, preview and `wrangler dev` (`build` in `wrangler.jsonc`), so there is nothing to do after a change. Edit `public/`, never `dist/`, and keep `const mine = ''` in `index.html`, or the build fails. `mixed.js` tests all this; run it after touching `worker/build.js` or that part of the page. If an old branch still has lines saying `globalThis.build?.(…)` at the end of its scripts, drop them when merging.
 
 ## Architecture
 
@@ -59,6 +58,8 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `G
 **Teams** are played online, and in the campaign, where friends are on yours. Every player has a `team`, their own id in a free-for-all, and `s.teams` is set when there are real ones. Never write `t.o !== pid` to mean a rival: ask `Sim.ally(s, a, b)`, which is also true for the same player. Compare owners only for what stays personal (orders, housing, tray, last stand). `s.over` names one winner, so whether you won is `Sim.ally(s, s.over, ME)`. The lobby sends only the mode and each person's side; `Net.teams` works out everyone's team from that, the same in every browser. Teammates' things are edged in your colour (`mate` in `render.js`). The tutorial has no teams, so they are explained by a line in `NOTES` instead of a step.
 
 **Duels** (two players from the start, not teams or the campaign) get the crown as well, and `fortunes` sets `p.spur`, how much faster the weaker player trains (`RULES.behind`). It is a trade: more of it keeps a duel in doubt for longer but lets the better player win less, so judge any change with `lab.js 2` and `lab.js 2 --suite skill` together, on 300 wars or more. A line in `NOTES` explains it, as there is nothing to do about it in the tutorial.
+
+**The computer** (`ai.js`) plays by the settings in `LEVELS`. Hard is meant to win by judgement, never by extra troops: it builds under its castles (`fort`), since an extra die turns an even fight into two to one, and leaves a few at every outpost (`keep`) while there are three sides or more. `mission` turns that off in the campaign, which is balanced by itself. Judge a change to it with `lab.js 2,3,4 --suite skill --wars 200` or more, as 100 wars can be 10 points out either way, and check `--level hard` for length, because whoever picks hard meets only hard rivals.
 
 **The endgame** (`RULES.final`) starts in `fortunes` when two sides are left and `from` days have passed, or after `late` days however many are left, so never assume two sides in it. Its morning cards hold no barracks (`cards`), or big armies grow as fast as they fall and it never ends; `s.final` is when it began, or null. It never starts in the campaign or the tutorial, which sets `s.final` itself. `sieges` schedules the siege crate, an ordinary drop of kind `siege` with its own ring (`Sim.ringOf`) and dial, and `fairSpot` places it by walking time, not distance. `p.siege` is when a player's siege power runs out. Conceding is the command `yield`, refused outside the endgame; it goes through `knockOut` and marks the player `gave`.
 

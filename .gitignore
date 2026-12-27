@@ -1,5 +1,7 @@
 node_modules/
 .wrangler/
+dist/
+dist.*.tmp
 .dev.vars
 shots/
 .DS_Store

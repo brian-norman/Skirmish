@@ -6,7 +6,7 @@ const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'stats:', n); if (!v) pr
 const port = 9000 + Math.random() * 500 | 0, site = `http://127.0.0.1:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-stats-')), env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' };
 function config(name, more) { // the real settings, from a folder of their own
   const c = new Function('return ' + fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'))(), file = path.join(dir, name); delete c.previews; delete c.$schema; delete c.d1_databases;
-  fs.writeFileSync(file, JSON.stringify({ ...c, main: path.join(root, c.main), assets: { ...c.assets, directory: path.join(root, c.assets.directory) }, ...more })); return file; }
+  fs.writeFileSync(file, JSON.stringify({ ...c, main: path.join(root, c.main), build: { ...c.build, watch_dir: path.join(root, c.build.watch_dir) }, assets: { ...c.assets, directory: path.join(root, c.assets.directory) }, ...more })); return file; }
 const file = config('on.json', { d1_databases: [{ binding: 'STATS', database_name: 'skirmish-stats', database_id: 'test' }] }), devs = [];
 async function serve(file, port) {
   const d = cp.spawn(process.execPath, [wrangler, 'dev', '-c', file, '--port', port, '--ip', '127.0.0.1', '--inspector-port', port + 1000, '--show-interactive-dev-session=false', '--persist-to', dir], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] }); devs.push(d); let log = ''; d.stdout.on('data', x => log += x); d.stderr.on('data', x => log += x);
