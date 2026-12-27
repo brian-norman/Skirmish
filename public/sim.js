@@ -912,4 +912,4 @@ const Sim = { ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, 
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('5a6966fa'); // written by test/stamp.js
+globalThis.build?.('5d2fe2bf'); // written by test/stamp.js
