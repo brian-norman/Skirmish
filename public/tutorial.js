@@ -130,7 +130,7 @@ const STEPS = [
     all: true, enter: s => muster(s, 16), view: () => [...near(P.post, 80), ...near(P.over, 70)], mark: e => heading(e.s, P.over, 70) ? [] : [{ at: P.over, r: 50 }], done: e => mine(e.s, P.over, 90) >= 5 },
   { id: 'lake', note: 'lake', say: e => heading(e.s, P.shore, 70) ? 'See them walk round? The ground between two shores is a good place to hold.' : `Lakes and the sea are too deep to cross. ${e.sel ? 'Tap' : pick} the far side of the lake.`,
     all: true, enter: s => muster(s, 12, P.over), view: () => [...near(P.over, 70), ...near(P.shore, 60)], mark: e => heading(e.s, P.shore, 70) ? [] : [{ at: P.shore, r: 44 }], done: e => mine(e.s, P.shore, 80) >= 5, skip: s => { squad(s, ME, 8, P.shore); } },
-  { id: 'siege', note: ['final', 'siege'], say: e => e.s.drops[0]?.capBy === ME ? 'Hold on! It brings troops and siege power: for a day, walls and buildings fall much faster.' : heading(e.s, P.over, 80) ? 'In the endgame, takeovers are twice as fast, and walls crumble at dawn.' : `Two sides left: the endgame! A siege crate lands between you. ${e.sel ? 'Tap' : pick} the ring.`,
+  { id: 'siege', note: ['final', 'siege'], say: e => e.s.drops[0]?.capBy === ME ? 'Hold on! It brings troops and siege power: for a day, walls and buildings fall much faster.' : heading(e.s, P.over, 80) ? 'In the endgame, takeovers are twice as fast, and even walls round a base crumble.' : `Two sides left: the endgame! A siege crate lands between you. ${e.sel ? 'Tap' : pick} the ring.`,
     all: true, enter: s => { s.final = s.t; muster(s, 12, P.shore); bring(s); }, tick: s => { if (!s.drops.length && !s.players[ME].siege) bring(s); },
     view: () => [...near(P.shore, 60), ...near(P.over, 110)], mark: e => e.s.drops[0]?.capBy === ME || heading(e.s, P.over, 80) ? [] : [{ at: P.over, r: RULES.final.r }], done: e => e.s.players[ME].siege > 0, skip: s => { s.drops = []; besiege(s); } },
   { id: 'take', say: e => red(e.s).capBy === ME ? 'Stay until the dial is full. Whoever loses their last base is out.' : heading(e.s, P.foe, 150) ? `${e.foe} makes a last stand: cornered at their last base, their troops roll an extra die.` : `Now win the war! ${e.sel ? 'Tap' : pick} ${e.foe}'s base.`,
@@ -164,4 +164,4 @@ function slip(k, e, st, why) {
 }
 root.Lesson = { build, lay, STEPS, MEET, WAIT, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('b264c984'); // written by test/stamp.js
+globalThis.build?.('204670e4'); // written by test/stamp.js
