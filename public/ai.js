@@ -6,10 +6,13 @@ const { RULES, ally, rnd, sin, cos, atan2 } = Sim, hyp = (x, y) => Math.sqrt(x *
 
 // lurk: how often it slips a squad into a forest.
 // think: seconds between decisions. nerve: how much of an edge it wants before attacking.
+// keep: how many stay at every outpost while there are three sides or more. fort: builds around its castles.
+// mission: laid over the level in the campaign, whose characters have their own ways and were balanced without all this.
 const LEVELS = {
   easy:   { think: 6,   nerve: 3,   guard: 14, firstRaid: 2.5, share: 0, posts: 3, loot: 0.3, aim: 0.25, crowd: 14 },  // cautious, and never builds much
   normal: { think: 2.6, nerve: 1.5, guard: 7,  firstRaid: 0.6, share: 0.75, loot: 0.8, aim: 0.5, crowd: 9, lurk: 0.12 },
-  hard:   { think: 1.2, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15 },
+  hard:   { think: 0.8, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15, keep: 3, fort: true, want: { barracks: 3 },
+            mission: { think: 1.2, keep: 0, fort: false } },
 };
 // Campaign characters, foes and friends, have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.js
 // decides when it marches. shy: gives up anything but its base. want: what it fancies more of in the morning.
@@ -23,9 +26,10 @@ const MINDS = {
 
 function step(s, dt, level = 'normal') {
   if (s.over !== null) return;
-  const c = s.clocks ||= s.players.map(() => rnd(s) * LEVELS[level].think); // in the state, so a war handed to someone else goes on exactly alike
+  const V = s.mission ? { ...LEVELS[level], ...LEVELS[level].mission } : LEVELS[level];
+  const c = s.clocks ||= s.players.map(() => rnd(s) * V.think); // in the state, so a war handed to someone else goes on exactly alike
   for (const p of s.players) if (p.ai && p.alive) {
-    const L = p.mind ? { ...LEVELS[level], ...MINDS[p.mind] } : LEVELS[level];
+    const L = p.mind ? { ...V, ...MINDS[p.mind] } : V;
     if (p.offer) pick(s, p, L);
     if ((c[p.id] -= dt) <= 0) { c[p.id] = L.think * (0.8 + rnd(s) * 0.4); build(s, p, L); if (p.inv.strike > 0 && rnd(s) < L.aim) strike(s, p, L); command(s, p, L); }
   }
@@ -44,6 +48,7 @@ function nearestRival(s, p, x, y) {
 function nearest(list, from, d) { let m = null; for (const c of list) for (const b of from) { const q = hyp(b.x - c[0], b.y - c[1]); if (q < d) { d = q; m = c; } } return m; }
 function build(s, p, L) {
   const mine = s.structs.filter(b => b.o === p.id); if (!mine.length) return;
+  if (L.fort) fort(s, p, mine);
   for (const k of ['barracks', 'castle']) if (k === 'castle' || !(mine.filter(b => b.k === k).length >= L.posts)) for (let i = 0; i < 14 && p.inv[k] > 0; i++) {
     const c = mine[Math.floor(rnd(s) * mine.length)], a = rnd(s) * TAU, r = (c.k === 'base' ? 175 : 85) + rnd(s) * 110;
     const top = k === 'castle' && i < 5 && nearest(s.hills, [c], 330); // a castle belongs on high ground
@@ -57,6 +62,20 @@ function build(s, p, L) {
     const mid = atan2(foe.y - c.y, foe.x - c.x), n = 6, a0 = mid - da * n / 2;
     for (let i = 0; i < n; i++) { const a = a0 + i * da, b = a + da;
       Sim.placeWall(s, p.id, { x1: c.x + cos(a) * r, y1: c.y + sin(a) * r, x2: c.x + cos(b) * r, y2: c.y + sin(b) * r }); }
+  }
+}
+// Build like someone who knows what an extra die is worth: barracks within reach of a castle, castles where they cover the most, and all of it away from rivals.
+function fort(s, p, mine) {
+  const reach = RULES.castle.aura - 25, theirs = s.structs.filter(b => b.o >= 0 && !ally(s, b.o, p.id)), near = (a, x, y) => hyp(a.x - x, a.y - y) < reach;
+  for (const k of ['castle', 'barracks']) while (p.inv[k] > 0) {
+    const forts = mine.filter(b => b.k === 'castle'), bare = mine.filter(b => b.k !== 'castle' && !forts.some(f => near(f, b.x, b.y))); let best = null, score = -1;
+    for (let i = 0; i < 40; i++) {
+      const c = mine[Math.floor(rnd(s) * mine.length)], a = rnd(s) * TAU, r = (c.k === 'base' ? 165 : 60) + rnd(s) * 90, x = c.x + cos(a) * r, y = c.y + sin(a) * r; if (Sim.blockedAt(s, p.id, k, x, y)) continue;
+      const far = Math.min(600, ...theirs.map(b => hyp(b.x - x, b.y - y))) / 600;
+      const q = k === 'castle' ? bare.filter(b => near(b, x, y)).length + (Sim.height(s, x, y) > 0 ? 0.7 : 0) + far * 0.5 : (forts.some(f => near(f, x, y)) ? 1 : 0) + far;
+      if (q > score) { score = q; best = [x, y]; }
+    }
+    const b = best && Sim.place(s, p.id, k, best[0], best[1]); if (!b) break; mine.push(b);
   }
 }
 // Aim an airstrike at the thickest crowd of rivals that is clear of our own troops.
@@ -102,6 +121,13 @@ function command(s, p, L) {
   if (behind) crates(); // nothing to lose
   // Leave a guard at each base.
   for (const b of mine) if (b.k === 'base') closest(b.x, b.y, L.guard);
+  // And a few at every outpost, or a third side strolls in and takes it. In a duel they are better at the front.
+  const rivals = s.players.filter(q => q.alive && !ally(s, q.id, p.id));
+  if (L.keep && rivals.some(q => !ally(s, q.id, rivals[0].id))) for (const b of mine) if (b.k !== 'base') {
+    const at = t => hyp(t.tx - b.x, t.ty - b.y) < 90; let spare = s.troops.filter(t => t.o === p.id && at(t)).length - L.keep;
+    if (spare < 0) Sim.order(s, p.id, closest(b.x, b.y, -spare), b.x, b.y);
+    free = free.filter(t => !at(t) || spare-- > 0);
+  }
   if (free.length < 4) return;
   if (!behind) crates();
   if (L.stay || free.length < 4) return;
@@ -136,4 +162,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS, MINDS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('1291cb2a'); // written by test/stamp.js
+globalThis.build?.('f5bfd0a8'); // written by test/stamp.js
