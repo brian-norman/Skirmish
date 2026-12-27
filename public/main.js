@@ -159,7 +159,7 @@ function nudge(...on) { for (const el of [...$('tray').children, $('allBtn'), do
 function saveLesson() { const st = Lesson.STEPS[lesson.i], begun = lesson.i > 0 || s.stage > 0; store.set(LSAVE, begun && s.over === null && $('ready').hidden ? { ...packed(), step: st.id } : null); }
 function halfway() { const o = store.get(LSAVE); return o?.s && Lesson.STEPS.some(q => q.id === o.step) ? o : null; } // an update may have dropped the step
 function relearn(o) {
-  Lesson.lay(o.s.h > o.s.w); begin(o.s, o.level); if (s.duel) s.duel.rolled = 0; // that was a time on a clock which may have restarted: roll again
+  Lesson.lay(o.s.h > o.s.w); begin(o.s, o.level); if (s.duel) s.duel.t = s.duel.last = 0; // play this round again: `last` is from a clock which may have restarted
   lesson = { i: Lesson.STEPS.findIndex(q => q.id === o.step) - 1, looked: false }; $('hint').hidden = true; $('lesson').hidden = false; nextStep(true, true);
 }
 function learn(from = 0) { // from the start, or straight to the second part with the first already done
@@ -186,8 +186,8 @@ function frameOn(pts) { // fit these points into the space between the clock and
 }
 function teach() {
   if (!$('ready').hidden) return;
-  const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, looked: lesson.looked, touch: matchMedia('(pointer: coarse)').matches, me: LINES[s.players[ME].color].name, foe: LINES[s.players[1].color].name, wait: view.now - lesson.since, now: view.now };
-  if (st.done(e)) { seen(st.note); return onward(); } if (st.tick?.(s, e) === true) frameOn(st.view(s)); view.duel = s.duel; Lesson.care(s, lesson.i);
+  const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, looked: lesson.looked, touch: matchMedia('(pointer: coarse)').matches, me: LINES[s.players[ME].color].name, foe: LINES[s.players[1].color].name, wait: view.now - lesson.since, now: view.now, paused: !speed };
+  if (st.done(e)) { seen(st.note); return onward(); } const now = st.tick?.(s, e); if (now === true) frameOn(st.view(s)); else if (now === 'roll') Music.touch('dice'); view.duel = s.duel; Lesson.care(s, lesson.i);
   const oops = lesson.slip && view.now < lesson.slip.till && Lesson.slip(lesson.slip.k, e, st, lesson.slip.why), say = speed ? oops || st.say(e) : 'Paused. Press the play button under the clock to carry on.'; if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
   view.marks = st.mark ? st.mark(e) : [];
   nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && $('allBtn'), st.clock && document.querySelector('.date'));
@@ -414,7 +414,8 @@ function lift(e, cancelled) {
   else if (p.mode === 'wait') view.sel.size ? send(p) : touchTroops(p);
 }
 function send(p) {
-  const x = r1(wx(p.x)), y = r1(wy(p.y)), b = Sim.structAt(s, x, y), at = b || { x, y }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
+  const x = r1(wx(p.x)), y = r1(wy(p.y)); if (Sim.offMap(s, x, y)) { slip('off'); Music.touch('no'); buzz([10, 40, 10]); return; } // they stay selected, for another try
+  const b = Sim.structAt(s, x, y), at = b || { x, y }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
   if (!act(['go', x, y, n === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) return;
   view.pings.push({ x: at.x, y: at.y, t: view.now }); view.trail = { x0: go.reduce((q, t) => q + t.x, 0) / n, y0: go.reduce((q, t) => q + t.y, 0) / n, x: at.x, y: at.y, t: view.now };
   view.goal = { x: at.x, y: at.y, r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10), t: view.now, ids: new Set(view.sel) };
@@ -538,4 +539,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('5014936f'); // written by test/stamp.js
+globalThis.build?.('ec2edcf3'); // written by test/stamp.js
