@@ -28,6 +28,7 @@ async function reports() {
   const e = { ...w, war: 'eeeeeeee' }, row = () => ask("SELECT * FROM wars WHERE war = 'eeeeeeee'")[0]; ok('an older table grows the newer columns', await post({ ...e, so }) === 204 && row()?.story === so.story && row().ended === null && ask('SELECT * FROM wars').length === 3);
   await post({ ...e, so: { ...so, seconds: 20 } }); ok('a late report does not turn the clock back', row().seconds === 50);
   await post({ ...e, end: { ...end, gave: true }, so: { ...so, seconds: 190, foes: 1 } }); await post({ ...e, so: { ...so, seconds: 900 } }); const q = row(); ok('the end settles how it went', q.seconds === 190 && q.foes === 1 && q.gave === 1 && q.won === 1); await nap(20000); // the relay takes 40 reports a minute from one address
+  ok('the first war is a kind of its own', await post({ ...w, war: 'ffffffff', mode: 'first', rivals: 1, level: 'easy', end }) === 204 && ask("SELECT won FROM wars WHERE mode = 'first'")[0]?.won === 1);
   ok('a war in teams is a kind of its own', await post({ ...w, war: 'dddddddd', mode: 'teams', people: 2, end }) === 204 && ask("SELECT won FROM wars WHERE mode = 'teams'")[0]?.won === 1);
 }
 async function wars() {

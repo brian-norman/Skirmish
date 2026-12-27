@@ -17,6 +17,11 @@ SELECT day, count(*) AS sessions, round(avg(people), 1) AS people
 FROM (SELECT war, date(min(started), 'unixepoch') AS day, max(people) AS people FROM wars WHERE mode IN ('online', 'teams') AND people > 1 GROUP BY war)
 GROUP BY day ORDER BY day DESC LIMIT 30;
 
+-- The first war, the one with a coach: how many finish it, win it, and go on to any other war? A person may play it more than once.
+SELECT count(DISTINCT player) AS players, count(DISTINCT CASE WHEN ended IS NOT NULL THEN player END) AS finished, count(DISTINCT CASE WHEN won = 1 THEN player END) AS won,
+  count(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM wars n WHERE n.player = w.player AND n.mode <> 'first') THEN player END) AS played_on
+FROM wars w WHERE mode = 'first';
+
 -- Solo win rate by number of rivals and difficulty. "even_odds" is what pure luck would give.
 SELECT rivals, level, count(won) AS finished, round(100.0 * avg(won), 1) AS win_percent, round(100.0 / (rivals + 1), 1) AS even_odds, round(avg(days), 1) AS days
 FROM wars WHERE mode = 'solo' AND won IS NOT NULL
