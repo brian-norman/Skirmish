@@ -1,6 +1,6 @@
 // Anonymous numbers about wars, kept in a D1 database: one row for each person in each war, written when it
 // starts and filled in when it ends. No names, addresses or room codes. queries.sql reads them back.
-// Without a STATS binding (previews, local runs, a copy with no database) reports are dropped.
+// Without a STATS binding (previews, a copy with no database) reports are dropped. npm run dev uses a local database.
 const TABLE = `CREATE TABLE IF NOT EXISTS wars (
   war TEXT NOT NULL, player TEXT NOT NULL, mode TEXT NOT NULL, people INTEGER NOT NULL, rivals INTEGER NOT NULL, level TEXT, mission TEXT,
   started INTEGER NOT NULL, ended INTEGER, won INTEGER, days INTEGER, kills INTEGER, taken INTEGER,

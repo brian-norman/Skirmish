@@ -56,10 +56,10 @@ The relay itself stores nothing. It limits each connection's message size and ra
 
 ### Counting players and wars
 
-The game can keep anonymous numbers in a D1 database, which the free plan includes. It is off until you give it one:
+The game can keep anonymous numbers in a D1 database, which the free plan includes. For your own copy of the game, give it your own database, or remove the `d1_databases` line from `wrangler.jsonc` to turn this off:
 
 1. In the Cloudflare dashboard open **Storage & databases**, then **D1**, and create a database called `skirmish-stats`. Copy its ID.
-2. In `wrangler.jsonc`, uncomment the `d1_databases` line, paste the ID in and push. The table makes itself when the first report arrives.
+2. In `wrangler.jsonc`, put the ID in the `d1_databases` line and push. The table makes itself when the first report arrives.
 3. To see the numbers, paste a question from `worker/queries.sql` into the database's **Console**: players a day, multiplayer sessions, win rates by rivals and difficulty, campaign missions, wars given up.
 
 What is kept, for each person in each war: a random number standing for their browser, a random number for the war, solo, campaign or online, how many people and rivals, the difficulty, the mission, when it started and ended, and the result (won or lost, days, duels won, captures). No names, addresses or room codes. The tutorial, branch previews, local copies and browsers driven by scripts are not counted. Anyone can send made-up reports, so take the numbers as a guide.
