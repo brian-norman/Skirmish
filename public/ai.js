@@ -7,12 +7,14 @@ const { RULES, ally, rnd, sin, cos, atan2 } = Sim, hyp = (x, y) => Math.sqrt(x *
 // lurk: how often it slips a squad into a forest.
 // think: seconds between decisions. nerve: how much of an edge it wants before attacking.
 // keep: how many stay at every outpost while there are three sides or more. fort: builds around its castles.
+// tally: counts who is on the way, not only who has arrived: its own people running to a building in trouble, and rivals making for a crate.
+// Without it, thinking often means sending too many again and again. alarm: how many it sends for each attacker. reach: how far it goes for a crate.
 // mission: laid over the level in the campaign, whose characters have their own ways and were balanced without all this.
 const LEVELS = {
   easy:   { think: 6,   nerve: 3,   guard: 14, firstRaid: 2.5, share: 0, posts: 3, loot: 0.3, aim: 0.25, crowd: 14 },  // cautious, and never builds much
   normal: { think: 2.6, nerve: 1.5, guard: 7,  firstRaid: 0.6, share: 0.75, loot: 0.8, aim: 0.5, crowd: 9, lurk: 0.12 },
-  hard:   { think: 0.8, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15, keep: 3, fort: true, want: { barracks: 3 },
-            mission: { think: 1.2, keep: 0, fort: false } },
+  hard:   { think: 1.2, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15, keep: 3, fort: true, want: { barracks: 3 }, tally: true, alarm: 1.2, reach: 450,
+            mission: { keep: 0, fort: false, tally: false, alarm: 1.4, reach: 900 } },
 };
 // Campaign characters, foes and friends, have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.js
 // decides when it marches. shy: gives up anything but its base. want: what it fancies more of in the morning.
@@ -98,10 +100,11 @@ function command(s, p, L) {
   if (rnd(s) < 0.9) free = free.filter(t => t.land !== Sim.WOOD); // whoever lies in wait stays there a while
   const closest = (x, y, n) => { free.sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y)); return free.splice(0, n).map(t => t.id); };
 
+  const bound = (t, x, y, r) => t.moving && hyp(t.tx - x, t.ty - y) < r; // on the way there
   for (const b of mine) {
     if (L.shy && b.k !== 'base') continue;
     const foes = near(b.x, b.y, 190, foe).length; if (!foes) continue;
-    const here = near(b.x, b.y, 90, t => t.o === p.id).length, need = Math.ceil(foes * 1.4) + 2 - here;
+    const here = s.troops.filter(t => t.o === p.id && (hyp(t.x - b.x, t.y - b.y) < 90 || L.tally && bound(t, b.x, b.y, 90))).length, need = Math.ceil(foes * (L.alarm || 1.4)) + 2 - here;
     if (need > 0) Sim.order(s, p.id, closest(b.x, b.y, need + (b.k === 'base' ? 6 : 0)), b.x, b.y);
     else free = free.filter(t => hyp(t.x - b.x, t.y - b.y) > 90);
   }
@@ -120,8 +123,8 @@ function command(s, p, L) {
       continue;
     }
     if (rnd(s) > L.loot || s.troops.some(t => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < 60)) continue;
-    const need = Math.ceil(near(d.x, d.y, 160, foe).length * Math.min(1.2, L.nerve)) + 5, squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
-    if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < 900) Sim.order(s, p.id, closest(d.x, d.y, need + 2), d.x, d.y);
+    const need = Math.ceil(seen.filter(t => foe(t) && (hyp(t.x - d.x, t.y - d.y) < 160 || L.tally && bound(t, d.x, d.y, 90))).length * Math.min(1.2, L.nerve)) + 5, squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
+    if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < (L.reach || 900)) Sim.order(s, p.id, closest(d.x, d.y, need + 2), d.x, d.y);
   } };
   if (behind) crates(); // nothing to lose
   // Leave a guard at each base.
