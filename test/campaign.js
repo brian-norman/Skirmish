@@ -1,42 +1,66 @@
-// The campaign in a real browser: choosing, saving, winning, losing. node test/campaign.js [screenshot dir]
-// Whether the missions can be won by playing is test/mason.js.
-const { chromium, devices } = require('playwright'), out = process.argv[2] || '.';
+// The campaign in a real browser: the story from the first mission to the last, saving, winning, losing. node test/campaign.js [screenshot dir]
+// Whether the missions can be won by playing is test/missions.js.
+const { chromium, devices } = require('playwright'), out = process.argv[2];
 let srv; const ok = (tag, n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; };
+// How each mission is moments from being won
+const WIN = {
+  crates: () => { const s = __game.s, d = s.drops[0]; s.players[0].opened = 6; d.at = s.t; s.troops = s.troops.filter(t => t.o === 0); s.troops.forEach((t, i) => { t.x = t.px = t.tx = d.x + i % 4 * 11; t.y = t.py = t.ty = d.y + (i >> 2) * 11; t.moving = false; }); d.capBy = 0; d.cap = 0.9; },
+  posts: () => { const s = __game.s; s.day = 4; s.t = 5 * 45 - 0.4; },
+  tea: () => { const M = __game.s.mission; M.leg = 4; },
+  stones: () => { __game.s.mission.stone = 8; },
+  fair: () => { __game.s.players[0].opened = 8; },
+  tower: () => { __game.s.mission.held = 3; },
+  medal: () => { const s = __game.s; s.troops = s.troops.filter(t => t.o !== 1); s.mission.leg = 5; for (const t of s.troops) if (t.o === 3) { t.x = t.px = t.tx = 300; t.y = t.py = t.ty = 850; } },
+  hill: () => { const s = __game.s, z = s.mission.zone; s.troops = s.troops.filter(t => t.o === 0); s.troops.forEach((t, i) => { t.x = t.px = t.tx = z.x + i % 4 * 13; t.y = t.py = t.ty = z.y + (i >> 2) * 13; t.moving = false; }); s.mission.held = 3.97; },
+  honey: () => { const s = __game.s; s.structs.filter(b => b.o === 1 && b.k === 'barracks').slice(0, 4).forEach(b => { b.o = 0; }); },
+  bridge: () => { for (const b of __game.s.structs) if (b.x === 700 || b.x === 1015) b.o = 0; },
+  siege: () => { const s = __game.s; s.day = 3; s.t = 4 * 45 - 0.4; },
+  pantry: () => { __game.s.drops = []; },
+  orchard: () => { for (const b of __game.s.structs) if (b.o === 1) b.o = 0; },
+  parade: () => { const M = __game.s.mission; M.sent = 6; M.march = []; },
+  palace: () => { const s = __game.s, q = s.structs.find(b => b.o === 1 && b.k === 'base'); s.troops = s.troops.filter(t => t.o === 0); s.troops.forEach((t, i) => { t.x = t.px = t.tx = q.x + 40 + i % 4 * 9; t.y = t.py = t.ty = q.y + (i >> 2) * 9; t.moving = false; }); q.capBy = 0; q.cap = 0.98; },
+};
 async function run(b, tag, opts) {
-  const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v), get = f => p.evaluate(f), shot = n => p.screenshot({ path: `${out}/C-${tag}-${n}.png` }); p.on('pageerror', e => errs.push(e.message));
-  const hit = q => p.evaluate(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return y < innerHeight && e.contains(document.elementFromPoint(x, y)); }, q), ended = () => p.waitForSelector('#end:not([hidden])', { timeout: 8000 }).then(() => p.waitForTimeout(400));
-  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500);
-  await get(() => localStorage.setItem('skirmish.v1', JSON.stringify({ keep: 1, s: { day: 6 } }))); await shot('0menu'); T('the menu still shows every button', await hit('#friendsBtn') && await hit('#campaignBtn'));
-  await p.click('#campaignBtn'); await p.waitForTimeout(400); await shot('1list'); T('Start is in sight', await hit('#cpGo'));
-  T('both rivals are there, the Magpie first', (await p.locator('#cpRivals button').count()) === 2 && /Magpie/.test(await p.textContent('#cpTitle'))); T('they have faces', await get(() => { const f = [...document.querySelectorAll('#cpRivals svg, #cpFace svg')]; return f.length === 3 && f.every(x => x.childElementCount > 12 && !/NaN/.test(x.innerHTML)); })); T('only the first mission is open', await get(() => [...document.querySelectorAll('#cpList button')].map(x => x.disabled).join()) === 'false,true,true');
-  // The Magpie: race, doors, nest
-  const near = f => p.waitForFunction(f, null, { timeout: 9000 }).then(() => true, () => false), win = async n => { await ended(); T(`${n}: they are at the end`, await p.isVisible('#endFace svg')); T(`${n} is won`, /Next/.test(await p.textContent('#again'))); await shot('m-' + n); await p.click('#again'); await p.waitForTimeout(250); };
-  await p.click('#cpGo'); await p.waitForTimeout(600); T('the race is on screen', /Open 7 crates: 0 of 7/.test(await p.textContent('#goalText'))); await get(() => { const s = __game.s; s.t = 6; s.players[0].opened = 6; }); T('a crate falls', await near(() => __game.s.drops.length > 0));
-  await p.waitForTimeout(700); await get(() => { __game.s.players[1].opened = 1; }); T('they say something, to your face', await p.waitForSelector('#news .say .face svg', { timeout: 4000 }).then(() => true, () => false)); await p.waitForTimeout(500); await shot('m-race'); await get(() => { const s = __game.s, d = s.drops[0]; d.at = s.t; s.troops = s.troops.filter(t => t.o === 0); s.troops.forEach((t, i) => { t.x = t.px = t.tx = d.x + i % 4 * 11; t.y = t.py = t.ty = d.y + (i >> 2) * 11; t.moving = false; }); d.capBy = 0; d.cap = 0.9; }); await win('crates');
-  await p.click('#cpGo'); await p.waitForTimeout(900); await shot('m-doors'); T('it counts the posts', /3 of 3/.test(await p.textContent('#goalText'))); await get(() => { const s = __game.s; s.structs.find(b => b.x === 490 && b.y === 330).o = 1; s.mission.sack = 1; }); await p.waitForTimeout(300); T('and notices a stolen one', /2 of 3/.test(await p.textContent('#goalText')));
-  await get(() => { __game.s.mission.sack = 1.999; }); await ended(); T('a full sack loses', /sack is full/.test(await p.textContent('#endText'))); await p.click('#again'); await p.waitForTimeout(400); await get(() => { const s = __game.s; s.day = 4; s.t = 5 * 45 - 0.4; }); await win('posts');
-  await p.click('#cpGo'); await p.waitForTimeout(900); await shot('m-nest'); T('six stashes', await get(() => __game.s.drops.filter(d => d.own === 1).length) === 6); await get(() => { const s = __game.s; s.drops = s.drops.slice(0, 3); }); T('the Magpie runs off with one', await near(() => { const d = __game.s.drops.find(d => d.id === __game.s.mission.run); return d && d.band?.length > 3 && d.set; }));
-  await get(() => { window.was = { ...__game.s.drops.find(d => d.band) }; }); await p.waitForTimeout(3500); await p.waitForFunction(() => !__game.opening); T('and it travels with them', await get(() => { const d = __game.s.drops.find(d => d.band); return Math.hypot(d.x - was.x, d.y - was.y) > 60; })); await get(() => { const d = __game.s.drops.find(d => d.band); __game.cam.x = d.x; __game.cam.y = d.y; }); await p.waitForTimeout(150); await shot('m-run');
-  await get(() => { __game.s.drops = []; }); await ended(); T('an empty hoard earns the Magpie\'s trick', /twice as fast for you/.test(await p.textContent('#endText'))); await shot('m-prize'); await p.click('#again'); await p.waitForTimeout(300); T('then on to the Mason', /Mason/.test(await p.textContent('#cpTitle')) && /Beaten/.test(await p.textContent('#cpRivals')));
-  await p.click('#cpRivals button >> nth=0'); T('and back to the Magpie', /Magpie/.test(await p.textContent('#cpTitle'))); await p.click('#cpRivals button >> nth=1');
-
-  // The Mason
-  await p.click('#cpGo'); await p.waitForTimeout(500); T('crates open faster now', await get(() => __game.s.players[0].quick === true)); T('it opens on the whole map', await get(() => __game.opening && __game.s.w * __game.cam.z <= innerWidth + 1 && __game.s.h * __game.cam.z <= innerHeight + 1)); await p.waitForFunction(() => !__game.opening); T('then goes home', await get(() => Math.abs(__game.cam.x - 240) < 60)); await shot('2hill');
-  T('the goal is on screen', /Hold the hilltop/.test(await p.textContent('#goalText')) && await p.isVisible('#goal')); T('nothing covers the troop counts', await hit('#powers button:last-child'));
-  // Leave, reload, carry on
-  await get(() => { __game.s.t = 30; __game.s.mission.held = 1.5; }); await p.click('#moreBtn'); await p.click('#menuBtn'); await p.reload(); await p.waitForTimeout(400); T('a saved war is untouched', await get(() => JSON.parse(localStorage.getItem('skirmish.v1'))?.keep === 1));
-  await p.click('#campaignBtn'); T('it offers to continue', /Continue day 1/.test(await p.textContent('#cpGo')) && await p.isVisible('#cpOver')); await p.click('#cpGo'); await p.waitForTimeout(400); T('and picks up where it was', await get(() => __game.s.mission.held >= 1.5 && __game.s.t >= 30));
-  // Win the hill: our troops alone on top, moments from the end
-  await get(() => { const s = __game.s, z = s.mission.zone; s.troops = s.troops.filter(t => t.o === 0); s.troops.forEach((t, i) => { t.x = t.px = t.tx = z.x + i % 4 * 13; t.y = t.py = t.ty = z.y + (i >> 2) * 13; t.moving = false; }); s.mission.held = 3.97; });
-  await ended(); await shot('3won'); T('holding the hill wins', /high ground/.test(await p.textContent('#endTitle'))); T('the next mission is offered', /Next mission/.test(await p.textContent('#again')));
-  await p.click('#again'); await p.waitForTimeout(400); await shot('4next'); T('two are open now', await get(() => [...document.querySelectorAll('#cpList button')].filter(x => !x.disabled).length) === 2 && /Before dawn/.test(await p.textContent('#cpList [aria-pressed=true]')));
-  // Miss the deadline at the bridge
-  await p.click('#cpGo'); await p.waitForTimeout(900); await get(() => { const s = __game.s; s.day = 5; s.t = 6 * 45 - 0.5; }); await ended(); await shot('5lost'); T('dawn on Sunday loses the bridge', /Not this time/.test(await p.textContent('#endTitle')) && /Sunday/.test(await p.textContent('#endText')) && await get(() => __game.s.bridges.length === 1));
-  await p.click('#again'); await p.waitForTimeout(300); T('Try again starts it over', await get(() => __game.s.t < 2 && __game.s.mission.id === 'bridge')); await get(() => { for (const b of __game.s.structs) if (b.x === 700 || b.x === 1015) b.o = 0; }); await ended(); T('both ends win it', /Next/.test(await p.textContent('#again')));
-  // The fortress, and what it earns
-  await p.click('#again'); await p.click('#cpGo'); await p.waitForTimeout(900); await shot('6keep'); await get(() => { const s = __game.s, q = s.structs.find(b => b.o === 1 && b.k === 'base'); s.troops = s.troops.filter(t => t.o === 0); s.troops.forEach((t, i) => { t.x = t.px = t.tx = q.x + 40 + i % 4 * 9; t.y = t.py = t.ty = q.y + (i >> 2) * 9; t.moving = false; }); q.capBy = 0; q.cap = 0.98; });
-  await ended(); await shot('7prize'); T('taking the base earns the Mason\'s rule', /stand again at dawn/.test(await p.textContent('#endText'))); await p.click('#again'); await p.waitForTimeout(300); T('all three are done', await get(() => document.querySelectorAll('#cpList .done').length) === 3); await shot('8done');
-  await p.click('#cpList button >> nth=0'); await p.click('#cpGo'); await p.waitForTimeout(400); T('and your walls mend from then on', await get(() => __game.s.players[0].mends === true)); T('no script errors ' + errs, !errs.length);
+  const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v), get = (f, x) => p.evaluate(f, x), shot = n => out && p.screenshot({ path: `${out}/C-${tag}-${n}.png` }); p.on('pageerror', e => errs.push(e.message));
+  const hit = q => get(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return y < innerHeight && e.contains(document.elementFromPoint(x, y)); }, q), ended = () => p.waitForSelector('#end:not([hidden])', { timeout: 8000 }).then(() => p.waitForTimeout(150));
+  const near = (f, x) => p.waitForFunction(f, x, { timeout: 8000 }).then(() => true, () => false), clean = f => !!f && !/NaN|undefined/.test(f);
+  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(300);
+  // A war under way, and a campaign war left behind by an older version, whose mission is gone
+  await get(() => { const s = Campaign.build('crates'); s.mission.id = 'hoard'; localStorage.setItem('skirmish.mission', JSON.stringify({ s, level: 'easy' })); localStorage.setItem('skirmish.v1', JSON.stringify({ keep: 1, s: { day: 6 } })); localStorage.setItem('skirmish.campaign', JSON.stringify({ hoard: { level: 'easy', day: 3 } })); });
+  await p.reload(); await p.waitForTimeout(300); await p.click('#campaignBtn'); await p.waitForTimeout(200); await shot('1list');
+  T('Start is in sight', await hit('#cpGo') && /^Start$/.test(await p.textContent('#cpGo'))); T('fifteen missions, only the first open', await get(() => [...document.querySelectorAll('#cpList button')].map(x => +x.disabled).join('')) === '0' + '1'.repeat(14));
+  T('nobody ahead is given away', await p.locator('#cpList svg').count() === 1 && await p.locator('#cpCast button').count() === 2 && !/Major|Mason/.test(await p.textContent('#campaign')));
+  await p.click('#cpCast button >> nth=0'); T('a face has a word about them', await p.isVisible('#cpLore') && /house/.test(await p.textContent('#cpLore')));
+  const ids = await get(() => Campaign.MISSIONS.map(m => m.id));
+  for (const [i, id] of ids.entries()) {
+    const words = await get(() => (document.querySelector('#cpQuote').textContent + ' ' + document.querySelector('#cpBrief').textContent).split(/\s+/).length); T(`${id}: the briefing is short (${words} words)`, words <= 50 && clean(await p.innerHTML('#cpFace')));
+    await p.click('#cpGo'); await p.waitForTimeout(400); T(`${id}: starts, with a goal`, await get(id => __game.s.mission.id === id, id) && clean(await p.textContent('#goal')));
+    if (id === 'crates') { T('the whole map first', await get(() => __game.opening)); await get(() => { __game.s.t = 6; }); T('a crate falls', await near(() => __game.s.drops.length > 0)); await get(() => { __game.s.players[1].opened = 1; }); T('they say something, to your face', await p.waitForSelector('#news .say .face svg', { timeout: 4000 }).then(() => true, () => false)); }
+    if (id === 'posts') { // lose this one, and try again
+      await get(() => { __game.s.structs.find(b => b.x === 490 && b.y === 330).o = 1; __game.s.mission.sack = 1.999; }); await ended(); T('a full sack loses', /sack is full/.test(await p.textContent('#endText')) && /Not this time/.test(await p.textContent('#endTitle'))); await p.click('#again'); await p.waitForTimeout(300); T('Try again starts it over', await get(() => __game.s.t < 2 && __game.s.mission.sack === 0)); }
+    if (id === 'hill') { // leave, reload, carry on
+      T('nothing covers the troop counts', await hit('#powers button:last-child')); await get(() => { __game.s.t = 30; __game.s.mission.held = 1.5; }); await p.click('#moreBtn'); await p.click('#menuBtn'); await p.reload(); await p.waitForTimeout(300); T('a saved war is untouched', await get(() => JSON.parse(localStorage.getItem('skirmish.v1'))?.keep === 1));
+      await p.click('#campaignBtn'); T('it offers to continue', /Continue day 1/.test(await p.textContent('#cpGo')) && await p.isVisible('#cpOver')); await p.click('#cpGo'); await p.waitForTimeout(300); T('and picks up where it was', await get(() => __game.s.mission.held >= 1.5 && __game.s.t >= 30)); }
+    if (id === 'tea') T('the Duchess is on your side', await get(() => Sim.ally(__game.s, 0, 2) && __game.s.players[2].mind === 'duchess'));
+    if (id === 'fair') T('everyone is out for themselves', await get(() => new Set(__game.s.players.map(p => p.team)).size === 4));
+    if (id === 'stones') { await get(() => { const s = __game.s; s.t = 45 * 1.56; s.day = 1; }); const n = () => document.querySelectorAll('#news .say .face').length > 1; T('two of them get talking', await near(n)); T('and only once', await get(() => __game.s.mission.chat === 1)); }
+    if (id === 'siege') { T('the Magpie has not picked a side', await get(() => !Sim.ally(__game.s, 0, 2))); await get(() => { __game.s.day = 0; __game.s.t = 45 - 0.1; }); T('then joins you', await near(() => Sim.ally(__game.s, 0, 2))); await near(() => !document.querySelector('#dawn').hidden); await p.click('#cards button'); await p.waitForTimeout(400); T('and is edged in your colour', await p.locator('#powers .mate').count() === 1); }
+    if (id === 'pantry') { T('crates open faster now', await get(() => __game.s.players[0].quick === true)); T('six stashes', await get(() => __game.s.drops.filter(d => d.own === 1).length) === 6); await get(() => { const s = __game.s; s.drops = s.drops.slice(0, 3); }); T('one leaves on a cart', await near(() => { const d = __game.s.drops.find(d => d.id === __game.s.mission.run); return d && d.band?.length > 3 && d.set; })); }
+    if (id === 'orchard') { await get(() => { __game.s.players[2].alive = false; }); await ended(); T('losing a twin loses', /Mason has lost/.test(await p.textContent('#endText'))); await p.click('#again'); await p.waitForTimeout(300); }
+    if (id === 'parade') T('the twins\' gifts are yours', await get(() => __game.s.players[0].mends && __game.s.players[0].pace > 1));
+    if (id === 'palace') { const gap = () => !__game.s.walls.some(w => w.o === 1 && Math.hypot((w.x1 + w.x2) / 2 - 1261, (w.y1 + w.y2) / 2 - 628) < 30); T('the ring is whole', !await get(gap)); await get(() => { __game.s.day = 3; __game.s.t = 4 * 45 - 0.2; }); T('until the weak joint gives way', await near(gap)); await near(() => !document.querySelector('#dawn').hidden); await p.click('#cards button'); }
+    await p.waitForTimeout(300); await shot(`${i + 1}${id}`); await get(WIN[id]); await ended(); await shot(`${i + 1}${id}-won`);
+    T(`${id} is won, and they have the last word`, /“.+”/.test(await p.textContent('#endText')) && clean(await p.innerHTML('#endFace')) && (i < 14 ? /Next mission/ : /Campaign/).test(await p.textContent('#again')) && await hit('#again'));
+    if (id === 'bridge') T('the Duchess shows her colours', /Duchess/.test(await p.textContent('#endText')) && await get(() => Campaign.people(JSON.parse(localStorage.getItem('skirmish.campaign'))).find(c => c.id === 'duchess').side) === 'foe');
+    if (['siege', 'tower', 'orchard', 'medal', 'palace'].includes(id)) T(`${id} has a prize`, (await p.textContent('#endPrize')).length > 20);
+    await p.click('#again'); await p.waitForTimeout(200); if (i < 14) T('on to the next', await get(id => document.querySelector('#cpList [aria-pressed=true]').dataset.id === id, ids[i + 1]));
+  }
+  T('all fifteen are done, and all five are met', await p.locator('#cpList .done').count() === 15 && await p.locator('#cpCast button').count() === 5); await shot('done');
+  T('every pair has something to say', await get(() => { const c = Object.keys(Campaign.CAST).sort(); return c.every((a, i) => c.slice(i + 1).every(b => Campaign.BANTER[a + '+' + b]?.length > 1)); }));
+  T('nobody goes on for long', await get(() => Object.values(Campaign.BANTER).flat(2).every(l => l[1].split(' ').length <= 9)));
+  T('they are met one at a time', await get(() => { const met = Campaign.MISSIONS.map((m, i) => Campaign.people(Object.fromEntries(Campaign.MISSIONS.slice(0, i).map(m => [m.id, 1]))).length); return met.every((n, i) => !i || n - met[i - 1] <= 1) && met[7] === 5 && met[6] === 4; }));
+  T('everyone has their own colour, whichever you take', await get(() => [0, 1, 2, 3, 4, 5, 6, 7].every(c => Campaign.MISSIONS.every(m => { const all = Campaign.build(m.id, { color: c }).players.map(p => p.color); return new Set(all).size === all.length; }))));
+  await p.click('#cpList button >> nth=0'); await p.click('#cpGo'); await p.waitForTimeout(300); T('gifts do not go back in time', await get(() => !__game.s.players[0].quick)); T('no script errors ' + errs, !errs.length);
 }
 (async () => { srv = await require('./serve.js')(); const b = await chromium.launch();
   for (const r of await Promise.allSettled([run(b, 'desk', { viewport: { width: 1280, height: 800 } }), run(b, 'phone', { ...devices['iPhone 13'] })])) if (r.status === 'rejected') { console.log('FAIL', r.reason.message.slice(0, 400)); process.exitCode = 1; }

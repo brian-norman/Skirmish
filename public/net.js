@@ -288,4 +288,4 @@ root.Net = { open, resume, get ticket() { return ticket(); }, get away() { retur
   get warId() { return P && P.id; },
   get stalled() { return !!P && (P.wait || !P.run && now() - P.heard > 1.5 || !!offAir); }, get debug() { return P; } };
 })(self);
-globalThis.build?.('928739c2'); // written by test/stamp.js
+globalThis.build?.('5a6966fa'); // written by test/stamp.js

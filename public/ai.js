@@ -11,11 +11,14 @@ const LEVELS = {
   normal: { think: 2.6, nerve: 1.5, guard: 7,  firstRaid: 0.6, share: 0.75, loot: 0.8, aim: 0.5, crowd: 9, lurk: 0.12 },
   hard:   { think: 1.2, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15 },
 };
-// Campaign rivals have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.js
+// Campaign characters, foes and friends, have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.js
 // decides when it marches. shy: gives up anything but its base. want: what it fancies more of in the morning.
 const MINDS = {
   mason: { guard: 10, stay: true, posts: 2, loot: 0, lurk: 0, want: { wall: 1.4, castle: 0.8 } },
   magpie: { guard: 6, stay: true, shy: true, posts: 3, loot: 0, lurk: 0, want: { strike: 0.6, castle: -1, wall: -0.6 } },
+  bees: { guard: 8, stay: true, shy: true, posts: 2, loot: 0, lurk: 0, want: { barracks: 0.8, strike: -1.5, castle: -0.6 } },
+  major: { guard: 8, stay: true, posts: 2, loot: 0, lurk: 0, want: { strike: 1, wall: -1 } },
+  duchess: { guard: 14, stay: true, posts: 2, loot: 0, lurk: 0, want: { castle: 0.6 } },
 };
 
 function step(s, dt, level = 'normal') {
@@ -133,4 +136,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS, MINDS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('928739c2'); // written by test/stamp.js
+globalThis.build?.('5a6966fa'); // written by test/stamp.js

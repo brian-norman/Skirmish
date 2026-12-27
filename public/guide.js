@@ -70,6 +70,7 @@ const PAGES = [
   ] },
   { title: 'Campaign', lines: [
     ['Different here', 'Each mission has its own goal. There is no endgame, and walls do not wear down at dawn.'],
+    ['Friends', 'They fight on your side in some missions, and some teach you a trick that lasts for the rest of the story.'],
   ] },
 ];
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -87,4 +88,4 @@ function fill(box) {
 }
 root.Guide = { PAGES, fill };
 })(self);
-globalThis.build?.('928739c2'); // written by test/stamp.js
+globalThis.build?.('5a6966fa'); // written by test/stamp.js

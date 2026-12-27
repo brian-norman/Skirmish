@@ -44,6 +44,10 @@ const SONGS = {
     tune: 'D4 4 F4 4 A4 4 F4 4 | E4 4 A4 4 C5 8 | D5 4 Bb4 4 F4 4 D4 4 | F4 4 A4 4 C4 8 | D4 4 G4 4 Bb4 4 G4 4 | F4 4 A4 4 D4 8 | Bb4 4 G4 4 D4 4 E4 4 | C#4 4 E4 4 A3 8',
     call: [[0, 0, 8], [8, 1, 8], [16, 0, 8], [24, 1, 8]],
     snare: '5...3...5...3.3.', anvil: '....7.......7.3.', timp: 'R.......r.......', bass: 'R...r...f...r...', chug: 'r.f.o.f.r.f.o.f.' },
+  waltz: { bpm: 126, len: 12, hold: 1, chords: 'Dm A Dm Gm Bb F A Dm', lead: ['glass', 'strings'], // a ballroom with nobody else in it
+    tune: 'D4 4 F4 4 A4 4 | G4 6 F4 2 E4 4 | F4 4 A4 4 D5 4 | D5 6 C5 2 Bb4 4 | Bb4 4 A4 4 F4 4 | A4 6 G4 2 F4 4 | E4 4 G4 4 C#5 4 | D5 8 A4 4',
+    call: [[0, 0, 4], [4, 1, 4], [8, 1, 4], [12, 2, 8], [20, 0, 4]],
+    snare: '7...3...3...', hats: '....4...4...', timp: 'R...........', bass: 'R...........', chug: '....f...o...' },
   stand: { bpm: 122, len: 16, hold: 1, chords: 'Dm Dm Eb Eb Dm Bb Gm A', lead: ['strings', 'horn'], choir: true, dark: true, urgent: true, // one base left
     tune: 'D4 2 D4 2 D4 4 A4 8 | G4 4 F4 4 D4 8 | Eb4 2 Eb4 2 Eb4 4 Bb4 8 | A4 4 G4 4 Eb4 8 | D4 2 D4 2 D4 4 A4 8 | Bb4 8 D5 8 | D5 4 Bb4 4 G4 8 | A4 8 C#5 8',
     call: [[0, 0, 2], [2, 0, 2], [4, 0, 4], [8, 1, 8], [16, 1, 4], [20, 0, 12]],
@@ -54,10 +58,10 @@ const SONGS = {
     snare: '9...7.339...7.55', toms: 'A.......a.b.c...', timp: 'R.....r.R.......', bass: 'R.......R...f...', chug: 'R.r.R.r.R.r.R.f.' },
 };
 for (const k in SONGS) { const p = SONGS[k]; p.name = k; p.tune = line(p.tune); p.chords = p.chords.split(' ').map(c => CHORD[c]); }
-// Which pieces take turns, and when. The first is always heard first; the rest come round shuffled. Campaign rivals go by their `mind`.
+// Which pieces take turns, and when. The first is always heard first; the rest come round shuffled. In the campaign the foe's `mind` picks.
 const SETS = { war: ['march', 'ride', 'road', 'ford', 'watch', 'drums'], last: ['last', 'ride', 'march'], stand: ['stand'], 
-  mason: ['mason', 'watch', 'ford', 'drums'], magpie: ['ford', 'ride', 'watch', 'road'] };
+  mason: ['mason', 'watch', 'ford', 'drums'], magpie: ['ford', 'ride', 'watch', 'road'], bees: ['road', 'ford', 'watch'], major: ['march', 'drums', 'ride'], duchess: ['waltz', 'last', 'watch', 'march'] };
 const Songs = { SONGS, SETS };
 if (typeof module !== 'undefined') module.exports = Songs; else root.Songs = Songs;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('928739c2'); // written by test/stamp.js
+globalThis.build?.('5a6966fa'); // written by test/stamp.js
