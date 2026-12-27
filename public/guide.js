@@ -42,7 +42,7 @@ const PAGES = [
   ] },
   { title: 'Ground', lines: [
     ['Forest', 'Rivals only see who is inside from close by. Nobody can charge in there.'],
-    ['Hill', 'Each ring is a step up. Whoever stands higher rolls an extra die.'],
+    ['Hill', 'Whoever stands on a higher ring rolls an extra die. Climbing is slow. Going down is fast and needs a shorter run-up to charge.'],
     ['River', 'Wading slows troops to a third and ends a charge. Bridges do neither.'],
     ['Lakes and sea', 'Too deep to cross. Troops walk round by themselves.'],
   ] },
@@ -70,6 +70,7 @@ const PAGES = [
   ] },
   { title: 'Campaign', lines: [
     ['Different here', 'Each mission has its own goal. There is no endgame, and walls do not wear down at dawn.'],
+    ['Difficulty', 'Every mission is a little harder than the last. Lose one, and the next try is a bit easier. Win, and the next is a bit harder.'],
     ['Friends', 'They fight on your side in some missions, and some teach you a trick that lasts for the rest of the story.'],
   ] },
 ];

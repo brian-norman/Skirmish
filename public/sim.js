@@ -51,7 +51,10 @@ const RULES = {
   // Forest: no charging in it, rivals only see who is inside from `spot` away, and the first blow struck within `lurk`
   // seconds of the trees, at someone outside them, is an ambush: an extra die. Then `again` seconds until the next.
   wood:     { on: true, spot: 48, lurk: 3, again: 4 },
-  hill:     { on: true, rings: [1, 0.7, 0.4] },    // each contour is a step up: an extra die against anyone on a lower one
+  // Each contour is a step up: an extra die against anyone on a lower one. Climbing goes at `up` of the usual speed and coming
+  // down at `down`, in full when heading straight for or from the top, not at all along the slope or on the level top. A step
+  // downhill counts `momentum` times towards a charge, so whoever pours off a hill needs a shorter run-up.
+  hill:     { on: true, rings: [1, 0.7, 0.4], up: 0.65, down: 1.35, momentum: 2 },
   // Lakes and the sea are too deep to enter: troops walk round. The rest of the country is chosen in `survey`.
   water:    { lakes: true, coast: true, margin: 26 },   // margin: how far from the shore a detour keeps
   neutrals: true,            // unowned posts in the middle of the map
@@ -123,6 +126,12 @@ function terrain(s, x, y) {
     for (let i = 0; i < g.cols; i++) for (let j = 0; j < g.rows; j++) g.cells[i * g.rows + j] = (within(s.woods, (i + 0.5) * SC, (j + 0.5) * SC, SC) ? 1 : 0) + (s.hills.some(h => hyp(h[0] - (i + 0.5) * SC, h[1] - (j + 0.5) * SC) < h[2] * most + SC) ? 2 : 0);
   }
   const i = Math.floor(x / SC), j = Math.floor(y / SC); return i < 0 || j < 0 || i >= g.cols || j >= g.rows ? 3 : g.cells[i * g.rows + j];
+}
+// How steeply a step in the direction (ux, uy) climbs: 1 straight up a hill, -1 straight down, 0 along it, on the flat or on the level top.
+function climb(s, x, y, ux, uy) {
+  const top = 1 - RULES.hill.rings[RULES.hill.rings.length - 1]; let best = 0, m = null, md = 0; // where circles overlap, the one that stands highest here
+  for (const c of s.hills) { const dx = c[0] - x, dy = c[1] - y, d = hyp(dx, dy), h = 1 - d / c[2]; if (h > best) { best = h; m = c; md = d; } }
+  return m && best < top ? ((m[0] - x) * ux + (m[1] - y) * uy) / md : 0;
 }
 function onBridge(s, x, y) {
   const B = RULES.bridge;
@@ -654,7 +663,8 @@ function jostle(g, me, t, jumped) {
 function move(s, dt) {
   const T = RULES.troop, g = cache(s).troops, { x: X, y: Y } = g, count = s.troops.length; gridClose(g);
   // How far apart two can have been when the squares were filled and still be within 12 now: nobody goes further in a step than this.
-  g.reach = 12.1 + (T.speed * Math.max(1, T.wade, s.wade || 0) * Math.max(1, RULES.supply.rushSpeed) + 34) * dt * 1.01; let jumped = false; // except out of deep water: then look wider
+  // Whatever makes troops faster belongs in here, or some are overlooked. test/same.js will not tell, as both versions change alike: compare with a big reach.
+  g.reach = 12.1 + (T.speed * Math.max(1, T.wade, s.wade || 0) * Math.max(1, RULES.supply.rushSpeed) * Math.max(1, RULES.hill.up, RULES.hill.down) + 34) * dt * 1.01; let jumped = false; // except out of deep water: then look wider
   for (let me = 0; me < count; me++) { const t = s.troops[me];
     if (t.moving && !t.wp && !t.wall && !(t.wait > 0) && (s.n + t.id) % 45 === 0 && !inWater(s, t.x, t.y)) route(s, t); // put off their way by a wall or a fight
     t.px = t.x; t.py = t.y; t.wall = 0; if (t.wait > 0) t.wait -= dt;
@@ -682,8 +692,8 @@ function move(s, dt) {
       const u = gx - t.x, w = gy - t.y, d = Math.sqrt(u * u + w * w);
       if (t.moving && !t.wp && d < 4) { t.moving = false; }
       else if (d > 0.01) {
-        const wet = inWater(s, t.x, t.y), v = T.speed * (wet ? s.wade || T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
-        t.run = wet || t.land === WOOD ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + m);
+        const wet = inWater(s, t.x, t.y), H = RULES.hill, up = t.high ? climb(s, t.x, t.y, (gx - t.x) / d, (gy - t.y) / d) : 0, v = T.speed * (up > 0 ? 1 + up * (H.up - 1) : 1 - up * (H.down - 1)) * (wet ? s.wade || T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
+        t.run = wet || t.land === WOOD ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + (up < 0 ? m * (1 - up * (H.momentum - 1)) : m));
         vx = (gx - t.x) / d * m; vy = (gy - t.y) / d * m;
         const na = atan2(vy, vx); let da = na - t.a; da -= TAU * Math.round(da / TAU); const q = (t.moving ? 9 : T.turn) * dt; t.a += Math.max(-q, Math.min(q, da));
       }

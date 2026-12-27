@@ -22,8 +22,8 @@ SELECT rivals, level, count(won) AS finished, round(100.0 * avg(won), 1) AS win_
 FROM wars WHERE mode = 'solo' AND won IS NOT NULL
 GROUP BY rivals, level ORDER BY rivals, CASE level WHEN 'easy' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END;
 
--- Campaign: tries and win rate for each mission and difficulty
-SELECT mission, level, count(DISTINCT player) AS players, count(won) AS finished, round(100.0 * avg(won), 1) AS win_percent
+-- Campaign: how hard each mission is. "tries_per_win" should creep up along the story. Missions with a level are from when there was a choice.
+SELECT mission, level, count(DISTINCT player) AS players, count(won) AS finished, round(100.0 * avg(won), 1) AS win_percent, round(1.0 * count(won) / nullif(sum(won), 0), 1) AS tries_per_win
 FROM wars WHERE mode = 'campaign' GROUP BY mission, level ORDER BY mission, level;
 
 -- Online: how often a person (not a computer) wins, by people and computers in the war

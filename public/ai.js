@@ -24,12 +24,17 @@ const MINDS = {
   duchess: { guard: 14, stay: true, posts: 2, loot: 0, lurk: 0, want: { castle: 0.6 } },
 };
 
+// How sharp a campaign foe is: 1 thinks like normal, 1.3 like hard, 0.7 like easy, and anything between
+function honed(L, k) {
+  const { easy, normal, hard } = LEVELS, w = Math.max(-1, Math.min(1, (k - 1) / 0.3)), to = w < 0 ? easy : { ...hard, ...hard.mission }, o = { ...L };
+  for (const n of ['think', 'aim', 'crowd']) o[n] = normal[n] + (to[n] - normal[n]) * Math.abs(w); return o;
+}
 function step(s, dt, level = 'normal') {
   if (s.over !== null) return;
   const V = s.mission ? { ...LEVELS[level], ...LEVELS[level].mission } : LEVELS[level];
   const c = s.clocks ||= s.players.map(() => rnd(s) * V.think); // in the state, so a war handed to someone else goes on exactly alike
   for (const p of s.players) if (p.ai && p.alive) {
-    const L = p.mind ? { ...V, ...MINDS[p.mind] } : V;
+    const L = p.mind ? { ...honed(V, p.sharp || 1), ...MINDS[p.mind] } : V;
     if (p.offer) pick(s, p, L);
     if ((c[p.id] -= dt) <= 0) { c[p.id] = L.think * (0.8 + rnd(s) * 0.4); build(s, p, L); if (p.inv.strike > 0 && rnd(s) < L.aim) strike(s, p, L); command(s, p, L); }
   }

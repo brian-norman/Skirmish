@@ -97,7 +97,7 @@ function begin(state, lv, sp = 1) {
 }
 const resume = o => { begin(o.s, o.level); war = o.war || null; }; // a war saved by an older version is not counted
 const packed = () => ({ s: { ...s, ev: [] }, level, war });
-function counted(mode, people = 1, id) { war = Stats.start({ mode, people, rivals: s.players.length - 1, level: people < s.players.length ? level : null, mission: s.mission?.id ?? null, ...id && { war: id } }); save(); } // saved at once, so a war resumed after a crash is still the same one
+function counted(mode, people = 1, id) { war = Stats.start({ mode, people, rivals: s.players.length - 1, level: people < s.players.length && !s.mission ? level : null, mission: s.mission?.id ?? null, ...id && { war: id } }); save(); } // saved at once, so a war resumed after a crash is still the same one
 // An online war is kept too: the way back into the room, and the war itself in case nobody is left there.
 const away = () => { const o = store.get(RSAVE); return o?.go && o.code && Date.now() - o.saved < 6 * 36e5 ? o : null; };
 function saveRoom() { if (net.cut) return; if (s.over !== null || !s.players[ME].alive && !s.teams) return store.set(RSAVE, null); const t = Net.ticket; if (t) store.set(RSAVE, { ...t, war, saved: Date.now() }); }
@@ -161,7 +161,7 @@ const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywher
               'A run-up or a hit from behind rolls an extra die. Attack from two sides'];
 // Notes explain a thing the first time you meet it, in whatever order that happens. Each is shown once ever.
 const NOTES = { wood: 'Forest: rivals cannot see your troops until they are close, and your first blow from the trees rolls an extra die. Nobody can charge in here',
-                hill: 'Hill: each ring is a step up, and whoever stands higher rolls an extra die. Hold the top, and avoid attacking uphill',
+                hill: 'Hill: whoever stands on a higher ring rolls an extra die. Climbing is slow, but going down is fast and a short run is enough for a charge',
                 river: 'River: wading slows troops to a third and ends a charge. Bridges do neither, and troops use one by themselves when it is quicker',
                 lake: 'Deep water: nobody can cross a lake or the sea. Troops walk round by themselves, so narrow ground between shores is worth holding',
                 crate: 'A supply crate is falling. Keep troops inside its ring, and rivals out, until it opens',
@@ -261,7 +261,7 @@ $('learn').onclick = () => { const o = halfway(); if (o) relearn(o); else learn(
 $('readyPlay').onclick = () => fresh(); $('readyMenu').onclick = toMenu; $('readyMore').onclick = () => { $('ready').hidden = true; nextStep(); };
 
 // ---- campaign: one line of missions, a word from whoever asks, go ---------------------------
-const won = () => store.get(WON) || {}, LEVEL = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const won = () => store.get(WON) || {};
 const under = () => { const o = store.get(MSAVE); return o?.s?.mission && Campaign.find(o.s.mission.id) ? o : null; }; // an update may have dropped the mission
 const face = (who, mood, near, mine = prefs.color) => Faces.svg(who, LINES[Campaign.hue(who, mine)].c, mood, near);
 const tag = (name, text) => Object.assign(document.createElement(name), { textContent: text });
@@ -276,12 +276,12 @@ function brief() {
     b.className = done[m.id] ? 'done' : ''; b.setAttribute('aria-pressed', m.id === pick); b.setAttribute('aria-label', `Mission ${i + 1}${can ? `, ${m.name}${done[m.id] ? ', won' : ''}` : ', locked'}`); b.style.setProperty('--c', LINES[Campaign.hue(m.star || m.foe, prefs.color)].c);
     if (can) f.innerHTML = face(m.star || m.foe, 'calm', true); else f.textContent = i + 1; b.append(f); li.append(b); return li; }));
   $('cpNo').textContent = `Mission ${Campaign.index(pick) + 1} of ${Campaign.MISSIONS.length}`; $('cpTitle').textContent = M.name; $('cpQuote').textContent = M.quote; $('cpWho').textContent = Campaign.CAST[M.from].name; $('cpFace').innerHTML = face(M.from, 'calm');
-  $('cpBrief').replaceChildren(tag('b', M.task), tag('p', M.how), ...d ? [tag('p', `Won on ${LEVEL[d.level]}, day ${d.day}`)] : []);
-  $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : d ? 'Play again' : 'Start'; $('cpOver').hidden = !on; $('cpLevel-' + prefs.level).checked = true; folk(); preview();
+  $('cpBrief').replaceChildren(tag('b', M.task), tag('p', M.how), ...d ? [tag('p', `Won on day ${d.day}`)] : []);
+  $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : d ? 'Play again' : 'Start'; $('cpOver').hidden = !on; folk(); preview();
 }
 // Behind the briefing lies the map of that mission as you will find it: at its start, or where you left it. It stands still: `demo` with an `s.mission` is this.
 function preview() {
-  const old = under(); s = Sim.fit(old?.s.mission.id === pick ? old.s : Campaign.build(pick, { color: prefs.color, done: won(), level: prefs.level }));
+  const old = under(); s = Sim.fit(old?.s.mission.id === pick ? old.s : Campaign.build(pick, { color: prefs.color, done: won(), form: prefs.form }));
   s.ev = []; acc = 0; view.me = ME; view.marks = Campaign.marks(s); Render.clear(); frameDemo();
 }
 function folk() { // everyone met so far. Tap a face for a word about them
@@ -291,7 +291,7 @@ function folk() { // everyone met so far. Tap a face for a word about them
 }
 function mission(id) {
   prefs.wars ||= 1; store.set(PREF, prefs);
-  const st = Campaign.build(id, { color: prefs.color, seed: seed(), done: won(), level: prefs.level }); begin(st, prefs.level); survey(); counted('campaign');
+  const st = Campaign.build(id, { color: prefs.color, seed: seed(), done: won(), form: prefs.form }); begin(st, 'normal'); survey(); counted('campaign');
 }
 function goal() {
   const q = Campaign.goal(s); $('goal').style.setProperty('--foe', LINES[s.players[1].color].c); if ($('goalText').textContent !== q.text) $('goalText').textContent = q.text; if ($('goalFoe').textContent !== q.foeText) $('goalFoe').textContent = q.foeText;
@@ -302,8 +302,6 @@ $('campaignBtn').onclick = () => campaign(); $('cpBack').onclick = toMenu;
 $('cpList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { pick = b.dataset.id; brief(); $('cpList').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } };
 $('cpCast').onclick = e => { const b = e.target.closest('button'); if (!b) return; friend = friend === b.dataset.id ? null : b.dataset.id; folk(); $('cpCast').querySelector(`[data-id=${b.dataset.id}]`).focus({ preventScroll: true }); if (friend) $('cpLore').scrollIntoView({ block: 'nearest' }); };
 $('cpGo').onclick = () => { const o = under(); if (o?.s.mission.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
-$('cpLevels').innerHTML = Object.entries(LEVEL).map(([v, t]) => `<label><input type="radio" name="cpLevel" id="cpLevel-${v}" value="${v}">${t}</label>`).join('');
-$('cpLevels').onchange = e => { prefs.level = e.target.value; store.set(PREF, prefs); $('menu').elements.level.value = prefs.level; preview(); };
 
 // ---- friends: host a room, share its code, or type one in --------------------------------
 const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
@@ -417,9 +415,10 @@ function finish(victory) {
   if (lesson) { prefs.tips = 99; prefs.learnt = 2; store.set(PREF, prefs); $('endTitle').textContent = 'You are ready'; $('endText').textContent = 'You have used every rule in the game. Real rivals train troops, build castles and come for you too.'; if (!prefs.wars) $('again').textContent = 'Play an easy war'; }
   $('endFace').hidden = !s.mission; $('endPrize').textContent = '';
   if (s.mission) { const M = Campaign.of(s), done = won(), next = Campaign.next(M.id), [who, line, mood] = victory ? M.won : [M.foe, '', 'glad'];
-    if (victory) { done[M.id] = { level, day: s.day + 1 }; store.set(WON, done); }
+    if (!done[M.id]) { prefs.form = Campaign.form(prefs.form, victory); store.set(PREF, prefs); } // going back to an old mission does not count
+    if (victory) { done[M.id] = { day: s.day + 1 }; store.set(WON, done); }
     $('endTitle').textContent = victory ? M.name : 'Not this time'; $('endText').textContent = victory ? Campaign.quote(who, line) : s.mission.why || 'Your last base has been taken.';
-    $('endPrize').textContent = victory && M.prize || ''; $('endFace').innerHTML = face(who, mood || 'calm', false, p.color);
+    $('endPrize').textContent = victory ? M.prize || '' : M.tip; $('endFace').innerHTML = face(who, mood || 'calm', false, p.color);
     $('again').textContent = !victory ? 'Try again' : next ? 'Next mission' : 'Campaign'; }
   $('watch').hidden = s.over !== null; $('dawn').hidden = true; $('end').hidden = false; $('again').focus({ preventScroll: true });
 }
@@ -596,7 +595,7 @@ function frame(ms) {
     while (acc >= STEP) {
       acc -= STEP;
       if (lesson) { if (s.day > 1) s.players[ME].offer = null; const end = (s.day + 1) * RULES.daySeconds, st = Lesson.STEPS[lesson.i]; if (st.clock && s.day < 1) s.t += STEP * 13; else if (s.day < 1 && s.t > end - 3) s.t = end - 3; } // the day turns when the lesson gets to it
-      Sim.step(s, STEP); AI.step(s, STEP, demo ? 'hard' : level); if (s.mission) Campaign.step(s, STEP, level);
+      Sim.step(s, STEP); AI.step(s, STEP, demo ? 'hard' : level); if (s.mission) Campaign.step(s, STEP);
       if (!demo) { if (s.ev.some(e => e.k === 'take' && e.o === ME)) did(3); if (s.players[ME].offer && !(lesson && s.day > 1)) { dawn(); acc = 0; break; } }
       if (s.over !== null) { acc = 0; break; }
     }

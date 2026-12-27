@@ -1,9 +1,11 @@
-// Can the campaign's missions be won, and lost? Bots of different skill play each one: node test/missions.js [wars] [mission or foe]
+// Can the campaign's missions be won, and lost, and do they get harder? Bots of different skill play each one: node test/missions.js [wars] [mission or foe]
 //   idle   touches nothing and must always lose
 //   plain  takes what is free, then throws everyone at the goal
 //   keen   also flanks, spends what mornings bring, and waits for a proper army
+// at the mission's own strength (f0), after a run of losses (f-3) and on a roll (f1.5), see `form` in campaign.js. To find the right `push`
+// for a mission, try some: node test/missions.js 8 palace 1.4,1.8,2.2
 const Sim = require('../public/sim.js'), AI = require('../public/ai.js'), C = require('../public/campaign.js'), cp = require('child_process');
-const N = +process.argv[2] || 8, job = process.argv[3]?.includes('/') && process.argv[3], only = process.argv[3], hyp = Math.hypot, H = 1 / 30;
+const N = +process.argv[2] || 8, sweep = process.argv[4], job = process.argv[3]?.includes('/') && process.argv[3], only = process.argv[3], hyp = Math.hypot, H = 1 / 30;
 const mine = s => s.troops.filter(t => t.o === 0), go = (s, ts, x, y) => ts.length && Sim.order(s, 0, ts.map(t => t.id), x, y);
 const near = (s, o, x, y, r) => s.troops.filter(t => t.o === o && hyp(t.x - x, t.y - y) < r);
 function put(s, k, x, y) { for (let r = 0; r < 260; r += 14) for (let a = 0; a < 6.3; a += 0.5) if (s.players[0].inv[k] > 0 && Sim.place(s, 0, k, x + Math.cos(a) * r, y + Math.sin(a) * r)) return; }
@@ -56,19 +58,22 @@ const PLANS = {
     const c = crew.length && s.drops.filter(d => d.own === 1).sort(by(crew.reduce((n, t) => n + t.x, 0) / crew.length, crew.reduce((n, t) => n + t.y, 0) / crew.length))[0]; if (!c) return; const at = crew.filter(t => hyp(t.x - c.x, t.y - c.y) < 66), foes = near(s, 1, c.x, c.y, 130).length;
     if (at.length > 3 && !foes) return; if (crew.length >= (kind === 'keen' ? foes * 1.6 + 10 : 20)) { if (kind === 'keen' && foes > 4) Sim.place(s, 0, 'strike', c.x, c.y); go(s, crew, c.x, c.y); } },
 };
-function war(id, level, kind, seed) {
-  const s = C.build(id, { seed, level }), most = s.structs.length; let peak = 0;
-  while (s.over === null && s.day < 16) { Sim.step(s, H); AI.step(s, H, level); C.step(s, H, level); bot(s, kind); s.ev.length = 0; peak = Math.max(peak, Sim.troopCount(s, 1)); if (s.troops.some(t => !(t.x > 0 && t.y > 0))) throw new Error('bad position'); }
-  return { win: s.over === 0, day: s.t / 45, peak, stuck: s.over === null, got: s.players.map(p => p.opened || 0), sack: s.mission.sack, stash: s.drops.filter(d => d.own === 1).length, note: id === 'parade' ? s.mission.through : undefined };
+function war(id, opts, kind, seed) {
+  const s = C.build(id, { seed, ...opts }), most = 16; let peak = 0;
+  while (s.over === null && s.day < most) { Sim.step(s, H); AI.step(s, H); C.step(s, H); bot(s, kind); s.ev.length = 0; peak = Math.max(peak, Sim.troopCount(s, 1)); if (s.troops.some(t => !(t.x > 0 && t.y > 0))) throw new Error('bad position'); }
+  return { win: s.over === 0, day: s.t / 45, peak, stuck: s.over === null };
 }
-if (job) { const [id, level, kind] = job.split('/'), r = []; for (let i = 0; i < N; i++) r.push(war(id, level, kind, 11 + i * 37)); console.log(JSON.stringify({ job, r })); }
+// A job is mission/bot/how: a push such as 1.4, or a form such as f-3
+if (job) { const [id, kind, how, from, n] = job.split('/'), opts = how[0] === 'f' ? { form: +how.slice(1) } : { push: +how }, r = []; for (let i = +from; i < +from + +n; i++) r.push(war(id, opts, kind, 11 + i * 37)); console.log(JSON.stringify(r)); }
 else {
-  const jobs = [], list = C.MISSIONS.filter(m => !only || m.id === only || m.foe === only); for (const m of list) for (const l of ['easy', 'normal', 'hard']) for (const k of ['idle', 'plain', 'keen']) if (k !== 'idle' || l !== 'hard') jobs.push([m.id, l, k].join('/'));
-  const res = {}, all = jobs.length, run = () => { const j = jobs.shift(); if (!j) return; const c = cp.spawn(process.execPath, [__filename, N, j]); let o = ''; c.stdout.on('data', d => o += d); c.stderr.pipe(process.stderr); c.on('close', () => { res[j] = JSON.parse(o).r; if (Object.keys(res).length === all) report(res, list); run(); }); }; for (let i = 0; i < require('os').cpus().length; i++) run();
+  const list = C.MISSIONS.filter(m => !only || m.id === only || m.foe === only), tries = sweep ? sweep.split(',').flatMap(p => ['plain/' + p, 'keen/' + p]) : ['idle/f-3', 'plain/f0', 'plain/f-3', 'keen/f0', 'keen/f1.5'];
+  const jobs = [], res = {}, PART = 4; for (const m of list) for (const t of tries) for (let i = 0; i < (t.startsWith('idle') ? Math.min(N, 4) : N); i += PART) jobs.push([`${m.id}/${t}`, i, Math.min(PART, (t.startsWith('idle') ? Math.min(N, 4) : N) - i)]);
+  let left = jobs.length; const run = () => { const j = jobs.shift(); if (!j) return; const c = cp.spawn(process.execPath, [__filename, N, j.join('/')]); let o = ''; c.stdout.on('data', d => o += d); c.stderr.pipe(process.stderr); c.on('close', () => { (res[j[0]] ||= []).push(...JSON.parse(o)); if (!--left) report(res, list, tries); run(); }); }; for (let i = 0; i < require('os').cpus().length; i++) run();
 }
-function report(res, list) {
-  const say = (ok, t) => { console.log(ok ? 'ok  ' : 'FAIL', t); if (!ok) process.exitCode = 1; };
-  for (const m of list) { console.log(m.id); for (const j of Object.keys(res).filter(j => j.startsWith(m.id)).sort()) { const r = res[j], d = r.map(x => x.day).sort((a, b) => a - b); console.log(`  ${j.slice(m.id.length + 1).padEnd(13)} won ${r.filter(x => x.win).length}/${r.length}  days ${d[0].toFixed(1)} / ${d[d.length >> 1].toFixed(1)} / ${d.at(-1).toFixed(1)}  rival's peak ${Math.max(...r.map(x => x.peak))}${m.id === 'crates' ? '  crates ' + r.map(x => x.got.join('-')).join(' ') : m.id === 'posts' ? '  sack ' + r.map(x => x.sack.toFixed(1)).join(' ') : m.id === 'pantry' ? '  left ' + r.map(x => x.stash).join(' ') : ''}${r.some(x => x.stuck) ? '  UNFINISHED ' + r.filter(x => x.stuck).length : ''}`); } }
-  const won = (id, l, k) => res[`${id}/${l}/${k}`].filter(x => x.win).length / N;
-  for (const m of list) { say(!won(m.id, 'easy', 'idle') && !won(m.id, 'normal', 'idle'), `${m.id}: doing nothing never wins`); say(won(m.id, 'normal', 'keen') >= 0.6, `${m.id}: good play wins on normal`); say(won(m.id, 'easy', 'plain') >= 0.6, `${m.id}: plain play wins on easy`); say(won(m.id, 'hard', 'keen') > 0, `${m.id}: hard is possible`); }
+function report(res, list, tries) {
+  const say = (ok, t) => { console.log(ok ? 'ok  ' : 'FAIL', t); if (!ok) process.exitCode = 1; }, rate = (id, t) => res[`${id}/${t}`].filter(x => x.win).length / res[`${id}/${t}`].length;
+  for (const m of list) { console.log(m.id, m.push); for (const t of tries) { const r = res[`${m.id}/${t}`], d = r.map(x => x.day).sort((a, b) => a - b); console.log(`  ${t.padEnd(12)} won ${r.filter(x => x.win).length}/${r.length}  days ${d[0].toFixed(1)} / ${d[d.length >> 1].toFixed(1)} / ${d.at(-1).toFixed(1)}  rival's peak ${Math.max(...r.map(x => x.peak))}${r.some(x => x.stuck) ? '  UNFINISHED ' + r.filter(x => x.stuck).length : ''}`); } }
+  if (sweep) return; const mean = ms => ms.reduce((n, m) => n + (rate(m.id, 'plain/f0') + rate(m.id, 'keen/f0') + rate(m.id, 'keen/f1.5')) / 3, 0) / ms.length;
+  for (const m of list) { say(!rate(m.id, 'idle/f-3'), `${m.id}: doing nothing never wins`); say(Math.max(rate(m.id, 'plain/f0'), rate(m.id, 'keen/f0')) >= 0.6, `${m.id}: can be won`); say(rate(m.id, 'plain/f-3') >= 0.6, `${m.id}: plain play gets through after a few losses`); }
+  if (only) return; const w = [0, 5, 10].map(i => mean(list.slice(i, i + 5))); say(w[0] > w[1] && w[1] > w[2], `the story gets harder as it goes: beginning, middle and end won ${w.map(x => Math.round(x * 100) + '%').join(', ')}`);
 }
