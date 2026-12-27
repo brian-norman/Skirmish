@@ -401,7 +401,8 @@ function lift(e, cancelled) {
   else if (p.mode === 'wait') view.sel.size ? send(p) : touchTroops(p);
 }
 function send(p) {
-  const x = r1(wx(p.x)), y = r1(wy(p.y)), b = Sim.structAt(s, x, y), at = b || { x, y }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
+  const x = r1(wx(p.x)), y = r1(wy(p.y)); if (Sim.offMap(s, x, y)) { slip('off'); Music.touch('no'); buzz([10, 40, 10]); return; } // they stay selected, for another try
+  const b = Sim.structAt(s, x, y), at = b || { x, y }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
   if (!act(['go', x, y, n === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) return;
   view.pings.push({ x: at.x, y: at.y, t: view.now }); view.trail = { x0: go.reduce((q, t) => q + t.x, 0) / n, y0: go.reduce((q, t) => q + t.y, 0) / n, x: at.x, y: at.y, t: view.now };
   view.goal = { x: at.x, y: at.y, r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10), t: view.now, ids: new Set(view.sel) };
@@ -525,4 +526,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('1ec08444'); // written by test/stamp.js
+globalThis.build?.('eba48888'); // written by test/stamp.js
