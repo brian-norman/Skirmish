@@ -21,6 +21,7 @@
         <g id="ticks"></g><line id="hand" x1="50" y1="50" x2="50" y2="20"/></svg></div>
     <div class="speed" id="speed">
       <button data-v="0" aria-label="Pause" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+      <button data-v="0.5" aria-label="Slow" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M3 3h3v14H3zM8 3l10 7-10 7z"/></svg></button>
       <button data-v="1" aria-label="Play" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M5 2l12 8-12 8z"/></svg></button>
       <button data-v="2.5" aria-label="Fast" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M1 3l9 7-9 7zM10 3l9 7-9 7z"/></svg></button>
     </div>
@@ -92,7 +93,7 @@
 <script>
 // While an update spreads, a browser can be handed some old files and some new. Every script reports the
 // build it belongs to; if they do not all match this page, load it again shortly.
-{ const mine = 'ff329c41', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+{ const mine = '40668afd', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
   const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
   self.build = b => { if (b === mine) n++; else again(); };
   addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }
