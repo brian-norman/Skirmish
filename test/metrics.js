@@ -99,9 +99,9 @@ const BALANCE = [ // want(n, K): K is how many strategies there are to choose fr
   { id: 'counter', name: 'Counterplay', unit: 'pt', goal: 1, want: () => [5, 99] },
 ];
 // Drawn again and again like bootstrap, but these measures lean one way when wars are few, so the ranges are mirrored to lean back.
-function wobble(lists, of, real, squares = true, times = 200) { // squares: the range of counterplay comes from its square, which luck shifts by a fixed amount
+function wobble(lists, of, real, squares = true, times = 200) { // squares: the range of counterplay comes from its square, which has luck taken out already, so it is only centred
   const next = dice(7), got = {}; for (let b = 0; b < times; b++) { const pick = Array.from({ length: Math.max(...lists.map(l => l.length)) }, () => next()), v = of(lists.map(l => l.map((_, i) => l[Math.floor(pick[i] * l.length)]))); for (const k in v) (got[k] ||= []).push(v[k]); }
-  const out = {}; for (const k in got) out[k] = [2 * real[k] - at(got[k], 0.975), 2 * real[k] - at(got[k], 0.025)]; if (squares && out.spread) out.counter = out.spread.map(x => Math.sqrt(Math.max(0, x))); return out;
+  const out = {}; for (const k in got) out[k] = [2 * real[k] - at(got[k], 0.975), 2 * real[k] - at(got[k], 0.025)]; if (squares && got.spread) { const off = real.spread - mean(got.spread); out.counter = [0.025, 0.975].map(q => Math.sqrt(Math.max(0, at(got.spread, q) + off))); } return out;
 }
 // How differently two plans are played: the usual gap between them over all traits, where 1 is the usual gap of a plan from the average.
 function apart(did) { // { id: { trait: average } }
