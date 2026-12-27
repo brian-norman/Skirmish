@@ -85,9 +85,11 @@
   <div id="frRoom" hidden>
     <div class="code"><div><span>Room code</span><b id="frShown"></b></div><button class="pill" type="button" id="frCopy">Copy</button></div>
     <ul id="frSeats"></ul>
+    <div class="sides" id="frSides" hidden><div id="frSide0"><b></b><ul></ul><button class="pill" type="button" aria-label="Join team 1">Join</button></div><div id="frSide1"><b></b><ul></ul><button class="pill" type="button" aria-label="Join team 2">Join</button></div></div>
     <button class="go" type="button" id="frStart">Start the war</button>
     <fieldset><legend>Your colour</legend><div class="inks" id="frInks"></div></fieldset>
-    <div id="frOpts"><fieldset><legend>Computer rivals</legend><div class="stops" id="frBots"></div></fieldset>
+    <div id="frOpts"><fieldset><legend>Who fights whom</legend><div class="stops wide3" id="frModes"></div></fieldset>
+      <fieldset><legend>Computer players</legend><div class="stops" id="frBots"></div></fieldset>
       <fieldset><legend>Difficulty</legend><div class="stops" id="frLevels"></div></fieldset></div>
   </div>
 </section>
@@ -95,7 +97,7 @@
 <script>
 // While an update spreads, a browser can be handed some old files and some new. Every script reports the
 // build it belongs to; if they do not all match this page, load it again shortly.
-{ const mine = 'b4bc3bd3', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+{ const mine = 'eb5b5016', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
   const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
   self.build = b => { if (b === mine) n++; else again(); };
   addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }
