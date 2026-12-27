@@ -91,7 +91,13 @@ function hud(force) {
   $('allBtn').hidden = !!view.sel.size;
 }
 let before = 1; // the speed to go back to after a pause
-function setSpeed(v) { speed = v; if (v) before = v; for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.v === v); }
+function setSpeed(v) {
+  speed = v; if (v) before = v;
+  for (const b of $('speed').children) {
+    const on = +b.dataset.v === v; b.setAttribute('aria-pressed', on);
+    if (on) { $('pace').hidden = v === 1; $('pace').innerHTML = b.innerHTML; $('moreBtn').setAttribute('aria-label', 'Menu, speed and sound' + (v === 1 ? '' : `, now on ${b.getAttribute('aria-label').toLowerCase()}`)); } // folded away, a war standing still must say why
+  }
+}
 const pace = v => { if (v !== speed) Music.touch(!v ? 'halt' : v > speed ? 'faster' : 'slower'); setSpeed(v); };
 const togglePause = () => { if (net) return; pace(speed ? 0 : before); };
 $('speed').onclick = e => { const b = e.target.closest('button'); if (b) pace(+b.dataset.v); };
@@ -193,7 +199,7 @@ function teach() {
   if (!$('ready').hidden) return;
   const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, looked: lesson.looked, touch: matchMedia('(pointer: coarse)').matches, me: LINES[s.players[ME].color].name, foe: LINES[s.players[1].color].name, wait: view.now - lesson.since, now: view.now, paused: !speed };
   if (st.done(e)) { seen(st.note); return onward(); } const now = st.tick?.(s, e); if (now === true) frameOn(st.view(s)); else if (now === 'roll') Music.touch('dice'); view.duel = s.duel; Lesson.care(s, lesson.i);
-  const oops = lesson.slip && view.now < lesson.slip.till && Lesson.slip(lesson.slip.k, e, st, lesson.slip.why), say = speed ? oops || st.say(e) : 'Paused. Press the play button under the clock to carry on.'; if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
+  const oops = lesson.slip && view.now < lesson.slip.till && Lesson.slip(lesson.slip.k, e, st, lesson.slip.why), say = speed ? oops || st.say(e) : 'Paused. Open the menu under the clock and press play to carry on.'; if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
   view.marks = st.mark ? st.mark(e) : [];
   nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'), st.clock && document.querySelector('.date'));
 }
@@ -556,4 +562,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('eb5b5016'); // written by test/stamp.js
+globalThis.build?.('33f8bb94'); // written by test/stamp.js
