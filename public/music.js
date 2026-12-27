@@ -127,7 +127,7 @@ function engine(ctx, seed = 1) {
     muster(t, n, note, root) { each([0, 1], (i, j) => brass(t + j * 4 * beat, root + i * 7, 0.055, (j ? 7 : 3.4) * beat, 0.75)); }, // a horn far off: a rival is gathering
     march(t, n, note, root) { for (let i = 0; i < 4; i++) { tom(t + i * 2 * beat, 0, 0.2 + i * 0.03); snare(t + (i * 2 + 1) * beat, 0.03); } brass(t + 8 * beat, root, 0.07, 4 * beat, 0.75); }, // and is on the way
     mend(t, n, note, root, k) { for (let i = 0; i < Math.min(9, 3 + k); i++) anvil(t + i * beat + (i % 3) * 0.02, 0.035 - i * 0.002, i % 2 ? 0.5 : 0.25, 1000 + (i % 3) * 170, 0.22); }, // trowel and brick
-    say(t0, n, note, root, k) { const f = (k === 'magpie' ? 390 : 150) * (1 + rnd() * 0.15); let t = now.t + 0.02; for (let i = 0; i < 4 + rnd() * 3; i++) { osc('triangle', f * any([1, 1.12, 0.89, 1.33]), t, 0.012, 0.09, 0.09, out(0.25, 0.25, 0)); t += 0.09 + rnd() * 0.05; } }, // the Mason is gruff, the Magpie chirps
+    say(t0, n, note, root, k) { const f = ({ magpie: 390, duchess: 310, bees: 210, major: 120 }[k] || 150) * (1 + rnd() * 0.15); let t = now.t + 0.02; for (let i = 0; i < 4 + rnd() * 3; i++) { osc('triangle', f * any([1, 1.12, 0.89, 1.33]), t, 0.012, 0.09, 0.09, out(0.25, 0.25, 0)); t += 0.09 + rnd() * 0.05; } }, // the Major booms, the Mason is gruff, the Magpie chirps
     learn(t, n, note) { each([2, 4, 5], (i, j) => mallet(t + j * beat, note(i) + 12, 0.13, -0.25 + j * 0.25)); },
     win(t, n) { // a fanfare, and at last a major chord
       const d = 50 + key; open = solo = n + 24; duck.gain.setTargetAtTime(0, t, 0.03); duck.gain.setTargetAtTime(1, t + 22 * beat, 0.6); roll(t + 4 * beat, 8, 0.06);
@@ -278,7 +278,8 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
     else if (e.k === 'stand') { if (own(e.o) && s.players[me].alive) play('accent', e.on ? 'stand' : 'held'); }
     else if (e.k === 'build') own(e.o) ? play('accent', 'build', s.structs.find(b => b.x === e.x && b.y === e.y)?.k) : noise('raised', e.x, e.y, { k: s.structs.find(b => b.x === e.x && b.y === e.y)?.k });
     else if (e.k === 'mend') play('accent', 'mend', e.n);
-    else if (e.k === 'say') { if (e.o !== me && e.mood) play('accent', 'say', s.players[e.o]?.mind); }
+    else if (e.k === 'say') { if (e.who) play('accent', 'say', e.who); }
+    else if (e.k === 'join') play('accent', 'held');
     else if (e.k === 'out') play('accent', 'out');
     else if (e.k === 'take') { if (e.b === 'base') play('accent', 'base'); if (own(e.o)) play('accent', 'rise', e.b); else if (own(e.was)) play('accent', 'fall'); if (e.prize && own(e.o)) play('accent', 'prize'); }
   }
@@ -315,4 +316,4 @@ function survey(s, me, cam, W, H) {
 if (root.document) document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else if (ctx) wake(); }); // never the first start: that needs a tap
 root.Music = { wake, set, feed, engine, mood, counts, accent: (a, k) => play('accent', a, k), touch: (a, k) => play('touch', a, k), get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; }, get song() { return eng?.song; } };
 })(self);
-globalThis.build?.('9f40cc43'); // written by test/stamp.js
+globalThis.build?.('4823cc89'); // written by test/stamp.js

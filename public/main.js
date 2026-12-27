@@ -100,7 +100,7 @@ function hud(force) {
   const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand, Sim.sieging(s, p.id)]), s.final !== null].join();
   if (k === last && !force) return; last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
-  if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('many', s.players.length > 5);
+  if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('many', s.players.length > (s.mission ? 2 : 5)); // the goal needs the room
   s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me ' : mate(i) ? 'mate ' : '') + (s.crown === i ? 'crown ' : '') + (p.stand ? 'stand' : '');
     b.children[1].textContent = i !== ME && (net?.names[i] || p.short) || ''; b.lastChild.textContent = (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
     b.classList.toggle('siege', Sim.sieging(s, i)); b.setAttribute('aria-label', `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : mate(i) ? ', on your team' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}${Sim.sieging(s, i) ? ', siege power' : ''}`); });
@@ -167,15 +167,16 @@ $('hintX').onclick = () => { prefs.tips = 99; prefs.seen = Object.keys(NOTES); n
 const PRIZE = { siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
 const sideOf = o => { const q = s.players.filter(p => Sim.ally(s, p.id, o)).sort((a, b) => (b.id === ME) - (a.id === ME) || a.id - b.id).map(p => called(p.id)); return q.length > 1 ? q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1] : q[0]; }; // everyone on a team, in words
 const called = i => i === ME ? 'You' : net?.names[i] || s.players[i]?.name || LINES[s.players[i]?.color]?.name || 'Nobody';
-function news(text, o = -1, big = false, said = false, mood = null) { // mood: a rival is speaking, so show who
+function news(text, o = -1, big = false, said = false, mood = null, who = null) { // who: somebody in the campaign is speaking, on the map or not, so show their face
   const p = document.createElement('p'); p.textContent = text; p.className = big ? 'big' : said ? 'say' : ''; if (o >= 0) { const l = LINES[s.players[o].color]; p.style.setProperty('--c', l.c); p.style.setProperty('--o', l.on); }
-  if (mood) { const f = document.createElement('span'); f.className = 'face'; f.innerHTML = Faces.svg(Campaign.of(s).rival, LINES[s.players[o].color].c, mood, true); p.prepend(f); }
+  if (who) { const f = document.createElement('span'), l = LINES[Campaign.hue(who, s.players[ME].color)]; f.className = 'face'; f.innerHTML = face(who, mood, true, s.players[ME].color); p.prepend(f); p.style.setProperty('--c', l.c); p.style.setProperty('--o', l.on); }
   $('news').append(p); while ($('news').childElementCount > 3) $('news').firstChild.remove(); setTimeout(() => p.remove(), said ? 5000 : big ? 3600 : 3000);
 }
 function report() {
   for (const e of s.ev) {
     if (e.k === 'crown' && e.o >= 0) note('crown'); else if (e.k === 'duel' && (e.a[0] === ME || e.b[0] === ME)) note('dice'); else if (e.k === 'hit' && e.o !== ME && s.troops.some(t => t.id === e.by && t.o === ME)) note('walls');
-    if (e.k === 'say') news(e.text, e.o, e.big, !e.big, s.mission && e.mood);
+    if (e.k === 'say') news(e.text, e.o, e.big, !e.big, e.mood, s.mission && e.who);
+    else if (e.k === 'join') note('team');
     else if (e.k === 'mend') news(e.o === ME ? `Dawn. ${e.n} of your walls stand again` : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`, e.o);
     else if (e.k === 'final') { news('The endgame', -1, true); news('Faster takeovers, no new barracks, and no wall lasts'); note('final'); }
     else if (e.k === 'spent') news(e.o === ME ? 'Your siege power is spent' : `${called(e.o)}'s siege power is spent`, e.o);
@@ -236,24 +237,29 @@ function onward() { if (lesson.i === Lesson.BASICS - 1 && !lesson.past) return b
 $('learn').onclick = () => { const o = halfway(); if (o) relearn(o); else learn(prefs.learnt === 1 ? Lesson.BASICS : 0); }; $('relearn').onclick = () => learn(); $('lessonSkip').onclick = () => { Lesson.STEPS[lesson.i].skip?.(s); onward(); };
 $('readyPlay').onclick = () => fresh(); $('readyMenu').onclick = toMenu; $('readyMore').onclick = () => { $('ready').hidden = true; nextStep(); };
 
-// ---- campaign: pick a mission, read the briefing, go ---------------------------------------
+// ---- campaign: one line of missions, a word from whoever asks, go ---------------------------
 const won = () => store.get(WON) || {}, LEVEL = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
-const face = (id, color, mood, near) => Faces.svg(id, LINES[color].c, mood, near);
-let pick = null;
+const under = () => { const o = store.get(MSAVE); return o?.s?.mission && Campaign.find(o.s.mission.id) ? o : null; }; // an update may have dropped the mission
+const face = (who, mood, near, mine = prefs.color) => Faces.svg(who, LINES[Campaign.hue(who, mine)].c, mood, near);
+const tag = (name, text) => Object.assign(document.createElement(name), { textContent: text });
+let pick = null, friend = null; // the mission, and the character, being looked at
 function campaign(id) {
   toMenu(); $('menu').hidden = true; $('campaign').hidden = false; $('campaign').scrollTop = 0;
-  const done = won(), old = store.get(MSAVE); pick = id || old?.s.mission?.id || (Campaign.MISSIONS.find(m => !done[m.id]) || Campaign.MISSIONS[0]).id; brief();
+  const done = won(), old = under(); pick = id || old?.s.mission.id || (Campaign.MISSIONS.find(m => !done[m.id]) || Campaign.MISSIONS[0]).id; friend = null; brief();
 }
 function brief() {
-  const done = won(), old = store.get(MSAVE), M = Campaign.MISSIONS.find(m => m.id === pick), R = Campaign.RIVALS[M.rival], on = old?.s.mission?.id === pick;
-  $('cpTitle').textContent = R.name; $('cpAbout').textContent = R.about; $('cpQuote').textContent = M.quote; $('cpFace').innerHTML = face(M.rival, R.colors.find(c => c !== prefs.color), done[M.id] ? 'cross' : 'calm');
-  $('cpRivals').replaceChildren(...Object.entries(Campaign.RIVALS).map(([id, r]) => { const b = document.createElement('button'), t = document.createElement('div'), all = Campaign.MISSIONS.filter(m => m.rival === id); b.type = 'button'; b.dataset.rival = id; b.setAttribute('aria-pressed', id === M.rival); b.style.setProperty('--c', LINES[r.colors.find(c => c !== prefs.color)].c);
-    t.append(r.short, Object.assign(document.createElement('span'), { textContent: Campaign.beaten(id, done) ? 'Beaten' : `${all.filter(m => done[m.id]).length} of ${all.length} won` })); const i = document.createElement('i'); i.innerHTML = face(id, r.colors.find(c => c !== prefs.color), 'calm', true); b.append(i, t); return b; }));
-  $('cpList').replaceChildren(...Campaign.MISSIONS.filter(m => m.rival === M.rival).map(m => { const li = document.createElement('li'), b = document.createElement('button'), d = done[m.id], t = document.createElement('div'); b.type = 'button'; b.dataset.id = m.id; b.disabled = !Campaign.open(m.id, done);
-    if (d) b.className = 'done'; b.setAttribute('aria-pressed', m.id === pick); t.append(Object.assign(document.createElement('b'), { textContent: m.name }), Object.assign(document.createElement('span'), { textContent: b.disabled ? 'Win the mission before it' : d ? `Won on ${LEVEL[d.level]}, day ${d.day}` : m.task })); b.append(document.createElement('i'), t); li.append(b); return li; }));
-  const p = (tag, text) => Object.assign(document.createElement(tag), { textContent: text }); $('cpBrief').replaceChildren(p('p', M.brief), p('p', `Scouts say: ${M.hint}`));
-  if (Campaign.beaten(M.rival, done)) $('cpBrief').append(p('p', R.prize));
-  $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : done[pick] ? 'Play again' : 'Start'; $('cpOver').hidden = !on; $('cpLevel-' + prefs.level).checked = true; frameDemo();
+  const done = won(), old = under(), M = Campaign.find(pick), on = old?.s.mission.id === pick, d = done[pick];
+  $('cpList').replaceChildren(...Campaign.MISSIONS.map((m, i) => { const li = document.createElement('li'), b = document.createElement('button'), can = Campaign.open(m.id, done), f = document.createElement('i'); b.type = 'button'; b.dataset.id = m.id; b.disabled = !can;
+    b.className = done[m.id] ? 'done' : ''; b.setAttribute('aria-pressed', m.id === pick); b.setAttribute('aria-label', `Mission ${i + 1}${can ? `, ${m.name}${done[m.id] ? ', won' : ''}` : ', locked'}`); b.style.setProperty('--c', LINES[Campaign.hue(m.star || m.foe, prefs.color)].c);
+    if (can) f.innerHTML = face(m.star || m.foe, 'calm', true); else f.textContent = i + 1; b.append(f); li.append(b); return li; }));
+  $('cpNo').textContent = `Mission ${Campaign.index(pick) + 1} of ${Campaign.MISSIONS.length}`; $('cpTitle').textContent = M.name; $('cpQuote').textContent = M.quote; $('cpWho').textContent = Campaign.CAST[M.from].name; $('cpFace').innerHTML = face(M.from, 'calm');
+  $('cpBrief').replaceChildren(tag('b', M.task), tag('p', M.how), ...d ? [tag('p', `Won on ${LEVEL[d.level]}, day ${d.day}`)] : []);
+  $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : d ? 'Play again' : 'Start'; $('cpOver').hidden = !on; $('cpLevel-' + prefs.level).checked = true; folk(); frameDemo();
+}
+function folk() { // everyone met so far. Tap a face for a word about them
+  const all = Campaign.people(won()), who = all.find(c => c.id === friend);
+  $('cpCast').replaceChildren(...all.map(c => { const b = document.createElement('button'), f = document.createElement('i'); b.type = 'button'; b.dataset.id = c.id; b.setAttribute('aria-pressed', c.id === friend); b.setAttribute('aria-label', `${c.name}, ${c.side}`); b.style.setProperty('--c', LINES[Campaign.hue(c.id, prefs.color)].c); f.innerHTML = face(c.id, c.side === 'foe' ? 'cross' : c.side === 'friend' ? 'glad' : 'calm', true); b.append(f, tag('span', c.side)); return b; }));
+  $('cpLore').hidden = !who; if (who) $('cpLore').replaceChildren(tag('b', who.name), ' ' + who.text);
 }
 function mission(id) {
   prefs.wars ||= 1; store.set(PREF, prefs);
@@ -265,9 +271,9 @@ function goal() {
   view.marks = s.over === null ? Campaign.marks(s) : [];
 }
 $('campaignBtn').onclick = () => campaign(); $('cpBack').onclick = toMenu;
-$('cpRivals').onclick = e => { const b = e.target.closest('button'); if (!b) return; const done = won(), old = store.get(MSAVE)?.s.mission?.id, all = Campaign.MISSIONS.filter(m => m.rival === b.dataset.rival); pick = (all.find(m => m.id === old) || all.find(m => !done[m.id]) || all[0]).id; brief(); $('cpRivals').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); };
-$('cpList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { pick = b.dataset.id; brief(); } };
-$('cpGo').onclick = () => { const o = store.get(MSAVE); if (o?.s.mission?.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
+$('cpList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { pick = b.dataset.id; brief(); $('cpList').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } };
+$('cpCast').onclick = e => { const b = e.target.closest('button'); if (!b) return; friend = friend === b.dataset.id ? null : b.dataset.id; folk(); $('cpCast').querySelector(`[data-id=${b.dataset.id}]`).focus({ preventScroll: true }); if (friend) $('cpLore').scrollIntoView({ block: 'nearest' }); };
+$('cpGo').onclick = () => { const o = under(); if (o?.s.mission.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
 $('cpLevels').innerHTML = Object.entries(LEVEL).map(([v, t]) => `<label><input type="radio" name="cpLevel" id="cpLevel-${v}" value="${v}">${t}</label>`).join('');
 $('cpLevels').onchange = e => { prefs.level = e.target.value; store.set(PREF, prefs); $('menu').elements.level.value = prefs.level; };
 
@@ -378,18 +384,18 @@ function finish(victory) {
   if (s.teams) { if (ended) { $('endTitle').textContent = victory ? 'Your team wins' : 'Your team is beaten'; $('endText').textContent = victory ? (p.alive ? 'Every base on the map is in your hands.' : 'You fell, but your team took every base on the map.') : `${sideOf(s.over)} took the whole map.`; } else $('endTitle').textContent = 'You are out'; }
   if (p.gave && !victory) { $('endTitle').textContent = 'You conceded'; if (!ended) $('endText').textContent = s.teams ? 'Your team fights on, and can still win it for you.' : 'The others fight on.'; else if (!s.teams) $('endText').textContent = `The map goes to ${called(s.over)}.`; }
   if (lesson) { prefs.tips = 99; prefs.learnt = 2; store.set(PREF, prefs); $('endTitle').textContent = 'You are ready'; $('endText').textContent = 'You have used every rule in the game. Real rivals train troops, build castles and come for you too.'; if (!prefs.wars) $('again').textContent = 'Play an easy war'; }
-  $('endFace').hidden = !s.mission;
-  if (s.mission) { const M = Campaign.of(s), done = won(), was = Campaign.beaten(M.rival, done), next = Campaign.next(M.id);
+  $('endFace').hidden = !s.mission; $('endPrize').textContent = '';
+  if (s.mission) { const M = Campaign.of(s), done = won(), next = Campaign.next(M.id), [who, line, mood] = victory ? M.won : [M.foe, '', 'glad'];
     if (victory) { done[M.id] = { level, day: s.day + 1 }; store.set(WON, done); }
-    $('endTitle').textContent = victory ? M.name : 'Not this time'; $('endText').textContent = victory ? M.won + (!was && Campaign.beaten(M.rival, done) ? ' ' + Campaign.RIVALS[M.rival].prize : '') : s.mission.why || 'Your last base has been taken.';
-    $('endFace').innerHTML = face(M.rival, s.players[1].color, !victory ? 'glad' : Campaign.next(M.id)?.rival === M.rival ? 'cross' : 'calm'); // they take the last defeat well
+    $('endTitle').textContent = victory ? M.name : 'Not this time'; $('endText').textContent = victory ? Campaign.quote(who, line) : s.mission.why || 'Your last base has been taken.';
+    $('endPrize').textContent = victory && M.prize || ''; $('endFace').innerHTML = face(who, mood || 'calm', false, p.color);
     $('again').textContent = !victory ? 'Try again' : next ? 'Next mission' : 'Campaign'; }
   $('watch').hidden = s.over !== null; $('dawn').hidden = true; $('end').hidden = false; $('again').focus({ preventScroll: true });
 }
 const fresh = first => { // someone who comes out of the tutorial to their first war meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k]; howLong(); }
   prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
-$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (s.over !== ME) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (net?.cut) rejoin(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
+$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (net?.cut) rejoin(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
 
 // ---- menu ----------------------------------------------------------------------------
 $('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${l.c}" aria-label="${l.name}">`).join('');
@@ -607,4 +613,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, get opening() { return !!intro; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('9f40cc43'); // written by test/stamp.js
+globalThis.build?.('4823cc89'); // written by test/stamp.js
