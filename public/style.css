@@ -14,7 +14,7 @@ h1,h2,p{margin:0}
 /* in-game furniture: only the controls catch the pointer */
 .hud{position:fixed;inset:var(--st) var(--sr) var(--sb) var(--sl);pointer-events:none}
 .hud button,.hud .card{pointer-events:auto}
-.left{position:absolute;top:14px;left:14px;right:214px;display:grid;gap:10px;justify-items:start}
+.left{position:absolute;top:14px;left:14px;right:256px;display:grid;gap:10px;justify-items:start}
 .powers{display:flex;flex-wrap:wrap;gap:6px}
 .powers button{display:flex;align-items:center;gap:7px;height:44px;padding:0 13px 0 8px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--paper);border-radius:22px}
 .powers i{width:26px;height:26px;border-radius:50%;background:var(--c);border:4px solid var(--ink);flex:none}
@@ -29,6 +29,10 @@ h1,h2,p{margin:0}
 .dial circle{fill:var(--paper);stroke:var(--ink);stroke-width:7}
 .dial line{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
 .dial .tick{stroke-width:3}
+/* the menu and sound fold away behind one button, up here where no thumb is busy */
+.time{z-index:1}.ctl{display:flex;gap:10px}.extra{display:flex;gap:8px;position:absolute;top:100%;right:0;margin-top:8px}
+.pill.more{width:44px;padding:0;display:grid;place-items:center}.more svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.pill.more[aria-expanded=true]{background:var(--ink);color:var(--land)}
 .speed{display:flex;background:var(--paper);border-radius:22px}
 .speed button{width:44px;height:44px;display:grid;place-items:center;opacity:.35;border-radius:50%}
 .speed button[aria-pressed=true]{opacity:1}
@@ -42,14 +46,14 @@ h1,h2,p{margin:0}
 .tray{display:flex;gap:18px}
 .tray button{position:relative;width:68px;height:68px;border-radius:50%;background:var(--paper);border:5px solid var(--ink);display:grid;place-items:center;touch-action:none}
 .tray svg,.cards svg{width:36px;height:36px;overflow:visible}
-.ico{fill:var(--me);stroke:var(--ink);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
-.ico.line{fill:none;stroke:var(--me);stroke-width:8}.ico.ink{stroke:var(--ink);stroke-width:5}
+.piece{stroke-linejoin:round;stroke-linecap:round}.piece .body{fill:var(--me);stroke:var(--ink);stroke-width:5.5}.piece .gap{fill:var(--paper)}
+.piece .line{fill:none;stroke:var(--ink);stroke-width:3.5}.piece .shine{fill:none;stroke:var(--paper);stroke-width:3.5}
 .tray b{position:absolute;right:-10px;top:-8px;min-width:28px;height:28px;padding:2px 7px 0;border-radius:14px;background:var(--ink);color:var(--land);font-size:16px;line-height:26px}
 .tray button[disabled]{cursor:default;border-color:color-mix(in srgb,var(--ink) 35%,var(--paper))}
 .tray button[disabled]>*{opacity:.3}.tray button[disabled] b{visibility:hidden}
 body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .tray button[aria-pressed=true]{background:var(--me)}
-.tray button[aria-pressed=true] .ico{fill:var(--on);stroke:var(--on)}.tray button[aria-pressed=true] .ico.line{fill:none}
+.tray button[aria-pressed=true] :is(.body,.line,.shine){stroke:var(--on)}.tray button[aria-pressed=true] .gap{fill:var(--on)}
 .row{display:flex;gap:8px;justify-content:center}
 .pill{height:44px;padding:2px 18px 0;border-radius:22px;background:var(--paper);font-weight:700}
 .pill.dark{background:var(--ink);color:var(--land)}
@@ -119,7 +123,10 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .menu h2{font-size:clamp(32px,4vw,42px);font-weight:800;line-height:1.05}
 .menu h2+p{margin-top:8px;min-height:1.4em}
 .menu.new #learn{order:-1}
-@media(max-width:640px){.menu :is(#learn,#play){padding-inline:20px}.menu :is(#campaignBtn,#friendsBtn){padding-inline:12px}}
+/* something to go back to means more buttons: even them out, and on a phone make room */
+.menu.mid .row{align-items:center}.menu.mid .row .pill{height:52px}
+@media(max-width:640px){.menu.mid h1+p{display:none}.menu.mid .row .pill{height:44px}}
+@media(max-width:640px){.menu :is(#learn,#play,#resume){padding-inline:20px}.menu :is(#campaignBtn,#friendsBtn){padding-inline:12px}}
 .menu .wide{flex:1 1 auto;height:52px;padding-inline:14px}
 .back{align-self:flex-start;height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .field{display:grid;gap:8px;font-weight:700}
@@ -141,6 +148,7 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .cards[inert]{opacity:.35}
 #tally[hidden]+.row{margin-top:26px}
 @media(max-width:640px){
+  .ctl{flex-direction:column-reverse;align-items:flex-end;gap:8px}.extra{top:auto;bottom:0;right:52px;margin:0}.news{top:200px} /* no room beside the speeds: go under them and open sideways */
   .date b{font-size:18px}.date{gap:8px;padding-left:14px}
   .menu{inset:auto 0 0 0;width:auto;max-height:86%;border-radius:28px 28px 0 0;padding-block:20px;gap:12px}
   .menu h1+p{margin-top:6px}

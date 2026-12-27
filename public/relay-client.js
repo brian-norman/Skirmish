@@ -43,4 +43,4 @@ const api = {
 };
 root.Relay = Relay;
 })(self);
-globalThis.build?.('2ff6f50e'); // written by test/stamp.js
+globalThis.build?.('ff567028'); // written by test/stamp.js
