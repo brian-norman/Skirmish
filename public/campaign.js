@@ -111,7 +111,7 @@ function chat(s) {
   const list = BANTER[all[Math.floor(Sim.rnd(s) * all.length)]], [a, b] = list[Math.floor(Sim.rnd(s) * list.length)]; speak(s, ...a); M.reply = { at: s.t + 3, line: b };
 }
 // The Beekeeper's troops come out by day, all at once, to whatever needs them most, and go home to bed at night.
-const awake = s => hour(s) >= 6 && hour(s) < 19;
+const awake = s => hour(s) < RULES.evening; // asleep for as long as the map is dark
 function swarm(s, o, spots, keep) {
   if (s.n % 30) return; const M = own(s, o), hive = home(s, o); if (!hive) return;
   const foes = p => s.troops.some(t => !ally(s, t.o, o) && hyp(t.x - p[0], t.y - p[1]) < 200 && !Sim.hidden(s, t, o)), lost = p => s.structs.some(b => b.x === p[0] && b.y === p[1] && !ally(s, b.o, o));

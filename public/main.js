@@ -106,7 +106,7 @@ const slot = () => lesson ? LSAVE : s.mission ? MSAVE : s.coach ? FSAVE : SAVE;
 function save() { if (lesson) saveLesson(); else if (net) saveRoom(); else if (!demo) store.set(slot(), s.over === null && s.players[ME].alive ? packed() : null); }
 
 // ---- heads-up display ------------------------------------------------------------
-{ const a = Render.EVENING / 24 * Math.PI * 2; $('dusk').setAttribute('d', `M50 50L${50 + 41.5 * Math.sin(a)} ${50 - 41.5 * Math.cos(a)}A41.5 41.5 0 0 1 50 8.5Z`); } // the hours of night, up to the new day
+{ const a = RULES.evening / 24 * Math.PI * 2; $('dusk').setAttribute('d', `M50 50L${50 + 41.5 * Math.sin(a)} ${50 - 41.5 * Math.cos(a)}A41.5 41.5 0 0 1 50 8.5Z`); } // the hours of night, up to the new day
 $('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`).join('');
 $('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<span>${KIT[k].name}</span><b>0</b></button>`).join('');
 let last = '';

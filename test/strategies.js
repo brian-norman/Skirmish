@@ -69,7 +69,7 @@ const CATALOG = [
 ];
 // Entries of RULES that nobody can build a plan on, and why. A new rule must be used by a strategy or stand here: `lab.js check` insists.
 const AMBIENT = {
-  daySeconds: 'pace', battleTick: 'pace', startTroops: 'the same for all', startKit: 'the same for all', dailyWalls: 'the same for all', wallBundle: 'size of a card', troop: 'how everyone moves and fights', mostDice: 'a limit',
+  daySeconds: 'pace', evening: 'a picture, and the campaign\'s bees', battleTick: 'pace', startTroops: 'the same for all', startKit: 'the same for all', dailyWalls: 'the same for all', wallBundle: 'size of a card', troop: 'how everyone moves and fights', mostDice: 'a limit',
   behind: 'happens to you', stand: 'happens to you', mend: 'campaign only', gate: 'everyone has one', river: 'part of the map', bridge: 'part of the map', water: 'part of the map',
 };
 const has = (R, k) => R[k] !== undefined && R[k] !== false && R[k].on !== false;

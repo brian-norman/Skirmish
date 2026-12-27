@@ -169,9 +169,8 @@ function bridge(g, [x, y, ux, uy], P) {
   g.strokeStyle = P.ink; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); for (const q of [-w, w]) { g.moveTo(-h, q); g.lineTo(h, q); } g.stroke(); g.restore();
 }
 
-// The light: how deep the night is and how red the sky, 0 to 1. It is dark from hour EVENING until the new day. Only a picture: no rule depends on it.
-const EVENING = 16;
-const sky = s => { const F = EVENING, h = s.t / RULES.daySeconds % 1 * 24, up = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a))); if (s.scripted && !s.mission) return { night: 0, red: 0 };
+// The light: how deep the night is and how red the sky, 0 to 1. It is dark from hour RULES.evening until the new day.
+const sky = s => { const F = RULES.evening, h = s.t / RULES.daySeconds % 1 * 24, up = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a))); if (s.scripted && !s.mission) return { night: 0, red: 0 };
   const first = s.t < RULES.daySeconds, night = h < 2 ? first ? 0 : 0.55 * (1 - up(0, 2)) : h < 23 ? up(F - 2, F) : 1 - 0.45 * up(23, 24); return { night, red: h < 4 ? first ? 0 : 1 - up(0, 4) : h < 23 ? up(F - 4, F - 1) * (1 - up(F - 1, F + 1)) : up(23, 24) }; };
 const spot = (stops, c = document.createElement('canvas')) => { c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [k, v] of stops) r.addColorStop(k, v); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return c; };
 const HOLE = spot([[0, '#000'], [0.72, 'rgba(0,0,0,.92)'], [1, 'rgba(0,0,0,0)']]), LAMP = spot([[0, 'rgba(255,196,84,.5)'], [0.7, 'rgba(255,196,84,.2)'], [1, 'rgba(255,196,84,0)']]), shade = document.createElement('canvas');
@@ -400,5 +399,5 @@ function label(g, text, x, y, bg, fg, W) {
   g.fillStyle = bg; g.beginPath(); g.roundRect(x - w / 2, y - 14, w, 28, 14); g.fill();
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 1.5);
 }
-root.Render = { EVENING, draw, icon, contents, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
+root.Render = { draw, icon, contents, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
