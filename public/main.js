@@ -552,7 +552,8 @@ function edge(dt) {
 function gather(dt) {
   if (!press || press.wall) return;
   if (press.mode === 'wait' && view.now - press.t > 0.05) view.touch = { x: press.x, y: press.y, t: press.t };
-  if (press.mode === 'wait' && view.now - press.t > HOLD) { press.mode = 'gather'; press.r = 16; }
+  if (press.mode === 'wait' && view.now - press.t > HOLD && !(lesson && Lesson.STEPS[lesson.i].tap)) { // a step that asks for a tap takes a slow one too
+    press.mode = 'gather'; press.r = 16; }
   if (press.mode !== 'gather') return;
   press.r = Math.min(Math.max(W, H) * 0.7, press.r + (90 + press.r * 1.1) * dt);
   view.gather = { sx: press.x, sy: press.y, r: press.r };
@@ -645,4 +646,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, get opening() { return !!intro; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('036fd3c8'); // written by test/stamp.js
+globalThis.build?.('0b11003b'); // written by test/stamp.js
