@@ -50,6 +50,7 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `F
 
 - No `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos`, `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
 - Terrain (`s.woods`, `s.hills`, `s.bridges`) is part of the state, listed in seat order. When picking from it, take the nearest, not the first, or seat 0 gains an edge.
+- `climb` slows troops going up a hill and speeds them coming down (`RULES.hill`). Ways round (`quickest`) ignore it, because going over the top is about as quick as going round; check that again (`fights.js`) before making slopes steeper.
 - Deep water is outlines: `s.coast` (empty when land fills the map) and `s.lakes`. Replace these lists, never edit them in place: `chart` and `ways` cache what follows from them. Anything that sets a position or a target needs `ashore`, and anything that sends troops at something near needs `dryWay`.
 - Walls wear at dawn (`crumble`), except those that ring a base of their own side (`Sim.rings`), and never in the campaign. In the endgame all of them do.
 - State must survive `JSON.stringify` and go on exactly alike afterwards, AI timers included, since it is handed to returning players: solo wars are saved to `localStorage` and the tutorial clones its state.

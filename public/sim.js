@@ -51,7 +51,10 @@ const RULES = {
   // Forest: no charging in it, rivals only see who is inside from `spot` away, and the first blow struck within `lurk`
   // seconds of the trees, at someone outside them, is an ambush: an extra die. Then `again` seconds until the next.
   wood:     { on: true, spot: 48, lurk: 3, again: 4 },
-  hill:     { on: true, rings: [1, 0.7, 0.4] },    // each contour is a step up: an extra die against anyone on a lower one
+  // Each contour is a step up: an extra die against anyone on a lower one. Climbing goes at `up` of the usual speed and coming
+  // down at `down`, in full when heading straight for or from the top, not at all along the slope or on the level top. A step
+  // downhill counts `momentum` times towards a charge, so whoever pours off a hill needs a shorter run-up.
+  hill:     { on: true, rings: [1, 0.7, 0.4], up: 0.65, down: 1.35, momentum: 2 },
   // Lakes and the sea are too deep to enter: troops walk round. The rest of the country is chosen in `survey`.
   water:    { lakes: true, coast: true, margin: 26 },   // margin: how far from the shore a detour keeps
   neutrals: true,            // unowned posts in the middle of the map
@@ -115,6 +118,12 @@ function riverDist(s, x, y) {
 // Forests and hills are made of circles, [x, y, r]. A bridge is [x, y, ux, uy]: its middle, and the way across.
 const WOOD = 1, within = (list, x, y, pad = 0) => { for (const c of list) { const dx = x - c[0], dy = y - c[1], r = c[2] + pad; if (dx * dx + dy * dy < r * r) return true; } return false; };
 const height = (s, x, y) => { let n = 0; for (const c of s.hills) { const dx = x - c[0], dy = y - c[1], d = dx * dx + dy * dy; for (const k of RULES.hill.rings) if (d < c[2] * k * c[2] * k) n = Math.max(n, RULES.hill.rings.indexOf(k) + 1); } return n; }; // 0 on the flat
+// How steeply a step in the direction (ux, uy) climbs: 1 straight up a hill, -1 straight down, 0 along it, on the flat or on the level top.
+function climb(s, x, y, ux, uy) {
+  const top = 1 - RULES.hill.rings[RULES.hill.rings.length - 1]; let best = 0, m = null, md = 0; // where circles overlap, the one that stands highest here
+  for (const c of s.hills) { const dx = c[0] - x, dy = c[1] - y, d = hyp(dx, dy), h = 1 - d / c[2]; if (h > best) { best = h; m = c; md = d; } }
+  return m && best < top ? ((m[0] - x) * ux + (m[1] - y) * uy) / md : 0;
+}
 function onBridge(s, x, y) {
   const B = RULES.bridge;
   for (const [bx, by, ux, uy] of s.bridges) { const dx = x - bx, dy = y - by; if (Math.abs(dx * ux + dy * uy) <= B.half && Math.abs(dy * ux - dx * uy) <= B.wide) return true; }
@@ -639,8 +648,8 @@ function move(s, dt) {
       const d = hyp(gx - t.x, gy - t.y);
       if (t.moving && !t.wp && d < 4) { t.moving = false; }
       else if (d > 0.01) {
-        const wet = inWater(s, t.x, t.y), v = T.speed * (wet ? s.wade || T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
-        t.run = wet || t.land === WOOD ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + m);
+        const wet = inWater(s, t.x, t.y), H = RULES.hill, up = t.high ? climb(s, t.x, t.y, (gx - t.x) / d, (gy - t.y) / d) : 0, v = T.speed * (up > 0 ? 1 + up * (H.up - 1) : 1 - up * (H.down - 1)) * (wet ? s.wade || T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
+        t.run = wet || t.land === WOOD ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + (up < 0 ? m * (1 - up * (H.momentum - 1)) : m));
         vx = (gx - t.x) / d * m; vy = (gy - t.y) / d * m;
         const na = atan2(vy, vx); let da = na - t.a; da -= TAU * Math.round(da / TAU); const q = (t.moving ? 9 : T.turn) * dt; t.a += Math.max(-q, Math.min(q, da));
       }
@@ -912,4 +921,4 @@ const Sim = { ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, 
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('9f40cc43'); // written by test/stamp.js
+globalThis.build?.('13077c5d'); // written by test/stamp.js
