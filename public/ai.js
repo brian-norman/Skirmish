@@ -24,6 +24,8 @@ const MINDS = {
   bees: { guard: 8, stay: true, shy: true, posts: 2, loot: 0, lurk: 0, want: { barracks: 0.8, strike: -1.5, castle: -0.6 } },
   major: { guard: 8, stay: true, posts: 2, loot: 0, lurk: 0, want: { strike: 1, wall: -1 } },
   duchess: { guard: 14, stay: true, posts: 2, loot: 0, lurk: 0, want: { castle: 0.6 } },
+  // The rival in the first war (coach.js), who only comes when sent
+  novice: { guard: 14, stay: true, posts: 2, loot: 0.3, lurk: 0, want: { castle: -0.6 } },
 };
 
 // How sharp a campaign foe is: 1 thinks like normal, 1.3 like hard, 0.7 like easy, and anything between

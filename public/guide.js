@@ -1,6 +1,6 @@
 'use strict';
 // The rules on one page, to look something up: opened from the menu and from the menu under the clock during a war.
-// The tutorial teaches; this only reminds, so keep a line to what somebody would look up. Numbers come from RULES.
+// The first war and the practice map teach; this only reminds, so keep a line to what somebody would look up. Numbers come from RULES.
 (root => {
 const R = Sim.RULES, F = R.final, C = R.crown, S = R.supply;
 const times = n => ({ 2: 'twice', 3: 'three times', 4: 'four times' })[n] || `${n} times`, share = k => `${Math.round(k * 100)}%`;

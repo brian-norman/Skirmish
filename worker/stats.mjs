@@ -15,7 +15,7 @@ const TABLE = `CREATE TABLE IF NOT EXISTS wars (
 const WRITE = `INSERT INTO wars (war, player, mode, people, rivals, level, mission, started, ended, won, days, kills, taken, ${Object.keys(MORE).join(', ')}) VALUES (${Array.from({ length: 13 + Object.keys(MORE).length }, (_, i) => '?' + (i + 1)).join(', ')})
   ON CONFLICT (war, player) DO UPDATE SET ended = excluded.ended, won = excluded.won, days = excluded.days, kills = excluded.kills, taken = excluded.taken, ${Object.keys(MORE).map(k => `${k} = coalesce(excluded.${k}, wars.${k})`).join(', ')}
   WHERE wars.ended IS NULL AND (excluded.ended IS NOT NULL OR excluded.seconds > ifnull(wars.seconds, -1))`;
-const MODES = ['solo', 'campaign', 'online', 'teams'], LEVELS = ['easy', 'normal', 'hard'], BYTES = 4000;
+const MODES = ['first', 'solo', 'campaign', 'online', 'teams'], LEVELS = ['easy', 'normal', 'hard'], BYTES = 4000;
 const id = v => typeof v === 'string' && /^[a-z0-9]{8,32}$/.test(v), int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 function sofar(q) { // the part about how it went, or null if it makes no sense

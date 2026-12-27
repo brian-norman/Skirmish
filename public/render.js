@@ -94,6 +94,11 @@ function building(g, k, x, y, fill, P, scale = 1) {
   g.fillStyle = fill; g.fill(body); g.lineWidth = 6; g.strokeStyle = P.ink; g.stroke(body);
   g.fillStyle = P.paper; g.fill(gap); g.restore();
 }
+function stones(g, x, y, P) { // cut blocks piled outside: this outpost is a quarry
+  g.fillStyle = P.paper; g.strokeStyle = P.ink; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
+  for (const [i, j] of [[-34, 32], [-17, 32], [0, 32], [-25.5, 21], [-8.5, 21], [24, 32]]) g.rect(x + i, y + j, 17, 11);
+  g.fill(); g.stroke();
+}
 function die(g, x, y, n, c, on) { // one little die, with pips
   g.fillStyle = c; g.beginPath(); g.roundRect(x - 7, y - 7, 14, 14, 3.4); g.fill(); g.fillStyle = on;
   const p = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
@@ -190,6 +195,7 @@ function draw(g, s, view) {
     g.globalAlpha = 0.28; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, R, 0, TAU); g.fill();
     g.globalAlpha = 1; g.beginPath(); g.moveTo(b.x, b.y); g.arc(b.x, b.y, R, -TAU / 4, -TAU / 4 + TAU * b.cap); g.closePath(); g.fill();
   }
+  for (const m of view.marks || []) if (m.stone) stones(g, ...m.at, P);
   for (const b of s.structs) {
     const f = fx.find(e => e.id === b.id && e.k === 'take'), q = f && !view.calm ? 1 + 0.3 * Math.sin(Math.min(1, (now - f.t) / f.d) * Math.PI) : 1;
     const u = view.calm ? 1 : Math.min(1, age(b, now) / 0.38), v = beat.has(b.id) ? Math.sin((now - beat.get(b.id)) / 0.3 * Math.PI) * 0.07 : 0;
@@ -259,7 +265,7 @@ function draw(g, s, view) {
   for (const p of view.pings) { const u = (now - p.t) / 0.7; if (u >= 1) continue; g.globalAlpha = 1 - u; g.strokeStyle = P.ink; g.lineWidth = 3 / z; g.beginPath(); g.arc(p.x, p.y, (24 - 18 * u) / z, 0, TAU); g.stroke(); g.globalAlpha = 1; }
 
   // Tutorial pointers
-  for (const m of view.marks || []) {
+  for (const m of view.marks || []) if (m.r || m.line) {
     const u = view.calm ? 0.4 : (now * 0.8) % 1;
     if (m.line) { g.globalAlpha = 0.45; g.strokeStyle = C(view.me); g.lineWidth = 7; g.setLineDash([1, 14]); g.beginPath(); g.moveTo(...m.line[0]); g.lineTo(...m.line[1]); g.stroke(); g.setLineDash([]); }
     else { g.strokeStyle = P.ink; g.lineWidth = 4; g.globalAlpha = 0.9 - u * 0.9; g.beginPath(); g.arc(m.at[0], m.at[1], m.r + u * 22, 0, TAU); g.stroke();
@@ -291,7 +297,10 @@ function draw(g, s, view) {
     g.beginPath(); g.arc(q.sx, q.sy, q.r, 0, TAU); g.globalAlpha = 0.13; g.fillStyle = C(view.me); g.fill(); g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = C(view.me); g.stroke();
     const n = view.sel.size, pop = view.calm ? 0 : Math.max(0, 1 - (now - (q.t || 0)) / 0.16) * 0.28, ly = Math.max(26 + (view.top || 0), Math.min(q.sy - q.r - 20, q.sy - 74)); g.save(); g.translate(q.sx, ly); g.scale(1.25 + pop, 1.25 + pop); label(g, String(n), 0, 0, P.ink, P.land, 0); g.restore();
   }
-  for (const m of view.marks || []) if (m.tag) label(g, m.tag, sx(m.at[0]), sy(m.at[1] - m.r) - 34, P.ink, P.land, W);
+  for (const m of view.marks || []) if (m.tag) {
+    if (!m.stone) label(g, m.tag, sx(m.at[0]), sy(m.at[1] - m.r) - 34, P.ink, P.land, W);
+    else if (sx(m.at[0]) > 0 && sx(m.at[0]) < W) label(g, m.tag, sx(m.at[0]), sy(m.at[1] - 24) - 18, P.ink, P.land, W); // a name, right on the roof, and only where the place itself is in sight
+  }
   if (view.duel) { // the tutorial's slow fight: two troops, with dice big enough to read
     const d = view.duel, R = Lesson.ROLL, since = d.t - Lesson.WAIT, met = d.t >= Lesson.MEET, far = view.calm ? 0 : Math.max(0, 1 - d.t / Lesson.MEET) * 44, shown = since >= R, X = sx(d.x) + (d.up ? (d.up[d.n] ? -58 : 58) : 0), Y = sy(d.y), best = d.rounds[d.n].map(r => Math.max(...r)), win = best[0] > best[1] ? 0 : 1;
     d.rounds[d.n].forEach((dice, i) => { const L = LINES[s.players[i ? 1 - view.me : view.me].color], x = X + (i ? 58 + far : -58 - far), out = shown && i !== win, hop = shown && i === win && !view.calm ? Math.max(0, Math.sin(Math.min(1, (since - R) * 2.5) * Math.PI)) * 12 : 0;
