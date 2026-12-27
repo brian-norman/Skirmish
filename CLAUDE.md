@@ -15,6 +15,7 @@ Every file in `test/` except the helpers `room.js`, `serve.js`, `metrics.js` and
 | Changed | Run |
 | --- | --- |
 | Rules in `sim.js` | `fights.js` (staged fights, terrain, crates, crown, endgame, old saves), `exact.js` |
+| `sim.js` or `ai.js`, only to make it faster | `same.js [commit]` (every war must come out exactly as before) |
 | Maps, water, ways round | `maps.js`, `bias.js`, `fair.js [players] [shape] [climate]` (does one seat keep winning the same map?) |
 | Balance or `ai.js` | `lab.js --vs origin/main` (also with `--suite skill`, `styles`, `cards`, `strategies`), `balance.js 4 normal`, `bias.js`, `idle.js` |
 | A new mechanic | its strategy in `strategies.js`, then `lab.js 2,4 --suite strategies --vs origin/main` |
