@@ -304,7 +304,7 @@ const MISSIONS = [
 
   { id: 'stones', push: 1.4, star: 'mason', from: 'mason', foe: 'magpie', pals: ['mason'], name: 'A hand with the stones', task: 'Hold the quarries until the bridge is built',
     quote: 'The Duchess wants a bridge. The Magpie wants my stones. Give me a hand?',
-    how: 'Every quarry you hold sends stone, so three go three times as fast. Be done by Saturday.',
+    how: 'Quarries are the outposts with stone piled outside. Each one you hold sends stone, so take all three. Be done by Saturday.',
     tip: 'Three quarries, three guards. Move whoever stands idle at home.',
     build(color, seed, push) {
       const s = start('stones', 1700, 1050, color, seed, push); flood(s); s.bridges = s.bridges.slice(1);
@@ -318,7 +318,7 @@ const MISSIONS = [
       flock(s, push, { from: 0.5, most: 1 + (s.day >> 1), cap: 13 + s.day * 5, edge: 1.3 }); if (M.stone >= STONE) { s.bridges = [[860, 525, 1, 0], ...s.bridges]; end(s, true); } else if (s.day >= MARKET) end(s, false, 'Saturday, and it is still a pier.');
     },
     goal: s => { const n = QUARRY.filter(p => ours(s, p)).length, d = MARKET - s.t / DAY; return { text: `Hold the quarries: ${n} of 3`, k: s.mission.stone / STONE, foe: 1 - d / MARKET, foeText: `Bridge is due in ${left(d)}` }; },
-    marks: s => QUARRY.filter(p => !ours(s, p)).map(p => ({ at: p, r: 42 })),
+    marks: s => QUARRY.map(p => ({ at: p, stone: true, ...!ours(s, p) && { r: 42, tag: 'Quarry' } })), // the stone stays, so you know which to guard
     won: ['mason', 'That will stand a hundred years. Good hands, you have.', 'glad'] },
 
   { id: 'honey', push: 1.15, from: 'duchess', foe: 'bees', name: 'Bedtime for bees', task: `Hold ${HIVES} of the 5 hives at once`,
