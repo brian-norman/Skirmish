@@ -78,6 +78,8 @@ function atan2(y, x) {
   const q = z * z; let a = 8 * z * (1 - q * (1 / 3 - q * (1 / 5 - q * (1 / 7 - q * (1 / 9 - q / 11)))));
   if (ay > ax) a = Q - a; if (x < 0) a = Math.PI - a; return y < 0 ? -a : a;
 }
+// Which way something lies, to within half a degree and without a root: good enough for the way troops face, which is worked out for everyone on the move.
+function bearing(y, x) { const ax = Math.abs(x), ay = Math.abs(y); if (!ax && !ay) return 0; const z = Math.min(ax, ay) / Math.max(ax, ay); let a = z * (Q / 2 + 0.273 * (1 - z)); if (ay > ax) a = Q - a; if (x < 0) a = Math.PI - a; return y < 0 ? -a : a; }
 function rnd(s) {
   s.rng = (s.rng + 0x6D2B79F5) | 0;
   let t = Math.imul(s.rng ^ (s.rng >>> 15), 1 | s.rng);
@@ -175,12 +177,15 @@ function dryWay(s, x1, y1, x2, y2) {
   if (!s.coast.length && !s.lakes.length) return true;
   const g = chart(s), ci = Math.floor(x1 / SC), cj = Math.floor(y1 / SC); // clear: how far the shore is at least from anywhere in the square, once asked. Most ways are shorter than that
   if (ci >= 0 && cj >= 0 && ci < g.cols && cj < g.rows) { const k = ci * g.rows + cj, room = g.clear[k] ||= Math.max(0.5, shoreDist(s, (ci + 0.5) * SC, (cj + 0.5) * SC) - SC), dx = x2 - x1, dy = y2 - y1; if (dx * dx + dy * dy < room * room) return true; }
-  const lx = Math.min(x1, x2), hx = Math.max(x1, x2), ly = Math.min(y1, y2), hy = Math.max(y1, y2);
-  for (const v of shores(s)) for (let i = 0, j = v.length - 1; i < v.length; j = i++) { const a = v[j], b = v[i];
-    if (a[0] < lx && b[0] < lx || a[0] > hx && b[0] > hx || a[1] < ly && b[1] < ly || a[1] > hy && b[1] > hy) continue;
-    if (side(x1, y1, x2, y2, a[0], a[1]) > 0 !== side(x1, y1, x2, y2, b[0], b[1]) > 0 && side(a[0], a[1], b[0], b[1], x1, y1) > 0 !== side(a[0], a[1], b[0], b[1], x2, y2) > 0) return false; }
+  const lx = Math.min(x1, x2), hx = Math.max(x1, x2), ly = Math.min(y1, y2), hy = Math.max(y1, y2), dx = x2 - x1, dy = y2 - y1;
+  for (const { v, box } of g.lines ||= shores(s).map(outline)) { if (box[0] > hx || box[2] < lx || box[1] > hy || box[3] < ly) continue;
+    for (let i = 0; i < v.length; i += 4) { const ax = v[i], ay = v[i + 1], bx = v[i + 2], by = v[i + 3];
+      if (ax < lx && bx < lx || ax > hx && bx > hx || ay < ly && by < ly || ay > hy && by > hy) continue;
+      if (dx * (ay - y1) - dy * (ax - x1) > 0 !== dx * (by - y1) - dy * (bx - x1) > 0 && side(ax, ay, bx, by, x1, y1) > 0 !== side(ax, ay, bx, by, x2, y2) > 0) return false; } }
   return true;
 }
+// A shore as one run of numbers, four to a stretch, and the box round it
+function outline(v) { const o = new Float64Array(v.length * 4), xs = v.map(p => p[0]), ys = v.map(p => p[1]); for (let i = 0, j = v.length - 1; i < v.length; j = i++) o.set([v[j][0], v[j][1], v[i][0], v[i][1]], i * 4); return { v: o, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; }
 // The nearest dry ground, for anything that would otherwise end up in deep water.
 function ashore(s, x, y) {
   if (!deep(s, x, y)) return [x, y];
@@ -576,7 +581,7 @@ function step(s, dt) {
   move(s, dt);
   s.battle += dt;
   if (s.battle >= RULES.battleTick) { s.battle -= RULES.battleTick; gridTroops(s); battle(s); gridTroops(s); rally(s); }
-  capture(s, dt);
+  if (s.n % REST === 0) capture(s, dt * REST);
   if (s.over === null) { sieges(s); supply(s, dt); bombs(s); if (s.n % 30 === 0) fortunes(s); }
 }
 // Two things to choose between at dawn. Everyone gets the same two, and s.morrow holds the next day's so they can plan.
@@ -651,6 +656,7 @@ function findGap(s, t, w, gx, gy) {
   }
   return null;
 }
+const REST = 3; // steps between two thoughts of those who have nothing to do, and between two looks at the takeovers
 const SLIDE = [[0.7, 0.7], [0.7, -0.7], [0, 1], [0, -1]];
 // Which way the neighbours of the troop at place `me` push, into PUSH. False when there are none. The order of a sum decides its last digit, and
 // every browser and every older version must agree on it: by square, column by column, then as in s.troops.
@@ -671,6 +677,7 @@ function move(s, dt) {
   // Whatever makes troops faster belongs in here, or now and then one is overlooked, too rarely for test/same.js to notice.
   g.reach = 12.1 + (T.speed * Math.max(1, T.wade, s.wade || 0) * Math.max(1, RULES.supply.rushSpeed) * Math.max(1, RULES.hill.up, RULES.hill.down) + 34) * dt * 1.01; let jumped = false; // except out of deep water: then look wider
   for (let me = 0; me < count; me++) { const t = s.troops[me];
+    if (!t.moving && (s.n + t.id) % REST && t.x === t.px && t.y === t.py && !t.alert && !t.aid && !t.raze && !(t.wait > 0) && !t.lurk && !terrain(s, t.x, t.y)) continue; // standing about on plain ground in peace: a look round ten times a second is plenty
     if (t.moving && !t.wp && !t.wall && !(t.wait > 0) && (s.n + t.id) % 45 === 0 && !inWater(s, t.x, t.y)) route(s, t); // put off their way by a wall or a fight
     t.px = t.x; t.py = t.y; t.wall = 0; if (t.wait > 0) t.wait -= dt;
     const lie = terrain(s, t.x, t.y), slope = lie & 2 ? reaching(s, s.hills, 'onHills', Math.max(...RULES.hill.rings)) : NONE; t.land = lie & 1 && within(reaching(s, s.woods, 'inWoods', 1), t.x, t.y) ? WOOD : 0; t.high = lie & 2 ? height(s, t.x, t.y, slope) : 0;
@@ -681,7 +688,7 @@ function move(s, dt) {
     const ex = foe ? foe.x - t.x : 0, ey = foe ? foe.y - t.y : 0, fd = foe ? Math.sqrt(ex * ex + ey * ey) : 1e9;
     let gx = t.tx, gy = t.ty, go = t.moving;
     if (fd < T.contact) { // turn to face them, which takes a moment
-      go = false; let da = atan2(ey, ex) - t.a; da -= TAU * Math.round(da / TAU); const q = T.turn * dt; t.a += Math.max(-q, Math.min(q, da)); }
+      go = false; let da = bearing(ey, ex) - t.a; da -= TAU * Math.round(da / TAU); const q = T.turn * dt; t.a += Math.max(-q, Math.min(q, da)); }
     else if (!t.moving) {
       if (foe && hyp(foe.x - t.tx, foe.y - t.ty) < (t.aid ? T.help : T.leash) && dryWay(s, t.x, t.y, foe.x, foe.y)) { gx = foe.x; gy = foe.y; go = true; }
       else if (t.aid) { [gx, gy] = t.aid; go = true; }
@@ -700,7 +707,7 @@ function move(s, dt) {
         const wet = inWater(s, t.x, t.y), H = RULES.hill, up = t.high ? climb(s, t.x, t.y, (gx - t.x) / d, (gy - t.y) / d, slope) : 0, v = T.speed * (up > 0 ? 1 + up * (H.up - 1) : 1 - up * (H.down - 1)) * (wet ? s.wade || T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
         t.run = wet || t.land === WOOD ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + (up < 0 ? m * (1 - up * (H.momentum - 1)) : m));
         vx = (gx - t.x) / d * m; vy = (gy - t.y) / d * m;
-        const na = atan2(vy, vx); let da = na - t.a; da -= TAU * Math.round(da / TAU); const q = (t.moving ? 9 : T.turn) * dt; t.a += Math.max(-q, Math.min(q, da));
+        let da = bearing(vy, vx) - t.a; da -= TAU * Math.round(da / TAU); const q = (t.moving ? 9 : T.turn) * dt; t.a += Math.max(-q, Math.min(q, da));
       }
       if (t.moving) {
         if (d < t.best - 0.5) { t.best = d; t.stuck = 0; } else t.stuck += dt;
@@ -734,9 +741,10 @@ function rally(s) {
   const T = RULES.troop, busy = t => s.structs.some(b => b.capBy === t.o && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) || s.drops.some(d => d.capBy === t.o && hyp(d.x - t.x, d.y - t.y) < ringOf(d));
   const idle = s.players.map(() => []), foes = s.players.map(() => []);
   for (const t of s.troops) { t.aid = null; if (!t.moving) idle[t.o].push(t); }
-  const byId = wallGrid(s).byId; for (const e of s.troops) {
-    let upset = 0; const w = e.wall && byId.get(e.wall) || !e.moving && e.raze && byId.get(e.raze); if (w && (e.wall || segDist(e.x, e.y, w.x1, w.y1, w.x2, w.y2) < 17)) upset |= 1 << team(s, w.o);
-    for (const b of s.structs) if (b.o >= 0 && Math.abs(b.x - e.x) < 200 && !ally(s, b.o, e.o) && hyp(b.x - e.x, b.y - e.y) < RULES[b.k].attackRadius + 40) upset |= 1 << team(s, b.o);
+  const byId = wallGrid(s).byId; const posts = []; for (const b of s.structs) if (b.o >= 0) { const r = RULES[b.k].attackRadius + 40; posts.push([b.x, b.y, r * r, team(s, b.o)]); }
+  for (const e of s.troops) {
+    let upset = 0; const et = s.players[e.o].team; const w = e.wall && byId.get(e.wall) || !e.moving && e.raze && byId.get(e.raze); if (w && (e.wall || segDist(e.x, e.y, w.x1, w.y1, w.x2, w.y2) < 17)) upset |= 1 << team(s, w.o);
+    for (let i = 0; i < posts.length; i++) { const b = posts[i], u = b[0] - e.x, v = b[1] - e.y; if (u * u + v * v < b[2] && b[3] !== et) upset |= 1 << b[3]; }
     const n = nearestEnemy(s, e, T.contact * 1.5); if (n) upset |= 1 << team(s, n.o);
     if (upset) for (const p of s.players) if (upset & 1 << p.team) foes[p.id].push(e);
   }
