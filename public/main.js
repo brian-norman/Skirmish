@@ -103,7 +103,7 @@ const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywher
               'A run-up or a hit from behind rolls an extra die. Attack from two sides'];
 // Notes explain a thing the first time you meet it, in whatever order that happens. Each is shown once ever.
 const NOTES = { wood: 'Forest: rivals cannot see your troops until they are close, and your first blow from the trees rolls an extra die. Nobody can charge in here',
-                hill: 'Hill: whoever stands higher rolls an extra die. Hold the top',
+                hill: 'Hill: each ring is a step up, and whoever stands higher rolls an extra die. Hold the top, and avoid attacking uphill',
                 river: 'River: wading slows troops to a third and ends a charge. Bridges do neither, and troops use one by themselves when it is quicker',
                 crate: 'A supply crate is falling. Keep troops inside its ring, and rivals out, until it opens',
                 crown: 'The crown marks the strongest player. Take one of their buildings and fresh troops join you',
@@ -523,4 +523,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('81cdf10b'); // written by test/stamp.js
+globalThis.build?.('11bb6532'); // written by test/stamp.js

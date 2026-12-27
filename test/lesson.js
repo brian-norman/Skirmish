@@ -20,7 +20,7 @@ async function run(b, tag, opts, touch, part) { // part 0: the basics, as a newc
   const pull = async (k, name) => { const c = await at(...await mark()); await clear(name, ...c); const t = await box('#t-' + k); await down(...t); await move(t[0], t[1] - 40); await move(c[0], c[1] + L); await p.waitForTimeout(60); await up(); };
   const rush = async name => { await p.click('#allBtn'); await p.waitForTimeout(150); const c = await at(...await mark()); await clear(name, ...c); await tap(...c); };
   const shot = n => p.screenshot({ path: `${out}/L-${tag}-${n}.png` }), L = touch ? 56 : 0;
-  const spin = async rounds => { for (let i = 0; i < rounds; i++) { await p.waitForFunction(() => !__game.view.duel?.rolled); const v = p.viewportSize(); await tap(v.width / 2, v.height * .4); await p.waitForTimeout(1500); await shot('roll-' + (rounds > 1 ? i + 1 : 'extra')); await p.waitForTimeout(500); await tap(v.width / 2, v.height * .4); await p.waitForTimeout(100); } };
+  const spin = async rounds => { for (let i = 0; i < rounds; i++) { await p.waitForFunction(() => !__game.view.duel?.rolled); const v = p.viewportSize(); await tap(v.width / 2, v.height * .4); await p.waitForTimeout(1500); await shot('roll-' + await p.evaluate(() => document.querySelector('#route').dataset.step) + (i + 1)); await p.waitForTimeout(500); await tap(v.width / 2, v.height * .4); await p.waitForTimeout(100); } };
   if (!part) {
     await reach('tour'); for (const n of ['Your base', 'Your troops', 'Barracks', "Red's base"]) { await p.waitForTimeout(1000); T(`the tour names ${n}`, await p.evaluate(n => __game.view.marks[0].tag === n, n)); await shot('tour-' + n.replace(/\W/g, '')); const c = await at(...await mark()); await clear(n, ...c); await tap(...c); }
     await reach('gather'); let c = await at(...await mark()); await clear('base', ...c); await down(...c); await p.waitForTimeout(800); await up();
@@ -35,7 +35,7 @@ async function run(b, tag, opts, touch, part) { // part 0: the basics, as a newc
     await reach('day', 30000); T('nothing is left of the ring, seen or unseen', await p.evaluate(() => __game.s.walls.filter(w => w.o === 1).length === 20 && !__game.s.troops.some(t => t.o === 0 && t.wall))); await p.waitForSelector('#dawn:not([hidden])', { timeout: 9000 }); await p.click('#cards button >> nth=1'); T('morning choice', true);
     await reach('castle'); await pull('castle', 'castle spot'); await reach('extra'); await spin(1);
     await p.waitForSelector('#ready:not([hidden])', { timeout: 20000 }); await p.waitForTimeout(500); await shot('ready'); T('the basics are remembered', await p.evaluate(() => JSON.parse(localStorage.getItem('skirmish.prefs')).learnt === 1));
-    await p.click('#readyMore'); await reach('charge'); T('the second part follows on', await p.evaluate(() => document.querySelectorAll('#route i').length === 8));
+    await p.click('#readyMore'); await reach('charge'); T('the second part follows on', await p.evaluate(() => document.querySelectorAll('#route i').length === 10));
     await p.click('#menuBtn'); await p.waitForTimeout(300); await p.click('#learn'); await reach('charge');
   } else {
     await reach('charge'); T('the basics are in place', await p.evaluate(() => { const s = __game.s, n = k => s.structs.filter(b => b.o === 0 && b.k === k).length; return n('barracks') === 2 && n('castle') === 1 && s.day === 1; }));
@@ -45,7 +45,7 @@ async function run(b, tag, opts, touch, part) { // part 0: the basics, as a newc
     await reach('strike', 30000); await pull('strike', 'wall'); await p.waitForTimeout(1000); await shot('13aim');
     await reach('wood'); T('the airstrike breached the wall', await p.evaluate(() => __game.s.walls.filter(w => w.o === 1).length < 20)); await p.evaluate(() => { const s = __game.s; s.t = (s.day + 1) * 45 - 0.3; }); await p.waitForTimeout(900); T('later mornings do not interrupt', await p.evaluate(() => __game.s.day > 1 && document.querySelector('#dawn').hidden));
     await rush('forest'); await p.waitForFunction(() => __game.s.lured, null, { timeout: 40000 }).catch(() => T('troops reach the forest', false)); await p.waitForTimeout(3500); await shot('14ambush');
-    await reach('hill', 40000); await rush('hill'); await reach('bridge', 40000); await rush('far bank'); await p.waitForTimeout(6000); await shot('16bridge');
+    await reach('slope', 40000); await spin(2); await reach('hill'); await rush('hill'); await reach('uphill', 40000); T('they fight uphill', await p.waitForFunction(() => /fighting uphill/.test(document.querySelector('#lessonText').textContent), null, { timeout: 15000 }).then(() => true, () => false)); await p.waitForTimeout(700); await shot('uphill-fight'); await reach('bridge', 40000); await rush('far bank'); await p.waitForTimeout(6000); await shot('16bridge');
     await reach('take', 40000); T('the last step cannot be skipped', await p.evaluate(() => document.querySelector('#lessonSkip').hidden)); await rush('rival base'); await p.waitForTimeout(8000); await shot('17fight');
     await p.waitForSelector('#end:not([hidden])', { timeout: 60000 }); await p.waitForTimeout(500); T('ends ready', /ready/.test(await p.textContent('#endTitle'))); await shot('end');
     T('a saved war is untouched', await p.evaluate(() => JSON.parse(localStorage.getItem('skirmish.v1'))?.keep === 1));
@@ -68,7 +68,7 @@ async function wrong(b) {
       await p.click('#allBtn'); await p.waitForTimeout(700); c = await mark(); await p.mouse.click(...c, { button: 'right' }); await says(/right-click/); await p.click('[data-v="0"]'); await says(/^Paused/); }),
     go('rusher', async (p, T) => { await open(p); await p.click('#allBtn'); await p.waitForTimeout(200); await p.evaluate(() => { const s = __game.s, r = s.structs.find(b => b.k === 'base' && b.o === 1); Sim.apply(s, 0, ['go', r.x, r.y, '*']); }); await p.click('[data-v="2.5"]'); await p.waitForTimeout(32000);
       T('storming the rival base does not end the lesson', await p.evaluate(() => document.querySelector('#end').hidden && __game.s.over === null)); }),
-    go('skipper', async (p, T) => { await open(p); for (let i = 0; i < 12; i++) { await skip(p); await p.waitForTimeout(120); } T('skipping the basics reaches the halfway screen', await p.isVisible('#ready')); await p.click('#readyMore'); for (let i = 0; i < 7; i++) { await p.waitForTimeout(120); await p.click('#lessonSkip'); }
+    go('skipper', async (p, T) => { await open(p); for (let i = 0; i < 12; i++) { await skip(p); await p.waitForTimeout(120); } T('skipping the basics reaches the halfway screen', await p.isVisible('#ready')); await p.click('#readyMore'); for (let i = 0; i < 9; i++) { await p.waitForTimeout(120); await p.click('#lessonSkip'); }
       await p.waitForTimeout(400); T('and the rest the last step', /Now win/.test(await p.textContent('#lessonText')) && await p.isHidden('#lessonSkip')); await p.click('#menuBtn'); }),
     go('leaver', async (p, T) => { await open(p); for (let i = 0; i < 12; i++) await skip(p); await p.click('#readyPlay'); await p.waitForTimeout(300); T('may go to an easy war after the basics', await p.evaluate(() => __game.s.players.length === 2 && !document.querySelector('#hint').hidden && document.querySelector('#lesson').hidden)); T('which opens with the goal', /Take every rival base/.test(await p.textContent('#news'))); }),
     go('explorer', async (p, T) => { await p.evaluate(() => __game.begin(Sim.create({ players: 2, seed: 42 }), 'easy')); const told = async (k, re) => T(`meeting a ${k} explains it`, await p.waitForFunction(r => !document.querySelector('#hint').hidden && new RegExp(r).test(document.querySelector('#hintText').textContent), re, { timeout: 26000 }).then(() => true, () => false));
@@ -82,9 +82,9 @@ async function wrong(b) {
 function fights() {
   globalThis.self = globalThis; globalThis.Sim = require('../public/sim.js'); (0, eval)(require('fs').readFileSync(require('path').join(__dirname, '../public/tutorial.js'), 'utf8'));
   const { Lesson, Sim } = globalThis;
-  for (const portrait of [true, false]) for (const id of ['raid', 'break', 'charge', 'wood']) { let stuck = 0, sum = 0; const N = 60, i = Lesson.STEPS.findIndex(q => q.id === id), st = Lesson.STEPS[i];
+  for (const portrait of [true, false]) for (const id of ['raid', 'break', 'charge', 'wood', 'uphill']) { let stuck = 0, sum = 0; const N = 60, i = Lesson.STEPS.findIndex(q => q.id === id), st = Lesson.STEPS[i];
     for (let k = 0; k < N; k++) { const s = Sim.fit(Lesson.build(portrait, [0, 1])), e = { s, sel: 0 }, run = () => { s.ev.length = 0; s.players[0].offer = null; Lesson.care(s, i); Sim.step(s, 1 / 30); }; s.rng = k * 7919 + 1; for (const q of Lesson.STEPS.slice(0, i)) { q.enter?.(s); q.skip?.(s); } for (let j = 0; j < 30; j++) run();
-      st.enter(s); if (id !== 'raid') Sim.apply(s, 0, ['go', ...st.mark(e)[0].at, '*']); let n = 0; for (; n < 90 * 30 && !st.done(e); n++) { st.tick?.(s, e); run(); } stuck += n >= 90 * 30; sum += n / 30; }
+      st.enter(s); if (id !== 'raid' && id !== 'uphill') Sim.apply(s, 0, ['go', ...st.mark(e)[0].at, '*']); let n = 0; for (; n < 90 * 30 && !st.done(e); n++) { st.tick?.(s, e); run(); } stuck += n >= 90 * 30; sum += n / 30; }
     ok(portrait ? 'phone' : 'desk', `${id} always ends: ${N - stuck} of ${N}, ${(sum / N).toFixed(0)} s on average`, !stuck); }
 }
 let srv; (async () => { fights(); srv = await require('./serve.js')(); const b = await chromium.launch({ args: ['--autoplay-policy=user-gesture-required'] });

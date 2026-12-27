@@ -1,5 +1,5 @@
 'use strict';
-// A small practice map and twenty-one things to do on it, in two parts: the basics, then tactics. Each step finishes when you have done it.
+// A small practice map and twenty-three things to do on it, in two parts: the basics, then tactics. Each step finishes when you have done it.
 (root => {
 const ME = 0, RED = 1, { RULES } = Sim, hyp = Math.hypot;
 let P; // where things are on this map
@@ -7,10 +7,10 @@ function build(portrait, colors) {
   const s = JSON.parse(JSON.stringify(Sim.create({ players: 2, seed: 7, colors })));
   P = portrait ? { w: 800, h: 1240, me: [400, 940], post: [400, 600], foe: [400, 250], spot: [165, 760], line: [[320, 1105], [480, 1105]], storm: [400, 1215], face: [400, 765], past: [165, 600],
                    keep: [575, 765], camp: [150, 590], crate: [665, 610], gate: [400, 382], river: [[-40, 452], [400, 452], [1400, 452]],
-                   wood: [655, 905], bait: [735, 700], lure: [735, 1100], hill: [130, 965], bridge: [655, 452, 0, 1], over: [655, 345] }
+                   wood: [655, 905], bait: [735, 700], lure: [735, 1100], hill: [130, 965], climb: [130, 1115], bridge: [655, 452, 0, 1], over: [655, 345] }
                : { w: 1320, h: 820, me: [270, 420], post: [645, 420], foe: [1040, 420], spot: [380, 180], line: [[190, 610], [350, 610]], storm: [270, 785], face: [500, 420], past: [645, 190],
                    keep: [560, 580], camp: [640, 165], crate: [700, 645], gate: [908, 420], river: [[832, -40], [832, 410], [832, 1500]],
-                   wood: [470, 715], bait: [690, 765], lure: [250, 765], hill: [150, 145], bridge: [832, 640, 1, 0], over: [945, 640] };
+                   wood: [470, 715], bait: [690, 765], lure: [250, 765], hill: [150, 145], climb: [150, 16], bridge: [832, 640, 1, 0], over: [945, 640] };
   s.w = P.w; s.h = P.h; s.river = P.river; s.bridges = [P.bridge]; // ground is one forest, one hill and one bridge
   s.woods = [[0, -8, 50], [42, 14, 34], [-42, 14, 34]].map(([x, y, r]) => [P.wood[0] + x, P.wood[1] + y, r]); s.hills = [[...P.hill, 78]];
   s.nextDrop = 1e9; s.scripted = true; // the only crate is the one in the lesson
@@ -48,11 +48,12 @@ const reds = s => strays(s).length;
 const clear = s => { const gone = new Set(strays(s)); s.troops = s.troops.filter(t => !gone.has(t)); };
 
 // Two troops face each other on the map and the learner rolls for them, slowly. Nothing here touches the war:
-// main.js draws s.duel. Rounds are fixed, [our dice, their dice], so that each shows what it is meant to.
-const ROLL = 0.9, face = (s, at, rounds) => { s.duel = { x: at[0], y: at[1], rounds, n: 0, rolled: 0, over: false }; };
+// main.js draws s.duel. Rounds are fixed, [our dice, their dice], so that each shows what it is meant to. On a hill, `up` says who stands at the top in each round.
+const ROLL = 0.9, face = (s, at, rounds, up) => { s.duel = { x: at[0], y: at[1], rounds, up, n: 0, rolled: 0, over: false }; };
 const next = d => { if (d.n + 1 < d.rounds.length) { d.n++; d.rolled = 0; } else d.over = true; };
 const roll = (s, x, y, now) => { const d = s.duel; if (!d.rolled) d.rolled = now; else if (now - d.rolled > ROLL + 0.8) next(d); else return false; return true; };
 const settle = (s, e) => { const d = s.duel; if (d.rolled && e.now - d.rolled > ROLL + 4) next(d); };
+const atop = s => { const up = s.troops.filter(t => t.o === ME && hyp(t.tx - P.hill[0], t.ty - P.hill[1]) < 78), n = up.filter(t => !t.moving && t.high).length; return n >= 12 || n >= 5 && up.every(t => !t.moving); }; // settled on the hill, however many were sent
 const phase = e => { const d = e.s.duel; return !d.rolled ? 'wait' : e.now - d.rolled < ROLL ? 'roll' : 'shown'; };
 const raze = s => { s.walls = s.walls.filter(w => !s.breach?.includes(w.id)); }; // what is left of the practice ring
 const rivalWall = s => s.walls.filter(w => s.breach?.includes(w.id));
@@ -110,8 +111,13 @@ const STEPS = [
   { id: 'wood', note: 'wood', say: e => e.s.lured ? 'Here they come, and they cannot see you! The first blow from the trees rolls an extra die.' : heading(e.s, P.wood, 90) ? 'Forests hide troops until a rival is close. Nobody can charge in there.' : `Set an ambush. ${e.sel ? 'Tap' : pick} the forest.`,
     all: true, enter: s => { muster(s, 12); s.lured = false; }, tick: s => { if (!s.lured && mine(s, P.wood, 80) >= 8) { s.lured = true; Sim.order(s, RED, squad(s, RED, 5, P.bait), ...P.lure); } },
     view: () => [...near(P.wood, 110), P.bait, P.post], mark: e => heading(e.s, P.wood, 90) ? [] : [{ at: P.wood, r: 60 }], done: e => e.s.lured && !reds(e.s), skip: clear },
-  { id: 'hill', note: 'hill', say: e => heading(e.s, P.hill, 80) ? 'Wait for them to climb up.' : `Whoever stands higher rolls an extra die. ${e.sel ? 'Tap' : pick} the hill to hold the top.`,
-    all: true, enter: s => muster(s, 12), view: () => [...near(P.hill, 110), ...near(P.me, 100)], mark: e => heading(e.s, P.hill, 80) ? [] : [{ at: P.hill, r: 78 }], done: e => mine(e.s, P.hill, 78) >= 5 },
+  { id: 'slope', note: 'hill', say: e => ({ wait: e.s.duel.n ? `Now the other way round: ${e.foe} holds the top and you attack uphill. Tap to roll.` : 'This is a hill, and each ring is a step up. You stand higher here, so you roll two dice. Tap to roll.', roll: 'Rolling…',
+      shown: e.s.duel.n ? 'Their best die counts now. Avoid attacking uphill: go round, or wait for them to come down.' : 'Your best die counts. From higher ground you win more than twice as often as they do.' })[phase(e)],
+    enter: s => face(s, P.hill, [[[2, 5], [4]], [[4], [1, 6]]], [0, 1]), view: () => near(P.hill, 110), tap: roll, tick: settle, done: e => e.s.duel.over },
+  { id: 'hill', say: e => heading(e.s, P.hill, 80) ? 'Wait for them to climb up.' : `So take the high ground first. ${e.sel ? 'Tap' : pick} the top of the hill.`,
+    all: true, enter: s => muster(s, 12), view: () => [...near(P.hill, 110), ...near(P.me, 100)], mark: e => heading(e.s, P.hill, 80) ? [] : [{ at: P.hill, r: 31, tag: 'The top' }], done: e => atop(e.s), skip: s => { muster(s, 12); squad(s, ME, 8, P.hill); } },
+  { id: 'uphill', pace: 0.45, say: e => e.s.troops.some(t => t.o === RED && t.high) ? `${e.foe} is fighting uphill: one die against your two. Watch who falls.` : `Here comes ${e.foe}! Stay on top and let them climb to you.`,
+    enter: s => Sim.order(s, RED, squad(s, RED, 12, P.climb), ...P.hill), view: () => [...near(P.hill, 100), ...near(P.climb, 20)], done: e => !reds(e.s), skip: clear },
   { id: 'bridge', note: 'river', say: e => heading(e.s, P.over, 70) ? 'They find the bridge by themselves when it is quicker.' : `Rivers make troops slow and stop a charge. Bridges do not. ${e.sel ? 'Tap' : pick} across the river.`,
     all: true, enter: s => muster(s, 16), view: () => [...near(P.post, 80), ...near(P.over, 70)], mark: e => heading(e.s, P.over, 70) ? [] : [{ at: P.over, r: 50 }], done: e => mine(e.s, P.over, 90) >= 5 },
   { id: 'take', say: e => red(e.s).capBy === ME ? 'Stay until the dial is full. Whoever loses their last base is out.' : heading(e.s, P.foe, 150) ? `${e.foe} makes a last stand: cornered at their last base, their troops roll an extra die.` : `Now win the war! ${e.sel ? 'Tap' : pick} ${e.foe}'s base.`,
@@ -125,7 +131,9 @@ function care(s, i) {
   for (const b of s.structs) if (b.o === ME && b.capBy === RED) { b.capBy = -1; b.cap = 0; }
   if (i > 3 && s.troops.filter(t => t.o === ME).length < 6) muster(s, 10);
   if (STEPS[i].id === 'charge') return; // that camp is meant to sit still
-  const idle = strays(s).filter(t => !t.moving && hyp(t.x - t.tx, t.y - t.ty) < 30);
+  if (s.at !== i) { s.at = i; s.from = s.t; }
+  const out = strays(s); if (out.length && out.length < 4 && s.t - s.from > 30) { Sim.order(s, RED, out.map(t => t.id), ...P.foe); return; } // the last of a raid that drags on go home
+  const idle = out.filter(t => !t.moving && hyp(t.x - t.tx, t.y - t.ty) < 30);
   if (idle.length && !(s.t < s.hunt)) { // a raider with nothing to do comes looking for you
     s.hunt = s.t + 4; const r = idle[0]; let n = null, d = 1e9; for (const t of s.troops) if (t.o === ME && hyp(t.x - r.x, t.y - r.y) < d) { d = hyp(t.x - r.x, t.y - r.y); n = t; }
     if (n) Sim.order(s, RED, idle.map(t => t.id), n.x, n.y);
@@ -142,4 +150,4 @@ function slip(k, e, st, why) {
 }
 root.Lesson = { build, STEPS, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('81cdf10b'); // written by test/stamp.js
+globalThis.build?.('11bb6532'); // written by test/stamp.js
