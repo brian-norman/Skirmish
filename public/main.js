@@ -32,17 +32,31 @@ function clampCam() {
   cam.z = Math.max(fitZ() * 0.85, Math.min(2.6, cam.z));
   cam.x = Math.max(0, Math.min(s.w, cam.x)); cam.y = Math.max(0, Math.min(s.h, cam.y));
 }
-const looked = () => { if (lesson) { lesson.way = (lesson.at === lesson.i ? lesson.way : 0) + 1; lesson.at = lesson.i; if (lesson.way > 7) lesson.looked = true; } };
+const looked = () => { intro = null; if (lesson) { lesson.way = (lesson.at === lesson.i ? lesson.way : 0) + 1; lesson.at = lesson.i; if (lesson.way > 7) lesson.looked = true; } };
 let fling = null, wheel = null; // the map keeps some speed when let go; the wheel zooms in smoothly
 function zoomAt(x, y, k) { glide = fling = null; looked(); const a = wx(x), b = wy(y); cam.z *= k; clampCam(); cam.x = a - (x - W / 2) / cam.z; cam.y = b - (y - H / 2) / cam.z; clampCam(); }
 function resize() {
   W = innerWidth; H = innerHeight; view.top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr;
-  if (s) demo ? frameDemo() : clampCam();
+  if (s) demo ? frameDemo() : intro && !intro.from ? overview() : clampCam();
 }
 function frameDemo() { // keep the live battle clear of the menu panel
   const tall = W <= 640, mw = tall ? 0 : Math.min(430, W * 0.46), mh = tall ? Math.min(H * 0.86, $('menu').offsetHeight || $('friends').offsetHeight || $('campaign').offsetHeight) : 0;
   cam.z = tall ? Math.max(0.5, (H - mh) / s.h) : Math.max((W - mw) / s.w, H / s.h);
   cam.x = s.w / 2 - mw / 2 / cam.z; cam.y = s.h / 2 + mh / 2 / cam.z;
+}
+// A new war opens on the whole map, then flies home. Moving the map yourself ends that; giving an order only puts it off.
+let intro = null; // {till: when to leave, from: where the flight began, at: how far it is}
+let hush = null; // big words that would cover the whole map, kept until the look at it is over
+const later = f => { if (hush) hush.push(f); else f(); };
+function overview() { cam.z = fitZ(); cam.x = s.w / 2; cam.y = s.h / 2; clampCam(); }
+function survey() { overview(); intro = { till: view.now + 2.2, from: null, at: 0 }; hush = []; tip(); }
+function flyHome(dt) {
+  if (press || pinch || tool || view.ghost || view.sel.size) { intro = { till: Math.max(intro.till, view.now + 0.8), from: null, at: 0 }; return; }
+  if (view.now < intro.till) return;
+  const a = intro.from ||= { ...cam }; intro.at = view.calm ? 1 : Math.min(1, intro.at + dt / 1.5); goHome();
+  const b = { ...cam }, k = intro.at * intro.at * (3 - 2 * intro.at); if (intro.at === 1) { intro = null; return; }
+  cam.z = a.z * Math.pow(b.z / a.z, k); // an even zoom, and one spot on the screen stays put while the rest grows away from it
+  const left = Math.abs(b.z / a.z - 1) < 0.05 ? 1 - k : (1 / cam.z - 1 / b.z) / (1 / a.z - 1 / b.z); cam.x = b.x + (a.x - b.x) * left; cam.y = b.y + (a.y - b.y) * left;
 }
 function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME); cam.z = Math.max(fitZ(), Math.min(1.15, Math.max(0.62, Math.min(W, H) / 760))); if (b) { cam.x = b.x; cam.y = b.y; } clampCam(); }
 
@@ -50,7 +64,7 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { more(false); notes = []; intro = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
+function reset() { more(false); notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
 function toMenu() {
   if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
@@ -106,7 +120,7 @@ function setSpeed(v) {
 const pace = v => { if (v !== speed) Music.touch(!v ? 'halt' : v > speed ? 'faster' : 'slower'); setSpeed(v); };
 const togglePause = () => { if (net) return; pace(speed ? 0 : before); };
 $('speed').onclick = e => { const b = e.target.closest('button'); if (b) pace(+b.dataset.v); };
-$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = null; glide = { x: q.x, y: q.y, z: cam.z }; } };
+$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = intro = null; glide = { x: q.x, y: q.y, z: cam.z }; } };
 const release = () => { if (view.sel.size) Music.touch('release'); view.sel = new Set(); };
 $('selChip').onclick = release;
 const selectAll = () => { const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
@@ -145,7 +159,7 @@ function meet() { // what are your troops standing on?
   if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full'); if (s.players[ME].spur >= RULES.behind.most) note('behind');
 }
 let tipAt = 0;
-function tip() { const say = NOTES[notes[0]] || TIPS[prefs.tips]; if (notes[0]) seen(notes[0]); $('hint').hidden = !say; if (say) $('hintText').textContent = say; tipAt = view.now; }
+function tip() { const say = NOTES[notes[0]] || TIPS[prefs.tips]; if (notes[0]) seen(notes[0]); $('hint').hidden = !say || !!hush; if (say) $('hintText').textContent = say; tipAt = view.now; }
 function did(i) { if (demo || lesson || prefs.tips !== i) return; prefs.tips++; store.set(PREF, prefs); tip(); }
 $('hintX').onclick = () => { prefs.tips = 99; prefs.seen = Object.keys(NOTES); notes = []; store.set(PREF, prefs); tip(); };
 
@@ -241,14 +255,11 @@ function brief() {
   if (Campaign.beaten(M.rival, done)) $('cpBrief').append(p('p', R.prize));
   $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : done[pick] ? 'Play again' : 'Start'; $('cpOver').hidden = !on; $('cpLevel-' + prefs.level).checked = true; frameDemo();
 }
-let intro = null; // a look at the goal first, then home
 function mission(id) {
   prefs.wars ||= 1; store.set(PREF, prefs);
-  const st = Campaign.build(id, { color: prefs.color, seed: seed(), done: won(), level: prefs.level }), [x, y] = Campaign.of(st).look; begin(st, prefs.level); counted('campaign');
-  intro = { x: cam.x, y: cam.y, z: cam.z, at: view.now + (view.calm ? 0.9 : 1.5) }; cam.x = x; cam.y = y; clampCam();
+  const st = Campaign.build(id, { color: prefs.color, seed: seed(), done: won(), level: prefs.level }); begin(st, prefs.level); survey(); counted('campaign');
 }
 function goal() {
-  if (intro && view.now > intro.at) { if (!press && !glide) glide = { x: intro.x, y: intro.y, z: intro.z }; intro = null; }
   const q = Campaign.goal(s); $('goal').style.setProperty('--foe', LINES[s.players[1].color].c); if ($('goalText').textContent !== q.text) $('goalText').textContent = q.text; if ($('goalFoe').textContent !== q.foeText) $('goalFoe').textContent = q.foeText;
   $('goalBar').style.transform = `scaleX(${Math.max(0, Math.min(1, q.k))})`; $('goalFoeBar').style.transform = `scaleX(${Math.max(0, Math.min(1, q.foe))})`;
   view.marks = s.over === null ? Campaign.marks(s) : [];
@@ -314,8 +325,8 @@ Net.cb.change = () => room();
 Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
   const st = Sim.create({ players: colors.length, seed, colors, human: false, teams }); seats.forEach((_, i) => { st.players[i].ai = false; });
-  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); news(Sim.country(s)); counted(teams ? 'teams' : 'online', seats.length, Net.warId);
-  if (teams) { note('team'); const all = s.players.filter(p => Sim.ally(s, p.id, ME)).length; if (all > 1) news(`${sideOf(ME)} against ${sideOf(s.players.find(p => !Sim.ally(s, p.id, ME)).id)}`, -1, true); }
+  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); survey(); news(Sim.country(s)); counted(teams ? 'teams' : 'online', seats.length, Net.warId);
+  if (teams) { note('team'); const all = s.players.filter(p => Sim.ally(s, p.id, ME)).length; if (all > 1) later(() => news(`${sideOf(ME)} against ${sideOf(s.players.find(p => !Sim.ally(s, p.id, ME)).id)}`, -1, true)); }
 };
 Net.cb.lost = (why, was) => {
   if (was === 'lobby') return room(WHY[why] || WHY.gone);
@@ -377,7 +388,7 @@ function finish(victory) {
 }
 const fresh = first => { // someone who comes out of the tutorial to their first war meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k]; howLong(); }
-  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); counted('solo'); news(Sim.country(s)); if (prefs.wars <= 3) news('Take every rival base to win', -1, true); };
+  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
 $('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (s.over !== ME) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (net?.cut) rejoin(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
 
 // ---- menu ----------------------------------------------------------------------------
@@ -564,6 +575,8 @@ function frame(ms) {
     for (const k of keys) { const v = 700 * dt / cam.z; cam.x += k === 'ArrowRight' ? v : k === 'ArrowLeft' ? -v : 0; cam.y += k === 'ArrowDown' ? v : k === 'ArrowUp' ? -v : 0; }
     if (keys.size) clampCam();
     if (glide) { const k = view.calm ? 1 : 1 - Math.exp(-dt * 5); for (const c of ['x', 'y', 'z']) cam[c] += (glide[c] - cam[c]) * k; if (Math.abs(glide.x - cam.x) + Math.abs(glide.y - cam.y) < 1 && Math.abs(glide.z - cam.z) < 0.004) glide = null; }
+    if (intro) flyHome(dt);
+    if (hush && !(intro && !intro.from)) { const all = hush; hush = null; tip(); all.forEach(f => f()); }
     gather(dt); hud(); if (s.mission) goal(); if (lesson && s.over === null) teach(); else if (lesson) $('lesson').hidden = true;
     if (tool && !s.players[ME].inv[tool]) tool = null;
     if (!tool && !press) view.ghost = null;
@@ -592,6 +605,6 @@ function invited() { // someone opened a friend's link
   friends(); invite = `You are invited to room ${c}. Add your name and join.`; $('frCode').value = c; room(Net.status === 'ready' ? invite : undefined); }
 sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange', invited);
 prev = performance.now() / 1000; requestAnimationFrame(frame);
-self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
+self.__game = { get me() { return ME; }, get s() { return s; }, get opening() { return !!intro; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('27de1e22'); // written by test/stamp.js
+globalThis.build?.('9f40cc43'); // written by test/stamp.js

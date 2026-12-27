@@ -133,7 +133,7 @@ const MISSIONS = [
       flock(s, push, { from: 2 }); if (got[ME] >= RACE) end(s, true); else if (got[FOE] >= RACE) end(s, false, 'The Magpie skips off with the last crate, and forgets to say thank you.');
     },
     goal: s => { const [a, b] = s.players.map(p => p.opened || 0); return { text: `Open ${RACE} crates: ${a} of ${RACE}`, k: a / RACE, foe: b / RACE, foeText: `Magpie: ${b} of ${RACE}` }; },
-    marks: () => [], look: [750, 525],
+    marks: () => [],
     won: 'The Magpie watches you open the last one. “I didn\'t want it anyway,” they say, looking at it for a long time.' },
 
   { id: 'posts', rival: 'magpie', name: 'Three doors', task: 'Guard three posts until Saturday',
@@ -155,7 +155,7 @@ const MISSIONS = [
       if (M.sack >= SACK) end(s, false, 'The sack is full. The Magpie leaves the doors open, which is somehow worse.'); else if (s.day >= SHUT) end(s, true);
     },
     goal: s => { const n = DOORS.filter(p => owns(s, ME, p)).length, d = SHUT - s.t / DAY; return { text: `Guard the posts: ${n} of 3, ${left(d)} to go`, k: 1 - d / SHUT, foe: s.mission.sack / SACK, foeText: 'Magpie\'s sack' }; },
-    marks: s => s.t < 8 ? DOORS.map(p => ({ at: p, r: 42 })) : DOORS.filter(p => !owns(s, ME, p)).map(p => ({ at: p, r: 42 })), look: [850, 640],
+    marks: s => s.t < 8 ? DOORS.map(p => ({ at: p, r: 42 })) : DOORS.filter(p => !owns(s, ME, p)).map(p => ({ at: p, r: 42 })),
     won: 'Saturday. The Magpie walks past with an empty sack, whistling, as if they had only come for the walk.' },
 
   { id: 'hoard', rival: 'magpie', name: 'The nest', task: 'Empty the Magpie\'s hoard',
@@ -186,7 +186,7 @@ const MISSIONS = [
       if (!stash.length) end(s, true); else if (s.day >= FLIT) end(s, false, 'Monday. The wood is empty, except for one spoon and a note that says “Sorry”.');
     },
     goal: s => { const n = s.drops.filter(d => d.own === FOE).length, d = FLIT - s.t / DAY; return { text: `Empty the hoard: ${plural(n, 'stash').replace(/hs$/, 'hes')} left`, k: 1 - n / CACHE.length, foe: 1 - d / FLIT, foeText: `Magpie leaves in ${left(d)}` }; },
-    marks: s => s.t < 8 ? CACHE.map(p => ({ at: p, r: 66 })) : s.drops.filter(d => d.id === s.mission.run).map(d => ({ at: [d.x, d.y], r: 66 })), look: [1400, 600],
+    marks: s => s.t < 8 ? CACHE.map(p => ({ at: p, r: 66 })) : s.drops.filter(d => d.id === s.mission.run).map(d => ({ at: [d.x, d.y], r: 66 })),
     won: 'The Magpie sits in the empty nest, then laughs, and shows you how they do the locks. “The Mason lives up the road,” they add. “Nice walls. Nothing worth stealing.”' },
 
   { id: 'hill', rival: 'mason', name: 'The high ground', task: `Hold the hilltop for ${HOLD} days`,
@@ -212,7 +212,7 @@ const MISSIONS = [
       if (M.held >= HOLD) end(s, true); else if (M.built >= TOWER) { Sim.addStruct(s, 'castle', FOE, ...HILL); end(s, false, 'The watchtower is finished, and the Mason can see everything you do.'); }
     },
     goal: s => ({ text: `Hold the hilltop: ${Math.min(HOLD, s.mission.held).toFixed(1)} of ${HOLD} days`, k: s.mission.held / HOLD, foe: s.mission.built / TOWER, foeText: 'Mason\'s tower' }),
-    marks: s => s.mission.said.includes('taken') ? [] : [{ at: HILL, r: 92 }], look: HILL,
+    marks: s => s.mission.said.includes('taken') ? [] : [{ at: HILL, r: 92 }],
     won: 'The Mason packs up the plans and walks home. “It was only the first drawing,” they say.' },
 
   { id: 'bridge', rival: 'mason', name: 'Before dawn', task: 'Take both ends of the bridge before Sunday',
@@ -235,7 +235,7 @@ const MISSIONS = [
       if (near && far) end(s, true); else if (s.day >= DAWN) { s.bridges.shift(); end(s, false, 'Dawn on Sunday. The Mason takes out one stone, and the whole bridge follows it into the river.'); }
     },
     goal: s => { const n = owns(s, ME, NEAR) + owns(s, ME, FAR), d = DAWN - s.t / DAY; return { text: `Take both ends of the bridge: ${n} of 2`, k: n / 2, foe: 1 - d / DAWN, foeText: `Bridge falls in ${left(d)}` }; },
-    marks: s => [NEAR, FAR].filter(p => !owns(s, ME, p)).map(p => ({ at: p, r: 42 })), look: [860, 525],
+    marks: s => [NEAR, FAR].filter(p => !owns(s, ME, p)).map(p => ({ at: p, r: 42 })),
     won: 'The bridge stands. The Mason watches you cross it, and quietly counts the stones.' },
 
   { id: 'keep', rival: 'mason', name: 'The masterpiece', task: 'Take the Mason\'s base',
@@ -260,7 +260,7 @@ const MISSIONS = [
       raid(s, () => { const [b] = [...mine].sort((a, c) => hyp(a.x - KEEP[0], a.y - KEEP[1]) - hyp(c.x - KEEP[0], c.y - KEEP[1])); return b && s.day > 0 && { n: Math.min(44, 8 + s.day * 4) * push, x: b.x, y: b.y, meet: [KEEP[0] - 290, KEEP[1] + 90], home: 32 }; });
     },
     goal: s => { const n = s.walls.reduce((k, w) => k + (w.o === FOE), 0), gone = s.players[FOE].rubble?.length || 0; return { text: 'Take the Mason\'s base', k: s.structs.find(b => b.x === KEEP[0] && b.y === KEEP[1])?.cap || 0, foe: n / Math.max(1, n + gone), foeText: gone ? `Walls: ${gone} down until dawn` : 'Walls: all standing' }; },
-    marks: () => [], look: KEEP,
+    marks: () => [],
     won: 'The Mason walks the ruins once, then holds out a trowel. “You found the weak joint,” they say. “Nobody ever has.”' },
 ];
 
@@ -281,4 +281,4 @@ function leave(s) {
 const Campaign = { MISSIONS, RIVALS, build, step, of, open, next, beaten, goal: s => of(s).goal(s), marks: s => of(s).marks(s) };
 if (typeof module !== 'undefined') module.exports = Campaign; else root.Campaign = Campaign;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('27de1e22'); // written by test/stamp.js
+globalThis.build?.('9f40cc43'); // written by test/stamp.js
