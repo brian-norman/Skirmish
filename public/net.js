@@ -8,12 +8,13 @@
 // Whoever falls too far behind, or comes back after closing the page, asks the leader for the whole war as it
 // stands (seek, feed, load) and has their colour again; until then the computer plays it.
 (root => {
-const STEPS = 3, TURN = 0.1, SEATS = 8, COLORS = 8, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15;
+const STEPS = 3, TURN = 0.1, SEATS = 8, COLORS = 8, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15, MODES = ['free', 'sides', 'coop'];
 const now = () => performance.now() / 1000, size = v => JSON.stringify(v).length;
 const clean = v => String(v ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 14);
 const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 
-let R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal' }, mine = { name: '', color: 0 }, P = null, offAir = 0, joined = 0, seenBoss = 0;
+let R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal', mode: 'free' }, mine = { name: '', color: 0 }, P = null, offAir = 0, joined = 0, seenBoss = 0;
+let side = null, sat = new Map(); // the side I asked for, and as host, the side everyone is on
 const cb = { change() {}, start() {}, lost() {}, back() {} };
 const peers = () => G ? G.peers() : [], self = () => peers().find(p => p.sameTab)?.peer;
 const say = o => G?.presence(o).catch(() => {});
@@ -28,7 +29,7 @@ async function open() {
 }
 function quit(why) { const was = phase, cold = P?.cold; if (cold) P.cold = null; close(); if (cold) cold.no(new Error(why)); else if (was === 'play' || was === 'lobby') cb.lost(why, was); }
 let entry = 0;
-function close() { entry++; post.length = 0; const g = G, cold = P?.cold; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } cold?.no(new Error('left')); }
+function close() { entry++; post.length = 0; const g = G, cold = P?.cold; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; side = null; sat = new Map(); if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } cold?.no(new Error('left')); }
 async function enter(c, key) { const mineNow = ++entry, g = await R.join('skirmish-' + c.toLowerCase(), key); if (mineNow !== entry) { g.leave(); throw new Error(key ? 'left' : 'gone'); } G = g; code = c; joined = seenBoss = now(); G.onPost((from, m) => { if (G === g) mail(from, m); }); G.onPeers(hear, why => { if (G === g) quit(why === 'moved' ? why : 'gone'); }); }
 const nap = ms => new Promise(r => setTimeout(r, ms));
 
@@ -54,29 +55,40 @@ async function join(c, me) {
   close(); throw new Error('nobody');
 }
 // ---- before the war: who is in, which colours, how many computers -----------------
+// free: everyone for themselves. sides: people pick one of two teams, and computers fill up the smaller. coop: people against computers.
+// The team of every player, people first and then computers, or null without teams. Every browser works this out from the same numbers.
+function teams(v) {
+  if (v.mode === 'coop') return [...v.seats.map(() => 0), ...Array(v.bots).fill(1)]; if (v.mode !== 'sides') return null;
+  const t = v.seats.map(x => x[3]); for (let i = 0; i < v.bots; i++) { const ones = t.reduce((n, k) => n + k, 0); t.push(ones < t.length - ones ? 1 : 0); } return t;
+}
+const fair = v => { const t = teams(v); return !t || t.includes(0) && t.includes(1); }; // somebody to fight
 function lobby() {
   const here = peers().filter(p => !p.presence.bye), me = self(); if (!me) return;
   order = order.filter(id => here.some(p => p.peer === id)); if (!order.includes(me)) order.unshift(me);
   for (const p of here) if (!order.includes(p.peer) && order.length < SEATS && p.presence.name !== undefined) order.push(p.peer);
   const used = new Set(), seats = order.map(id => {
-    const d = id === me ? mine : here.find(p => p.peer === id).presence; let c = int(d.color, 0, COLORS - 1, 0); while (used.has(c)) c = (c + 1) % COLORS; used.add(c); return [id, c, clean(d.name) || 'Player ' + (order.indexOf(id) + 1)]; });
-  opts.bots = Math.max(seats.length < 2 ? 1 : 0, Math.min(SEATS - seats.length, opts.bots));
-  const o = { lead: 1, name: clean(mine.name), color: mine.color, set: { seats, bots: opts.bots, level: opts.level } }, j = JSON.stringify(o); if (j === told) return; told = j; say(o); view = { seats, ...opts }; cb.change();
+    const d = id === me ? mine : here.find(p => p.peer === id).presence; let c = int(d.color, 0, COLORS - 1, 0); while (used.has(c)) c = (c + 1) % COLORS; used.add(c); return [id, c, clean(d.name) || 'Player ' + (order.indexOf(id) + 1), seatSide(id, id === me ? side : d.side)]; });
+  for (const id of sat.keys()) if (!order.includes(id)) sat.delete(id);
+  opts.bots = Math.min(SEATS - seats.length, Math.max(seats.length < 2 || opts.mode === 'coop' ? 1 : 0, opts.bots));
+  const o = { lead: 1, name: clean(mine.name), color: mine.color, set: { seats, bots: opts.bots, level: opts.level, mode: opts.mode } }, j = JSON.stringify(o); if (j === told) return; told = j; say(o); view = { seats, ...opts }; cb.change();
 }
+// Whoever has not picked a side joins the smaller one, and stays there.
+function seatSide(id, asked) { if (int(asked, 0, 1, -1) >= 0) sat.set(id, asked); else if (!sat.has(id)) { const ones = [...sat.values()].reduce((n, k) => n + k, 0); sat.set(id, ones < sat.size - ones ? 1 : 0); } return sat.get(id); }
 let view = null, told = '';
 function profile(me) { mine = me; if (phase !== 'lobby') return; host ? lobby() : say({ name: clean(me.name), color: me.color }); }
+function take(k) { side = k; if (phase !== 'lobby') return; host ? lobby() : say({ side: k }); }
 function setup(o) { Object.assign(opts, o); if (host && phase === 'lobby') lobby(); }
 function start() {
-  if (!host || phase !== 'lobby') return; lobby(); const go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, ...view };
+  if (!host || phase !== 'lobby') return; lobby(); if (!fair(view)) return; const go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, ...view };
   say({ set: { closed: 1 }, go }); play(go);
 }
-function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.seats) && go.seats.length <= SEATS && int(go.bots, 0, SEATS - 1, -1) >= 0 && go.seats.length + go.bots >= 2 && go.seats.length + go.bots <= SEATS && Object.hasOwn(root.AI.LEVELS, go.level) && go.seats.every(x => Array.isArray(x) && int(x[1], 0, COLORS - 1, -1) >= 0); }
+function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.seats) && go.seats.length <= SEATS && int(go.bots, 0, SEATS - 1, -1) >= 0 && go.seats.length + go.bots >= 2 && go.seats.length + go.bots <= SEATS && Object.hasOwn(root.AI.LEVELS, go.level) && go.seats.every(x => Array.isArray(x) && int(x[1], 0, COLORS - 1, -1) >= 0 && int(x[3], 0, 1, -1) >= 0) && MODES.includes(go.mode) && fair(go); }
 
 // ---- the war --------------------------------------------------------------------------
 function play(go) {
   const seat = go.seats.findIndex(x => x[0] === self()); if (seat < 0) return quit('gone');
   P = make(go, seat); P.lead = go.seats.findIndex(x => x[0] === boss);
-  phase = 'play'; cb.start({ seat, seed: go.seed, level: go.level, bots: go.bots, seats: people(go) });
+  phase = 'play'; cb.start({ seat, seed: go.seed, level: go.level, bots: go.bots, teams: teams(go), seats: people(go) });
 }
 const people = go => go.seats.map(x => ({ color: x[1], name: clean(x[2]) }));
 const idOf = go => go.seats.map(x => x[0]).join('').slice(0, 16) + go.seed.toString(36).padStart(6, '0'); // the same for everyone in the war
@@ -91,7 +103,7 @@ function hear() {
     if (host) return lobby();
     const b = peers().find(p => p.peer === boss)?.presence; if (!b) return; seenBoss = now(); if (b.bye) return quit('host');
     if (good(b.go)) return play(b.go);
-    if (b.set?.seats) { view = { seats: b.set.seats.filter(x => Array.isArray(x)).slice(0, SEATS).map(x => [x[0], int(x[1], 0, COLORS - 1, 0), clean(x[2])]), bots: int(b.set.bots, 0, SEATS - 1, 0), level: String(b.set.level) }; cb.change(); }
+    if (b.set?.seats) { view = { seats: b.set.seats.filter(x => Array.isArray(x)).slice(0, SEATS).map(x => [x[0], int(x[1], 0, COLORS - 1, 0), clean(x[2]), int(x[3], 0, 1, 0)]), mode: MODES.includes(b.set.mode) ? b.set.mode : 'free', bots: int(b.set.bots, 0, SEATS - 1, 0), level: String(b.set.level) }; cb.change(); }
     return;
   }
   if (phase !== 'play' || P.back && !P.back.got) return;
@@ -220,13 +232,13 @@ function seek(t) {
   if (here.some(([, d]) => leads(d) || d.a !== undefined && !d.want)) { B.since = t; return; } // somebody has the war, or will lead it in a moment
   // Nobody has it any more: go on from what we last saw. If several are in the same boat, whoever saw the most does.
   const wiser = here.some(([i, d]) => d.want?.[0] === P.id && (d.want[3] > P.at || d.want[3] === P.at && i < P.seat));
-  if (P.s && t - B.since > (wiser ? 12 : 4)) return take(t);
+  if (P.s && t - B.since > (wiser ? 12 : 4)) return carry(t);
   if (!P.s && t - B.since > 15) quit('nobody');
 }
-function take(t) {
+function carry(t) {
   P.lead = P.seat; P.e++; P.turn = P.from = P.recv; P.next = t; P.quiet = 1; P.sent = ''; P.mark = null; P.marks = new Map(); P.back = null; P.heard = t; P.ack.fill(P.recv); P.ackAt.fill(t);
   P.gone.delete(P.seat); P.inbox = [[P.seat, ['me']]]; for (const i of others()) if (!peerOf(i)) drop(i);
-  say(QUIET); landed();
+  say({ ...QUIET, a: P.recv }); landed(); // a: somebody has the war. Without it the others would see nobody for a moment, and lead too
 }
 function seated() { if (!P.back?.got) return; P.back = null; say({ got: null }); }
 function landed() { const cold = P.cold; P.cold = null; cb.back({ state: P.s, seat: P.seat, level: P.go.level, seats: people(P.go), cold: !!cold }); cold?.ok(); }
@@ -246,14 +258,14 @@ async function mail(from, m) {
   const B = P?.back, i = B && !B.got ? P.go.seats.findIndex(x => x[0] === from) : -1; if (i < 0 || i === P.seat || typeof m !== 'string') return;
   const [, n, k, of, zip, d] = m.match(/^(\d+)\.(\d+)\.(\d+)\.([01])\.([\w+/=]+)$/) || []; if (+n !== B.n || +of > 300 || +k >= +of) return;
   B.at = now(); B.parts[+k] = d; if (Object.keys(B.parts).length < +of) return; const w = P, text = B.parts.join(''); B.parts = [];
-  try { const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0)), o = JSON.parse(new TextDecoder().decode(+zip ? await through(bytes, new DecompressionStream('gzip')) : bytes)); if (P === w && P.back === B && B.n === +n && !B.got && fair(o)) load(o, i); } catch (e) { console.warn('Skirmish: could not read the war', e); }
+  try { const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0)), o = JSON.parse(new TextDecoder().decode(+zip ? await through(bytes, new DecompressionStream('gzip')) : bytes)); if (P === w && P.back === B && B.n === +n && !B.got && sane(o)) load(o, i); } catch (e) { console.warn('Skirmish: could not read the war', e); }
 }
 // Never trust a state that came from outside: right shape, plain words, real numbers. (Some of it ends up on the page.)
 const plain = (v, deep = 0) => v === null || typeof v === 'boolean' || typeof v === 'number' || (typeof v === 'string' ? /^\w{0,20}$/.test(v) : typeof v === 'object' && deep < 8 && Object.keys(v).every(k => /^\w{1,20}$/.test(k) && k !== '__proto__' && plain(v[k], deep + 1)));
-function fair(o) {
-  const n = P.go.seats.length, s = o?.s, big = v => int(v, 0, 1e8, -1) >= 0;
+function sane(o) {
+  const n = P.go.seats.length, s = o?.s, sides = teams(P.go), big = v => int(v, 0, 1e8, -1) >= 0;
   return !!s && plain(s) && !s.mission && !s.scripted && ['players', 'troops', 'structs', 'walls', 'river', 'woods', 'hills', 'bridges', 'coast', 'lakes', 'drops', 'bombs'].every(k => Array.isArray(s[k])) && ['w', 'h', 't', 'n', 'day', 'rng'].every(k => Number.isFinite(s[k]))
-    && s.players.length === n + P.go.bots && s.players.every((p, i) => p?.id === i && int(p.color, 0, COLORS - 1, -1) >= 0 && ['kills', 'lost', 'taken'].every(k => Number.isFinite(p[k])) && ['barracks', 'castle', 'wall'].every(k => Number.isFinite(p.inv?.[k])))
+    && s.players.length === n + P.go.bots && !s.teams === !sides && s.players.every((p, i) => p?.id === i && p.team === (sides ? sides[i] : i) && int(p.color, 0, COLORS - 1, -1) >= 0 && ['kills', 'lost', 'taken'].every(k => Number.isFinite(p[k])) && ['barracks', 'castle', 'wall'].every(k => Number.isFinite(p.inv?.[k])))
     && big(o.at) && big(o.recv) && big(o.e) && o.recv >= o.at && int(o.sub, 0, STEPS - 1, -1) >= 0 && Array.isArray(o.hist) && o.hist.every(Array.isArray) && Array.isArray(o.done) && o.done.length === n && o.done.every(big) && Array.isArray(o.gone);
 }
 function load(o, i) {
@@ -266,14 +278,14 @@ async function resume(t) {
   if (phase !== 'idle') close(); const mineNow = ++entry; if (!good(t?.go) || !t.go.seats[t.seat]) throw new Error('nobody');
   open(); for (let i = 0; status === 'wait' && i < 100; i++) await nap(150); if (mineNow !== entry) throw new Error('left'); if (status !== 'ready') throw new Error('server');
   await enter(t.code, t.key); if (self() !== t.go.seats[t.seat][0]) { close(); throw new Error('nobody'); }
-  P = make(t.go, t.seat); try { if (fair(t.shot)) load(t.shot); } catch { P.s = null; }
+  P = make(t.go, t.seat); try { if (sane(t.shot)) load(t.shot); } catch { P.s = null; }
   P.back = { since: now(), at: -1e9, n: 0, parts: [], got: false }; phase = 'play';
   return new Promise((ok, no) => { P.cold = { ok, no }; });
 }
 setInterval(beat, 40);
 root.Net = { open, resume, get ticket() { return ticket(); }, get away() { return P?.lost ? now() - P.lost : 0; }, // seconds since we lost touch
-  create, join, close, profile, setup, start, send, drive, tick, cb, SEATS, LETTERS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
+  create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, tick, cb, SEATS, LETTERS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get warId() { return P && P.id; },
   get stalled() { return !!P && (P.wait || !P.run && now() - P.heard > 1.5 || !!offAir); }, get debug() { return P; } };
 })(self);
-globalThis.build?.('a3d82929'); // written by test/stamp.js
+globalThis.build?.('36bbd6aa'); // written by test/stamp.js

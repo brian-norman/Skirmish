@@ -33,6 +33,7 @@ Rivers slow troops to `troop.wade` of their speed; orders go round by a bridge w
 Each war draws a country: a shape (`SHAPES`: plains, valley, island, bay, narrows, headlands, great lake) and a climate (`CLIMATES`: meadow, forest, highland, lakes). Maps for four or more are often mixed, with a different region between each two bases. `Sim.create({ shape, climate })` asks for a particular one.
 Lakes and the sea (`water`) are too deep to enter. Troops find the quickest way round, bridges included. Set `water.lakes` or `water.coast` to `false` to drop them.
 Every player gets the same hills, forests and small lakes in the same places as seen from their base, except where water is in the way. Bays only ever bite in halfway between two bases.
+Online, a room can play free for all, in two teams (everyone picks one, and computers fill up the smaller) or together against the computers. Teammates never fight. They share castles and what they see, walk through each other's walls, help each other's troops nearby and carry on each other's takeovers, but each has their own troops, buildings and morning choice. Their bases are next to each other. The last team standing wins, including anyone who fell on the way. In code: `Sim.create({ teams: [0, 0, 1, 1] })`.
 The strongest player wears a crown (`crown`): taking one of their buildings brings troops on the spot. Someone outnumbered at their last base makes a last stand (`stand`): an extra die near it and a mended gate, for a day.
 In the campaign, a player who is `quick` (the Magpie, and you once you have beaten them) opens crates `supply.quick` times as fast, and a crate with an `own` belongs to that player's hoard: they guard it, never open it, and it does not go away. A player who `mends` (the Mason, and you once you have beaten them) gets broken walls back at dawn, except within `mend.clear` of a rival. A map can put its river in flood with `s.wade`, and a rival trains at their own `pace`.
 At dawn every player gets `dailyWalls` walls and chooses one of the same two things. The next day's two (`s.morrow`) are already drawn and shown below the choice.
@@ -68,11 +69,11 @@ The game can keep anonymous numbers in a D1 database, which the free plan includ
 2. In `wrangler.jsonc`, put the ID in the `d1_databases` line and push. The table makes itself when the first report arrives.
 3. To see the numbers, paste a question from `worker/queries.sql` into the database's **Console**: players a day, multiplayer sessions, win rates by rivals and difficulty, campaign missions, wars given up.
 
-What is kept, for each person in each war: a random number standing for their browser, a random number for the war, solo, campaign or online, how many people and rivals, the difficulty, the mission, when it started and ended, and the result (won or lost, days, duels won, captures). No names, addresses or room codes. The tutorial, branch previews, local copies and browsers driven by scripts are not counted. Anyone can send made-up reports, so take the numbers as a guide.
+What is kept, for each person in each war: a random number standing for their browser, a random number for the war, solo, campaign, online or online in teams, how many people and rivals, the difficulty, the mission, when it started and ended, and the result (won or lost, with your team if you had one, days, duels won, captures). No names, addresses or room codes. The tutorial, branch previews, local copies and browsers driven by scripts are not counted. Anyone can send made-up reports, so take the numbers as a guide.
 
 ## Tests
 
-    npm test                        # stamp.js, mixed.js, exact.js, maps.js, relay.js (the real relay, attacked and played through) and stats.js
+    npm test                        # stamp.js, mixed.js, exact.js, teams.js, maps.js, relay.js (the real relay, attacked and played through) and stats.js
     node test/balance.js 4 normal   # AI-only games: length, winners, speed
     node test/drama.js normal 4     # lead changes, comebacks, fights over crates
     node test/fights.js             # does good play beat numbers? idle troops, crates, old saves
@@ -80,6 +81,7 @@ What is kept, for each person in each war: a random number standing for their br
     node test/missions.js           # can bots of different skill win each campaign mission, and does idling lose them?
     node test/campaign.js shots     # campaign screens, saving, winning and losing, in a real browser
     node test/bias.js               # is any seat or side favoured?
+    node test/teams.js              # rules between teammates, and wars between teams of computers
     node test/idle.js               # how long does a player who does nothing last?
     node test/exact.js              # repeatable maths, and bad commands are ignored
     node test/music.js              # every piece and every sound: loudness, clipping, cost

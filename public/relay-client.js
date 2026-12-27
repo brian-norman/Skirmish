@@ -53,4 +53,4 @@ const api = {
 addEventListener('online', () => cur?.wake()); document.addEventListener('visibilitychange', () => { if (!document.hidden) cur?.wake(); });
 root.Relay = Relay;
 })(self);
-globalThis.build?.('a3d82929'); // written by test/stamp.js
+globalThis.build?.('36bbd6aa'); // written by test/stamp.js

@@ -20,7 +20,7 @@ const KIT = {
 let buzzed = 0; const buzz = p => { const t = performance.now(); if (demo || view.calm || t - buzzed < 45) return; buzzed = t; try { navigator.vibrate?.(p); } catch {} };
 const { icon } = Render;
 
-let lesson = null, glide = null, s, level = 'normal', demo = true, speed = 1, acc = 0, endShown = false, W = 0, H = 0, dpr = 1;
+let lesson = null, glide = null, s, level = 'normal', demo = true, speed = 1, acc = 0, endShown = false, ended = false, W = 0, H = 0, dpr = 1;
 const cam = { x: 0, y: 0, z: 1 }; let ME = 0, net = null, war = null; // net: {names} while playing online. war: what stats.js is told about this one
 const view = { cam, sel: new Set(), pings: [], me: null, gather: null, ghost: null, night: false, lerp: 1, now: 0,
                calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
@@ -50,7 +50,7 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { more(false); notes = []; intro = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = false; Render.clear(); }
+function reset() { more(false); notes = []; intro = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
 function toMenu() {
   if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
@@ -65,20 +65,21 @@ function toMenu() {
 }
 function begin(state, lv, sp = 1) {
   s = Sim.fit(state); s.ev = []; $('news').replaceChildren(); level = lv; demo = false; war = null; if (!net) ME = 0; view.me = ME; reset(); tint(s.players[ME].color); setSpeed(sp);
-  $('speed').hidden = !!net; $('netNote').hidden = true; $('friends').hidden = $('campaign').hidden = $('menu').hidden = $('dawn').hidden = $('end').hidden = true; $('hud').hidden = false; goHome(); Music.accent('begin'); $('goal').hidden = !s.mission; hud(true); tip();
+  document.body.toggleAttribute('data-teams', !!s.teams); $('speed').hidden = !!net; $('netNote').hidden = true; $('friends').hidden = $('campaign').hidden = $('menu').hidden = $('dawn').hidden = $('end').hidden = true; $('hud').hidden = false; goHome(); Music.accent('begin'); $('goal').hidden = !s.mission; hud(true); tip();
 }
 const resume = o => { begin(o.s, o.level); war = o.war || null; }; // a war saved by an older version is not counted
 const packed = () => ({ s: { ...s, ev: [] }, level, war });
 function counted(mode, people = 1, id) { war = Stats.start({ mode, people, rivals: s.players.length - 1, level: people < s.players.length ? level : null, mission: s.mission?.id ?? null, ...id && { war: id } }); save(); } // saved at once, so a war resumed after a crash is still the same one
 // An online war is kept too: the way back into the room, and the war itself in case nobody is left there.
 const away = () => { const o = store.get(RSAVE); return o?.go && o.code && Date.now() - o.saved < 6 * 36e5 ? o : null; };
-function saveRoom() { if (net.cut) return; if (s.over !== null || !s.players[ME].alive) return store.set(RSAVE, null); const t = Net.ticket; if (t) store.set(RSAVE, { ...t, war, saved: Date.now() }); }
+function saveRoom() { if (net.cut) return; if (s.over !== null || !s.players[ME].alive && !s.teams) return store.set(RSAVE, null); const t = Net.ticket; if (t) store.set(RSAVE, { ...t, war, saved: Date.now() }); }
 function save() { if (lesson) saveLesson(); else if (net) saveRoom(); else if (!demo) store.set(s.mission ? MSAVE : SAVE, s.over === null && s.players[ME].alive ? packed() : null); }
 
 // ---- heads-up display ------------------------------------------------------------
 $('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`).join('');
 $('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<b>0</b></button>`).join('');
 let last = '';
+const mate = i => i !== ME && Sim.ally(s, i, ME); // on your team, but not you
 function hud(force) {
   $('hand').setAttribute('transform', `rotate(${(s.t / RULES.daySeconds % 1) * 360} 50 50)`);
   const n = s.players.map(() => 0); for (const t of s.troops) n[t.o]++;
@@ -86,9 +87,9 @@ function hud(force) {
   if (k === last && !force) return; last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
   if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('many', s.players.length > 5);
-  s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me ' : '') + (s.crown === i ? 'crown ' : '') + (p.stand ? 'stand' : '');
+  s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me ' : mate(i) ? 'mate ' : '') + (s.crown === i ? 'crown ' : '') + (p.stand ? 'stand' : '');
     b.children[1].textContent = i !== ME && (net?.names[i] || p.short) || ''; b.lastChild.textContent = (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
-    b.setAttribute('aria-label', `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}`); });
+    b.setAttribute('aria-label', `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : mate(i) ? ', on your team' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}`); });
   for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; if (q > +b.lastChild.textContent) { const c = b.lastChild; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } b.lastChild.textContent = q; b.disabled = !q; if (b.dataset.k === 'strike') b.hidden = !q; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
   $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
   $('allBtn').hidden = !!view.sel.size;
@@ -120,6 +121,7 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops until they are clos
                 crown: 'The crown marks the strongest player. Take one of their buildings and fresh troops join you',
                 dice: 'Every fight is a roll of the dice, and the higher number lives. An extra die means the best of two rolls counts',
                 walls: 'Your troops are breaking a rival wall. The more of them, the faster it falls',
+                team: 'Teammates share castles and what they see, walk through each other\'s walls and help each other\'s troops nearby. Those edged in your colour are on your team',
                 full: `No room for more troops. Each barracks makes room for ${RULES.barracks.houses} more` };
 prefs.seen ??= prefs.tips >= 11 ? Object.keys(NOTES) : [];
 let notes = [], lookAt = 0;
@@ -136,6 +138,7 @@ $('hintX').onclick = () => { prefs.tips = 99; prefs.seen = Object.keys(NOTES); n
 
 // ---- news: big moments, in words -----------------------------------------------------------
 const PRIZE = { reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
+const sideOf = o => { const q = s.players.filter(p => Sim.ally(s, p.id, o)).sort((a, b) => (b.id === ME) - (a.id === ME) || a.id - b.id).map(p => called(p.id)); return q.length > 1 ? q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1] : q[0]; }; // everyone on a team, in words
 const called = i => i === ME ? 'You' : net?.names[i] || s.players[i]?.name || LINES[s.players[i]?.color]?.name || 'Nobody';
 function news(text, o = -1, big = false, said = false, mood = null) { // mood: a rival is speaking, so show who
   const p = document.createElement('p'); p.textContent = text; p.className = big ? 'big' : said ? 'say' : ''; if (o >= 0) { const l = LINES[s.players[o].color]; p.style.setProperty('--c', l.c); p.style.setProperty('--o', l.on); }
@@ -150,10 +153,11 @@ function report() {
     else if (e.k === 'drop') { news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`); note('crate'); }
     else if (e.k === 'open' && e.o === ME) { news({ reinforce: `${e.n} reinforcements join you`, strike: 'Airstrike ready. Drag it from the tray', rush: 'Double time! Your troops move faster', turncoat: `${e.n} of ${called(e.from)}'s troops join you` }[e.kind], ME); }
     else if (e.k === 'open' && e.from === ME && e.n) news(`${called(e.o)} turned ${e.n} of your troops`, e.o);
-    else if (e.k === 'crown' && e.o >= 0) news(e.o === ME ? 'You wear the crown. Watch your back' : `${called(e.o)} wears the crown. Rob them for troops`, e.o);
+    else if (e.k === 'crown' && e.o >= 0) news(e.o === ME ? 'You wear the crown. Watch your back' : `${called(e.o)} wears the crown. ${mate(e.o) ? 'Help guard it' : 'Rob them for troops'}`, e.o);
     else if (e.k === 'stand' && e.on && e.o === ME) { news('Last stand!', ME, true); news('Extra die for troops near your base', ME); }
+    else if (e.k === 'stand' && e.on && mate(e.o)) news(`${called(e.o)} is making a last stand. Send help`, e.o);
     if (e.k === 'take' && e.prize && e.o === ME) news(`${e.prize} troops join you for robbing the crown`, ME);
-    if (e.k === 'take' && e.b === 'base' && e.was >= 0 && s.players[e.was].alive) { if (e.o === ME) news(`You took a base from ${called(e.was)}`, ME); else if (e.was === ME) news(`${called(e.o)} took one of your bases`, e.o); }
+    if (e.k === 'take' && e.b === 'base' && e.was >= 0 && s.players[e.was].alive) { if (e.o === ME) news(`You took a base from ${called(e.was)}`, ME); else if (e.was === ME) news(`${called(e.o)} took one of your bases`, e.o); else if (mate(e.o)) news(`${called(e.o)} took a base from ${called(e.was)}`, e.o); else if (mate(e.was)) news(`${called(e.o)} took a base from ${called(e.was)}`, e.o); }
     else if (e.k === 'out' && e.who !== ME && s.over === null) news(`${called(e.who)} is out`, e.who, true);
   }
 }
@@ -256,13 +260,19 @@ function room(say) {
   $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = $('frGo').disabled = !live || !!doing; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
   if (!inside || !v) return frameDemo();
   $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
-  $('frSay').textContent = Net.host ? (v.seats.length < 2 ? 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to start.`;
-  $('frSeats').classList.toggle('many', v.seats.length > 4); $('frSeats').replaceChildren(...v.seats.map(([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, Object.assign(document.createElement('span'), { textContent: name + (id === Net.me ? ' (you)' : i ? '' : ' (host)') })); return li; }),
-    ...(v.bots ? [Object.assign(document.createElement('li'), { textContent: `and ${v.bots} computer ${v.bots > 1 ? 'rivals' : 'rival'}` })] : []));
+  const fair = Net.fair(v); $('frStart').disabled = !fair;
+  $('frSay').textContent = Net.host ? (!fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to start.`;
+  const li = ([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, Object.assign(document.createElement('span'), { textContent: name + (id === Net.me ? ' (you)' : i ? '' : ' (host)') })); return li; };
+  const teams = Net.teams(v), mine = v.seats.findIndex(x => x[0] === Net.me), text = t => Object.assign(document.createElement('li'), { textContent: t }), ps = n => n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : [];
+  $('frSides').hidden = !teams; $('frSeats').hidden = !!teams; $('frSeats').classList.toggle('many', v.seats.length > 4);
+  if (!teams) $('frSeats').replaceChildren(...v.seats.map(li), ...(v.bots ? [text(`and ${v.bots} computer ${v.bots > 1 ? 'rivals' : 'rival'}`)] : []));
+  else for (const k of [0, 1]) { const box = $('frSide' + k), on = teams[mine] === k; box.classList.toggle('on', on); box.querySelector('b').textContent = v.mode === 'coop' ? ['Your team', 'Rivals'][k] : `Team ${k + 1}`;
+    box.querySelector('ul').replaceChildren(...v.seats.map((x, i) => teams[i] === k ? li(x, i) : null).filter(Boolean), ...ps(teams.slice(v.seats.length).filter(t => t === k).length)); box.querySelector('button').hidden = v.mode === 'coop' || on; }
   const my = v.seats.find(x => x[0] === Net.me); if (my) { tint(my[1]); $('frC' + my[1]).checked = true; }
   for (const r of $('frInks').children) r.disabled = v.seats.some(x => x[0] !== Net.me && x[1] === +r.value);
   for (const r of $('frBots').querySelectorAll('input')) { r.checked = +r.value === v.bots; r.disabled = +r.value + v.seats.length > Net.SEATS || (v.seats.length < 2 && r.value === '0'); }
-  for (const r of $('frLevels').querySelectorAll('input')) r.checked = r.value === v.level; frameDemo();
+  if (v.mode === 'coop') $('frBot-0').disabled = true;
+  for (const r of $('frLevels').querySelectorAll('input')) r.checked = r.value === v.level; for (const r of $('frModes').querySelectorAll('input')) r.checked = r.value === v.mode; frameDemo();
 }
 const REJOIN = 'Getting you back into the war…';
 function rejoin() { const t = away(); friends(); if (!t) return room(WHY.over); $('frCode').value = t.code; tryRoom(() => Net.resume(t), REJOIN); }
@@ -280,12 +290,15 @@ $('frInks').innerHTML = LINES.map((l, i) => `<input type="radio" name="frColor" 
 const frStops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join('');
 frStops('frBots', 'frBot', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); frStops('frLevels', 'frLevel', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
 $('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, prefs); $('menu').elements.color.value = prefs.color; Net.profile(who()); };
+frStops('frModes', 'frMode', [['free', 'Free for all'], ['sides', 'Two teams'], ['coop', 'Us against computers']]);
+$('frModes').onchange = e => Net.setup({ mode: e.target.value }); for (const k of [0, 1]) $('frSide' + k).querySelector('button').onclick = () => Net.pick(k);
 $('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
 Net.cb.change = () => room();
-Net.cb.start = ({ seat, seed, level: lv, bots, seats }) => {
+Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
-  const st = Sim.create({ players: colors.length, seed, colors, human: false }); seats.forEach((_, i) => { st.players[i].ai = false; });
-  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); news(Sim.country(s)); counted('online', seats.length, Net.warId);
+  const st = Sim.create({ players: colors.length, seed, colors, human: false, teams }); seats.forEach((_, i) => { st.players[i].ai = false; });
+  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); news(Sim.country(s)); counted(teams ? 'teams' : 'online', seats.length, Net.warId);
+  if (teams) { note('team'); const all = s.players.filter(p => Sim.ally(s, p.id, ME)).length; if (all > 1) news(`${sideOf(ME)} against ${sideOf(s.players.find(p => !Sim.ally(s, p.id, ME)).id)}`, -1, true); }
 };
 Net.cb.lost = (why, was) => {
   if (was === 'lobby') return room(WHY[why] || WHY.gone);
@@ -323,13 +336,15 @@ function dawn() {
 }
 $('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; Music.touch('card', +b.dataset.i); if (net) { if (act(['pick', +b.dataset.i])) $('cards').inert = true; return; }
   act(['pick', +b.dataset.i]); $('dawn').hidden = true; hud(true); save(); };
+const victory = () => s.over !== null && Sim.ally(s, s.over, ME);
 function finish(victory) {
-  $('end').dataset.net = net ? 1 : ''; endShown = true; const p = s.players[ME]; Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken }); store.set(net ? RSAVE : lesson ? LSAVE : s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
+  $('end').dataset.net = net ? 1 : ''; endShown = true; ended = s.over !== null; const p = s.players[ME]; if (ended || !s.teams) Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken }); if (net) saveRoom(); else store.set(lesson ? LSAVE : s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
   $('tally').innerHTML = [[s.day + 1, s.day ? 'days' : 'day'], [p.kills, 'duels won'], [p.lost, 'troops lost'], [p.taken, 'captures']].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
   $('tally').hidden = !!lesson; $('again').textContent = lesson ? 'Play for real' : 'Play again';
-  if (net) { $('again').textContent = 'New room'; if (!victory) $('endText').textContent = s.over !== null ? `${net.names[s.over] || LINES[s.players[s.over].color].name} took the whole map.` : 'Your last base has been taken. The others fight on.'; }
+  if (net) { $('again').textContent = 'New room'; if (!victory) $('endText').textContent = s.over !== null ? `${net.names[s.over] || LINES[s.players[s.over].color].name} took the whole map.` : s.teams ? 'Your last base has been taken. Your team fights on, and can still win it for you.' : 'Your last base has been taken. The others fight on.'; }
+  if (s.teams) { if (ended) { $('endTitle').textContent = victory ? 'Your team wins' : 'Your team is beaten'; $('endText').textContent = victory ? (p.alive ? 'Every base on the map is in your hands.' : 'You fell, but your team took every base on the map.') : `${sideOf(s.over)} took the whole map.`; } else $('endTitle').textContent = 'You are out'; }
   if (lesson) { prefs.tips = 99; prefs.learnt = 2; store.set(PREF, prefs); $('endTitle').textContent = 'You are ready'; $('endText').textContent = 'You have used every rule in the game. Real rivals train troops, build castles and come for you too.'; if (!prefs.wars) $('again').textContent = 'Play an easy war'; }
   $('endFace').hidden = !s.mission;
   if (s.mission) { const M = Campaign.of(s), done = won(), was = Campaign.beaten(M.rival, done), next = Campaign.next(M.id);
@@ -531,8 +546,8 @@ function frame(ms) {
     if (!tool && !press) view.ghost = null;
     if (!lesson && !endShown && now > lookAt) { lookAt = now + 0.4; meet(); }
     if (notes.length) { if (now - tipAt > 11) { notes.shift(); tip(); } } else if (prefs.tips >= 4 && now - tipAt > 14) did(prefs.tips);
-    if (!endShown && !net?.cut && (!s.players[ME].alive || s.over !== null)) finish(s.over === ME);
-    else if (endShown && s.over !== null && $('end').hidden && !net?.cut) finish(false);
+    if (!endShown && !net?.cut && (!s.players[ME].alive || s.over !== null)) finish(victory());
+    else if (endShown && s.over !== null && ($('end').hidden || s.teams && !ended) && !net?.cut) finish(victory());
     if (now - saveAt > 5) { saveAt = now; save(); }
     if (s.ev.length) weigh();
   }
@@ -556,4 +571,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('a3d82929'); // written by test/stamp.js
+globalThis.build?.('36bbd6aa'); // written by test/stamp.js

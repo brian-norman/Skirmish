@@ -15,4 +15,4 @@ const Stats = {
 };
 root.Stats = Stats;
 })(self);
-globalThis.build?.('a3d82929'); // written by test/stamp.js
+globalThis.build?.('36bbd6aa'); // written by test/stamp.js
