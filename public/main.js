@@ -73,7 +73,7 @@ function save() { if (lesson) saveLesson(); else if (!demo && !net) store.set(s.
 
 // ---- heads-up display ------------------------------------------------------------
 $('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`).join('');
-$('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<b>0</b></button>`).join('');
+$('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<span>${KIT[k].name}</span><b>0</b></button>`).join('');
 let last = '';
 function hud(force) {
   $('hand').setAttribute('transform', `rotate(${(s.t / RULES.daySeconds % 1) * 360} 50 50)`);
@@ -541,4 +541,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('b4bc3bd3'); // written by test/stamp.js
+globalThis.build?.('6c2a11a1'); // written by test/stamp.js
