@@ -316,4 +316,4 @@ function survey(s, me, cam, W, H) {
 if (root.document) document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else if (ctx) wake(); }); // never the first start: that needs a tap
 root.Music = { wake, set, feed, engine, mood, counts, accent: (a, k) => play('accent', a, k), touch: (a, k) => play('touch', a, k), get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; }, get song() { return eng?.song; } };
 })(self);
-globalThis.build?.('a0f99e75'); // written by test/stamp.js
+globalThis.build?.('f5bfd0a8'); // written by test/stamp.js
