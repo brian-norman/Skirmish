@@ -102,7 +102,7 @@
 <script>
 // While an update spreads, a browser can be handed some old files and some new. Every script reports the
 // build it belongs to; if they do not all match this page, load it again shortly.
-{ const mine = '27de1e22', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+{ const mine = '9f40cc43', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
   const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
   self.build = b => { if (b === mine) n++; else again(); };
   addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }

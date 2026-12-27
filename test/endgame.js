@@ -3,7 +3,7 @@ const { chromium, devices } = require('playwright'), out = process.argv[2] || '.
 async function run(b, tag, opts, touch) {
   const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [], T = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; }, get = (f, x) => p.evaluate(f, x), shot = n => p.screenshot({ path: `${out}/E-${tag}-${n}.png` }), press = q => touch ? p.tap(q) : p.click(q);
   const news = re => p.waitForFunction(r => new RegExp(r).test(document.querySelector('#news').textContent), re, { timeout: 8000 }).then(() => true, () => false);
-  p.on('pageerror', e => errs.push(e.message)); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(400); await press('#play'); await p.waitForTimeout(400);
+  p.on('pageerror', e => errs.push(e.message)); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(400); await press('#play'); await p.waitForTimeout(400); await p.waitForFunction(() => !__game.opening);
   await press('#moreBtn'); T('nobody can concede at the start', await p.isHidden('#concede')); await press('#moreBtn');
   // two players left, late in the war, with nobody else about to spoil the picture
   await get(() => { const s = __game.s, dead = s.players.filter(q => q.id > 1).map(q => q.id); for (const q of s.players) { q.ai = false; q.offer = null; if (dead.includes(q.id)) q.alive = false; } s.structs = s.structs.filter(b => !dead.includes(b.o)); s.troops = s.troops.filter(t => !dead.includes(t.o)); s.walls = s.walls.filter(w => !dead.includes(w.o)); s.day = Sim.RULES.final.from; s.t = s.day * 45 + 1; s.nextDrop = 1e9; });

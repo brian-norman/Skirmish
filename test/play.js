@@ -8,6 +8,9 @@ async function run(browser, tag, opts, touch) {
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_/.test(m.text()) && errs.push(m.text()));
   await p.addInitScript(() => Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })); await p.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'load' }); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${tag}-1menu.png` });
   await p.click('#play'); await p.waitForTimeout(500);
+  // the whole map first, then home
+  const zoom = () => p.evaluate(() => { const { cam, s } = __game, b = s.structs.find(b => b.k === 'base' && b.o === 0); return { z: cam.z, whole: s.w * cam.z <= innerWidth + 1 && s.h * cam.z <= innerHeight + 1, home: Math.hypot(b.x - cam.x, b.y - cam.y) < 1 }; }), wide = await zoom(); T('it opens on the whole map', wide.whole && !wide.home); await p.screenshot({ path: `${out}/${tag}-1open.png` });
+  await p.waitForFunction(() => !__game.opening, null, { timeout: 9000 }); const near = await zoom(); T('then zooms in on your base', near.home && near.z > wide.z);
   const get = f => p.evaluate(f), box = p.viewportSize();
   const cdp = touch && await ctx.newCDPSession(p), pt = (x, y) => [{ x, y }];
   const down = (x, y) => touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x, y) }) : p.mouse.move(x, y).then(() => p.mouse.down());
