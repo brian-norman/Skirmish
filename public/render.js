@@ -68,19 +68,22 @@ function prize(g, k, x, y, r, c) {
   else if (k === 'strike') { g.rotate(PIECES.strike.turn * Math.PI / 180); g.scale(0.4, 0.4); g.lineWidth = 3; g.fill(INKED.strike.body); g.stroke(INKED.strike.body); }
   else if (k === 'aim') { g.arc(0, 0, 5, 0, TAU); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(i * 3, j * 3); g.lineTo(i * 9, j * 9); } g.stroke(); }
   else if (k === 'rush') { for (const i of [-6, 1]) { g.moveTo(i, -6); g.lineTo(i + 6, 0); g.lineTo(i, 6); } g.stroke(); }
+  else if (k === 'siege') { g.lineWidth = 3.4; g.moveTo(-8, 8); g.lineTo(3, -3); g.stroke(); g.beginPath(); g.moveTo(-2, -6); g.lineTo(3, -10); g.lineTo(10, -3); g.lineTo(6, 2); g.closePath(); g.fill(); g.stroke(); } // a sledgehammer
   else { g.moveTo(-8, -3.5); g.lineTo(7, -3.5); g.moveTo(3, -7.5); g.lineTo(7, -3.5); g.lineTo(3, 0.5); g.moveTo(8, 4); g.lineTo(-7, 4); g.moveTo(-3, 0); g.lineTo(-7, 4); g.lineTo(-3, 8); g.stroke(); }
   g.restore();
 }
+const GOLD = '#ffd34d';
 function crown(g, x, y, r, P) { // gold, so it reads on every colour
   g.save(); g.translate(x, y); g.scale(r / 10, r / 10); g.beginPath(); g.moveTo(-10, 6); g.lineTo(-11, -5); g.lineTo(-5, 0); g.lineTo(0, -9); g.lineTo(5, 0); g.lineTo(11, -5); g.lineTo(10, 6); g.closePath();
-  g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = P.ink; g.stroke(); g.fillStyle = '#ffd34d'; g.fill(); g.restore();
+  g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = P.ink; g.stroke(); g.fillStyle = GOLD; g.fill(); g.restore();
 }
 function crate(g, d, x, y, P, up) { // up: 1 high in the air, 0 on the ground
+  if (d.k === 'siege' && !d.grown) { g.save(); g.translate(x, y); g.scale(1.75, 1.75); crate(g, { k: d.k, grown: true }, 0, 0, P, up); g.restore(); return; }
   if (up > 0) { const h = y - 46; g.strokeStyle = P.ink; g.lineWidth = 2; g.beginPath(); for (const i of [-24, -8, 8, 24]) { g.moveTo(x + i, h); g.lineTo(x + i * 0.35, y - 12); } g.stroke();
     g.fillStyle = P.paper; g.lineWidth = 4; g.beginPath(); g.arc(x, h, 26, Math.PI, TAU); g.quadraticCurveTo(x + 17, h - 7, x + 9, h); g.quadraticCurveTo(x, h - 7, x - 9, h); g.quadraticCurveTo(x - 17, h - 7, x - 26, h); g.closePath(); g.fill(); g.stroke(); }
-  g.fillStyle = P.paper; g.strokeStyle = P.ink; g.lineWidth = 4.5; g.beginPath(); g.roundRect(x - 15, y - 15, 30, 30, 5); g.fill(); g.stroke(); prize(g, d.k, x, y, 9, P.ink);
+  g.fillStyle = d.k === 'siege' ? GOLD : P.paper; g.strokeStyle = P.ink; g.lineWidth = 4.5; g.beginPath(); g.roundRect(x - 15, y - 15, 30, 30, 5); g.fill(); g.stroke(); prize(g, d.k, x, y, 9, d.k === 'siege' ? '#1d1d1b' : P.ink);
 }
-const PRIZE = { reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
+const PRIZE = { siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
 const color = (s, o, P) => o < 0 ? P.none : LINES[s.players[o].color].c;
 
 function building(g, k, x, y, fill, P, scale = 1) {
@@ -171,9 +174,10 @@ function draw(g, s, view) {
     if (Z.k > 0 && Z.who >= 0) { g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(Z.x, Z.y, Z.r, -TAU / 4, -TAU / 4 + TAU * Math.min(1, Z.k)); g.stroke(); g.lineCap = 'round'; } g.globalAlpha = 1; }
   // Supply drops on the ground: a ring to hold, with a dial like any other takeover
   for (const d of s.drops || []) {
-    const R = RULES.supply.r, landed = s.t >= d.at, c = d.capBy >= 0 && !d.mixed ? C(d.capBy) : d.own >= 0 ? C(d.own) : P.ink;
+    const huge = d.k === 'siege', R = Sim.ringOf(d), landed = s.t >= d.at, c = d.capBy >= 0 && !d.mixed ? C(d.capBy) : d.own >= 0 ? C(d.own) : P.ink;
     g.globalAlpha = landed ? 0.1 : 0.05; g.fillStyle = c; g.beginPath(); g.arc(d.x, d.y, R, 0, TAU); g.fill();
-    g.globalAlpha = landed ? 0.75 : 0.4; g.strokeStyle = c; g.lineWidth = 3; g.setLineDash([3, 9]); g.beginPath(); g.arc(d.x, d.y, R, 0, TAU); g.stroke(); g.setLineDash([]);
+    g.globalAlpha = landed ? 0.75 : 0.4; g.strokeStyle = c; g.lineWidth = huge ? 5 : 3; g.setLineDash([3, 9]); g.beginPath(); g.arc(d.x, d.y, R, 0, TAU); g.stroke(); g.setLineDash([]);
+    if (huge && !landed) { g.globalAlpha = 0.9; g.strokeStyle = GOLD; g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(d.x, d.y, R, -TAU / 4, -TAU / 4 + TAU * Math.max(0, 1 - (d.at - s.t) / RULES.final.fall)); g.stroke(); g.lineCap = 'round'; if (d.at - s.t > RULES.supply.fall) prize(g, d.k, d.x, d.y, 26, P.ink); }
     if (d.cap > 0) { g.globalAlpha = d.mixed ? 0.3 : 0.85; g.strokeStyle = C(d.capBy); g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(d.x, d.y, R, -TAU / 4, -TAU / 4 + TAU * Math.min(1, d.cap)); g.stroke(); g.lineCap = 'round'; }
     g.globalAlpha = 1; if (landed) crate(g, d, d.x, d.y, P, 0);
   }
@@ -202,6 +206,8 @@ function draw(g, s, view) {
     g.beginPath(); for (const t of troops) if (view.sel.has(t.id)) { const x = X(t), y = Y(t), r = 9 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
     g.fillStyle = P.ink; g.fill();
   }
+  for (const p of s.players) if (Sim.sieging(s, p.id)) { // siege power: a golden edge, for everyone to see
+    const R = 10.5 + (view.calm ? 0 : Math.sin(now * 5) * 0.9); g.beginPath(); for (const t of troops) if (t.o === p.id) { const x = X(t), y = Y(t), r = R * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } if (z > 0.45) { g.strokeStyle = P.ink; g.lineWidth = 2.4; g.stroke(); } g.fillStyle = GOLD; g.fill(); }
   if (s.teams) { g.beginPath(); for (const t of troops) if (mate(t.o)) { const x = X(t), y = Y(t), r = 9 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } g.fillStyle = C(view.me); g.fill(); }
   if (z > 0.45) for (const p of s.players) { // speed lines on anyone ready to charge, or bursting out of the trees
     g.beginPath(); for (const t of troops) if (t.o === p.id && (t.x !== t.px || t.y !== t.py) && (Sim.charging(s, t) || Sim.lurking(t))) { const c = Math.cos(t.a), q = Math.sin(t.a); g.moveTo(X(t) - c * 8, Y(t) - q * 8); g.lineTo(X(t) - c * 17, Y(t) - q * 17); }
@@ -247,7 +253,7 @@ function draw(g, s, view) {
     else { g.globalAlpha = (1 - u) * 0.8; g.strokeStyle = C(e.o); g.lineWidth = 6 * (1 - u); g.beginPath(); g.arc(e.x, e.y, 20 + u * (e.k === 'take' ? 120 : 34), 0, TAU); g.stroke(); }
     g.globalAlpha = 1;
   }
-  for (const d of s.drops || []) if (s.t < d.at) { const u = (d.at - s.t) / RULES.supply.fall; crate(g, d, d.x + (view.calm ? 0 : Math.sin(now * 1.7) * 12 * u), d.y - 230 * u, P, 1); }
+  for (const d of s.drops || []) if (s.t < d.at && d.at - s.t < RULES.supply.fall) { const u = (d.at - s.t) / RULES.supply.fall; crate(g, d, d.x + (view.calm ? 0 : Math.sin(now * 1.7) * 12 * u), d.y - 230 * u, P, 1); }
   for (const p of view.pings) { const u = (now - p.t) / 0.7; if (u >= 1) continue; g.globalAlpha = 1 - u; g.strokeStyle = P.ink; g.lineWidth = 3 / z; g.beginPath(); g.arc(p.x, p.y, (24 - 18 * u) / z, 0, TAU); g.stroke(); g.globalAlpha = 1; }
 
   // Tutorial pointers
@@ -293,6 +299,8 @@ function draw(g, s, view) {
         if (pip) die(g, 0, 0, pip, L.c, L.on); else { g.fillStyle = L.c; g.beginPath(); g.roundRect(-7, -7, 14, 14, 3.4); g.fill(); g.fillStyle = L.on; g.font = '800 10px Overpass, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 0.6); } g.restore(); }); });
     g.globalAlpha = 1;
   }
+  // How long until a siege crate lands
+  for (const d of s.drops || []) if (d.k === 'siege' && s.t < d.at) { const x = sx(d.x), y = sy(d.y + Sim.ringOf(d)) + 22; if (x > -40 && x < W + 40 && y > 0 && y < H) label(g, `Siege crate ${Math.ceil(d.at - s.t)}`, x, y, P.ink, P.land, 0); }
   // Supply drops off screen
   if (view.me !== null) for (const d of s.drops || []) { if (d.own >= 0 && !d.band?.length) continue; // a hoard is for finding
      const x = sx(d.x), y = sy(d.y); if (x > -20 && x < W + 20 && y > -20 && y < H + 20) continue;
@@ -315,4 +323,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, icon, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('43b2b045'); // written by test/stamp.js
+globalThis.build?.('b264c984'); // written by test/stamp.js

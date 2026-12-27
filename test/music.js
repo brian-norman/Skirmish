@@ -24,8 +24,8 @@ const { chromium } = require('playwright'), fs = require('fs'), dir = process.ar
     if (j === 'a week') { const w = await show(j, { size: .5, heat: .2, days: 22 }, 154); if (new Set(w.songs.split(' ')).size < 5) bad(j, 'needs more pieces than ' + w.songs); return; }
     const [s, how] = j, r = await show(j.join(', '), how === 'quiet' ? { size: .2, heat: 0, day: 0, song: s } : { size: .9, heat: .7, day: 0, song: s }, 24); if (how === 'loud') loud[s] = r.rms; });
   if (Math.max(...Object.values(loud)) - Math.min(...Object.values(loud)) > 5) bad('pieces', 'some are much louder than others: ' + JSON.stringify(loud));
-  await lanes(Object.entries(names).flatMap(([how, ns]) => ns.map(n => [how, n])), async ([how, n]) => { // an accent rides on the music, so judge it by what it adds
-    const r = await p.evaluate(m => measure(m, m.only ? 8 : 3), how === 'accent' ? { size: .3, heat: 0, day: 0, air: 0, calm: true, alone: true, only: n, at: 8, detail: n === 'open' ? 'turncoat' : 5 } : { sound: [how, n] });
+  await lanes(Object.entries(names).flatMap(([how, ns]) => ns.map(n => [how, n])).concat([['accent', 'open', 'siege']]), async ([how, n, detail]) => { // an accent rides on the music, so judge it by what it adds
+    const r = await p.evaluate(m => measure(m, m.only ? 8 : 3), how === 'accent' ? { size: .3, heat: 0, day: 0, air: 0, calm: true, alone: true, only: n, at: 8, detail: detail ? detail : n === 'open' ? 'turncoat' : 5 } : { sound: [how, n] });
     list[how].push(`${n} ${r.loudest.toFixed(0)}`); if (r.bad || r.clip || r.loudest < -62) bad(n, `broken, clipped or too quiet to hear, ${r.loudest.toFixed(1)} dB`); });
   for (const how in list) console.log(`loudest tenth of a second, dB, ${how}:`, list[how].sort().join(', '));
   // Every name the game asks for must exist

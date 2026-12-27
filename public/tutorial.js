@@ -1,5 +1,5 @@
 'use strict';
-// A small practice map and twenty-four things to do on it, in two parts: the basics, then tactics. Each step finishes when you have done it.
+// A small practice map and twenty-five things to do on it, in two parts: the basics, then tactics. Each step finishes when you have done it.
 (root => {
 const ME = 0, RED = 1, { RULES } = Sim, hyp = Math.hypot;
 let P; // where things are on this map
@@ -47,6 +47,8 @@ function squad(s, o, n, [x, y], face) {
 const muster = (s, n, at = P.post) => { const have = s.troops.filter(t => t.o === ME && hyp(t.x - at[0], t.y - at[1]) < 240).length; if (have < n) squad(s, ME, n - have, [at[0], at[1] + 45]); };
 const mine = (s, [x, y], r) => s.troops.filter(t => t.o === ME && hyp(t.x - x, t.y - y) < r).length;
 const crate = s => { const d = { id: s.next++, k: 'strike', x: P.crate[0], y: P.crate[1], at: s.t + RULES.supply.fall, capBy: -1, cap: 0 }; s.drops = [d]; s.ev.push({ k: 'drop', x: d.x, y: d.y, kind: d.k }); };
+const bring = s => { s.drops = [{ id: s.next++, k: 'siege', x: P.over[0], y: P.over[1], at: s.t + RULES.supply.fall, capBy: -1, cap: 0 }]; s.ev.push({ k: 'drop', x: P.over[0], y: P.over[1], kind: 'siege' }); };
+const besiege = s => { s.players[ME].siege = s.t + RULES.final.days * RULES.daySeconds; };
 const pick = 'Select all your troops, then tap';
 const strays = s => s.troops.filter(t => t.o === RED && hyp(t.tx - P.foe[0], t.ty - P.foe[1]) > 150);
 const reds = s => strays(s).length;
@@ -128,8 +130,11 @@ const STEPS = [
     all: true, enter: s => muster(s, 16), view: () => [...near(P.post, 80), ...near(P.over, 70)], mark: e => heading(e.s, P.over, 70) ? [] : [{ at: P.over, r: 50 }], done: e => mine(e.s, P.over, 90) >= 5 },
   { id: 'lake', note: 'lake', say: e => heading(e.s, P.shore, 70) ? 'See them walk round? The ground between two shores is a good place to hold.' : `Lakes and the sea are too deep to cross. ${e.sel ? 'Tap' : pick} the far side of the lake.`,
     all: true, enter: s => muster(s, 12, P.over), view: () => [...near(P.over, 70), ...near(P.shore, 60)], mark: e => heading(e.s, P.shore, 70) ? [] : [{ at: P.shore, r: 44 }], done: e => mine(e.s, P.shore, 80) >= 5, skip: s => { squad(s, ME, 8, P.shore); } },
+  { id: 'siege', note: ['final', 'siege'], say: e => e.s.drops[0]?.capBy === ME ? 'Hold on! It brings troops and siege power: for a day, walls and buildings fall much faster.' : heading(e.s, P.over, 80) ? 'In the endgame, takeovers are twice as fast, and walls crumble at dawn.' : `Two sides left: the endgame! A siege crate lands between you. ${e.sel ? 'Tap' : pick} the ring.`,
+    all: true, enter: s => { s.final = s.t; muster(s, 12, P.shore); bring(s); }, tick: s => { if (!s.drops.length && !s.players[ME].siege) bring(s); },
+    view: () => [...near(P.shore, 60), ...near(P.over, 110)], mark: e => e.s.drops[0]?.capBy === ME || heading(e.s, P.over, 80) ? [] : [{ at: P.over, r: RULES.final.r }], done: e => e.s.players[ME].siege > 0, skip: s => { s.drops = []; besiege(s); } },
   { id: 'take', say: e => red(e.s).capBy === ME ? 'Stay until the dial is full. Whoever loses their last base is out.' : heading(e.s, P.foe, 150) ? `${e.foe} makes a last stand: cornered at their last base, their troops roll an extra die.` : `Now win the war! ${e.sel ? 'Tap' : pick} ${e.foe}'s base.`,
-    all: true, enter: s => { s.players[RED].stand = true; }, view: () => [...near(P.post, 60), ...near(P.foe, 150)], mark: e => red(e.s).capBy === ME ? [] : [{ at: P.foe, r: 56 }], done: () => false }, // ends when the base falls
+    all: true, enter: s => { s.players[RED].stand = true; besiege(s); }, view: () => [...near(P.post, 60), ...near(P.foe, 150)], mark: e => red(e.s).capBy === ME ? [] : [{ at: P.foe, r: 56 }], done: () => false }, // ends when the base falls
 ];
 const BASICS = STEPS.findIndex(q => q.part);
 
@@ -159,4 +164,4 @@ function slip(k, e, st, why) {
 }
 root.Lesson = { build, lay, STEPS, MEET, WAIT, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('43b2b045'); // written by test/stamp.js
+globalThis.build?.('b264c984'); // written by test/stamp.js

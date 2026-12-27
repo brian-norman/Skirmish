@@ -27,7 +27,7 @@
       <button data-v="1" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l12 8-12 8z"/></svg><span>Play</span></button>
       <button data-v="2.5" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 3l9 7-9 7zM10 3l9 7-9 7z"/></svg><span>Fast</span></button>
     </div>
-    <div class="row"><button class="pill" type="button" id="menuBtn">Menu</button><button class="pill snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg>Sound</button></div></div>
+    <div class="row"><button class="pill" type="button" id="menuBtn">Menu</button><button class="pill snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg>Sound</button></div><button class="pill concede" type="button" id="concede" hidden>Concede</button></div>
   </div>
   <div class="news" id="news" role="status"></div>
   <div class="foot">
@@ -102,7 +102,7 @@
 <script>
 // While an update spreads, a browser can be handed some old files and some new. Every script reports the
 // build it belongs to; if they do not all match this page, load it again shortly.
-{ const mine = '43b2b045', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+{ const mine = 'b264c984', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
   const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
   self.build = b => { if (b === mine) n++; else again(); };
   addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }

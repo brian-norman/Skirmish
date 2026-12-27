@@ -67,7 +67,7 @@ function command(s, p, L) {
   const seen = s.troops.filter(t => !Sim.hidden(s, t, p.id)), near = (x, y, r, f) => seen.filter(t => f(t) && hyp(t.x - x, t.y - y) < r);
   const foe = t => !ally(s, t.o, p.id), mine = s.structs.filter(b => b.o === p.id), others = s.structs.filter(foe);
   // Free hands: standing still, and not busy taking a building.
-  let free = s.troops.filter(t => t.o === p.id && !t.moving && !others.some(b => b.capBy === p.id && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) && !s.drops.some(d => hyp(d.x - t.x, d.y - t.y) < RULES.supply.r));
+  let free = s.troops.filter(t => t.o === p.id && !t.moving && !others.some(b => b.capBy === p.id && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) && !s.drops.some(d => hyp(d.x - t.x, d.y - t.y) < Sim.ringOf(d)));
   if (rnd(s) < 0.9) free = free.filter(t => t.land !== Sim.WOOD); // whoever lies in wait stays there a while
   const closest = (x, y, n) => { free.sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y)); return free.splice(0, n).map(t => t.id); };
 
@@ -87,6 +87,11 @@ function command(s, p, L) {
   const might = s.players.map(q => q.alive ? Sim.strength(s, q.id) : 0), top = Math.max(...might), behind = might[p.id] < 0.6 * top;
   const crates = () => { for (const d of s.drops) {
     if (d.own === p.id) continue;
+    if (d.k === 'siege') { // whoever gets this one probably wins, so send half of everyone, and more if that is not enough
+      const there = s.troops.filter(t => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length, need = Math.ceil(near(d.x, d.y, 220, foe).length * 1.2) + 10 - there;
+      if (need > 0 && free.length >= Math.min(need, 8) && rnd(s) < L.loot) Sim.order(s, p.id, closest(d.x, d.y, Math.max(need, Math.ceil(free.length / 2))), d.x, d.y);
+      continue;
+    }
     if (rnd(s) > L.loot || s.troops.some(t => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < 60)) continue;
     const need = Math.ceil(near(d.x, d.y, 160, foe).length * Math.min(1.2, L.nerve)) + 5, squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
     if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < 900) Sim.order(s, p.id, closest(d.x, d.y, need + 2), d.x, d.y);
@@ -107,7 +112,7 @@ function command(s, p, L) {
   const cx = free.reduce((n, t) => n + t.x, 0) / free.length, cy = free.reduce((n, t) => n + t.y, 0) / free.length;
   // Everyone gangs up on a runaway leader.
   const second = [...might].sort((a, b) => b - a)[1], giant = s.crown >= 0 && s.crown !== p.id ? s.crown : top > second * 1.3 && top !== might[p.id] ? might.indexOf(top) : -9;
-  let best = null, score = 0;
+  let best = null, score = 0; const siege = Sim.sieging(s, p.id); // a day in which walls hardly matter is a day to go for a base
   for (const b of others) {
     if (b.o >= 0 && s.t < L.firstRaid * RULES.daySeconds) continue;
     if (s.troops.some(t => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 60)) continue;
@@ -115,11 +120,11 @@ function command(s, p, L) {
     const def = near(b.x, b.y, 170, foe).length;
     const castle = s.structs.some(c => c.k === 'castle' && c.o >= 0 && ally(s, c.o, b.o) && hyp(c.x - b.x, c.y - b.y) < RULES.castle.aura) || b.k === 'base' && b.o >= 0 && s.players[b.o].stand || Sim.height(s, b.x, b.y) > 0;
     const walls = s.walls.filter(w => foe(w) && Sim.cross(cx, cy, b.x, b.y, w)).length;
-    const need = Math.ceil(def * L.nerve * (castle ? 1.5 : 1)) + 4 + walls * 2;
+    const need = Math.ceil(def * L.nerve * (castle ? 1.5 : 1) * (siege ? 0.75 : 1)) + 4 + walls * (siege ? 0.5 : 2);
     if (free.length < need && !(full && L.share && free.length > 20 && power[p.id] > power[b.o])) continue;
     // Go for the throat once clearly stronger; otherwise nibble at outposts.
     const ahead = b.o >= 0 ? power[p.id] / (power[b.o] + 8) : 1;
-    const worth = { base: ahead > 1.25 ? 5 : 1.4, barracks: 1.5, castle: 0.9 }[b.k];
+    const worth = { base: siege || ahead > 1.25 ? 5 : 1.4, barracks: 1.5, castle: 0.9 }[b.k];
     const q = worth * (b.o === giant ? 1.8 : 1) * (0.7 + rnd(s) * 0.6) / (hyp(b.x - cx, b.y - cy) + 260) / (1 + def * 0.04);
     if (q > score) { score = q; best = { b, n: b.o < 0 ? need + 2 : Math.max(need * 1.3, free.length * L.share) }; }
   }
@@ -128,4 +133,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS, MINDS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('43b2b045'); // written by test/stamp.js
+globalThis.build?.('b264c984'); // written by test/stamp.js
