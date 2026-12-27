@@ -43,7 +43,7 @@ Walls lose a third of their strength (`wall.wear`) every dawn, so one out in the
 Nobody is trained in a building while rivals are taking it.
 The computers in an ordinary war each have a temper (`TEMPERS` in `ai.js`): a raider, a warlord, a builder, a warden, a prowler, an engineer or a looter, never two alike while there are enough to go round. They also remember who last took something from them, break off a lost attack and, on hard, attack from two sides and count who is already on the way before sending more. The campaign's characters have minds of their own instead.
 At dawn every player gets `dailyWalls` walls and chooses one of the same two things. The next day's two (`s.morrow`) are already drawn and shown below the choice.
-The last third of every day is night (`night`): from hour `from`, troops away from any light are hidden from rivals until they are `spot` away. Buildings somebody owns light the ground `glow` further than they can be taken from, and a crate on the ground lights its ring. `render.js` draws exactly that light. The campaign and the tutorial have no night rule. Set `night.on` to `false` to drop it.
+The last third of every day is night (`EVENING` in `render.js`): dusk falls over the ground, buildings somebody owns light up, and dawn breaks with the morning cards. It is only a picture. The tutorial has none, as its clock stands still.
 Crates (`supply`) parachute onto ground two players can reach, leaning towards whoever is behind: reinforcements, an airstrike (`strike`), double time or turncoats. Set `supply.on` to `false` to drop them.
 To add a building, add it to `RULES` and `blockedAt` handles the rest of placement; give it a shape in `render.js` and a card in `KIT` in `main.js`.
 
