@@ -98,6 +98,14 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   const b2 = base(2), gate = () => s.walls.filter(w => w.o === 2).length, full = gate(); s.walls = s.walls.filter(w => w.o !== 2 || w.id % 2); const holed = gate(); Sim.mendGate(s, 2); say(holed < full && gate() === full, 'its gate is mended whole'); 
   s.t = 3 * Sim.RULES.daySeconds + 5; s.day = 3; run(S.days * Sim.RULES.daySeconds); say(!s.players[2].stand, 'a last stand runs out'); }
 
+// A duel has a crown too, and whoever is behind in it trains faster, up to a limit. Neither goes for two left of three, two teams or the campaign.
+{ const C = Sim.RULES.crown, most = Sim.RULES.behind.most, war = (extra, set, players = 2, teams = null) => { const s = Sim.create({ players, seed: 7, human: false, teams }), proto = s.troops[0]; flat(s); s.nextDrop = 1e9; s.t = C.from; for (const b of s.structs) b.spawn = 0; const b = s.structs.find(q => q.k === 'base' && q.o === 0);
+    for (let i = 0; i < extra; i++) { const x = b.x + (i % 8) * 13 - 50, y = b.y + (i >> 3) * 13 - 50; s.troops.push({ ...proto, id: s.next++, o: 0, x, y, px: x, py: y, tx: x, ty: y, moving: false }); } set?.(s); for (let n = 0; n < 31; n++) Sim.step(s, 1 / 30); return s; }, spurs = s => s.players.map(p => p.spur).join();
+  const even = war(0), near = war(2), far = war(30); say(even.crown === -1 && spurs(even) === '1,1', 'an even duel has no crown and spurs nobody'); say(near.crown === -1 && near.players[1].spur > 1 && near.players[1].spur < most, 'a little behind in a duel, you train a little faster');
+  say(far.crown === 0 && spurs(far) === `1,${most}`, 'the stronger of two is crowned, and the help has a limit'); { const s = far, b = s.structs.find(q => q.k === 'base' && q.o === 1), was = b.spawn; Sim.step(s, 1 / 30); say(Math.abs((b.spawn - was) * 30 * Sim.RULES.base.spawnHours * Sim.HOUR - most) < 1e-6, `it trains ${most} times as fast`); }
+  const none = s => s.crown === -1 && s.players.every(p => p.spur === 1); say(none(war(30, s => { s.players[2].alive = false; }, 3)) && none(war(30, null, 4, [0, 0, 1, 1])) && none(war(30, s => { s.mission = { id: 'x' }; })), 'none of it with two left of three, two teams or in the campaign');
+  const old = JSON.parse(JSON.stringify(far)); for (const p of old.players) delete p.spur; Sim.fit(old); say(old.players.every(p => p.spur === 1), 'and an older save still loads'); }
+
 // Everyone is offered the same two things at dawn, the ones announced the day before. The dead get nothing, and choosing leaves the others' offers alone.
 { const dawn = s => { s.t = (s.day + 1) * Sim.RULES.daySeconds; s.ev.length = 0; Sim.step(s, 1 / 30); }, seen = {}; let same = true, told = true, own = true, dead = true, marked = true;
   for (let seed = 1; seed <= 40; seed++) { const s = Sim.create({ players: 4, seed, human: false }); s.nextDrop = 1e9; s.troops = []; s.players[3].alive = false; let next = null;

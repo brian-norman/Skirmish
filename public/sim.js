@@ -25,8 +25,11 @@ const RULES = {
   supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5, quick: 2 }, // quick: how much faster a `quick` player opens one
   strike:   { r: 62, delay: 1.9, wall: 80, dies: 3 }, // an airstrike hits everyone in the ring, its owner too: roll this or less and die
   // The leader wears a crown once `lead` times as strong as the next player, until below `keep` times, from `from`
-  // seconds on and with three or more players left. Taking one of their buildings brings this many troops on the spot.
+  // seconds on and with three or more sides left, or in a duel: a war of two from the start. Taking one of their buildings brings this many troops on the spot.
   crown:    { on: true, lead: 1.25, keep: 1.1, from: 40, base: 30, barracks: 14, castle: 14 },
+  // In a duel, the weaker player's buildings train faster by as much as the other is stronger, but `most` times
+  // at most: much more and the better player no longer wins. Not in the campaign.
+  behind:   { on: true, most: 1.15 },
   // Down to one base and under `under` of the strongest player: an extra die near that base, and its gate is
   // mended every morning. It lasts `days`, or until back to `until` of the strongest, which also earns another.
   stand:    { on: true, under: 0.5, until: 0.7, aura: 170, days: 1 },
@@ -245,7 +248,7 @@ function blank({ players: n, w, h, seed = 1, colors = null, human = true }) {
               players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], coast: [], lakes: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, morrow: null, final: null, siegeAt: 0, ev: [] };
   for (let i = 0; i < n; i++) s.players.push({
     id: i, team: i, color: colors ? colors[i] : i, ai: !(human && i === 0), alive: true,
-    inv: { ...RULES.startKit }, offer: null, kills: 0, lost: 0, taken: 0 });
+    inv: { ...RULES.startKit }, offer: null, spur: 1, kills: 0, lost: 0, taken: 0 });
   return s;
 }
 // The lie of the land. A country is a shape (the outline of its land) and a climate (what grows on it). Whatever is
@@ -515,7 +518,7 @@ const pack = ids => { let p = 0; return [...ids].sort((a, b) => a - b).map(i => 
 const unpack = t => { let p = 0; return typeof t === 'string' ? t.slice(0, 4000).split('.').map(x => p += parseInt(x, 36) || 0) : []; };
 // A short fingerprint of a state, to notice if two players ever drift apart.
 const KINDS = ['barracks', 'castle', 'wall', 'strike'];
-function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
+function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); f(p.spur); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
 
 const housing = (s, pid) => s.structs.reduce((n, b) => n + (b.o === pid ? RULES[b.k].houses || 0 : 0), 0);
 const troopCount = (s, pid) => s.troops.reduce((n, t) => n + (t.o === pid), 0);
@@ -570,7 +573,7 @@ function spawn(s, dt) {
   const room = s.players.map(p => housing(s, p.id));
   for (const b of s.structs) {
     const R = RULES[b.k]; if (b.o < 0 || !R.spawnHours || count[b.o] >= room[b.o] || s.final !== null && b.capBy >= 0) continue;
-    b.spawn += dt / (R.spawnHours * HOUR) * (s.players[b.o].pace || 1); // campaign rivals train to a pace
+    b.spawn += dt / (R.spawnHours * HOUR) * (s.players[b.o].pace || 1) * s.players[b.o].spur; // campaign rivals train to a pace, and whoever is behind in a duel is spurred on
     if (b.spawn >= 1) {
       b.spawn -= 1; count[b.o]++;
       const a = rnd(s) * TAU, r = R.r + 14 + rnd(s) * 18, t = addTroop(s, b.o, b.x + cos(a) * R.r * 0.6, b.y + sin(a) * R.r * 0.6);
@@ -758,9 +761,10 @@ function fortunes(s) {
   const sides = new Set(s.players.filter(p => p.alive).map(p => p.team)).size, F = RULES.final;
   if (F.on && s.final === null && !s.mission && sides > 1 && s.t >= (sides === 2 ? F.from : F.late) * RULES.daySeconds) { s.final = s.t; s.siegeAt = s.t + F.first; s.morrow = [...F.cards]; emit(s, 'final', {}); }
   for (const p of s.players) if (p.siege && !sieging(s, p.id)) { p.siege = 0; if (p.alive) emit(s, 'spent', { o: p.id }); }
-  const o = might.indexOf(top), against = o => Math.max(...might.filter((_, i) => !ally(s, i, o))), next = against(o), many = sides > 2;
+  const o = might.indexOf(top), against = o => Math.max(...might.filter((_, i) => !ally(s, i, o))), next = against(o), duel = sides === 2 && s.players.length === 2 && !s.mission, many = sides > 2 || duel;
   const now = !C.on || !many || s.t < C.from ? NOBODY : top >= next * (o === s.crown ? C.keep : C.lead) ? o : NOBODY;
   if (now !== s.crown) { const was = s.crown; s.crown = now; emit(s, 'crown', { o: now, was }); }
+  for (const p of s.players) p.spur = duel && p.alive && RULES.behind.on ? Math.min(RULES.behind.most, top / Math.max(1, might[p.id])) : 1;
   for (const p of s.players) {
     const top = against(p.id); // a strong teammate does not make you outnumbered
     const last = p.alive && S.on && s.structs.reduce((n, b) => n + (b.k === 'base' && b.o === p.id), 0) === 1;
@@ -902,10 +906,10 @@ function knockOut(s, who, by, at) {
 }
 
 // Wars saved before drops, forests and hills, or lakes and coasts, existed
-function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.rubble ||= []; } return s; }
+function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.rubble ||= []; p.spur ??= 1; } return s; }
 
 const Sim = { ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, sieging, ringOf, rings, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('e9db844d'); // written by test/stamp.js
+globalThis.build?.('27de1e22'); // written by test/stamp.js
