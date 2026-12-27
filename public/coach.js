@@ -19,7 +19,7 @@ function build({ portrait = false, colors = [0, 1], seed = 1, again = false } = 
     for (let i = 0; i < RULES.startTroops; i++) { const a = i * Math.PI * 2 / RULES.startTroops; Sim.addTroop(s, o, x + cos(a) * 58, y + sin(a) * 58); }
   });
   Sim.addStruct(s, 'barracks', -1, ...post); Sim.addStruct(s, 'barracks', -1, ...on(860, 300)); Sim.addStruct(s, 'castle', -1, ...on(700, 500));
-  s.nextDrop = 1e9; Object.assign(s.players[FOE], { ai: false, mind: 'novice', sharp: 0.7 }); // asleep until the basics are done
+  s.nextDrop = 1e9; Object.assign(s.players[FOE], { ai: false, mind: 'novice', sharp: 0.7, pace: 0.85 }); // asleep until the basics are done
   s.coach = { i: again ? BASICS.length : 0, post, spot, told: {}, now: null, from: 0, rest: 0 }; return s;
 }
 
@@ -86,7 +86,7 @@ const CUES = [
   { id: 'grey', all: true, when: s => idle(s) > 9 && grey(s) && !heading(s, at(grey(s)), 95), find: s => at(grey(s)), mark: e => [{ at: e.s.coach.at, r: 44 }], done: e => heading(e.s, e.s.coach.at, 95) || !e.s.structs.some(b => b.o < 0 && b.x === e.s.coach.at[0] && b.y === e.s.coach.at[1]),
     say: e => `Nobody owns this one yet. ${pick(e)} it before ${e.foe} does.` },
   { id: 'hill', note: 'hill', all: true, when: s => s.day > 0 && idle(s) > 9 && summit(s) && !heading(s, at(summit(s)), 90), find: s => at(summit(s)), mark: e => [{ at: e.s.coach.at, r: 34 }], done: e => heading(e.s, e.s.coach.at, 90, 5),
-    say: e => `Troops higher up a hill roll an extra die. ${pick(e)} the top, and let ${e.foe} come to you.` },
+    say: e => `Whoever stands higher rolls an extra die, and climbing is slow. ${pick(e)} the top before ${e.foe} does.` },
 ];
 
 const learning = s => !!s.coach && s.coach.i < BASICS.length;
