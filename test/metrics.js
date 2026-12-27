@@ -89,7 +89,7 @@ function field(R, ids) {
   const [lo, hi] = band(n), v = { viable: worth.filter(x => x >= lo).length, real: Math.exp(-sum(mix.map(x => x > 0 ? x * Math.log(x) : 0))), top: Math.max(...rest) };
   if (n === 2) { // how far match-ups stray from what the strength of the two explains, less what luck alone would add
     let off = 0, pairs = 0; for (let a = 0; a < K; a++) for (let b = 0; b < a; b++) if (met[a][b] > 1) { const N = met[a][b], p = beat[a][b] / N; off += (p - guess(a, b) / 2) ** 2 - p * (1 - p) / (N - 1) * (1 - 2 / K); pairs++; }
-    v.counter = 100 * Math.sqrt(Math.max(0, off / Math.max(1, pairs))); }
+    v.spread = 1e4 * off / Math.max(1, pairs); v.counter = Math.sqrt(Math.max(0, v.spread)); } // spread, its square, may fall below nothing: that is luck, and the ranges need it
   return { n, ids, share, sat, won, met, beat, mix, worth, rest, lo, hi, v };
 }
 const BALANCE = [ // want(n, K): K is how many strategies there are to choose from
@@ -99,9 +99,9 @@ const BALANCE = [ // want(n, K): K is how many strategies there are to choose fr
   { id: 'counter', name: 'Counterplay', unit: 'pt', goal: 1, want: () => [5, 99] },
 ];
 // Drawn again and again like bootstrap, but these measures lean one way when wars are few, so the ranges are mirrored to lean back.
-function wobble(lists, of, real, times = 200) {
+function wobble(lists, of, real, squares = true, times = 200) { // squares: the range of counterplay comes from its square, which luck shifts by a fixed amount
   const next = dice(7), got = {}; for (let b = 0; b < times; b++) { const pick = Array.from({ length: Math.max(...lists.map(l => l.length)) }, () => next()), v = of(lists.map(l => l.map((_, i) => l[Math.floor(pick[i] * l.length)]))); for (const k in v) (got[k] ||= []).push(v[k]); }
-  const out = {}; for (const k in got) out[k] = [2 * real[k] - at(got[k], 0.975), 2 * real[k] - at(got[k], 0.025)]; return out;
+  const out = {}; for (const k in got) out[k] = [2 * real[k] - at(got[k], 0.975), 2 * real[k] - at(got[k], 0.025)]; if (squares && out.spread) out.counter = out.spread.map(x => Math.sqrt(Math.max(0, x))); return out;
 }
 // How differently two plans are played: the usual gap between them over all traits, where 1 is the usual gap of a plan from the average.
 function apart(did) { // { id: { trait: average } }
