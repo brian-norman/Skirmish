@@ -11,14 +11,14 @@ prefs.learnt ??= 0;                                                      // tuto
 prefs.wars ??= prefs.tips || store.get(SAVE) || store.get(WON) ? 9 : 0;  // wars started: the first is easy, the first few open with the goal
 
 const KIT = {
-  barracks: { name: 'Barracks', about: `Trains a troop every ${RULES.barracks.spawnHours} hours`, svg: '<path class="ico" d="M22 3L41 37H3Z"/>' },
-  castle:   { name: 'Castle', about: 'Nearby troops roll an extra die and keep the best', svg: '<path class="ico" d="M5 39V6h8v8h5V6h8v8h5V6h8v33z"/>' },
-  wall:     { name: 'Walls', about: 'Your troops walk through. Rivals must break them', svg: '<path class="ico line" d="M5 33Q12 9 39 9"/>' },
-  strike:   { name: 'Airstrike', about: 'Hits half of everyone in the ring, yours too. Flattens walls', svg: '<circle class="ico" cx="22" cy="22" r="12"/><path class="ico line ink" d="M22 2v11M22 31v11M2 22h11M31 22h11"/>' },
+  barracks: { name: 'Barracks', about: `Trains a troop every ${RULES.barracks.spawnHours} hours` },
+  castle:   { name: 'Castle', about: 'Nearby troops roll an extra die and keep the best' },
+  wall:     { name: 'Walls', about: 'Your troops walk through. Rivals must break them' },
+  strike:   { name: 'Airstrike', about: 'Hits half of everyone in the ring, yours too. Flattens walls' },
 };
 // A short buzz, on phones that have one. Never more than one at a time.
 let buzzed = 0; const buzz = p => { const t = performance.now(); if (demo || view.calm || t - buzzed < 45) return; buzzed = t; try { navigator.vibrate?.(p); } catch {} };
-const icon = k => `<svg viewBox="0 0 44 44" aria-hidden="true">${KIT[k].svg}</svg>`;
+const { icon } = Render;
 
 let lesson = null, glide = null, s, level = 'normal', demo = true, speed = 1, acc = 0, endShown = false, W = 0, H = 0, dpr = 1;
 const cam = { x: 0, y: 0, z: 1 }; let ME = 0, net = null, war = null; // net: {names} while playing online. war: what stats.js is told about this one
@@ -527,4 +527,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('8cd5be51'); // written by test/stamp.js
+globalThis.build?.('ff329c41'); // written by test/stamp.js
