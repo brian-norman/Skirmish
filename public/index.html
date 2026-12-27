@@ -19,18 +19,20 @@
     <div class="date"><div><b id="dayName">Monday</b><span id="dayNo">Day 1</span></div>
       <svg class="dial" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/>
         <g id="ticks"></g><line id="hand" x1="50" y1="50" x2="50" y2="20"/></svg></div>
+    <div class="ctl"><button type="button" class="pill more" id="moreBtn" aria-label="Menu and sound" aria-expanded="false" aria-controls="more"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
     <div class="speed" id="speed">
       <button data-v="0" aria-label="Pause" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
       <button data-v="1" aria-label="Play" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M5 2l12 8-12 8z"/></svg></button>
       <button data-v="2.5" aria-label="Fast" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M1 3l9 7-9 7zM10 3l9 7-9 7z"/></svg></button>
-    </div>
+    </div></div>
+    <div class="extra" id="more" hidden><button class="pill" type="button" id="menuBtn">Menu</button><button class="pill snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg></button></div>
   </div>
   <div class="news" id="news" role="status"></div>
   <div class="foot">
     <div class="lesson" id="lesson" hidden><p id="lessonText" aria-live="polite"></p><div><span class="route" id="route"></span><button type="button" id="lessonSkip">Skip step</button></div></div>
     <div class="pill dark note" id="netNote" role="status" hidden></div>
     <div class="hint" id="hint" hidden><span id="hintText"></span><button id="hintX" aria-label="Hide tips">×</button></div>
-    <div class="row"><button class="pill dark" id="selChip" hidden></button><button class="pill" id="allBtn">Select all</button><button class="pill" id="menuBtn">Menu</button><button class="pill snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg></button></div>
+    <div class="row"><button class="pill dark" id="selChip" hidden></button><button class="pill" id="allBtn">Select all</button></div>
     <div class="tray" id="tray"></div>
   </div>
 </div>
@@ -57,7 +59,7 @@
   <fieldset><legend>Your colour</legend><div class="inks" id="inks"></div></fieldset>
   <fieldset><legend>Rivals <small id="howLong"></small></legend><div class="stops" id="rivals"></div></fieldset>
   <fieldset><legend>Difficulty</legend><div class="stops" id="levels"></div></fieldset>
-  <div class="row"><button class="go" id="play">Play</button><button class="pill" type="button" id="learn">Tutorial</button><button class="pill wide" type="button" id="campaignBtn">Campaign</button><button class="pill wide" type="button" id="friendsBtn">Play with friends</button><button class="pill" type="button" id="resume" hidden></button></div>
+  <div class="row"><button class="go" type="button" id="resume" hidden></button><button class="go" id="play">Play</button><button class="pill" type="button" id="learn">Tutorial</button><button class="pill wide" type="button" id="relearn" hidden>Restart tutorial</button><button class="pill wide" type="button" id="campaignBtn">Campaign</button><button class="pill wide" type="button" id="friendsBtn">Play with friends</button></div>
 </form>
 
 <section class="menu" id="campaign" aria-labelledby="cpTitle" hidden>
@@ -92,7 +94,7 @@
 <script>
 // While an update spreads, a browser can be handed some old files and some new. Every script reports the
 // build it belongs to; if they do not all match this page, load it again shortly.
-{ const mine = 'a3482d84', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+{ const mine = '5014936f', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
   const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
   self.build = b => { if (b === mine) n++; else again(); };
   addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }

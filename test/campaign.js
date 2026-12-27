@@ -24,7 +24,7 @@ async function run(b, tag, opts) {
   await p.click('#cpGo'); await p.waitForTimeout(500); T('crates open faster now', await get(() => __game.s.players[0].quick === true)); T('it opens on the hill', await get(() => Math.abs(__game.cam.x - 800) < 5)); await p.waitForTimeout(3000); T('then goes home', await get(() => Math.abs(__game.cam.x - 240) < 60)); await shot('2hill');
   T('the goal is on screen', /Hold the hilltop/.test(await p.textContent('#goalText')) && await p.isVisible('#goal')); T('nothing covers the troop counts', await hit('#powers button:last-child'));
   // Leave, reload, carry on
-  await get(() => { __game.s.t = 30; __game.s.mission.held = 1.5; }); await p.click('#menuBtn'); await p.reload(); await p.waitForTimeout(400); T('a saved war is untouched', await get(() => JSON.parse(localStorage.getItem('skirmish.v1'))?.keep === 1));
+  await get(() => { __game.s.t = 30; __game.s.mission.held = 1.5; }); await p.click('#moreBtn'); await p.click('#menuBtn'); await p.reload(); await p.waitForTimeout(400); T('a saved war is untouched', await get(() => JSON.parse(localStorage.getItem('skirmish.v1'))?.keep === 1));
   await p.click('#campaignBtn'); T('it offers to continue', /Continue day 1/.test(await p.textContent('#cpGo')) && await p.isVisible('#cpOver')); await p.click('#cpGo'); await p.waitForTimeout(400); T('and picks up where it was', await get(() => __game.s.mission.held >= 1.5 && __game.s.t >= 30));
   // Win the hill: our troops alone on top, moments from the end
   await get(() => { const s = __game.s, z = s.mission.zone; s.troops = s.troops.filter(t => t.o === 0); s.troops.forEach((t, i) => { t.x = t.px = t.tx = z.x + i % 4 * 13; t.y = t.py = t.ty = z.y + (i >> 2) * 13; t.moving = false; }); s.mission.held = 3.97; });

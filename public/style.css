@@ -29,6 +29,10 @@ h1,h2,p{margin:0}
 .dial circle{fill:var(--paper);stroke:var(--ink);stroke-width:7}
 .dial line{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
 .dial .tick{stroke-width:3}
+/* the menu and sound fold away behind one button, up here where no thumb is busy */
+.time{z-index:1}.ctl{display:flex;gap:10px}.extra{display:flex;gap:8px;position:absolute;top:100%;right:0;margin-top:8px}
+.pill.more{width:44px;padding:0;display:grid;place-items:center}.more svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.pill.more[aria-expanded=true]{background:var(--ink);color:var(--land)}
 .speed{display:flex;background:var(--paper);border-radius:22px}
 .speed button{width:44px;height:44px;display:grid;place-items:center;opacity:.35;border-radius:50%}
 .speed button[aria-pressed=true]{opacity:1}
@@ -119,7 +123,10 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .menu h2{font-size:clamp(32px,4vw,42px);font-weight:800;line-height:1.05}
 .menu h2+p{margin-top:8px;min-height:1.4em}
 .menu.new #learn{order:-1}
-@media(max-width:640px){.menu :is(#learn,#play){padding-inline:20px}.menu :is(#campaignBtn,#friendsBtn){padding-inline:12px}}
+/* something to go back to means more buttons: even them out, and on a phone make room */
+.menu.mid .row{align-items:center}.menu.mid .row .pill{height:52px}
+@media(max-width:640px){.menu.mid h1+p{display:none}.menu.mid .row .pill{height:44px}}
+@media(max-width:640px){.menu :is(#learn,#play,#resume){padding-inline:20px}.menu :is(#campaignBtn,#friendsBtn){padding-inline:12px}}
 .menu .wide{flex:1 1 auto;height:52px;padding-inline:14px}
 .back{align-self:flex-start;height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .field{display:grid;gap:8px;font-weight:700}
