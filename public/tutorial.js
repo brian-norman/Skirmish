@@ -142,6 +142,7 @@ function care(s, i) {
 // What to say when something else happened than the learner meant. Nothing means carry on as before.
 function slip(k, e, st, why) {
   if (k === 'spot') return `${why}. ${st.tray === 'barracks' || st.tray === 'castle' ? 'Try the dotted ring.' : 'Try another place.'}`;
+  if (k === 'off') return 'That is off the map. Tap somewhere on it.';
   if (e.sel || !(st.all || st.id === 'gather' || st.id === 'send')) return '';
   if (k === 'free') return 'A right-click lets your troops go. Pick them up again, then left-click where they should go.';
   if (k === 'tap') return `Nearly! ${e.touch ? 'Keep your finger down' : 'Keep the button down'} beside your troops. A circle grows and picks up everyone inside it.`;
@@ -150,4 +151,4 @@ function slip(k, e, st, why) {
 }
 root.Lesson = { build, STEPS, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('a3482d84'); // written by test/stamp.js
+globalThis.build?.('6fd5591c'); // written by test/stamp.js
