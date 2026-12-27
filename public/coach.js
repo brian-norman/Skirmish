@@ -41,7 +41,7 @@ const BASICS = [
     mark: e => post(e.s).capBy === ME ? [] : [{ at: e.s.coach.post, r: 44 }], done: e => post(e.s).o === ME },
   { id: 'build', say: () => 'It is yours! Now build one of your own: drag it from below onto open ground.', tray: 'barracks',
     view: s => [...near(at(home(s, ME)), 130), ...near(s.coach.spot, 60)], mark: e => [{ at: e.s.coach.spot, r: 34, tag: 'Here' }], done: e => e.s.players[ME].inv.barracks < 1 },
-  { id: 'look', say: e => `Now find ${e.foe}'s base: drag the map to move, ${e.touch ? 'pinch' : 'scroll'} to zoom. Take that base and you win.`,
+  { id: 'look', say: e => `Now find ${e.foe}'s base: drag the map to move, ${e.touch ? 'pinch' : 'scroll'} to zoom. Take that base to win, once your army is big enough.`,
     mark: e => [{ at: at(home(e.s, FOE)), r: 56, tag: `${e.foe}'s base` }], done: e => e.looked && e.wait > 5 || e.wait > 25 },
 ];
 
@@ -63,6 +63,15 @@ function ground(s, k) {
 }
 const attacked = s => s.structs.find(b => b.o === ME && b.capBy === FOE), falling = s => s.structs.find(b => b.k === 'base' && b.o === FOE && b.capBy === ME);
 const crate = s => s.drops.find(d => d.k !== 'siege'), grey = s => closest(s.structs.filter(b => b.o < 0 && b.capBy < 0), home(s, ME)), idle = s => mine(s).filter(t => !t.moving).length;
+const siege = s => s.drops.find(d => d.k === 'siege'), sieging = (s, o) => s.players[o].siege > s.t;
+// Can everyone you have take their base? A few more than they have is not enough: you arrive in a long line, at a gate, their barracks go on training, and a castle or a
+// last stand gives them an extra die. Measured by first.js, which sends everybody once when told to. The endgame makes it easier, and siege power easier still.
+function strong(s) {
+  const b = home(s, FOE), held = s.players[FOE].stand || s.structs.some(c => c.k === 'castle' && c.o === FOE && dist(c, b) < RULES.castle.aura), [times, more] = sieging(s, ME) ? [1.2, 6] : s.final !== null ? [2, 10] : [2.2, 22];
+  return mine(s).length >= foes(s).length * times * (held ? 1.4 : 1) + more;
+}
+// A building of theirs, away from their base, with few people about
+const weak = s => { const b = home(s, FOE), free = idle(s); return closest(s.structs.filter(q => q.k !== 'base' && q.o === FOE && q.capBy < 0 && dist(q, b) > 230 && foes(s).filter(t => hyp(t.x - q.x, t.y - q.y) < 200).length * 2 + 8 <= free), home(s, ME)); };
 const summit = s => closest(s.hills.map(h => ({ x: h[0], y: h[1] })), home(s, ME)), has = k => s => s.players[ME].inv[k] > 0, used = k => e => e.s.players[ME].inv[k] < e.s.coach.n[k];
 
 // In order of importance. when: is there something to use it on? find: what to point at, kept in s.coach.at. now: too urgent to wait its turn.
@@ -75,16 +84,20 @@ const CUES = [
     say: e => `${e.foe} is coming! ${e.touch ? 'Tap' : 'Click'} the wall button and draw a wall across their way. Your own troops walk through it.` },
   { id: 'dice', note: 'dice', pace: 0.5, most: 5, when: s => s.players[ME].kills + s.players[ME].lost > 0, done: () => false, say: () => 'Troops fight by themselves. Each rolls a die and the higher number lives, so bring more than they have.' },
   { id: 'strike', again: true, tray: 'strike', most: 25, when: has('strike'), done: used('strike'), say: e => `You have an airstrike! Drag it onto a crowd of ${e.foe}'s troops, and keep your own away.` },
+  { id: 'siege', note: 'siege', again: true, all: true, most: 45, when: siege, find: s => at(siege(s)), mark: e => heading(e.s, e.s.coach.at, 80) ? [] : [{ at: e.s.coach.at, r: RULES.final.r }], done: e => !siege(e.s),
+    say: e => heading(e.s, e.s.coach.at, 80) ? `Hold the ring until it opens, and keep ${e.foe} out. For a day, walls and buildings will fall much faster to you.` : `A siege crate: ${RULES.final.troops} troops, and the power to break a base! ${pick(e)} its ring.` },
   { id: 'crate', note: 'crate', all: true, most: 40, when: s => crate(s), find: s => at(crate(s)), mark: e => heading(e.s, e.s.coach.at, 80) ? [] : [{ at: e.s.coach.at, r: RULES.supply.r }], done: e => !e.s.drops.some(d => d.x === e.s.coach.at[0] && d.y === e.s.coach.at[1]),
     say: e => heading(e.s, e.s.coach.at, 80) ? 'Stay in the ring until it opens, and keep rivals out. It may hold troops, speed or an airstrike.' : `A supply crate is falling! ${pick(e)} its ring before ${e.foe} gets there.` },
   { id: 'castle', again: true, tray: 'castle', most: 25, when: s => has('castle')(s) && ground(s, 'castle'), find: s => ground(s, 'castle'), mark: e => [{ at: e.s.coach.at, r: 34 }], done: used('castle'), say: () => 'Your troops roll an extra die near a castle. Drag it to where you expect a fight.' },
   { id: 'more', again: true, tray: 'barracks', most: 25, when: s => has('barracks')(s) && ground(s, 'barracks'), find: s => ground(s, 'barracks'), mark: e => [{ at: e.s.coach.at, r: 34 }], done: used('barracks'), say: () => `Build your barracks! Each one trains troops and makes room for ${RULES.barracks.houses} more.` },
   { id: 'gate', note: 'walls', most: 9, when: s => s.troops.some(t => t.o === ME && t.wall), done: () => false, say: e => `${e.foe}'s walls stop you, so your troops break them. The more you send, the faster it goes.` },
   { id: 'charge', most: 8, when: s => mine(s).filter(t => t.moving && Sim.charging(s, t)).length > 4, done: () => false, say: () => 'See the tails? Troops with a long run-up roll an extra die. So does anyone who hits from behind.' },
-  { id: 'attack', again: true, all: true, most: 30, when: s => { const n = mine(s).length, b = home(s, FOE); return s.day > 0 && b && n > 17 && n > foes(s).length * 1.3 && !heading(s, at(b), 190, 5); }, find: s => at(home(s, FOE)), mark: e => [{ at: e.s.coach.at, r: 56 }], done: e => heading(e.s, e.s.coach.at, 190, 5),
-    say: e => `You have more troops than ${e.foe}. Go for the win! ${pick(e)} ${e.foe}'s base.` },
+  { id: 'attack', again: true, all: true, most: 30, when: s => s.day > 0 && strong(s) && !heading(s, at(home(s, FOE)), 190, 5), find: s => at(home(s, FOE)), mark: e => [{ at: e.s.coach.at, r: 56 }], done: e => heading(e.s, e.s.coach.at, 190, 5),
+    say: e => sieging(e.s, ME) ? `Siege power! Walls and buildings fall fast for a day. ${pick(e)} ${e.foe}'s base.` : `You can take ${e.foe}'s base now. Go for the win! ${pick(e)} it.` },
   { id: 'grey', all: true, when: s => idle(s) > 9 && grey(s) && !heading(s, at(grey(s)), 95), find: s => at(grey(s)), mark: e => [{ at: e.s.coach.at, r: 44 }], done: e => heading(e.s, e.s.coach.at, 95) || !e.s.structs.some(b => b.o < 0 && b.x === e.s.coach.at[0] && b.y === e.s.coach.at[1]),
     say: e => `Nobody owns this one yet. ${pick(e)} it before ${e.foe} does.` },
+  { id: 'rob', again: true, all: true, when: s => s.day > 0 && weak(s), find: s => at(weak(s)), mark: e => [{ at: e.s.coach.at, r: 44 }], done: e => heading(e.s, e.s.coach.at, 95, 5) || !e.s.structs.some(b => b.o === FOE && b.x === e.s.coach.at[0] && b.y === e.s.coach.at[1]),
+    say: e => `${e.foe}'s base is still too strong. ${pick(e)} this building, which has few guards.` },
   { id: 'hill', note: 'hill', all: true, when: s => s.day > 0 && idle(s) > 9 && summit(s) && !heading(s, at(summit(s)), 90), find: s => at(summit(s)), mark: e => [{ at: e.s.coach.at, r: 34 }], done: e => heading(e.s, e.s.coach.at, 90, 5),
     say: e => `Whoever stands higher rolls an extra die, and climbing is slow. ${pick(e)} the top before ${e.foe} does.` },
 ];

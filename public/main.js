@@ -242,7 +242,7 @@ function advise(jump) {
 }
 const show = () => { fling = null; frameOn(view.marks.flatMap(m => (m.line || [m.at]).flatMap(([x, y]) => [[x - 160, y - 160], [x + 160, y + 160]]))); };
 function ready() { // enough to play with: from here on it is a war like any other
-  prefs.learnt = Math.max(prefs.learnt, 1); prefs.tips = Math.max(prefs.tips, 4); store.set(PREF, prefs); news(`Take ${LINES[s.players[1].color].name}'s base to win`, -1, true); Music.accent('win');
+  prefs.learnt = Math.max(prefs.learnt, 1); prefs.tips = Math.max(prefs.tips, 4); store.set(PREF, prefs); news(`Build an army, then take ${LINES[s.players[1].color].name}'s base to win`, -1, true); Music.accent('win');
 }
 $('firstBtn').onclick = () => { const o = store.get(FSAVE); if (o) { resume(o); advise(true); } else first(); };
 $('lessonSkip').onclick = () => { if (lesson) { Lesson.STEPS[lesson.i].skip?.(s); nextStep(); teach(); } else if (coach.far) show(); else { const was = Coach.learning(s); Coach.skip(s); if (was) ready(); } };
@@ -437,7 +437,7 @@ function finish(victory) {
   if (p.gave && !victory) { $('endTitle').textContent = 'You conceded'; if (!ended) $('endText').textContent = s.teams ? 'Your team fights on, and can still win it for you.' : 'The others fight on.'; else if (!s.teams) $('endText').textContent = `The map goes to ${called(s.over)}.`; }
   if (lesson) { prefs.tips = 99; prefs.learnt = 2; store.set(PREF, prefs); $('endTitle').textContent = 'You are ready'; $('endText').textContent = 'You have used every trick in the game. Now try them on somebody who fights back.'; if (!prefs.wars) $('again').textContent = 'Play an easy war'; }
   if (s.coach) { if (victory) { $('endTitle').textContent = 'You won your first war'; if (!prefs.wars) { prefs.wars = 1; prefs.rivals = 2; prefs.level = 'easy'; showPrefs(); store.set(PREF, prefs); $('again').textContent = 'Play two easy rivals'; } else $('again').textContent = 'Play a single war'; } else $('again').textContent = 'Try again'; }
-  $('endFace').hidden = !s.mission; $('endPrize').textContent = s.coach && !victory ? 'More buildings train more troops. Take the grey ones early, and attack once you have more troops than they do.' : '';
+  $('endFace').hidden = !s.mission; $('endPrize').textContent = s.coach && !victory ? 'More buildings train more troops. Take the grey ones early, and go for their base once you have twice as many troops as they do.' : '';
   if (s.mission) { const M = Campaign.of(s), done = won(), next = Campaign.next(M.id), [who, line, mood] = victory ? M.won : [M.foe, '', 'glad'];
     if (!done[M.id]) { prefs.form = Campaign.form(prefs.form, victory); store.set(PREF, prefs); } // going back to an old mission does not count
     if (victory) { done[M.id] = { day: s.day + 1 }; store.set(WON, done); }
