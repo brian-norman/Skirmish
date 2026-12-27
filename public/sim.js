@@ -663,7 +663,7 @@ function jostle(g, me, t, jumped) {
 function move(s, dt) {
   const T = RULES.troop, g = cache(s).troops, { x: X, y: Y } = g, count = s.troops.length; gridClose(g);
   // How far apart two can have been when the squares were filled and still be within 12 now: nobody goes further in a step than this.
-  // Whatever makes troops faster belongs in here, or some are overlooked. test/same.js will not tell, as both versions change alike: compare with a big reach.
+  // Whatever makes troops faster belongs in here, or now and then one is overlooked, too rarely for test/same.js to notice.
   g.reach = 12.1 + (T.speed * Math.max(1, T.wade, s.wade || 0) * Math.max(1, RULES.supply.rushSpeed) * Math.max(1, RULES.hill.up, RULES.hill.down) + 34) * dt * 1.01; let jumped = false; // except out of deep water: then look wider
   for (let me = 0; me < count; me++) { const t = s.troops[me];
     if (t.moving && !t.wp && !t.wall && !(t.wait > 0) && (s.n + t.id) % 45 === 0 && !inWater(s, t.x, t.y)) route(s, t); // put off their way by a wall or a fight
