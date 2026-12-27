@@ -6,7 +6,7 @@ A war should be **short, dramatic and fair**. This page says what each word mean
     node test/lab.js 2,3,6 --shapes         # other sizes, and length by kind of map
     node test/lab.js --set crown.lead=1.1   # today's rules against a change, on the same maps
     node test/lab.js --mod idea.js          # a rule that does not exist yet
-    node test/lab.js --vs main              # these files against another commit
+    node test/lab.js --vs origin/main              # these files against another commit
     node test/lab.js --suite skill          # also styles, cards
 
 ## How to decide
