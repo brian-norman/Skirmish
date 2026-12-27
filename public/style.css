@@ -14,13 +14,14 @@ h1,h2,p{margin:0}
 /* in-game furniture: only the controls catch the pointer */
 .hud{position:fixed;inset:var(--st) var(--sr) var(--sb) var(--sl);pointer-events:none}
 .hud button,.hud .card{pointer-events:auto}
-.left{position:absolute;top:14px;left:14px;right:268px;display:grid;gap:10px;justify-items:start}
+.left{position:absolute;top:14px;left:14px;right:256px;display:grid;gap:10px;justify-items:start}
 .powers{display:flex;flex-wrap:wrap;gap:6px}
 .powers button{display:flex;align-items:center;gap:7px;height:44px;padding:0 13px 0 8px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--paper);border-radius:22px}
 .powers i{width:26px;height:26px;border-radius:50%;background:var(--c);border:4px solid var(--ink);flex:none}
 .powers em{font-style:normal}.powers em:empty{display:none}
 .powers .out>*{opacity:.35}.powers .out{text-decoration:line-through}
-.powers .me{box-shadow:0 0 0 3px var(--ink)}
+.powers .me{box-shadow:0 0 0 3px var(--ink)}.powers .mate{box-shadow:0 0 0 3px var(--me)}
+[data-teams] .powers{gap:9px}[data-teams] .powers button{order:2}[data-teams] .powers :is(.me,.mate){order:1}[data-teams] .powers .me{order:0}
 .time{position:absolute;top:14px;right:14px;display:grid;justify-items:end;gap:8px}
 .date{background:var(--paper);border-radius:33px;padding:3px 3px 3px 18px;display:flex;align-items:center;gap:12px;text-align:right}
 .date b{display:block;font-size:20px;font-weight:800;line-height:1.1}
@@ -29,9 +30,10 @@ h1,h2,p{margin:0}
 .dial circle{fill:var(--paper);stroke:var(--ink);stroke-width:7}
 .dial line{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
 .dial .tick{stroke-width:3}
-/* the menu and sound fold away behind one button, up here where no thumb is busy */
-.time{z-index:1}.ctl{display:flex;gap:10px}.extra{display:flex;gap:8px;position:absolute;top:100%;right:0;margin-top:8px}
-.pill.more{width:44px;padding:0;display:grid;place-items:center}.more svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+/* the menu, speeds and sound fold away behind one button, up here where no thumb is busy; it shows the speed when that is not the usual one */
+.time{z-index:1}.extra{display:grid;justify-items:end;gap:8px;position:absolute;top:100%;right:0;margin-top:8px}
+.pill.more{min-width:44px;padding:0 11px;display:flex;align-items:center;justify-content:center;gap:8px}.more svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.more span svg{fill:currentColor;stroke:none}
 .pill.more[aria-expanded=true]{background:var(--ink);color:var(--land)}
 .speed{display:flex;padding:0 6px;background:var(--paper);border-radius:22px}
 .speed button{width:44px;height:44px;display:grid;place-content:center;justify-items:center;gap:3px;color:var(--soft);font-size:12px;font-weight:700;line-height:1;border-radius:12px}
@@ -140,17 +142,21 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .menu button[disabled]{opacity:.45;cursor:default}
 .code{display:flex;align-items:end;justify-content:space-between;gap:12px}
 .code span{font-weight:700}.code b{display:block;font-size:clamp(56px,8vw,72px);line-height:.95;font-weight:800;letter-spacing:.08em;-webkit-user-select:text;user-select:text}
-#frSeats{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-#frSeats li{display:flex;align-items:center;gap:12px;min-height:36px;font-weight:700}
-#frSeats.many{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}#frSeats span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#frSeats i{width:28px;height:28px;border-radius:50%;border:4px solid var(--on);background:var(--c);flex:none}
+#frRoom ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+#frRoom li{display:flex;align-items:center;gap:12px;min-height:36px;font-weight:700}
+#frSeats.many{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}#frRoom li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#frRoom li i{width:28px;height:28px;border-radius:50%;border:4px solid var(--on);background:var(--c);flex:none}
+/* teams: two boxes, yours with the heavier edge */
+#frRoom [hidden]{display:none}
+.sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sides>div{display:flex;flex-direction:column;gap:6px;min-height:104px;padding:12px;border-radius:20px;box-shadow:inset 0 0 0 2px var(--on)}.sides>.on{box-shadow:inset 0 0 0 5px var(--on)}
+.sides b{font-weight:800}.sides li{gap:8px!important}.menu .sides .pill{height:44px;margin-top:auto}
+.wide3 label{flex:1 1 0;text-align:center;line-height:1.15}.wide3.stops::before{left:16.6%;right:16.6%}
 .note{display:grid;place-items:center}
 #morrow{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:22px;font-weight:600}#morrow[hidden]{display:none}#morrow svg{display:block;width:24px;height:24px;overflow:visible}
 #dawnWait{margin-top:18px;font-weight:600;min-height:1.5em}
 .cards[inert]{opacity:.35}
 #tally[hidden]+.row{margin-top:26px}
 @media(max-width:640px){
-  .ctl{flex-direction:column-reverse;align-items:flex-end;gap:8px}.extra{top:auto;bottom:0;right:52px;margin:0}.news{top:200px} /* no room beside the speeds: go under them and open sideways */
   .date b{font-size:18px}.date{gap:8px;padding-left:14px}
   .menu{inset:auto 0 0 0;width:auto;max-height:86%;border-radius:28px 28px 0 0;padding-block:20px;gap:12px}
   .menu h1+p{margin-top:6px}

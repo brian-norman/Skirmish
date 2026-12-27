@@ -2,7 +2,7 @@
 // Rival players. They only use the same commands a person has.
 (root => {
 const Sim = typeof module !== 'undefined' ? require('./sim.js') : root.Sim;
-const { RULES, rnd, sin, cos, atan2 } = Sim, hyp = (x, y) => Math.sqrt(x * x + y * y), TAU = Math.PI * 2;
+const { RULES, ally, rnd, sin, cos, atan2 } = Sim, hyp = (x, y) => Math.sqrt(x * x + y * y), TAU = Math.PI * 2;
 
 // lurk: how often it slips a squad into a forest.
 // think: seconds between decisions. nerve: how much of an edge it wants before attacking.
@@ -36,7 +36,7 @@ function pick(s, p, L) {
 }
 function nearestRival(s, p, x, y) {
   let m = null, d = 1e9;
-  for (const b of s.structs) if (b.k === 'base' && b.o !== p.id) { const q = hyp(b.x - x, b.y - y); if (q < d) { d = q; m = b; } }
+  for (const b of s.structs) if (b.k === 'base' && !ally(s, b.o, p.id)) { const q = hyp(b.x - x, b.y - y); if (q < d) { d = q; m = b; } }
   return m;
 }
 // The circle of forest or hill closest to any of these buildings. The list runs in seat order, so never just take the first.
@@ -61,13 +61,13 @@ function build(s, p, L) {
 // Aim an airstrike at the thickest crowd of rivals that is clear of our own troops.
 function strike(s, p, L) {
   const R = RULES.strike.r; let best = null, most = L.crowd - 1;
-  const foes = s.troops.filter(t => t.o !== p.id && !t.moving && !Sim.hidden(s, t, p.id));
-  for (let i = 0; i < foes.length; i += 4) { const f = foes[i]; let n = 0; for (const t of s.troops) if (hyp(t.x - f.x, t.y - f.y) < R) n += t.o === p.id ? -2 : 1; if (n > most) { most = n; best = f; } }
+  const foes = s.troops.filter(t => !ally(s, t.o, p.id) && !t.moving && !Sim.hidden(s, t, p.id));
+  for (let i = 0; i < foes.length; i += 4) { const f = foes[i]; let n = 0; for (const t of s.troops) if (hyp(t.x - f.x, t.y - f.y) < R) n += ally(s, t.o, p.id) ? -2 : 1; if (n > most) { most = n; best = f; } }
   if (best) Sim.place(s, p.id, 'strike', best.x + (rnd(s) - 0.5) * 40, best.y + (rnd(s) - 0.5) * 40);
 }
 function command(s, p, L) {
   const seen = s.troops.filter(t => !Sim.hidden(s, t, p.id)), near = (x, y, r, f) => seen.filter(t => f(t) && hyp(t.x - x, t.y - y) < r);
-  const mine = s.structs.filter(b => b.o === p.id), others = s.structs.filter(b => b.o !== p.id);
+  const foe = t => !ally(s, t.o, p.id), mine = s.structs.filter(b => b.o === p.id), others = s.structs.filter(foe);
   // Free hands: standing still, and not busy taking a building.
   let free = s.troops.filter(t => t.o === p.id && !t.moving && !others.some(b => b.capBy === p.id && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) && !s.drops.some(d => hyp(d.x - t.x, d.y - t.y) < RULES.supply.r));
   if (rnd(s) < 0.9) free = free.filter(t => t.land !== Sim.WOOD); // whoever lies in wait stays there a while
@@ -75,17 +75,22 @@ function command(s, p, L) {
 
   for (const b of mine) {
     if (L.shy && b.k !== 'base') continue;
-    const foes = near(b.x, b.y, 190, t => t.o !== p.id).length; if (!foes) continue;
+    const foes = near(b.x, b.y, 190, foe).length; if (!foes) continue;
     const here = near(b.x, b.y, 90, t => t.o === p.id).length, need = Math.ceil(foes * 1.4) + 2 - here;
     if (need > 0) Sim.order(s, p.id, closest(b.x, b.y, need + (b.k === 'base' ? 6 : 0)), b.x, b.y);
     else free = free.filter(t => hyp(t.x - b.x, t.y - b.y) > 90);
+  }
+  // A teammate whose base is in trouble gets whatever help their own people there lack.
+  if (s.teams) for (const b of s.structs) if (b.k === 'base' && b.o !== p.id && ally(s, b.o, p.id)) {
+    const foes = near(b.x, b.y, 190, foe).length, need = Math.ceil(foes * 1.2) + 2 - near(b.x, b.y, 190, t => !foe(t)).length;
+    if (foes && need > 0 && free.length >= L.guard + 4 && !s.troops.some(t => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 90)) Sim.order(s, p.id, closest(b.x, b.y, Math.min(need, free.length - L.guard)), b.x, b.y);
   }
   // A crate is worth a squad, if one can get there with a fair chance.
   const might = s.players.map(q => q.alive ? Sim.strength(s, q.id) : 0), top = Math.max(...might), behind = might[p.id] < 0.6 * top;
   const crates = () => { for (const d of s.drops) {
     if (d.own === p.id) continue;
-    if (rnd(s) > L.loot || s.troops.some(t => t.o === p.id && hyp(t.tx - d.x, t.ty - d.y) < 60)) continue;
-    const need = Math.ceil(near(d.x, d.y, 160, t => t.o !== p.id).length * Math.min(1.2, L.nerve)) + 5, squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
+    if (rnd(s) > L.loot || s.troops.some(t => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < 60)) continue;
+    const need = Math.ceil(near(d.x, d.y, 160, foe).length * Math.min(1.2, L.nerve)) + 5, squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
     if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < 900) Sim.order(s, p.id, closest(d.x, d.y, need + 2), d.x, d.y);
   } };
   if (behind) crates(); // nothing to lose
@@ -108,9 +113,10 @@ function command(s, p, L) {
   for (const b of others) {
     if (b.o >= 0 && s.t < L.firstRaid * RULES.daySeconds) continue;
     if (s.troops.some(t => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 60)) continue;
-    const def = near(b.x, b.y, 170, t => t.o !== p.id).length;
-    const castle = s.structs.some(c => c.k === 'castle' && c.o === b.o && c.o >= 0 && hyp(c.x - b.x, c.y - b.y) < RULES.castle.aura) || b.k === 'base' && b.o >= 0 && s.players[b.o].stand || Sim.height(s, b.x, b.y) > 0;
-    const walls = s.walls.filter(w => w.o !== p.id && Sim.cross(cx, cy, b.x, b.y, w)).length;
+    if (b.o < 0 && b.capBy >= 0 && b.capBy !== p.id && ally(s, b.capBy, p.id)) continue; // a teammate is already taking it
+    const def = near(b.x, b.y, 170, foe).length;
+    const castle = s.structs.some(c => c.k === 'castle' && c.o >= 0 && ally(s, c.o, b.o) && hyp(c.x - b.x, c.y - b.y) < RULES.castle.aura) || b.k === 'base' && b.o >= 0 && s.players[b.o].stand || Sim.height(s, b.x, b.y) > 0;
+    const walls = s.walls.filter(w => foe(w) && Sim.cross(cx, cy, b.x, b.y, w)).length;
     const need = Math.ceil(def * L.nerve * (castle ? 1.5 : 1)) + 4 + walls * 2;
     if (free.length < need && !(full && L.share && free.length > 20 && power[p.id] > power[b.o])) continue;
     // Go for the throat once clearly stronger; otherwise nibble at outposts.
@@ -124,4 +130,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS, MINDS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('6c2a11a1'); // written by test/stamp.js
+globalThis.build?.('019c470a'); // written by test/stamp.js

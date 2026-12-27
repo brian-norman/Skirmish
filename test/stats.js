@@ -23,6 +23,7 @@ async function reports() {
   for (const b of ['not json', 'null', '[]', { ...w, war: 'x' }, { ...w, player: "a' OR 1=1" }, { ...w, mode: 'odd' }, { ...w, rivals: 99 }, { ...w, people: 5 }, { ...w, level: 'toString' }, { ...w, mission: '<b>' }, { ...w, end: 5 }, { ...w, end: { ...end, days: 1.5 } }]) bad.push(await post(b));
   ok('nonsense is refused', bad.every(x => x === 400)); ok('so is anything long', await post('x'.repeat(5000)) === 413); ok('and other sites', await post(w, 'https://example.com') === 403); ok('and reading', (await fetch(site + '/stat')).status === 405);
   ok('none of it was stored', ask('SELECT * FROM wars').length === 2);
+  ok('a war in teams is a kind of its own', await post({ ...w, war: 'dddddddd', mode: 'teams', people: 2, end }) === 204 && ask("SELECT won FROM wars WHERE mode = 'teams'")[0]?.won === 1);
 }
 async function wars() {
   const b = await chromium.launch(), errs = [], pg = async (person = true) => { const c = await b.newContext({ viewport: { width: 760, height: 640 } }); if (person) await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(site); return p; };

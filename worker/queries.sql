@@ -14,7 +14,7 @@ FROM (SELECT player, count(DISTINCT date(started, 'unixepoch')) AS days FROM war
 -- Multiplayer sessions per day (a room playing again is a new session). "people" is how many sat down in each, on average.
 -- A room with one person and only computers is left out.
 SELECT day, count(*) AS sessions, round(avg(people), 1) AS people
-FROM (SELECT war, date(min(started), 'unixepoch') AS day, max(people) AS people FROM wars WHERE mode = 'online' AND people > 1 GROUP BY war)
+FROM (SELECT war, date(min(started), 'unixepoch') AS day, max(people) AS people FROM wars WHERE mode IN ('online', 'teams') AND people > 1 GROUP BY war)
 GROUP BY day ORDER BY day DESC LIMIT 30;
 
 -- Solo win rate by number of rivals and difficulty. "even_odds" is what pure luck would give.
@@ -29,6 +29,10 @@ FROM wars WHERE mode = 'campaign' GROUP BY mission, level ORDER BY mission, leve
 -- Online: how often a person (not a computer) wins, by people and computers in the war
 SELECT people, rivals + 1 - people AS computers, level, count(won) AS finished, round(100.0 * avg(won), 1) AS win_percent, round(100.0 / (rivals + 1), 1) AS even_odds
 FROM wars WHERE mode = 'online' GROUP BY people, computers, level ORDER BY people, computers;
+
+-- Online in teams: how often a person's team wins. "others" is everyone else in the war, teammates included, so there are no even odds to compare with.
+SELECT people, rivals AS others, level, count(won) AS finished, round(100.0 * avg(won), 1) AS win_percent
+FROM wars WHERE mode = 'teams' GROUP BY people, others, level ORDER BY people, others;
 
 -- Wars given up: started over a day ago and never finished
 SELECT mode, rivals, level, count(*) AS started, sum(ended IS NULL) AS given_up, round(100.0 * sum(ended IS NULL) / count(*), 1) AS percent
