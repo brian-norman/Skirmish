@@ -60,9 +60,9 @@ const rivalWall = s => s.walls.filter(w => s.breach?.includes(w.id));
 
 // What everything is, before anything is asked of anyone: one thing at a time, named on the map, tapped to go on.
 const TOUR = [
-  { at: 'me', r: 40, wide: 150, tag: () => 'Your base', say: e => `Welcome! You are ${e.me}. The big circle is your base: your home, where new troops are trained. Tap it.` },
+  { at: 'me', r: 40, wide: 150, tag: () => 'Your base', say: e => `Welcome! You are ${e.me}. The big star is your base: your home, where new troops are trained. Tap it.` },
   { at: 'me', r: 84, wide: 150, tag: () => 'Your troops', say: () => 'The small dots around it are your troops. They walk, fight and capture things for you. Tap them.' },
-  { at: 'post', r: 44, wide: 120, tag: () => 'Barracks', say: () => 'A triangle is a barracks. It trains more troops for whoever owns it. Grey means nobody does yet. Tap it.' },
+  { at: 'post', r: 44, wide: 120, tag: () => 'Barracks', say: () => 'A hall like this is a barracks. It trains more troops for whoever owns it. Grey means nobody does yet. Tap it.' },
   { at: 'foe', r: 56, wide: 150, tag: e => `${e.foe}'s base`, say: e => `This is ${e.foe}, your rival. Capture every rival base to win. Lose your last one and you are out. Tap it.` },
 ];
 
@@ -150,4 +150,4 @@ function slip(k, e, st, why) {
 }
 root.Lesson = { build, STEPS, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('a3482d84'); // written by test/stamp.js
+globalThis.build?.('92754046'); // written by test/stamp.js
