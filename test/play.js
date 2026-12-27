@@ -7,6 +7,9 @@ async function run(browser, tag, opts, touch) {
   const ctx = await browser.newContext(opts), p = await ctx.newPage(), T = (n, v) => ok(tag, n, v);
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_/.test(m.text()) && errs.push(m.text()));
   await p.addInitScript(() => Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })); await p.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'load' }); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${tag}-1menu.png` });
+  // the rules, from the menu
+  await p.click('#guideBtn'); T('the menu opens the rules', await p.isVisible('#rules') && !await p.isVisible('#menu') && await p.evaluate(() => { const t = document.querySelector('#guide').textContent; return document.querySelectorAll('#guide section').length === Guide.PAGES.length && !/undefined|NaN|null/.test(t); }));
+  await p.screenshot({ path: `${out}/${tag}-1rules.png` }); await p.click('#rulesBack'); T('and Back returns to it', await p.isVisible('#menu') && !await p.isVisible('#rules'));
   await p.click('#play'); await p.waitForTimeout(500);
   // the whole map first, then home
   const zoom = () => p.evaluate(() => { const { cam, s } = __game, b = s.structs.find(b => b.k === 'base' && b.o === 0); return { z: cam.z, whole: s.w * cam.z <= innerWidth + 1 && s.h * cam.z <= innerHeight + 1, home: Math.hypot(b.x - cam.x, b.y - cam.y) < 1 }; }), wide = await zoom(); T('it opens on the whole map', wide.whole && !wide.home); await p.screenshot({ path: `${out}/${tag}-1open.png` });
@@ -18,6 +21,9 @@ async function run(browser, tag, opts, touch) {
   const up = () => touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : p.mouse.up();
   const toScreen = (x, y) => p.evaluate(([x, y]) => { const c = __game.cam; return [(x - c.x) * c.z + innerWidth / 2, (y - c.y) * c.z + innerHeight / 2]; }, [x, y]);
   const base = await get(() => { const b = __game.s.structs[0]; return [b.x, b.y]; }), c = await toScreen(...base);
+  // the rules, during a war: it waits until they are closed
+  await p.click('#moreBtn'); await p.click('#rulesBtn'); const held = await get(() => __game.s.t); await p.waitForTimeout(400); T('the war waits while you read the rules', await p.isVisible('#rules') && await get(() => __game.s.t) === held);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400); T('and goes on after', !await p.isVisible('#rules') && await get(() => __game.s.t) > held);
   // hold to gather
   await down(...c); await p.waitForTimeout(750); await p.screenshot({ path: `${out}/${tag}-2gather.png` }); await p.waitForTimeout(250); await up();
   const sel = await get(() => __game.view.sel.size); T('hold gathers troops: ' + sel, sel >= 12);

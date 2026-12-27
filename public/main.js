@@ -40,7 +40,7 @@ function resize() {
   if (s) demo ? frameDemo() : intro && !intro.from ? overview() : clampCam();
 }
 function frameDemo() { // keep the live battle clear of the menu panel
-  const tall = W <= 640, mw = tall ? 0 : Math.min(430, W * 0.46), mh = tall ? Math.min(H * 0.86, $('menu').offsetHeight || $('friends').offsetHeight || $('campaign').offsetHeight) : 0;
+  const tall = W <= 640, mw = tall ? 0 : Math.min(430, W * 0.46), mh = tall ? Math.min(H * 0.86, $('menu').offsetHeight || $('friends').offsetHeight || $('rules').offsetHeight || $('campaign').offsetHeight) : 0;
   cam.z = tall ? Math.max(0.5, (H - mh) / s.h) : Math.max((W - mw) / s.w, H / s.h);
   cam.x = s.w / 2 - mw / 2 / cam.z; cam.y = s.h / 2 + mh / 2 / cam.z;
 }
@@ -64,7 +64,7 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { more(false); notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
+function reset() { more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
 function toMenu() {
   if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
@@ -124,6 +124,15 @@ $('powers').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 const release = () => { if (view.sel.size) Music.touch('release'); view.sel = new Set(); };
 $('selChip').onclick = release;
 const selectAll = () => { const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
+// The rules, over the menu or over a war. Alone, the war waits; online it goes on, so anything that needs an answer closes them.
+let opener = null;
+function rules(on) {
+  if ($('rules').hidden === !on) return; $('rules').hidden = !on; if (demo) $('menu').hidden = on;
+  if (on) { opener = demo ? $('guideBtn') : $('moreBtn'); more(false); if (!demo) { press = null; ptrs.clear(); pinch = null; tool = null; view.gather = view.ghost = null; keys.clear(); } if (!$('guide').firstChild) Guide.fill($('guide')); $('rulesBack').textContent = demo ? 'Back' : 'Close'; $('rules').scrollTop = 0; $('rules').focus({ preventScroll: true }); }
+  else opener.focus({ preventScroll: true });
+}
+$('guideBtn').onclick = $('rulesBtn').onclick = () => rules(true); $('rulesBack').onclick = () => rules(false);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('rules').hidden) { e.stopImmediatePropagation(); rules(false); } });
 $('allBtn').onclick = selectAll; $('menuBtn').onclick = toMenu;
 const sure = on => { $('concede').classList.toggle('sure', on); $('concede').textContent = on ? 'Tap again to concede' : 'Concede'; };
 const more = on => { sure(false); $('more').hidden = !on; $('moreBtn').setAttribute('aria-expanded', on); };
@@ -226,7 +235,7 @@ function frameOn(pts) { // fit these points into the space between the clock and
   glide = { z, x: (x0 + x1) / 2, y: (y0 + y1) / 2 + (bot - top) / 2 / z };
 }
 function teach() {
-  if (!$('ready').hidden) return;
+  if (!$('ready').hidden || !$('rules').hidden) return;
   const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, looked: lesson.looked, touch: matchMedia('(pointer: coarse)').matches, me: LINES[s.players[ME].color].name, foe: LINES[s.players[1].color].name, wait: view.now - lesson.since, now: view.now, paused: !speed };
   if (st.done(e)) { [st.note].flat().forEach(seen); return onward(); } const now = st.tick?.(s, e); if (now === true) frameOn(st.view(s)); else if (now === 'roll') Music.touch('dice'); view.duel = s.duel; Lesson.care(s, lesson.i);
   const oops = lesson.slip && view.now < lesson.slip.till && Lesson.slip(lesson.slip.k, e, st, lesson.slip.why), say = speed ? oops || st.say(e) : 'Paused. Open the menu under the clock and press play to carry on.'; if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
@@ -347,7 +356,7 @@ Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
 };
 function online() { // things only an online war needs on screen
   const lost = s.over === null && $('end').hidden ? Net.away : 0; // for a moment a line says so, after that a page
-  if (lost > 5 === $('away').hidden) { $('away').hidden = lost <= 5; if (lost > 5) { press = null; view.gather = view.ghost = null; } else if (!lost && s.players[ME].alive) news('You are back in the war', ME); }
+  if (lost > 5 === $('away').hidden) { $('away').hidden = lost <= 5; if (lost > 5) { rules(false); press = null; view.gather = view.ghost = null; } else if (!lost && s.players[ME].alive) news('You are back in the war', ME); }
   const p = s.players[ME], wait = s.players.some(q => !q.ai && q.alive && q.offer), left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
   if (p.offer && p.alive && $('dawn').hidden && $('end').hidden) { dawn(); acc = 0; }
   if (!$('dawn').hidden) { if (!p.offer) { $('dawn').hidden = true; hud(true); } else { if (left < 6 && left !== online.left && !$('cards').inert) Music.touch('clock'); online.left = left; } if (p.offer) $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`; }
@@ -361,6 +370,7 @@ for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(
 
 // ---- morning and the end ------------------------------------------------------------
 function dawn() {
+  rules(false);
   const p = s.players[ME]; if (lesson) p.offer = ['barracks', 'castle']; Music.accent('dawn'); tool = null; view.gather = view.ghost = null; press = null;
   $('dawnTitle').textContent = Sim.DAYS[s.day % 7]; const wait = lesson || s.mission || !RULES.final.on ? -1 : RULES.final.late - s.day; // the endgame comes on this day at the latest
   $('gift').textContent = s.final !== null ? 'The endgame: no free walls, and those standing crumble.' : wait === 0 || wait === 1 ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}` : `You receive ${RULES.dailyWalls} walls.${!s.mission && s.walls.some(w => w.o === ME && !Sim.rings(s, w)) ? ' Walls away from a base lose a third of their strength.' : ''}`;
@@ -373,6 +383,7 @@ $('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.p
   act(['pick', i]); took(); $('dawn').hidden = true; hud(true); save(); };
 const victory = () => s.over !== null && Sim.ally(s, s.over, ME);
 function finish(victory) {
+  rules(false);
   $('end').dataset.net = net ? 1 : ''; endShown = true; ended = s.over !== null; const p = s.players[ME]; if (ended || !s.teams) Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken, gave: !!p.gave }, s); if (net) saveRoom(); else store.set(lesson ? LSAVE : s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
@@ -449,9 +460,10 @@ for (const b of $('tray').children) { // drag from the tray, or tap to arm and t
 
 // ---- the map: hold to gather, tap to send, drag to pan, pinch or wheel to zoom ---------------
 const HOLD = 0.17, ptrs = new Map(); let pinch = null;
-const frozen = () => demo || !$('ready').hidden || !$('paused').hidden || !$('dawn').hidden || !$('end').hidden;
+const frozen = () => demo || !$('rules').hidden || !$('ready').hidden || !$('paused').hidden || !$('dawn').hidden || !$('end').hidden;
 cv.oncontextmenu = e => { e.preventDefault(); if (view.sel.size) slip('free'); release(); tool = null; };
 cv.onpointerdown = e => {
+  if (!demo && !$('rules').hidden) return rules(false); // the map beside them is a way back to it
   if (frozen()) return; glide = fling = null; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2) { press = null; view.gather = view.ghost = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
   if (ptrs.size > 1 || e.button === 2) return;
@@ -568,8 +580,8 @@ function frame(ms) {
     }
   }
   if (!net) view.lerp = Math.min(1, acc / STEP);
-  if (!demo && !lesson) Stats.watch(war, s, ME, $('paused').hidden && (net || speed) ? dt : 0);
-  if (demo) { if (s.over !== null || s.day > 25) toMenu(); }
+  if (!demo && !lesson) Stats.watch(war, s, ME, $('paused').hidden && (net || speed && $('rules').hidden) ? dt : 0);
+  if (demo) { if ((s.over !== null || s.day > 25) && $('rules').hidden) toMenu(); }
   else {
     if (view.sel.size) { const live = new Set(); for (const t of s.troops) if (view.sel.has(t.id)) live.add(t.id); view.sel = live; }
     if (!$('dawn').hidden || !$('end').hidden) keys.clear();
@@ -596,7 +608,7 @@ function frame(ms) {
   if ((stayAwake.no || 0) < 3) stayAwake();
   view.pings = view.pings.filter(p => now - p.t < 0.7);
   if (!demo && !lesson && s.ev.length) report();
-  Music.feed(s, view.me, { dt, cam, W, H, speed: net ? 1 : speed, calm: !demo && (!speed && !net || !$('ready').hidden || !$('dawn').hidden || !$('end').hidden) });
+  Music.feed(s, view.me, { dt, cam, W, H, speed: net ? 1 : speed, calm: !demo && (!net && (!speed || !$('rules').hidden) || !$('ready').hidden || !$('dawn').hidden || !$('end').hidden) });
   Render.draw(g, s, { ...view, W, H, dpr }); s.ev.length = 0;
   requestAnimationFrame(frame);
 }
@@ -613,4 +625,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, get opening() { return !!intro; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('4823cc89'); // written by test/stamp.js
+globalThis.build?.('5a6966fa'); // written by test/stamp.js

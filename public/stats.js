@@ -33,4 +33,4 @@ const Stats = {
 };
 root.Stats = Stats;
 })(self);
-globalThis.build?.('4823cc89'); // written by test/stamp.js
+globalThis.build?.('5a6966fa'); // written by test/stamp.js

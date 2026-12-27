@@ -73,6 +73,8 @@ function prize(g, k, x, y, r, c) {
   g.restore();
 }
 const GOLD = '#ffd34d';
+// The same picture by itself, for the rules page
+const contents = k => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 96; prize(g, k, 48, 48, 30, '#1d1d1b'); return c; };
 function crown(g, x, y, r, P) { // gold, so it reads on every colour
   g.save(); g.translate(x, y); g.scale(r / 10, r / 10); g.beginPath(); g.moveTo(-10, 6); g.lineTo(-11, -5); g.lineTo(-5, 0); g.lineTo(0, -9); g.lineTo(5, 0); g.lineTo(11, -5); g.lineTo(10, 6); g.closePath();
   g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = P.ink; g.stroke(); g.fillStyle = GOLD; g.fill(); g.restore();
@@ -321,6 +323,6 @@ function label(g, text, x, y, bg, fg, W) {
   g.fillStyle = bg; g.beginPath(); g.roundRect(x - w / 2, y - 14, w, 28, 14); g.fill();
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 1.5);
 }
-root.Render = { draw, icon, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
+root.Render = { draw, icon, contents, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('4823cc89'); // written by test/stamp.js
+globalThis.build?.('5a6966fa'); // written by test/stamp.js
