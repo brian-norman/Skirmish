@@ -106,6 +106,7 @@ const slot = () => lesson ? LSAVE : s.mission ? MSAVE : s.coach ? FSAVE : SAVE;
 function save() { if (lesson) saveLesson(); else if (net) saveRoom(); else if (!demo) store.set(slot(), s.over === null && s.players[ME].alive ? packed() : null); }
 
 // ---- heads-up display ------------------------------------------------------------
+{ const a = RULES.night.from / 24 * Math.PI * 2; if (RULES.night.on) $('dusk').setAttribute('d', `M50 50L${50 + 41.5 * Math.sin(a)} ${50 - 41.5 * Math.cos(a)}A41.5 41.5 0 0 1 50 8.5Z`); } // the hours of night, up to the new day
 $('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`).join('');
 $('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<span>${KIT[k].name}</span><b>0</b></button>`).join('');
 let last = '';
@@ -169,6 +170,7 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops until they are clos
                 hill: 'Hill: whoever stands on a higher ring rolls an extra die. Climbing is slow, but going down is fast and a short run is enough for a charge',
                 river: 'River: wading slows troops to a third and ends a charge. Bridges do neither, and troops use one by themselves when it is quicker',
                 lake: 'Deep water: nobody can cross a lake or the sea. Troops walk round by themselves, so narrow ground between shores is worth holding',
+                night: 'Night: troops outside the lights are hidden until they come close. Yours too, so now is the time to march',
                 crate: 'A supply crate is falling. Keep troops inside its ring, and rivals out, until it opens',
                 crown: 'The crown marks the strongest player. Take one of their buildings and fresh troops join you',
                 behind: 'You are behind, so your buildings train a little faster until you catch up',
@@ -184,7 +186,7 @@ const seen = k => { if (NOTES[k] && !prefs.seen.includes(k)) { prefs.seen.push(k
 const note = k => { if (coach && (Coach.learning(s) || Coach.CUES.some(c => c.note === k && s.coach.told[c.id] === undefined))) return; if (!prefs.seen.includes(k) && !notes.includes(k)) { notes.splice(k === 'crate' || k === 'siege' ? 1 : notes.length, 0, k); if (notes.length === 1) tip(); } }; // a crate does not wait, so its line goes next
 function meet() { // what are your troops standing on?
   for (const t of s.troops) if (t.o === ME) { if (t.land === Sim.WOOD) note('wood'); if (t.high) note('hill'); if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river'); if ((s.lakes.length || s.coast.length) && Sim.shoreDist(s, t.x, t.y) < 34) note('lake'); }
-  if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full'); if (s.players[ME].spur >= RULES.behind.most) note('behind');
+  if (Sim.dark(s)) note('night'); if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full'); if (s.players[ME].spur >= RULES.behind.most) note('behind');
 }
 let tipAt = 0;
 function tip() { if (coach && !$('lesson').hidden) { $('hint').hidden = true; return; } const say = NOTES[notes[0]] || !coach && TIPS[prefs.tips]; if (notes[0]) seen(notes[0]); $('hint').hidden = !say || !!hush; if (say) $('hintText').textContent = say; tipAt = view.now; }

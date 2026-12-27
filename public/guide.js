@@ -21,6 +21,10 @@ const PAGES = [
     ['The clock', `One lap is a day, ${R.daySeconds} seconds at normal speed.`],
     ['Dawn', `Everyone gets ${R.dailyWalls} walls and picks one of the same two cards. You also see tomorrow's.`],
   ] },
+  { title: 'Night', intro: `The last ${24 - R.night.from} hours of every day, shaded on the clock.`, lines: [
+    ['In the dark', 'Troops away from any light are hidden from rivals until they come close.'],
+    ['In the light', 'Everyone sees who stands near a building that belongs to somebody, or in the ring of a crate.'],
+  ] },
   { title: 'Buildings', lines: [
     ['Base', `Trains a troop every ${R.base.spawnHours} hours and makes room for ${R.base.houses}. Its gate is a ring of walls.`, 'base'],
     ['Barracks', `Trains a troop every ${R.barracks.spawnHours} hours and makes room for ${R.barracks.houses} more. With no room left, nobody is trained.`, 'barracks'],
@@ -72,7 +76,7 @@ const PAGES = [
     ['Your own', 'Troops, buildings and the morning card. Teammates\' things are edged in your colour.'],
   ] },
   { title: 'Campaign', lines: [
-    ['Different here', 'Each mission has its own goal. There is no endgame, and walls do not wear down at dawn.'],
+    ['Different here', 'Each mission has its own goal. There is no endgame, walls do not wear down at dawn, and night hides nobody.'],
     ['Difficulty', 'Every mission is a little harder than the last. Lose one, and the next try is a bit easier. Win, and the next is a bit harder.'],
     ['Friends', 'They fight on your side in some missions, and some teach you a trick that lasts for the rest of the story.'],
   ] },

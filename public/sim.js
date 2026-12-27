@@ -50,6 +50,10 @@ const RULES = {
   // Forest: no charging in it, rivals only see who is inside from `spot` away, and the first blow struck within `lurk`
   // seconds of the trees, at someone outside them, is an ambush: an extra die. Then `again` seconds until the next.
   wood:     { on: true, spot: 48, lurk: 3, again: 4 },
+  // Night: the last part of every lap, from hour `from` until the new day. Whatever stands in light can be seen by everyone: near a
+  // building somebody owns, `glow` further than it can be taken from, and in the ring of a crate on the ground. Troops anywhere else
+  // are seen by rivals only from `spot` away. Not in the campaign.
+  night:    { on: true, from: 16, glow: 50, spot: 60 },
   // Each contour is a step up: an extra die against anyone on a lower one. Climbing goes at `up` of the usual speed and coming
   // down at `down`, in full when heading straight for or from the top, not at all along the slope or on the level top. A step
   // downhill counts `momentum` times towards a charge, so whoever pours off a hill needs a shorter run-up.
@@ -231,9 +235,11 @@ function route(s, t) {
   const { P, via } = ways(s), lane = (t.id % 3 - 1) * 13; t.wp = [];
   for (let i = a; ; i = via[i][b]) { const [x, y, u, v, r] = P[i], k = r === 16 ? lane : lane / 2; t.wp.push([x + u * k, y + v * k, r]); if (i === b) break; }
 }
-// Can this player not see that troop? Only forests hide anyone.
+const dark = s => RULES.night.on && !s.mission && !s.scripted && s.t / RULES.daySeconds % 1 * 24 >= RULES.night.from;
+const lit = (s, x, y) => s.structs.some(b => { const R = RULES[b.k].attackRadius + RULES.night.glow, dx = b.x - x, dy = b.y - y; return b.o >= 0 && dx * dx + dy * dy < R * R; }) || s.drops.some(d => s.t >= d.at && hyp(d.x - x, d.y - y) < ringOf(d));
+// Can this player not see that troop? Forests hide anyone, and so does the night away from any light.
 function hidden(s, t, pid) {
-  if (t.land !== WOOD || ally(s, t.o, pid)) return false; const R = RULES.wood.spot; // teammates share what they see
+  if (t.land !== WOOD && !t.dark || ally(s, t.o, pid)) return false; const R = t.land === WOOD ? RULES.wood.spot : RULES.night.spot; // teammates share what they see
   for (const u of s.troops) if (ally(s, u.o, pid)) { const dx = u.x - t.x, dy = u.y - t.y; if (dx * dx + dy * dy < R * R) return false; }
   return !s.structs.some(b => ally(s, b.o, pid) && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius + 40);
 }
@@ -279,7 +285,7 @@ function nearestEnemy(s, t, R) {
     const k = i * rows + j; if (!(sides[k] & mine)) continue;
     for (let q = head[k]; q >= 0; q = next[q]) {
       const dx = x[q] - tx, dy = y[q] - ty, d = dx * dx + dy * dy; if (d >= bd) continue;
-      const e = T[q]; if (1 << P[e.o].team & mine && !e.dead && (e.land !== WOOD || d < RULES.wood.spot * RULES.wood.spot)) { bd = d; best = e; }
+      const e = T[q]; if (1 << P[e.o].team & mine && !e.dead && (e.land !== WOOD || d < RULES.wood.spot * RULES.wood.spot) && (!e.dark || d < RULES.night.spot * RULES.night.spot)) { bd = d; best = e; }
     }
   }
   return best;
@@ -671,7 +677,7 @@ function jostle(g, me, t, jumped) {
   PUSH[0] = sx; PUSH[1] = sy; return true;
 }
 function move(s, dt) {
-  const T = RULES.troop, g = cache(s).troops, { x: X, y: Y } = g, count = s.troops.length; gridClose(g);
+  const T = RULES.troop, g = cache(s).troops, { x: X, y: Y } = g, count = s.troops.length, night = dark(s); gridClose(g);
   // How far apart two can have been when the squares were filled and still be within 12 now: nobody goes further in a step than this.
   // Whatever makes troops faster belongs in here, or now and then one is overlooked, too rarely for test/same.js to notice.
   g.reach = 12.1 + (T.speed * Math.max(1, T.wade, s.wade || 0) * Math.max(1, RULES.supply.rushSpeed) * Math.max(1, RULES.hill.up, RULES.hill.down) + 34) * dt * 1.01; let jumped = false; // except out of deep water: then look wider
@@ -680,6 +686,7 @@ function move(s, dt) {
     if (t.moving && !t.wp && !t.wall && !(t.wait > 0) && (s.n + t.id) % 45 === 0 && !inWater(s, t.x, t.y)) route(s, t); // put off their way by a wall or a fight
     t.px = t.x; t.py = t.y; t.wall = 0; if (t.wait > 0) t.wait -= dt;
     const lie = terrain(s, t.x, t.y), slope = lie & 2 ? reaching(s, s.hills, 'onHills', Math.max(...RULES.hill.rings)) : NONE; t.land = lie & 1 && within(reaching(s, s.woods, 'inWoods', 1), t.x, t.y) ? WOOD : 0; t.high = lie & 2 ? height(s, t.x, t.y, slope) : 0;
+    t.dark = night && !lit(s, t.x, t.y) ? 1 : 0;
     t.lurk = t.lurk < 0 ? Math.min(0, t.lurk + dt) : t.land === WOOD ? RULES.wood.lurk : Math.max(0, (t.lurk || 0) - dt);
     // Idle troops look further afield, but only a few times a second.
     const foe = nearestEnemy(s, t, t.moving || (!t.alert && (s.n + t.id) % 6) ? T.contact : T.sight);
@@ -971,7 +978,7 @@ function knockOut(s, who, by, at) {
 // Wars saved before drops, forests and hills, or lakes and coasts, existed
 function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.rubble ||= []; p.spur ??= 1; } return s; }
 
-const Sim = { ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, sieging, ringOf, rings, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
+const Sim = { dark, lit, ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, sieging, ringOf, rings, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
