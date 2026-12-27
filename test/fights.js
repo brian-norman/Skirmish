@@ -24,12 +24,23 @@ fight('20 stand against 40 charging', [[0, 20, ...C, null, W], [1, 40, 450, 550,
 
 // The lie of the land. The defender stands on a hill or in a forest, or the attacker comes out of one.
 const on = [[...C, 95]];
-fight('20 charge 20 up a hill', [[0, 20, 450, 550, C], [1, 20, ...C, null, W]], [20, 48], { hills: on });
+fight('20 charge 20 up a hill', [[0, 20, 450, 550, C], [1, 20, ...C, null, W]], [12, 40], { hills: on });
 fight('30 charge 20 up a hill', [[0, 30, 450, 550, C], [1, 20, ...C, null, W]], [55, 97], { hills: on });
 fight('20 walk at 20 on a hill', [[0, 20, 625, 550, C], [1, 20, ...C, null, W]], [0, 12], { hills: on });
+fight('20 stand on a hill, 26 climb it', [[0, 20, ...C], [1, 26, 950, 550, C, W]], [35, 65], { hills: on });
+fight('20 pour off a hill at 20', [[0, 20, ...C, [860, 550]], [1, 20, 830, 550, null, W]], [58, 85], { hills: on });
 fight('20 charge 20 in a forest', [[0, 20, 450, 550, C], [1, 20, ...C, null, W]], [5, 40], { woods: on });
 fight('20 burst out of a forest at 20', [[0, 20, 575, 550, C], [1, 20, ...C, null, W]], [50, 85], { woods: [[575, 550, 70]] });
 fight('20 walk at 20 on open ground', [[0, 20, 625, 550, C], [1, 20, ...C, null, W]], [5, 40]);
+
+// Climbing is slow and coming down is fast, but only up and down the slope, and a short run downhill is enough for a charge.
+{ const H = Sim.RULES.hill, R = 95, walk = (x1, y1, x2, y2, hills) => { const s = Sim.create({ players: 2, seed: 7, human: false }), t = { ...s.troops[0], x: x1, y: y1, px: x1, py: y1, tx: x1, ty: y1, run: 0 }; flat(s); Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [t], hills }); Sim.order(s, 0, [t.id], x2, y2);
+    let n = 0, ran = null; while (t.moving && n < 900) { Sim.step(s, 1 / 30); n++; if (ran === null && Sim.charging(s, t)) ran = Math.hypot(t.x - x1, t.y - y1); } return { secs: n / 30, ran }; };
+  const check = (good, name) => { console.log(good ? 'ok  ' : 'FAIL', name); if (!good) process.exitCode = 1; }, [x, y] = C, hill = [[x, y, R]], none = walk(x - R, y, x - R * 0.4, y, []).secs, up = walk(x - R, y, x - R * 0.4, y, hill).secs, down = walk(x - R * 0.4, y, x - R, y, hill).secs, near = (a, b) => Math.abs(a - b) < 0.1;
+  check(near(up, none / H.up) && near(down, none / H.down), `climbing takes ${up.toFixed(1)} s, coming down ${down.toFixed(1)}, the same way on the flat ${none.toFixed(1)}`);
+  check(near(walk(x - 20, y, x + 20, y, hill).secs, walk(x - 20, y, x + 20, y, []).secs), 'the top is level');
+  const over = walk(x - R, y, x + R, y, hill).secs / walk(x - R, y, x + R, y, []).secs; check(over < 1.15, `going over the top takes ${over.toFixed(2)} times as long as flat ground, so nobody needs to go round`);
+  const a = walk(x, y, x + 300, y, hill).ran, b = walk(x, y, x + 300, y, []).ran; check(a < b - 20, `from the top a charge is ready after ${a.toFixed(0)} steps instead of ${b.toFixed(0)}`); }
 
 // Idle troops help nearby, go home afterwards, and do not wander off to things far away.
 function idle(name, foes, at, check) {

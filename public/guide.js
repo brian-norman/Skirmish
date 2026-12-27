@@ -42,7 +42,7 @@ const PAGES = [
   ] },
   { title: 'Ground', lines: [
     ['Forest', 'Rivals only see who is inside from close by. Nobody can charge in there.'],
-    ['Hill', 'Each ring is a step up. Whoever stands higher rolls an extra die.'],
+    ['Hill', 'Whoever stands on a higher ring rolls an extra die. Climbing is slow. Going down is fast and needs a shorter run-up to charge.'],
     ['River', 'Wading slows troops to a third and ends a charge. Bridges do neither.'],
     ['Lakes and sea', 'Too deep to cross. Troops walk round by themselves.'],
   ] },
