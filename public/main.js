@@ -129,6 +129,7 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops until they are clos
                 lake: 'Deep water: nobody can cross a lake or the sea. Troops walk round by themselves, so narrow ground between shores is worth holding',
                 crate: 'A supply crate is falling. Keep troops inside its ring, and rivals out, until it opens',
                 crown: 'The crown marks the strongest player. Take one of their buildings and fresh troops join you',
+                behind: 'You are behind, so your buildings train a little faster until you catch up',
                 final: 'The endgame has begun. Takeovers are twice as fast, there are no new barracks, and even walls round a base crumble. You can concede from the menu under the clock',
                 siege: `Whoever holds the siege crate's ring gets ${RULES.final.troops} troops and a day of siege power: walls and buildings fall much faster`,
                 dice: 'Every fight is a roll of the dice, and the higher number lives. An extra die means the best of two rolls counts',
@@ -141,7 +142,7 @@ const seen = k => { if (NOTES[k] && !prefs.seen.includes(k)) { prefs.seen.push(k
 const note = k => { if (!prefs.seen.includes(k) && !notes.includes(k)) { notes.push(k); if (notes.length === 1) tip(); } };
 function meet() { // what are your troops standing on?
   for (const t of s.troops) if (t.o === ME) { if (t.land === Sim.WOOD) note('wood'); if (t.high) note('hill'); if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river'); if ((s.lakes.length || s.coast.length) && Sim.shoreDist(s, t.x, t.y) < 34) note('lake'); }
-  if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full');
+  if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full'); if (s.players[ME].spur >= RULES.behind.most) note('behind');
 }
 let tipAt = 0;
 function tip() { const say = NOTES[notes[0]] || TIPS[prefs.tips]; if (notes[0]) seen(notes[0]); $('hint').hidden = !say; if (say) $('hintText').textContent = say; tipAt = view.now; }
@@ -593,4 +594,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('e9db844d'); // written by test/stamp.js
+globalThis.build?.('27de1e22'); // written by test/stamp.js
