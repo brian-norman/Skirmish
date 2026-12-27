@@ -99,6 +99,11 @@ function fights() {
     for (let k = 0; k < N; k++) { const s = Sim.fit(Lesson.build(portrait, [0, 1])), e = { s, sel: 0 }, run = () => { s.ev.length = 0; s.players[0].offer = null; Lesson.care(s, i); Sim.step(s, 1 / 30); }; s.rng = k * 7919 + 1; for (const q of Lesson.STEPS.slice(0, i)) { q.enter?.(s); q.skip?.(s); } for (let j = 0; j < 30; j++) run();
       st.enter(s); if (id !== 'raid' && id !== 'uphill') Sim.apply(s, 0, ['go', ...st.mark(e)[0].at, '*']); let n = 0; for (; n < 90 * 30 && !st.done(e); n++) { st.tick?.(s, e); run(); } stuck += n >= 90 * 30; sum += n / 30; }
     ok(portrait ? 'phone' : 'desk', `${id} always ends: ${N - stuck} of ${N}, ${(sum / N).toFixed(0)} s on average`, !stuck); }
+  // The troops that broke the wall must not already be fighting the camp of the next step, or it falls before anyone is asked to charge it.
+  for (const portrait of [true, false]) { const at = id => Lesson.STEPS.findIndex(q => q.id === id), s = Sim.fit(Lesson.build(portrait, [0, 1])), e = { s, sel: 0 }, i = at('charge'), wall = Lesson.STEPS[at('break')], run = k => { s.ev.length = 0; s.players[0].offer = null; Lesson.care(s, k); Sim.step(s, 1 / 30); };
+    for (const q of Lesson.STEPS.slice(0, at('break'))) { q.enter?.(s); q.skip?.(s); } wall.enter(s); Sim.apply(s, 0, ['go', ...wall.mark(e)[0].at, '*']); for (let n = 0; n < 90 * 30 && !wall.done(e); n++) run(at('break'));
+    for (const q of Lesson.STEPS.slice(at('break') + 1, i)) { q.enter?.(s); q.skip?.(s); } for (let n = 0; n < 300; n++) run(i - 1); Lesson.STEPS[i].enter(s); for (let n = 0; n < 600; n++) run(i);
+    ok(portrait ? 'phone' : 'desk', 'the camp waits to be charged', !Lesson.STEPS[i].done(e)); }
 }
 let srv; (async () => { fights(); srv = await require('./serve.js')(); const b = await chromium.launch({ args: ['--autoplay-policy=user-gesture-required'] });
   for (const r of await Promise.allSettled([...[0, 1].flatMap(part => [run(b, 'desk', { viewport: { width: 1280, height: 800 } }, false, part), run(b, 'phone', { ...devices['iPhone 13'], colorScheme: 'light' }, true, part)]), wrong(b)])) if (r.status === 'rejected') { console.log('FAIL', r.reason.message.slice(0, 500)); process.exitCode = 1; }
