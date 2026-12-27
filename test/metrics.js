@@ -1,0 +1,71 @@
+// What "short, dramatic and fair" means, as numbers. METRICS.md explains each one in words; keep the two alike.
+// Everything here works on the plain records lab.js keeps of each war, so a definition can change without playing again.
+const DAY = 45, SURE = 0.8, STEP = 5; // seconds in a day, the chance at which a war counts as decided, seconds between samples
+
+// ---- win chances -----------------------------------------------------------
+// Everyone's chance of winning at any moment, learnt from how these very wars ended: chance ~ exp(sum of W * feature).
+// The features are logarithms, so it only matters how the players compare, not how many troops there are in all.
+const F = 3, features = (r, k, i) => { const v = r.samples[k], [t, base, bar, cas] = v.slice(i * 4, i * 4 + 4); return base ? [Math.log(t + 4), Math.log(2 * base + bar), Math.log(1 + cas)] : null; };
+function prepare(r) { return r.x ||= r.samples.map((_, k) => Array.from({ length: r.n }, (_, i) => features(r, k, i))); }
+function odds(xs, W) { let sum = 0; const e = xs.map(x => { if (!x) return 0; const v = Math.exp(x[0] * W[0] + x[1] * W[1] + x[2] * W[2]); sum += v; return v; }); return e.map(v => v / sum); }
+function learn(wars, W = [1, 1, 0]) { // Newton's method on the likelihood, with a weak pull towards [1, 1, 0] so that a few wars cannot give wild answers
+  W = [...W];
+  for (let it = 0; it < 12; it++) {
+    const g = W.map((w, a) => -(w - [1, 1, 0][a])), H = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    for (const r of wars) if (r.over !== null) { const X = prepare(r), each = 1 / Math.max(1, X.length); // a long war counts no more than a short one
+      for (let k = 1; k < X.length; k += 2) { const xs = X[k], p = odds(xs, W); if (!xs[r.over]) continue; const m = [0, 0, 0]; xs.forEach((x, i) => { if (x) for (let a = 0; a < F; a++) m[a] += p[i] * x[a]; });
+        for (let a = 0; a < F; a++) { g[a] += 2 * each * 4 * (xs[r.over][a] - m[a]); for (let b = 0; b < F; b++) { let c = 0; xs.forEach((x, i) => { if (x) c += p[i] * (x[a] - m[a]) * (x[b] - m[b]); }); H[a][b] += 2 * each * 4 * c; } } } }
+    const d = solve(H, g), most = Math.max(...d.map(Math.abs)), k = most > 2 ? 2 / most : 1; W = W.map((w, a) => w + d[a] * k); if (most < 1e-4) break;
+  }
+  return W;
+}
+function solve(A, b) { const M = A.map((r, i) => [...r, b[i]]); for (let i = 0; i < F; i++) { let p = i; for (let j = i + 1; j < F; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j; [M[i], M[p]] = [M[p], M[i]]; for (let j = 0; j < F; j++) if (j !== i) { const q = M[j][i] / M[i][i]; for (let k = i; k <= F; k++) M[j][k] -= q * M[i][k]; } } return M.map((r, i) => r[F] / r[i]); }
+// chances(r, W)[k][i]: player i's chance after k * STEP seconds. Everyone starts equal.
+const chances = (r, W) => [Array(r.n).fill(1 / r.n), ...prepare(r).map(xs => odds(xs, W))];
+
+// ---- the story of one war --------------------------------------------------
+function story(r, W) {
+  const P = chances(r, W), n = r.n, end = r.min * 60, step = r.step || STEP, perDay = DAY / step, won = r.over; let fav = -1, leads = 0, doubt = 0, low = 1; const swings = [];
+  P.forEach((p, k) => {
+    const top = p.indexOf(Math.max(...p)); if (top !== fav && p[top] >= (fav < 0 ? 1 / n : p[fav]) + 0.1) { if (fav >= 0) leads++; fav = top; } // a clear favourite: 10 points ahead of the last one
+    if (won !== null) { if (p[won] < SURE) doubt = Math.min(end, (k + 1) * step); if (k * step >= DAY) low = Math.min(low, p[won] * n); }
+    if (k && k % perDay === 0) swings.push(Math.max(...p.map((x, i) => Math.abs(x - P[k - perDay][i])))); });
+  const lost = []; for (let i = 0; i < n; i++) if (i !== won) { const gone = r.out[i] ?? end; let k = Math.min(P.length - 1, Math.floor(gone / step)); while (k > 0 && P[k][i] < 0.2 / n) k--; lost.push(gone - Math.min(gone, (k + 1) * step)); }
+  return { leads, doubt: won === null ? null : doubt / end, back: won === null ? null : low < 0.5, swings, lost };
+}
+const sum = a => a.reduce((x, y) => x + y, 0), mean = a => a.length ? sum(a) / a.length : NaN, at = (a, q) => { a = [...a].sort((x, y) => x - y); const i = (a.length - 1) * q, j = Math.floor(i); return a.length ? a[j] + (a[Math.min(a.length - 1, j + 1)] - a[j]) * (i - j) : NaN; };
+
+// ---- the measures ----------------------------------------------------------
+// each: { id, name, unit, goal: which way is better (1 more, -1 less, 0 stay inside), want(n): [least, most], of(wars, stories) }
+const twist = n => Math.min(0.15, 0.6 / n); // how far a win chance must move in a day to count: 15 points, less in big wars, where an even chance is smaller to begin with
+const wide = n => ({ 2: [2.5, 5], 3: [3.5, 6.5], 4: [4.5, 8], 5: [5.5, 9], 6: [6.5, 10], 7: [7, 11], 8: [7.5, 12] })[n];
+const MEASURES = [
+  { group: 'Short', id: 'length', name: 'Typical war', unit: 'min', goal: 0, want: wide, of: R => at(R.map(r => r.min), 0.5) },
+  { group: 'Short', id: 'tail', name: 'Long war (1 in 10)', unit: 'min', goal: -1, want: n => [0, wide(n)[1] * 1.5], of: R => at(R.map(r => r.min), 0.9) },
+  { group: 'Short', id: 'far', name: 'Big maps against small', unit: 'x', goal: -1, want: () => [0, 1.35], of: R => { const a = [...R].sort((p, q) => p.walk - q.walk || p.seed - q.seed), k = Math.max(1, Math.floor(a.length / 3)); return at(a.slice(-k).map(r => r.min), 0.5) / at(a.slice(0, k).map(r => r.min), 0.5); } },
+  { group: 'Dramatic', id: 'doubt', name: 'In doubt', unit: '%', goal: 1, want: n => [n < 3 ? 50 : 60, 85], of: (R, S) => 100 * mean(S.map(q => q.doubt).filter(v => v !== null)) },
+  { group: 'Dramatic', id: 'twists', name: 'Days with a twist', unit: '%', goal: 1, want: () => [50, 100], of: (R, S) => { const a = S.flatMap(q => q.swings); return 100 * a.filter(v => v >= twist(R[0].n)).length / Math.max(1, a.length); } },
+  { group: 'Dramatic', id: 'leads', name: 'Changes of favourite', unit: '', goal: 1, want: n => [n < 3 ? 1 : 2, 99], of: (R, S) => mean(S.map(q => q.leads)) },
+  { group: 'Dramatic', id: 'back', name: 'Comebacks', unit: '%', goal: 0, want: n => n < 3 ? [10, 30] : [15, 40], of: (R, S) => 100 * mean(S.filter(q => q.back !== null).map(q => +q.back)) },
+  { group: 'Dramatic', id: 'quiet', name: 'Dead air', unit: '%', goal: -1, want: () => [0, 5], of: R => 100 * sum(R.map(r => sum(r.quiet))) / sum(R.map(r => sum(r.out.map(o => o ?? r.min * 60)))) },
+  { group: 'Dramatic', id: 'lost', name: 'Hopeless', unit: 's', goal: -1, want: () => [0, DAY], of: (R, S) => mean(S.flatMap(q => q.lost)) },
+  { group: 'Fair', id: 'early', name: 'Out before Day 4', unit: '%', goal: -1, min: 3, want: () => [0, 5], of: R => 100 * mean(R.flatMap(r => r.out.map(o => +(o !== null && o < 3 * DAY)))) },
+  { group: 'Fair', id: 'stuck', name: 'Never ends', unit: '%', goal: -1, want: () => [0, 1], of: R => 100 * mean(R.map(r => +(r.over === null))) },
+];
+function measure(R, W) { W = learn(R, W); const S = R.map(r => story(r, W)), v = {}; for (const m of MEASURES) if (!(R[0].n < m.min)) v[m.id] = m.of(R, S); return { W, S, v }; }
+
+// ---- how sure ----------------------------------------------------------------
+// The bootstrap: draw as many wars again from these, with repeats, and see how much the answer moves. The win chances are learnt anew each time.
+function dice(seed) { let a = seed | 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function bootstrap(lists, of, times = 300) { // lists: the same wars played under one or two sets of rules. of(lists): { id: number }
+  const next = dice(7), N = lists[0].length, got = {}; for (let b = 0; b < times; b++) { const pick = Array.from({ length: N }, () => Math.floor(next() * N)), v = of(lists.map(l => pick.map(i => l[i]))); for (const k in v) (got[k] ||= []).push(v[k]); }
+  const out = {}; for (const k in got) { const a = got[k].filter(Number.isFinite); out[k] = [at(a, 0.025), at(a, 0.975)]; } return out;
+}
+// The range a share of N wars could really be (Wilson), as win rates in percent.
+function share(won, N) { const z = 1.96, p = won / N, d = 1 + z * z / N, m = (p + z * z / 2 / N) / d, h = z * Math.sqrt(p * (1 - p) / N + z * z / 4 / N / N) / d; return [100 * (m - h), 100 * (m + h)]; }
+// How often luck alone would spread the wins between seats at least this unevenly.
+function luck(wins) { const N = sum(wins), n = wins.length, e = N / n, chi = w => sum(w.map(x => (x - e) ** 2 / e)), real = chi(wins), next = dice(11); let as = 0; if (!N) return 1; for (let i = 0; i < 2000; i++) { const w = Array(n).fill(0); for (let k = 0; k < N; k++) w[Math.floor(next() * n)]++; as += chi(w) >= real - 1e-9; } return as / 2000; }
+// Can the chances be trusted? Learn them from four fifths of the wars, test them on the rest.
+function honest(R) { const bins = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let f = 0; f < 5; f++) { const W = learn(R.filter((_, i) => i % 5 !== f)); R.forEach((r, i) => { if (i % 5 === f && r.over !== null) chances(r, W).forEach((p, k) => { if (k) p.forEach((x, j) => { if (!x) return; const b = bins[x < 0.3 ? 0 : x < 0.7 ? 1 : 2], w = 1 / r.samples.length; b[0] += w; b[1] += w * x; b[2] += w * (j === r.over); }); }); }); } return bins.map(([n, said, came]) => n ? [100 * said / n, 100 * came / n] : null); }
+
+module.exports = { DAY, STEP, SURE, twist, MEASURES, measure, learn, chances, story, bootstrap, share, luck, honest, mean, at };

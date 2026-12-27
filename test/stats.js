@@ -11,18 +11,23 @@ const file = config('on.json', { d1_databases: [{ binding: 'STATS', database_nam
 async function serve(file, port) {
   const d = cp.spawn(process.execPath, [wrangler, 'dev', '-c', file, '--port', port, '--ip', '127.0.0.1', '--inspector-port', port + 1000, '--show-interactive-dev-session=false', '--persist-to', dir], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] }); devs.push(d); let log = ''; d.stdout.on('data', x => log += x); d.stderr.on('data', x => log += x);
   for (let i = 0; i < 60; i++) { await nap(500); if (await fetch(`http://127.0.0.1:${port}/relay`).then(r => r.ok, () => false)) return; } console.log(log); throw new Error('the Worker did not start'); }
-const ask = sql => { const r = cp.spawnSync(process.execPath, [wrangler, 'd1', 'execute', 'skirmish-stats', '-c', file, '--local', '--persist-to', dir, '--json', '--command', sql], { cwd: root, env, encoding: 'utf8' }); try { return JSON.parse(r.stdout)[0].results; } catch { throw new Error(r.stdout + r.stderr); } };
-const post = (body, origin = site, to = site) => fetch(to + '/stat', { method: 'POST', headers: { origin }, body: typeof body === 'string' ? body : JSON.stringify(body) }).then(r => r.status);
+const ask = (sql, again = true) => { const r = cp.spawnSync(process.execPath, [wrangler, 'd1', 'execute', 'skirmish-stats', '-c', file, '--local', '--persist-to', dir, '--json', '--command', sql], { cwd: root, env, encoding: 'utf8' }); try { return JSON.parse(r.stdout)[0].results; } catch { if (again && /SQLITE_BUSY/.test(r.stdout + r.stderr)) return ask(sql, false); /* the Worker was writing */ throw new Error(r.stdout + r.stderr); } };
+const post = async (body, origin = site, to = site) => { await nap(20); return (await fetch(to + '/stat', { method: 'POST', headers: { origin }, body: typeof body === 'string' ? body : JSON.stringify(body) })).status; }; // ask() stops everything for seconds: the nap lets Node notice connections that closed meanwhile
 
 async function reports() {
-  const w = { war: 'aaaaaaaa', player: 'pppppppp', mode: 'solo', people: 1, rivals: 3, level: 'normal', mission: null }, end = { won: true, days: 4, kills: 9, taken: 3 };
+  const w = { war: 'aaaaaaaa', player: 'pppppppp', mode: 'solo', people: 1, rivals: 3, level: 'normal', mission: null }, end = { won: true, days: 4, kills: 9, taken: 3 }, so = { seconds: 50, played: 60, quiet: 0, foes: 3, map: 'bay,lakes', picks: 'bc', story: 'u.1.2.0,c.1.0.0,c.1.0.0,c.1.0.0' };
   ok('a new database makes its own table', await post(w) === 204); await post({ ...w, end }); await post({ ...w, end: { ...end, won: false } }); await post(w);
   let r = ask('SELECT * FROM wars'); ok('start and end share a row, and the first end stands', r.length === 1 && r[0].won === 1 && r[0].days === 4 && r[0].ended >= r[0].started);
   await post({ ...w, war: 'bbbbbbbb', end: { ...end, won: false } }); ok('an end without a start still counts', ask("SELECT won FROM wars WHERE war = 'bbbbbbbb'")[0]?.won === 0);
   const bad = [];
-  for (const b of ['not json', 'null', '[]', { ...w, war: 'x' }, { ...w, player: "a' OR 1=1" }, { ...w, mode: 'odd' }, { ...w, rivals: 99 }, { ...w, people: 5 }, { ...w, level: 'toString' }, { ...w, mission: '<b>' }, { ...w, end: 5 }, { ...w, end: { ...end, days: 1.5 } }]) bad.push(await post(b));
+  for (const b of ['not json', 'null', '[]', { ...w, war: 'x' }, { ...w, player: "a' OR 1=1" }, { ...w, mode: 'odd' }, { ...w, rivals: 99 }, { ...w, people: 5 }, { ...w, level: 'toString' }, { ...w, mission: '<b>' }, { ...w, end: 5 }, { ...w, end: { ...end, days: 1.5 } }, { ...w, so: { ...so, story: '<b>' } }, { ...w, so: { ...so, picks: 'xx' } }, { ...w, so: { ...so, seconds: -1 } }]) bad.push(await post(b));
   ok('nonsense is refused', bad.every(x => x === 400)); ok('so is anything long', await post('x'.repeat(5000)) === 413); ok('and other sites', await post(w, 'https://example.com') === 403); ok('and reading', (await fetch(site + '/stat')).status === 405);
   ok('none of it was stored', ask('SELECT * FROM wars').length === 2);
+  // A database from before the newer columns gets them by itself
+  for (const c of ['gave', 'seconds', 'played', 'quiet', 'foes', 'map', 'picks', 'story']) ask(`ALTER TABLE wars DROP COLUMN ${c}`);
+  const e = { ...w, war: 'eeeeeeee' }, row = () => ask("SELECT * FROM wars WHERE war = 'eeeeeeee'")[0]; ok('an older table grows the newer columns', await post({ ...e, so }) === 204 && row()?.story === so.story && row().ended === null && ask('SELECT * FROM wars').length === 3);
+  await post({ ...e, so: { ...so, seconds: 20 } }); ok('a late report does not turn the clock back', row().seconds === 50);
+  await post({ ...e, end: { ...end, gave: true }, so: { ...so, seconds: 190, foes: 1 } }); await post({ ...e, so: { ...so, seconds: 900 } }); const q = row(); ok('the end settles how it went', q.seconds === 190 && q.foes === 1 && q.gave === 1 && q.won === 1); await nap(20000); // the relay takes 40 reports a minute from one address
   ok('a war in teams is a kind of its own', await post({ ...w, war: 'dddddddd', mode: 'teams', people: 2, end }) === 204 && ask("SELECT won FROM wars WHERE mode = 'teams'")[0]?.won === 1);
 }
 async function wars() {
@@ -34,6 +39,11 @@ async function wars() {
   await a.click('#play'); await nap(500); let r = await mine(a); ok('a solo war is counted when it starts', r.length === 1 && r[0].mode === 'solo' && r[0].people === 1 && r[0].rivals === await a.evaluate(() => __game.s.players.length - 1) && r[0].level !== null && r[0].ended === null);
   await a.reload(); await a.click('#resume'); await over(a, 'me'); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a); ok('resumed after a reload and won, it is the same war', r.length === 1 && r[0].won === 1 && r[0].days === 1);
   await a.click('#again'); await over(a, 1); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a, 'AND won = 0'); ok('playing again is another war, and a loss is a loss', r.length === 1);
+  // A war with two dawns in it: what was picked, how everyone stood, and how far somebody got who looked away
+  await a.click('#again'); for (const day of [1, 2]) { await a.evaluate(d => { __game.s.t = d * 45 - 0.1; }, day); await a.click('#cards button'); }
+  const hide = () => a.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }); await hide(); await nap(500); r = await mine(a, 'AND ended IS NULL');
+  ok('looking away says how far they got', r.length === 1 && r[0].seconds >= 90 && r[0].foes === r[0].rivals && /^[bcws]{4}$/.test(r[0].picks) && r[0].map === await a.evaluate(() => __game.s.place.join()) && r[0].story.split(';').length === 2 && r[0].story.split(';')[1].split(',').length === r[0].rivals + 1 && r[0].played < 60);
+  await a.click('#unpause'); await over(a, 'me'); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a, 'AND length(picks) > 0 AND ended IS NOT NULL'); ok('and the end replaces it', r.length === 1 && r[0].won === 1 && r[0].gave === 0 && r[0].story.split(';').length === 2);
   await a.click('#toMenu'); await a.click('#campaignBtn'); await a.click('#cpGo'); await nap(500); r = await mine(a, "AND mode = 'campaign'"); ok('a mission is counted by name', r.length === 1 && r[0].mission === await a.evaluate(() => __game.s.mission.id));
   await a.close();
 
@@ -45,7 +55,8 @@ async function wars() {
   ok('no page errors ' + errs, !errs.length); await b.close();
 }
 function queries() {
-  const all = fs.readFileSync(path.join(root, 'worker/queries.sql'), 'utf8').replace(/^--.*$/gm, '').split(';').map(q => q.trim()).filter(Boolean); ask("UPDATE wars SET started = started - 90000 WHERE mode = 'campaign'");
+  const all = fs.readFileSync(path.join(root, 'worker/queries.sql'), 'utf8').replace(/^--.*$/gm, '').split(';').map(q => q.trim()).filter(Boolean); ask("UPDATE wars SET started = started - 90000 WHERE mode = 'campaign'"); ask("INSERT INTO wars (war, player, mode, people, rivals, level, started, seconds) VALUES ('ffffffff', 'qqqqqqqq', 'solo', 1, 3, 'normal', unixepoch() - 90000, 100)");
+  fs.writeFileSync(path.join(dir, 'real.json'), JSON.stringify([{ results: ask(all.at(-1)) }])); const lab = cp.spawnSync(process.execPath, [path.join(__dirname, 'lab.js'), '--real', path.join(dir, 'real.json')], { encoding: 'utf8' }); console.log(lab.stdout + lab.stderr); ok('the lab reads real wars', lab.status === 0 && /real solo wars: \d+ won/.test(lab.stdout));
   for (const q of all) { let r = []; try { r = ask(q); } catch (e) { console.log(e.message); } ok(`query answers: ${JSON.stringify(r[0])}`, r.length > 0); }
 }
 (async () => {

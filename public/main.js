@@ -350,11 +350,11 @@ function dawn() {
   if (s.morrow) $('morrow').innerHTML = 'Tomorrow' + s.morrow.map(k => `<span role="img" aria-label="${KIT[k].name}" title="${KIT[k].name}">${icon(k)}</span>`).join('');
   $('cards').inert = false; $('dawnWait').textContent = ''; $('dawn').hidden = false; $('cards').firstChild.focus({ preventScroll: true });
 }
-$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; Music.touch('card', +b.dataset.i); if (net) { if (act(['pick', +b.dataset.i])) $('cards').inert = true; return; }
-  act(['pick', +b.dataset.i]); $('dawn').hidden = true; hud(true); save(); };
+$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; Music.touch('card', +b.dataset.i); const i = +b.dataset.i, two = s.players[ME].offer, took = () => Stats.pick(war, two[i], two[1 - i]); if (net) { if (act(['pick', i])) { $('cards').inert = true; took(); } return; }
+  act(['pick', i]); took(); $('dawn').hidden = true; hud(true); save(); };
 const victory = () => s.over !== null && Sim.ally(s, s.over, ME);
 function finish(victory) {
-  $('end').dataset.net = net ? 1 : ''; endShown = true; ended = s.over !== null; const p = s.players[ME]; if (ended || !s.teams) Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken }); if (net) saveRoom(); else store.set(lesson ? LSAVE : s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
+  $('end').dataset.net = net ? 1 : ''; endShown = true; ended = s.over !== null; const p = s.players[ME]; if (ended || !s.teams) Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken, gave: !!p.gave }, s); if (net) saveRoom(); else store.set(lesson ? LSAVE : s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
   const quit = s.players.find(q => q.gave && !Sim.ally(s, q.id, ME)); // a rival who gave up instead of being beaten
@@ -549,6 +549,7 @@ function frame(ms) {
     }
   }
   if (!net) view.lerp = Math.min(1, acc / STEP);
+  if (!demo && !lesson) Stats.watch(war, s, ME, $('paused').hidden && (net || speed) ? dt : 0);
   if (demo) { if (s.over !== null || s.day > 25) toMenu(); }
   else {
     if (view.sel.size) { const live = new Set(); for (const t of s.troops) if (view.sel.has(t.id)) live.add(t.id); view.sel = live; }
@@ -582,7 +583,7 @@ addEventListener('resize', resize);
 // Leaving the page pauses a solo war, and says so when you come back. The morning and end screens already wait.
 function hold() { press = null; ptrs.clear(); pinch = null; view.gather = view.ghost = null; keys.clear(); setSpeed(0); $('paused').hidden = false; $('unpause').focus({ preventScroll: true }); }
 $('awayMenu').onclick = toMenu; $('unpause').onclick = () => { $('paused').hidden = true; setSpeed(before); }; $('pausedMenu').onclick = toMenu;
-document.addEventListener('visibilitychange', () => { if (!document.hidden || demo) return; save(); if (speed && !net && !frozen()) hold(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden || demo) return; Stats.away(war, s); save(); if (speed && !net && !frozen()) hold(); });
 
 function invited() { // someone opened a friend's link
   const c = location.hash.slice(1).toUpperCase(); if (!/^[A-HJ-NP-Z]{4}$/.test(c) || !demo || Net.phase !== 'idle') return;
@@ -591,4 +592,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('204670e4'); // written by test/stamp.js
+globalThis.build?.('0485a28f'); // written by test/stamp.js

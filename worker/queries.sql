@@ -42,3 +42,22 @@ FROM wars WHERE started < unixepoch() - 86400 GROUP BY mode, rivals, level ORDER
 SELECT CASE WHEN nth = 1 THEN '1st' WHEN nth <= 3 THEN '2nd-3rd' WHEN nth <= 10 THEN '4th-10th' ELSE 'later' END AS war_number, count(*) AS finished, round(100.0 * avg(won), 1) AS win_percent
 FROM (SELECT won, row_number() OVER (PARTITION BY player ORDER BY ended) AS nth FROM wars WHERE mode = 'solo' AND won IS NOT NULL)
 GROUP BY war_number ORDER BY min(nth);
+
+-- Are real wars as short as test/METRICS.md asks? Minutes of the game's own time, so pauses do not count. Older rows only know the day they ended on.
+-- Only a war you won was seen to its end, so those are set against the aims ("too_long" should be under 10). A lost one says how long people last.
+SELECT rivals, level, sum(won) AS won, round(avg(CASE WHEN won = 1 THEN coalesce(seconds / 60.0, 0.75 * (days - 0.5)) END), 1) AS minutes_won,
+  CASE rivals WHEN 1 THEN '2.5-5' WHEN 2 THEN '3.5-6.5' WHEN 3 THEN '4.5-8' WHEN 4 THEN '5.5-9' WHEN 5 THEN '6.5-10' WHEN 6 THEN '7-11' ELSE '7.5-12' END AS typical_aim,
+  round(100.0 * avg(CASE WHEN won = 1 THEN coalesce(seconds / 60.0, 0.75 * (days - 0.5)) > CASE rivals WHEN 1 THEN 7.5 WHEN 2 THEN 9.75 WHEN 3 THEN 12 WHEN 4 THEN 13.5 WHEN 5 THEN 15 WHEN 6 THEN 16.5 ELSE 18 END END), 1) AS too_long,
+  round(avg(CASE WHEN won = 0 THEN coalesce(seconds / 60.0, 0.75 * (days - 0.5)) END), 1) AS minutes_lost
+FROM wars WHERE mode = 'solo' AND won IS NOT NULL GROUP BY rivals, level ORDER BY rivals, CASE level WHEN 'easy' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END;
+
+-- Where do people give up on a war? The day they had reached when last seen, for wars never finished and over a day old. An early peak means a dull or confusing start.
+SELECT rivals, level, seconds / 45 + 1 AS day, count(*) AS left_here FROM wars
+WHERE mode = 'solo' AND ended IS NULL AND seconds IS NOT NULL AND started < unixepoch() - 86400 GROUP BY rivals, level, day ORDER BY rivals, level, day;
+
+-- The best sign of fun there is: how often is a finished war followed by another within ten minutes, after a win and after a loss?
+SELECT rivals, level, won, count(*) AS finished, round(100.0 * avg(EXISTS (SELECT 1 FROM wars n WHERE n.player = w.player AND n.war <> w.war AND n.started BETWEEN w.ended AND w.ended + 600)), 1) AS played_again_percent
+FROM wars w WHERE mode = 'solo' AND ended IS NOT NULL GROUP BY rivals, level, won ORDER BY rivals, level, won;
+
+-- Real wars for "node test/lab.js --real", which judges them by the measures in test/METRICS.md. That page has the command that saves this as a file.
+SELECT mode, rivals, level, ended, won, gave, seconds, played, quiet, foes, map, picks, story FROM wars WHERE mode = 'solo' AND seconds IS NOT NULL ORDER BY started DESC LIMIT 2000;
