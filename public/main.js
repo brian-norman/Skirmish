@@ -177,7 +177,7 @@ function teach() {
   if (st.done(e)) { seen(st.note); return onward(); } const now = st.tick?.(s, e); if (now === true) frameOn(st.view(s)); else if (now === 'roll') Music.touch('dice'); view.duel = s.duel; Lesson.care(s, lesson.i);
   const oops = lesson.slip && view.now < lesson.slip.till && Lesson.slip(lesson.slip.k, e, st, lesson.slip.why), say = speed ? oops || st.say(e) : 'Paused. Press the play button under the clock to carry on.'; if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
   view.marks = st.mark ? st.mark(e) : [];
-  nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && $('allBtn'), st.clock && document.querySelector('.date'));
+  nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'), st.clock && document.querySelector('.date'));
 }
 function onward() { if (lesson.i === Lesson.BASICS - 1 && !lesson.past) return basics(); nextStep(); teach(); }
 $('learn').onclick = () => learn(prefs.learnt === 1 ? Lesson.BASICS : 0); $('lessonSkip').onclick = () => { Lesson.STEPS[lesson.i].skip?.(s); onward(); };
@@ -405,13 +405,14 @@ function send(p) {
   const b = Sim.structAt(s, x, y), at = b || { x, y }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
   if (!act(['go', x, y, n === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) return;
   view.pings.push({ x: at.x, y: at.y, t: view.now }); view.trail = { x0: go.reduce((q, t) => q + t.x, 0) / n, y0: go.reduce((q, t) => q + t.y, 0) / n, x: at.x, y: at.y, t: view.now };
-  view.goal = { x: at.x, y: at.y, r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10), t: view.now, ids: new Set(view.sel) };
+  view.goal = { x: at.x, y: at.y, r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10), t: view.now, ids: view.sel };
+  view.sel = new Set(); // an order lets go of the troops, so the next tap starts afresh
   Render.hop(go, view.now); Music.touch('send', go.length); buzz(14); Music.accent('send', go.length); did(1);
 }
 // A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all.
 function touchTroops(p) {
   const X = wx(p.x), Y = wy(p.y), mine = s.troops.filter(t => t.o === ME), hit = mine.filter(t => Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / cam.z);
-  if (!hit.length) { if (!mine.length) return; slip('tap'); Music.touch('no'); const b = $('allBtn'); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
+  if (!hit.length) { if (!mine.length) return; if (!view.goal) slip('tap'); Music.touch('no'); const b = $('allBtn'); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
   const got = new Set(hit), todo = [...hit]; while (todo.length) { const a = todo.pop(); for (const t of mine) if (!got.has(t) && Math.hypot(t.x - a.x, t.y - a.y) < 34) { got.add(t); todo.push(t); } }
   view.sel = new Set([...got].map(t => t.id)); Render.hop([...got], view.now); Music.touch('gather', 4); buzz(10); did(0);
 }
@@ -526,4 +527,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('c2b49265'); // written by test/stamp.js
+globalThis.build?.('ff329c41'); // written by test/stamp.js

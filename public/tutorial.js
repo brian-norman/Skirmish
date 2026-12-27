@@ -32,6 +32,7 @@ const camp = s => s.structs.find(b => b.x === P.camp[0] && b.y === P.camp[1] - 3
 const red = s => s.structs.find(b => b.x === P.foe[0] && b.y === P.foe[1]);
 const near = ([x, y], r) => [[x - r, y - r], [x + r, y + r]];
 const heading = (s, [x, y], r) => s.troops.some(t => t.o === ME && hyp(t.tx - x, t.ty - y) < r);
+const marching = (s, [x, y], r) => s.troops.some(t => t.o === ME && t.moving && hyp(t.tx - x, t.ty - y) < r); // and not there yet
 // Put troops on the map: a rival squad, or enough of our own that nobody gets stuck.
 function squad(s, o, n, [x, y], face) {
   const proto = s.troops.find(t => t.o === ME), out = [];
@@ -89,7 +90,7 @@ const STEPS = [
     skip: s => { const [[x, y], [z]] = P.line; for (let i = x; i < z; i += RULES.wall.length) Sim.placeWall(s, ME, { x1: i, y1: y, x2: i + RULES.wall.length, y2: y }); } },
   { id: 'raid', pace: 0.45, say: e => strays(e.s).some(t => t.wall) ? 'Stuck! Rivals must break a wall or find a way round it. Your own troops walk straight through.' : e.s.troops.some(t => t.o === ME && t.aid) ? 'Your troops run to help by themselves. Watch the dice over each fight.' : 'Here they come. Watch what your wall does.',
     enter: s => { const have = mine(s, P.me, 130); if (have < 8) squad(s, ME, 8 - have, [P.me[0], P.me[1] - 60]); Sim.order(s, RED, squad(s, RED, 4, P.storm, -Math.PI / 2), ...P.me); }, view: () => [...near(P.me, 110), ...near(P.storm, 20)], done: e => !reds(e.s), skip: clear },
-  { id: 'break', note: 'walls', pace: 0.75, all: true, say: e => e.s.troops.some(t => t.o === ME && t.wall) ? 'They are breaking it. The more troops you send, the faster it falls.' : `This ring is ${e.foe}'s wall, so it stops you. ${e.sel ? 'Tap' : pick} inside it to break in.`,
+  { id: 'break', note: 'walls', pace: 0.75, all: true, say: e => e.s.troops.some(t => t.o === ME && t.wall) ? 'They are breaking it. The more troops you send, the faster it falls.' : marching(e.s, P.past, 50) ? 'On their way. They will have to break through.' : `This ring is ${e.foe}'s wall, so it stops you. ${e.sel ? 'Tap' : pick} inside it to break in.`,
     enter: s => { muster(s, 10); s.breach = Array.from({ length: 8 }, (_, i) => { const c = k => [P.past[0] + Math.cos((k + 0.5) * Math.PI / 4) * 52, P.past[1] + Math.sin((k + 0.5) * Math.PI / 4) * 52], w = Sim.addWall(s, RED, ...c(i), ...c(i + 1)); w.hp = 60; return w.id; }); }, // a closed ring, because troops go round a wall when they can
     view: () => [...near(P.post, 70), ...near(P.past, 75)], mark: e => e.s.troops.some(t => t.o === ME && t.wall) ? [] : [{ at: P.past, r: 26 }], done: e => rivalWall(e.s).length < 8, skip: s => raze(s) },
   { id: 'day', enter: s => raze(s), say: () => 'Watch the clock: one lap is a day. Each morning everyone gets walls and picks one more thing to build.', clock: true, done: e => e.s.day > 0 && !e.s.players[ME].offer,
@@ -102,7 +103,7 @@ const STEPS = [
   // ---- the basics end here ----
   { id: 'charge', part: 1, say: e => reds(e.s) && e.s.troops.some(t => t.o === ME && t.moving) ? 'See the tails? That is a charge. Hitting someone from behind earns an extra die too.' : `Troops that run a good way before they hit roll an extra die. ${e.sel ? 'Tap' : pick} this camp to charge it.`,
     all: true, enter: s => { muster(s, 12); squad(s, RED, 6, P.camp, -Math.PI / 2); s.structs.push({ id: s.next++, k: 'barracks', o: RED, x: P.camp[0], y: P.camp[1] - 34, spawn: -1e6, capBy: -1, cap: 0 }); s.crown = RED; }, view: () => [...near(P.post, 90), ...near(P.camp, 70)], mark: e => e.s.troops.some(t => t.o === ME && t.moving) ? [] : [{ at: P.camp, r: 40 }], done: e => !reds(e.s), skip: clear },
-  { id: 'crown', note: 'crown', say: e => camp(e.s).capBy === ME ? 'Stay close until the dial is full. Fresh troops will join you on the spot.' : `The crown marks the strongest player, and robbing them pays. ${e.sel ? 'Tap' : pick} this barracks to take it.`,
+  { id: 'crown', note: 'crown', say: e => camp(e.s).capBy === ME ? 'Stay close until the dial is full. Fresh troops will join you on the spot.' : marching(e.s, [camp(e.s).x, camp(e.s).y], 95) ? 'On their way. Robbing the strongest player pays.' : `The crown marks the strongest player, and robbing them pays. ${e.sel ? 'Tap' : pick} this barracks to take it.`,
     all: true, view: () => [...near(P.post, 80), ...near(P.camp, 100)], mark: e => camp(e.s).capBy === ME ? [] : [{ at: [camp(e.s).x, camp(e.s).y], r: 44 }], done: e => camp(e.s).o === ME, skip: s => { const b = camp(s); b.o = ME; b.capBy = -1; b.cap = 0; } },
   { id: 'crate', note: 'crate', say: e => e.s.drops[0]?.capBy === ME ? 'Opening. Crates bring troops, an airstrike, a burst of speed, or rivals who switch sides.' : heading(e.s, P.crate, 60) ? 'Stay in the ring when it lands. In a real war, rivals will want it too.' : `A supply crate is falling! ${e.sel ? 'Tap' : pick} the ring.`,
     all: true, enter: s => { s.crown = -1; muster(s, 10); s.players[ME].inv.strike = 0; crate(s); }, tick: s => { if (!s.drops.length && !s.players[ME].inv.strike) crate(s); },
@@ -152,4 +153,4 @@ function slip(k, e, st, why) {
 }
 root.Lesson = { build, STEPS, MEET, WAIT, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('c2b49265'); // written by test/stamp.js
+globalThis.build?.('ff329c41'); // written by test/stamp.js
