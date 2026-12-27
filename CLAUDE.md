@@ -11,13 +11,14 @@ Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, w
     node test/stamp.js              # REQUIRED after any change in public/, see below
     npm test                        # stamp check, mixed.js, exact.js, teams.js, maps.js, relay.js, stats.js, lab.js check (takes a few minutes)
 
-Every file in `test/` except the helpers `room.js`, `serve.js` and `metrics.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `lab`, `balance`, `bias`, `fair` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
+Every file in `test/` except the helpers `room.js`, `serve.js`, `metrics.js` and `strategies.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `lab`, `balance`, `bias`, `fair` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
 
 | Changed | Run |
 | --- | --- |
 | Rules in `sim.js` | `fights.js` (staged fights, terrain, crates, crown, endgame, old saves), `exact.js` |
 | Maps, water, ways round | `maps.js`, `bias.js`, `fair.js [players] [shape] [climate]` (does one seat keep winning the same map?) |
-| Balance or `ai.js` | `lab.js --vs origin/main` (also with `--suite skill`, `styles`, `cards`), `balance.js 4 normal`, `bias.js`, `idle.js` |
+| Balance or `ai.js` | `lab.js --vs origin/main` (also with `--suite skill`, `styles`, `cards`, `strategies`), `balance.js 4 normal`, `bias.js`, `idle.js` |
+| A new mechanic | its strategy in `strategies.js`, then `lab.js 2,4 --suite strategies --vs origin/main` |
 | Input, HUD, menus | `play.js <dir>`, `feel.js <dir>` (touch) |
 | Tutorial, or anything it teaches | `lesson.js <dir>` |
 | Endgame, siege crate, conceding | `fights.js`, `endgame.js <dir>`, `net.js <dir> concede` |
@@ -33,6 +34,7 @@ Every file in `test/` except the helpers `room.js`, `serve.js` and `metrics.js` 
 - `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
 - Browser tests need Playwright, which is not in `package.json`. `stamp`, `exact`, `teams`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `lab` run in Node alone.
 - `lab.js` is how to judge a change to the rules. `test/METRICS.md` defines what the game aims for (short, dramatic, fair) and how to decide: raise *In doubt* and *Days with a twist*, and keep length and fairness inside their aims. `metrics.js` holds the same definitions as code; change both together. It keeps wars in `test/.lab`, so more wars only cost the new ones. `balance.js` stops at a time limit, so do not compare rules with it.
+- `test/strategies.js` is the catalog of plans people are likely to follow, and `lab.js --suite strategies` says how many are viable and whether one beats them all. A new mechanic needs at least one plan built on it, and one for each common mix with older ones; `npm test` fails when a new entry in `RULES` is neither used by a plan nor excused in `AMBIENT`. A weak plan may only be a weak script, so improve the script before the rule.
 
 ## Deploying
 

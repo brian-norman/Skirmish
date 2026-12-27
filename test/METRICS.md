@@ -8,6 +8,7 @@ A war should be **short, dramatic and fair**. This page says what each word mean
     node test/lab.js --mod idea.js          # a rule that does not exist yet
     node test/lab.js --vs origin/main              # these files against another commit
     node test/lab.js --suite skill          # also styles, cards
+    node test/lab.js 2,4 --suite strategies # how many ways of playing are worth it? See Many ways to win
 
 ## How to decide
 
@@ -62,6 +63,50 @@ Most of these rest on **win chance**: how likely each player is to win at a give
 | Styles (`--suite styles`) | A rusher, a turtle, a builder and a scavenger at one table | Each 0.6–1.5 times an even share. The turtle 0.2–0.9: sitting still must be the worst plan, but not a hopeless one |
 | Cards (`--suite cards`) | Four computers, each always choosing one kind of morning card | Each 0.6–1.5 times an even share, so that every card is a real choice |
 
+## Many ways to win
+
+A new mechanic should add a way to win without making another one pointless. `strategies.js` is a catalog of plans people are likely to follow, each a script the computer plays, and the suite sets them against each other:
+
+    node test/lab.js 2 --suite strategies                     # duels, every plan against every other: 8 wars a pair, or --wars
+    node test/lab.js 4 --suite strategies                     # tables of four drawn by lot: 120, or --wars
+    node test/lab.js 2 --suite strategies --set crown.on=false  # before and after a change. Also --mod and --vs
+    node test/lab.js 2 --suite strategies --only rusher,warden  # a close look at a few, while writing them
+
+Counting plans that win *against everyone alike* is not enough, since beating plans nobody would choose proves nothing. So the lab first works out the **settled field**: people drift to what wins (twice as many pick a plan that wins 60% of its duels as one that wins 50%) until nobody wants to change.
+
+| Measure | Exactly | Why | Aim |
+| --- | --- | --- | --- |
+| **Viable strategies** | How many plans still win at least 0.6 times an even share in the settled field (15% with four players; 0.7 with three; 0.8, so 40%, in a duel) | The number to push up | At least 75% of the catalog |
+| **Real choices** | How many equally popular plans the settled field is worth: 6 plans of which one is played nearly always count as little more than 1 (the exponential of its entropy) | A count alone hides that everybody plays the same thing | At least 60% of the catalog |
+| Best against the rest | What the best plan wins against the *others* in the settled field. Against itself anything is even | One plan must not always win | At most 1.5 times an even share (1.35 with three, 1.2 in a duel) |
+| Counterplay (duels) | How far match-ups stray from what the general strength of the two explains, in points, less what luck adds | With none, there is one ladder and only its top matters. With some, the answer depends on who you face | At least 5 points |
+
+Two **controls** guard against winning this game the wrong way. The easiest way to balance strategies is to make choices meaningless, so `aimless`, who picks cards and targets by lot, must win at most half an even share. `turtle` must be a poor plan, but not a hopeless one. Neither is counted.
+
+**Weigh a new mechanic** by adding its strategy and comparing with the game before it: a plan is left out of games that lack a rule it `uses`, so the report shows it as `NEW`, and what it did to the others. It is worth having when *Viable strategies* and *Real choices* go up, nobody goes from viable to weak, and the measures of *Dramatic* and *Fair* hold.
+
+**Add a strategy** as one entry in `CATALOG`: what it `uses`, how to recognise it (`shows`), how it leans on the ordinary computer (`mind`), and what it does by itself (`plan`). Common mixes of mechanics deserve one of their own. `lab.js check`, part of `npm test`, fails when `RULES` has an entry that no strategy uses and `AMBIENT` does not excuse. A rule tried with `--mod` can bring its own: return `strategies: [...]` beside `tick`. Changing one plan only replays the wars it is in.
+
+**Where we stood** when this was first measured (normal computers, 1456 duels and 214 wars of four, 13 plans):
+
+| | Duel | Four players |
+| --- | --- | --- |
+| Viable strategies | 9 (7–13) | 11 (10–13) |
+| Real choices | 10.2 | 10.1 |
+| Best against the rest | 1.28× (too strong: warden, scavenger) | 1.35× |
+| Counterplay | none found | - |
+| Weak | ambusher, rusher, finisher, raider | bomber, vulture |
+
+It takes a while the first time: on four cores about five minutes for the usual number of duels, and as long for the wars of four.
+
+**What to doubt:**
+
+- **A weak plan may only be a weak script.** The first rusher here won 7% of its duels; with barracks built near its victim it won 30%, under the same rules. Try to write it better before touching the rules, and see whether it is weak with `--level hard` too.
+- **A strong plan may owe it to something else.** Take its mechanic away and see what is left: the warden wins 70% of its duels with walls round its outposts, and the same temperament without them still about 63%, so that is mostly boldness, not walls. `--mod` with a stripped copy in `strategies` does this.
+- *WHAT THEY DID* shows how each plan was really played, and a `note` says when a script does not do what its words say, or when two are so alike that they may be one plan counted twice. Never add near copies to raise a count.
+- Numbers from different catalogs do not compare. Under `--set`, `--mod` and `--vs` both sides use the catalog as it is now.
+- With few wars luck spreads the plans, so too few look viable and the best looks too good. More wars correct that. A single match-up of 8 wars says very little; *clearly loses to* lists only those beyond luck.
+
 `fair.js` and `bias.js` look closer at seats, `idle.js` at someone who does nothing, `missions.js` at the campaign.
 
 ## Reading a report
@@ -91,6 +136,7 @@ Use `Sim.rnd(s)`, never `Math.random`, or the same seed no longer gives the same
 
 - The players are computers, which plan little and never talk. They do not know about a rule tried with `--mod`, so its effect is only a first guess.
 - Wars in teams and the campaign are not covered.
+- The strategies never change their mind. People switch plans halfway, and find ones nobody put in the catalog.
 
 ## Real wars
 

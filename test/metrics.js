@@ -84,16 +84,18 @@ function field(R, ids) {
   // The settled field: everyone keeps moving towards what wins against what the others play, until nobody moves.
   let mix = Array(K).fill(1 / K), worth; const score = () => { const usual = sum(mix.map((x, b) => x * w[b])); return ids.map((_, a) => n < 3 ? sum(mix.map((x, b) => x * M[a][b])) : Math.max(0, n * w[a] / (w[a] + (n - 1) * usual) + (n - 1) * sum(mix.map((x, b) => x * (M[a][b] - guess(a, b)))))); };
   for (let i = 0; i < 300; i++) { worth = score(); const e = worth.map(v => Math.exp(PULL * (v - 1))), all = sum(e), k = i < 100 ? 0.2 : 0.05; mix = mix.map((v, a) => v + k * (e[a] / all - v)); }
-  worth = score(); const [lo, hi] = band(n), v = { viable: worth.filter(x => x >= lo).length, real: Math.exp(-sum(mix.map(x => x > 0 ? x * Math.log(x) : 0))), top: Math.max(...worth) };
+  worth = score(); // and what each wins there from the others: one that beats them all mostly meets itself in the end, and would look even
+  const rest = ids.map((_, a) => { const m = mix.map((x, b) => b === a ? 0 : x / (1 - mix[a])), usual = sum(m.map((x, b) => x * w[b])), extra = sum(m.map((x, b) => x * (M[a][b] - (n < 3 ? 0 : guess(a, b))))); return n < 3 ? extra : Math.max(0, n * w[a] / (w[a] + (n - 1) * usual) + (n - 1) * extra); });
+  const [lo, hi] = band(n), v = { viable: worth.filter(x => x >= lo).length, real: Math.exp(-sum(mix.map(x => x > 0 ? x * Math.log(x) : 0))), top: Math.max(...rest) };
   if (n === 2) { // how far match-ups stray from what the strength of the two explains, less what luck alone would add
     let off = 0, pairs = 0; for (let a = 0; a < K; a++) for (let b = 0; b < a; b++) if (met[a][b] > 1) { const N = met[a][b], p = beat[a][b] / N; off += (p - guess(a, b) / 2) ** 2 - p * (1 - p) / (N - 1) * (1 - 2 / K); pairs++; }
     v.counter = 100 * Math.sqrt(Math.max(0, off / Math.max(1, pairs))); }
-  return { n, ids, share, sat, won, met, beat, mix, worth, lo, hi, v };
+  return { n, ids, share, sat, won, met, beat, mix, worth, rest, lo, hi, v };
 }
 const BALANCE = [ // want(n, K): K is how many strategies there are to choose from
   { id: 'viable', name: 'Viable strategies', unit: '', goal: 1, want: (n, K) => [Math.ceil(K * 0.75), 99] },
   { id: 'real', name: 'Real choices', unit: '', goal: 1, want: (n, K) => [K * 0.6, 99] },
-  { id: 'top', name: 'Best strategy wins', unit: 'x', goal: -1, want: n => [0, band(n)[1]] },
+  { id: 'top', name: 'Best against the rest', unit: 'x', goal: -1, want: n => [0, band(n)[1]] },
   { id: 'counter', name: 'Counterplay', unit: 'pt', goal: 1, want: () => [5, 99] },
 ];
 // Drawn again and again like bootstrap, but these measures lean one way when wars are few, so the ranges are mirrored to lean back.

@@ -79,6 +79,7 @@ What is kept, for each person in each war: a random number standing for their br
     npm test                        # stamp.js, mixed.js, exact.js, teams.js, maps.js, relay.js (the real relay, attacked and played through), stats.js and the lab's own checks
     node test/balance.js 4 normal   # AI-only games: length, winners, speed
     node test/lab.js                # is it short, dramatic and fair? Scorecards, and one set of rules against another. See test/METRICS.md
+    node test/lab.js 2,4 --suite strategies  # how many ways of playing can win, and does one beat them all?
     node test/fights.js             # does good play beat numbers? idle troops, crates, old saves
     node test/maps.js                # every kind of map: nobody cut off or in the water, ways round lakes
     node test/missions.js           # can bots of different skill win each campaign mission, and does idling lose them?
