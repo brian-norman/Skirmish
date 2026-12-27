@@ -55,7 +55,7 @@ h1,h2,p{margin:0}
 .tray span{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:7px;padding:3px 7px 1px;border-radius:9px;background:var(--paper);font-size:13px;font-weight:700;line-height:1.1;white-space:nowrap}
 .tray button[disabled]{cursor:default;border-color:color-mix(in srgb,var(--ink) 35%,var(--paper))}
 .tray button[disabled]>*{opacity:.3}.tray button[disabled] span{opacity:1;color:var(--soft)}.tray button[disabled] b{visibility:hidden}
-body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
+body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 .tray button[aria-pressed=true]{background:var(--me)}
 .tray button[aria-pressed=true] :is(.body,.line,.shine){stroke:var(--on)}.tray button[aria-pressed=true] .gap{fill:var(--on)}
 .row{display:flex;gap:8px;justify-content:center}
@@ -174,24 +174,34 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .powers .crown::after{content:"";position:absolute;left:13px;top:-2px;width:17px;height:10px;background:#ffd34d;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}
 .powers .stand i{outline:3px dashed var(--c);outline-offset:1px}
 .powers .siege i{box-shadow:0 0 0 3px #ffd34d,0 0 0 4.5px var(--ink)}
-/* campaign: missions as stops on a line, and the goal under the troop counts */
-/* rivals are lines to pick from: each in its own colour, the open one filled in */
-.rivals{display:flex;gap:10px;margin-bottom:6px}.rivals button{flex:1;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 14px 0 6px;border-radius:28px;box-shadow:inset 0 0 0 3px var(--on);text-align:left;font-weight:800;font-size:17px;line-height:1.1}
-.rivals i{flex:none;width:44px;height:44px;border-radius:50%;border:4px solid var(--c);background:#f7f6f1;overflow:hidden}.rivals span{display:block;font-size:14px;font-weight:500}
-.rivals [aria-pressed=true]{background:var(--on);color:var(--me)}
-.stations{list-style:none;margin:0;padding:0;position:relative}
-.stations::before{content:"";position:absolute;left:14px;top:28px;bottom:28px;width:8px;border-radius:4px;background:var(--on)}
-.stations button{position:relative;display:grid;grid-template-columns:36px 1fr;align-items:center;gap:0 14px;width:100%;min-height:56px;text-align:left}
-.stations i{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,var(--me) 0 8px,var(--on) 8.8px 14px,transparent 14.8px)}
-.stations .done i{background:radial-gradient(circle,var(--on) 0 14px,transparent 14.8px)}
-.stations [aria-pressed=true] i{background:radial-gradient(circle,var(--on) 0 9px,#1d1d1b 9.8px 18px,transparent 18.8px)}
-.stations b{display:block;font-size:19px;font-weight:800;line-height:1.2}.stations span{display:block;line-height:1.25}
-.stations button[disabled]{opacity:1}.stations button[disabled] :is(b,span){opacity:.6}
+/* campaign: fifteen stops on a line that wraps, each with the face of whoever you meet there */
+.trail{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:10px 0}
+.trail li{position:relative;display:grid;justify-items:center}
+.trail li::before{content:"";position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;background:var(--on)}
+.trail li:first-child::before{left:50%}.trail li:last-child::before{right:50%}
+.trail button{position:relative;width:56px;height:56px;padding:0;border-radius:50%}
+.trail i{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;border:5px solid var(--on);background:#f7f6f1;overflow:hidden;font-style:normal;font-weight:800;font-size:20px}
+.trail svg{display:block;width:100%;height:100%}.trail .done i{border-color:var(--c)}
+.trail button[disabled]{opacity:1}.trail button[disabled] i{width:40px;height:40px;margin:8px;background:var(--me);color:var(--on)}
+.trail [aria-pressed=true] i{border-color:#1d1d1b;box-shadow:0 0 0 4px var(--on)}
+.folk{display:flex;gap:8px;flex-wrap:wrap}.folk button{display:grid;justify-items:center;gap:4px;width:60px;padding:0;font-size:14px;font-weight:600;line-height:1.1}
+.folk span{text-transform:capitalize}.folk [data-id] i{display:block;width:52px;height:52px;border-radius:50%;border:4px solid var(--c);background:#f7f6f1;overflow:hidden}.folk svg{display:block;width:100%;height:100%}
+.folk [aria-pressed=true] i{box-shadow:0 0 0 4px var(--on)}#cpLore{margin-top:10px;min-height:2.6em;scroll-margin-bottom:120px}#cpNo{font-weight:600}
+@media(max-width:640px){#campaign{gap:12px}.trail{gap:4px 0}.trail button{width:46px;height:46px}.trail i{border-width:4px;font-size:17px}.trail button[disabled] i{width:34px;height:34px;margin:6px}#campaign .who{grid-template-columns:84px 1fr}.who .face{height:100px}.menu .who q{font-size:16px}}
+#endPrize:not(:empty){margin-top:12px;font-weight:700}
 #campaign .row{position:sticky;bottom:calc(-1*clamp(20px,4vh,44px));padding:12px 0 clamp(20px,4vh,44px);margin-bottom:calc(-1*clamp(20px,4vh,44px));background:var(--me)}
-.brief{display:grid;gap:10px}
+.brief{display:grid;gap:6px}.brief b{font-size:19px;font-weight:800;line-height:1.25}
+/* the rules: a page to look things up in, so the way back stays in sight */
+#rules{gap:0;padding-top:0;outline:0}#rules .top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:clamp(16px,3vh,28px) 0 12px;background:var(--me)}#rules .back{align-self:center}
+.guide{display:grid;gap:28px;padding-top:6px}.guide h3{margin:0 0 8px;font-size:23px;font-weight:800;line-height:1.1}.guide section>p{margin-bottom:12px}
+.guide dl{margin:0;display:grid;gap:12px}.guide dt{font-weight:800;line-height:1.25}.guide dd{margin:0;line-height:1.35}
+.guide ul{margin:4px 0 0;padding-left:20px}
+.guide .pic{position:relative;min-height:48px;padding-left:62px}.guide i{--paper:#fff;--ink:#1d1d1b;position:absolute;left:0;top:0;width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.guide i svg{width:30px;height:30px;overflow:visible}.guide i canvas{position:static;width:34px;height:34px;cursor:inherit}
+@media(hover:none){.guide .keys{display:none}}
 /* faces: drawn in faces.js */
 .face svg{display:block;width:100%;height:100%}
-.who{display:grid;grid-template-columns:112px 1fr;gap:16px;align-items:center}.who .face{height:140px;border-radius:26px;overflow:hidden;background:#f7f6f1}.who h2{font-size:clamp(28px,3.4vw,36px)}.who q{display:block;margin-top:8px;font-weight:700;font-size:18px;line-height:1.25}
+.who{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center}.who .face{height:130px;border-radius:26px;overflow:hidden;background:#f7f6f1}.menu #cpTitle{font-size:clamp(28px,3.4vw,36px)}.who p{margin-top:6px}.who q{display:block;font-weight:700;font-size:18px;line-height:1.25}
 .end .face{width:min(176px,26vh);aspect-ratio:4/5;margin:0 auto 12px;border-radius:26px;overflow:hidden;background:#f7f6f1}
 @media(max-height:640px){.end .face{width:18vh}}
 .news .say:has(.face){display:flex;align-items:center;gap:12px;padding:5px 22px 5px 6px;border-radius:36px;text-align:left}.news .face{flex:none;width:60px;height:60px;border-radius:50%;overflow:hidden;background:#f7f6f1}

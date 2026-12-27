@@ -35,12 +35,12 @@ const DO = {
   async as([n]) { who = n; if (!pages[n]) await person(n); },
   async play([rivals = '3', level = 'normal', seed]) { // the menu, or an exact map when a seed is given
     if (seed) await P().evaluate(([n, l, s]) => __game.begin(Sim.create({ players: +n + 1, seed: +s }), l), [rivals, level, seed]);
-    else { await P().evaluate(([n, l]) => { const f = document.querySelector('#menu'); f.elements.rivals.value = n; f.elements.level.value = l; f.onchange(); }, [rivals, level]); await P().click('#play'); }
+    else { await P().evaluate(([n, l]) => { const f = document.querySelector('#menu'); f.elements.rivals.value = n; f.elements.level.value = l; f.onchange(); }, [rivals, level]); await P().click('#play'); await P().waitForFunction(() => !__game.opening); /* the look at the whole map */ }
     DO.level = level; /* main.js keeps its own private */ await P().waitForSelector('#hud', { state: 'visible' }); await nap(300); },
   async mission([id = 'hill', level = 'normal', seed = '1']) { await P().evaluate(([id, l, n]) => __game.begin(Campaign.build(id, { seed: +n, level: l }), l), [id, level, seed]); DO.level = level; await P().waitForSelector('#hud', { state: 'visible' }); await nap(300); },
   async host([n]) { await P().click('#friendsBtn'); await P().waitForFunction(() => Net.status === 'ready', null, { timeout: 15000 }); await P().fill('#frName', n || who); await P().click('#frHost'); await P().waitForFunction(() => Net.code, null, { timeout: 15000 }); DO.code = await P().evaluate(() => Net.code); return 'room ' + DO.code; },
   async join([c, n]) { await P().click('#friendsBtn'); await P().waitForFunction(() => Net.status === 'ready', null, { timeout: 15000 }); await P().fill('#frName', n || who); await P().fill('#frCode', c || DO.code); await P().click('#frGo'); await P().waitForFunction(() => Net.phase === 'lobby', null, { timeout: 15000 }); },
-  async start() { await P().click('#frStart'); for (const p of Object.values(pages)) await p.waitForFunction(() => Net.phase === 'play' && __game.s.t > 0.5, null, { timeout: 20000 }); },
+  async start() { await P().click('#frStart'); for (const p of Object.values(pages)) await p.waitForFunction(() => Net.phase === 'play' && __game.s.t > 0.5 && !__game.opening, null, { timeout: 20000 }); },
   async look([t, z]) { const q = await spot(t); if (q.length < 3) throw new Error('look needs a place on the map'); await P().evaluate(([x, y, z]) => { __game.cam.x = x; __game.cam.y = y; if (z) __game.cam.z = +z; }, [q[2], q[3], z]); await nap(60); },
   async hold([t, sec = '0.9']) { const q = await reach(t); await down(...q); await nap(sec * 1000); await up(); await nap(60); return await P().evaluate(() => __game.view.sel.size) + ' selected'; },
   async tap([t]) { await down(...await reach(t)); await up(); await nap(80); },

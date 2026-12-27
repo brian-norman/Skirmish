@@ -7,24 +7,29 @@ const { RULES, ally, rnd, sin, cos, atan2 } = Sim, hyp = (x, y) => Math.sqrt(x *
 // lurk: how often it slips a squad into a forest.
 // think: seconds between decisions. nerve: how much of an edge it wants before attacking.
 // keep: how many stay at every outpost while there are three sides or more. fort: builds around its castles.
+// mission: laid over the level in the campaign, whose characters have their own ways and were balanced without all this.
 const LEVELS = {
   easy:   { think: 6,   nerve: 3,   guard: 14, firstRaid: 2.5, share: 0, posts: 3, loot: 0.3, aim: 0.25, crowd: 14 },  // cautious, and never builds much
   normal: { think: 2.6, nerve: 1.5, guard: 7,  firstRaid: 0.6, share: 0.75, loot: 0.8, aim: 0.5, crowd: 9, lurk: 0.12 },
-  hard:   { think: 0.8, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15, keep: 3, fort: true, want: { barracks: 3 } },
+  hard:   { think: 0.8, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15, keep: 3, fort: true, want: { barracks: 3 },
+            mission: { think: 1.2, keep: 0, fort: false } },
 };
-// Campaign rivals have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.js
+// Campaign characters, foes and friends, have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.js
 // decides when it marches. shy: gives up anything but its base. want: what it fancies more of in the morning.
-// They keep to their own ways of building and guarding, however hard the level.
 const MINDS = {
-  mason: { guard: 10, stay: true, keep: 0, fort: false, posts: 2, loot: 0, lurk: 0, want: { wall: 1.4, castle: 0.8 } },
-  magpie: { guard: 6, stay: true, keep: 0, fort: false, shy: true, posts: 3, loot: 0, lurk: 0, want: { strike: 0.6, castle: -1, wall: -0.6 } },
+  mason: { guard: 10, stay: true, posts: 2, loot: 0, lurk: 0, want: { wall: 1.4, castle: 0.8 } },
+  magpie: { guard: 6, stay: true, shy: true, posts: 3, loot: 0, lurk: 0, want: { strike: 0.6, castle: -1, wall: -0.6 } },
+  bees: { guard: 8, stay: true, shy: true, posts: 2, loot: 0, lurk: 0, want: { barracks: 0.8, strike: -1.5, castle: -0.6 } },
+  major: { guard: 8, stay: true, posts: 2, loot: 0, lurk: 0, want: { strike: 1, wall: -1 } },
+  duchess: { guard: 14, stay: true, posts: 2, loot: 0, lurk: 0, want: { castle: 0.6 } },
 };
 
 function step(s, dt, level = 'normal') {
   if (s.over !== null) return;
-  const c = s.clocks ||= s.players.map(() => rnd(s) * LEVELS[level].think); // in the state, so a war handed to someone else goes on exactly alike
+  const V = s.mission ? { ...LEVELS[level], ...LEVELS[level].mission } : LEVELS[level];
+  const c = s.clocks ||= s.players.map(() => rnd(s) * V.think); // in the state, so a war handed to someone else goes on exactly alike
   for (const p of s.players) if (p.ai && p.alive) {
-    const L = p.mind ? { ...LEVELS[level], ...MINDS[p.mind] } : LEVELS[level];
+    const L = p.mind ? { ...V, ...MINDS[p.mind] } : V;
     if (p.offer) pick(s, p, L);
     if ((c[p.id] -= dt) <= 0) { c[p.id] = L.think * (0.8 + rnd(s) * 0.4); build(s, p, L); if (p.inv.strike > 0 && rnd(s) < L.aim) strike(s, p, L); command(s, p, L); }
   }
@@ -157,4 +162,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS, MINDS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('ca8e3270'); // written by test/stamp.js
+globalThis.build?.('ba149565'); // written by test/stamp.js

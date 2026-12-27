@@ -32,17 +32,31 @@ function clampCam() {
   cam.z = Math.max(fitZ() * 0.85, Math.min(2.6, cam.z));
   cam.x = Math.max(0, Math.min(s.w, cam.x)); cam.y = Math.max(0, Math.min(s.h, cam.y));
 }
-const looked = () => { if (lesson) { lesson.way = (lesson.at === lesson.i ? lesson.way : 0) + 1; lesson.at = lesson.i; if (lesson.way > 7) lesson.looked = true; } };
+const looked = () => { intro = null; if (lesson) { lesson.way = (lesson.at === lesson.i ? lesson.way : 0) + 1; lesson.at = lesson.i; if (lesson.way > 7) lesson.looked = true; } };
 let fling = null, wheel = null; // the map keeps some speed when let go; the wheel zooms in smoothly
 function zoomAt(x, y, k) { glide = fling = null; looked(); const a = wx(x), b = wy(y); cam.z *= k; clampCam(); cam.x = a - (x - W / 2) / cam.z; cam.y = b - (y - H / 2) / cam.z; clampCam(); }
 function resize() {
   W = innerWidth; H = innerHeight; view.top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr;
-  if (s) demo ? frameDemo() : clampCam();
+  if (s) demo ? frameDemo() : intro && !intro.from ? overview() : clampCam();
 }
 function frameDemo() { // keep the live battle clear of the menu panel
-  const tall = W <= 640, mw = tall ? 0 : Math.min(430, W * 0.46), mh = tall ? Math.min(H * 0.86, $('menu').offsetHeight || $('friends').offsetHeight || $('campaign').offsetHeight) : 0;
+  const tall = W <= 640, mw = tall ? 0 : Math.min(430, W * 0.46), mh = tall ? Math.min(H * 0.86, $('menu').offsetHeight || $('friends').offsetHeight || $('rules').offsetHeight || $('campaign').offsetHeight) : 0;
   cam.z = tall ? Math.max(0.5, (H - mh) / s.h) : Math.max((W - mw) / s.w, H / s.h);
   cam.x = s.w / 2 - mw / 2 / cam.z; cam.y = s.h / 2 + mh / 2 / cam.z;
+}
+// A new war opens on the whole map, then flies home. Moving the map yourself ends that; giving an order only puts it off.
+let intro = null; // {till: when to leave, from: where the flight began, at: how far it is}
+let hush = null; // big words that would cover the whole map, kept until the look at it is over
+const later = f => { if (hush) hush.push(f); else f(); };
+function overview() { cam.z = fitZ(); cam.x = s.w / 2; cam.y = s.h / 2; clampCam(); }
+function survey() { overview(); intro = { till: view.now + 2.2, from: null, at: 0 }; hush = []; tip(); }
+function flyHome(dt) {
+  if (press || pinch || tool || view.ghost || view.sel.size) { intro = { till: Math.max(intro.till, view.now + 0.8), from: null, at: 0 }; return; }
+  if (view.now < intro.till) return;
+  const a = intro.from ||= { ...cam }; intro.at = view.calm ? 1 : Math.min(1, intro.at + dt / 1.5); goHome();
+  const b = { ...cam }, k = intro.at * intro.at * (3 - 2 * intro.at); if (intro.at === 1) { intro = null; return; }
+  cam.z = a.z * Math.pow(b.z / a.z, k); // an even zoom, and one spot on the screen stays put while the rest grows away from it
+  const left = Math.abs(b.z / a.z - 1) < 0.05 ? 1 - k : (1 / cam.z - 1 / b.z) / (1 / a.z - 1 / b.z); cam.x = b.x + (a.x - b.x) * left; cam.y = b.y + (a.y - b.y) * left;
 }
 function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME); cam.z = Math.max(fitZ(), Math.min(1.15, Math.max(0.62, Math.min(W, H) / 760))); if (b) { cam.x = b.x; cam.y = b.y; } clampCam(); }
 
@@ -50,7 +64,7 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { more(false); notes = []; intro = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
+function reset() { more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
 function toMenu() {
   if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
@@ -86,7 +100,7 @@ function hud(force) {
   const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand, Sim.sieging(s, p.id)]), s.final !== null].join();
   if (k === last && !force) return; last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
-  if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('many', s.players.length > 5);
+  if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('many', s.players.length > (s.mission ? 2 : 5)); // the goal needs the room
   s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me ' : mate(i) ? 'mate ' : '') + (s.crown === i ? 'crown ' : '') + (p.stand ? 'stand' : '');
     b.children[1].textContent = i !== ME && (net?.names[i] || p.short) || ''; b.lastChild.textContent = (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
     b.classList.toggle('siege', Sim.sieging(s, i)); b.setAttribute('aria-label', `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : mate(i) ? ', on your team' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}${Sim.sieging(s, i) ? ', siege power' : ''}`); });
@@ -106,10 +120,19 @@ function setSpeed(v) {
 const pace = v => { if (v !== speed) Music.touch(!v ? 'halt' : v > speed ? 'faster' : 'slower'); setSpeed(v); };
 const togglePause = () => { if (net) return; pace(speed ? 0 : before); };
 $('speed').onclick = e => { const b = e.target.closest('button'); if (b) pace(+b.dataset.v); };
-$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = null; glide = { x: q.x, y: q.y, z: cam.z }; } };
+$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = intro = null; glide = { x: q.x, y: q.y, z: cam.z }; } };
 const release = () => { if (view.sel.size) Music.touch('release'); view.sel = new Set(); };
 $('selChip').onclick = release;
 const selectAll = () => { const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
+// The rules, over the menu or over a war. Alone, the war waits; online it goes on, so anything that needs an answer closes them.
+let opener = null;
+function rules(on) {
+  if ($('rules').hidden === !on) return; $('rules').hidden = !on; if (demo) $('menu').hidden = on;
+  if (on) { opener = demo ? $('guideBtn') : $('moreBtn'); more(false); if (!demo) { press = null; ptrs.clear(); pinch = null; tool = null; view.gather = view.ghost = null; keys.clear(); } if (!$('guide').firstChild) Guide.fill($('guide')); $('rulesBack').textContent = demo ? 'Back' : 'Close'; $('rules').scrollTop = 0; $('rules').focus({ preventScroll: true }); }
+  else opener.focus({ preventScroll: true });
+}
+$('guideBtn').onclick = $('rulesBtn').onclick = () => rules(true); $('rulesBack').onclick = () => rules(false);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('rules').hidden) { e.stopImmediatePropagation(); rules(false); } });
 $('allBtn').onclick = selectAll; $('menuBtn').onclick = toMenu;
 const sure = on => { $('concede').classList.toggle('sure', on); $('concede').textContent = on ? 'Tap again to concede' : 'Concede'; };
 const more = on => { sure(false); $('more').hidden = !on; $('moreBtn').setAttribute('aria-expanded', on); };
@@ -145,7 +168,7 @@ function meet() { // what are your troops standing on?
   if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full'); if (s.players[ME].spur >= RULES.behind.most) note('behind');
 }
 let tipAt = 0;
-function tip() { const say = NOTES[notes[0]] || TIPS[prefs.tips]; if (notes[0]) seen(notes[0]); $('hint').hidden = !say; if (say) $('hintText').textContent = say; tipAt = view.now; }
+function tip() { const say = NOTES[notes[0]] || TIPS[prefs.tips]; if (notes[0]) seen(notes[0]); $('hint').hidden = !say || !!hush; if (say) $('hintText').textContent = say; tipAt = view.now; }
 function did(i) { if (demo || lesson || prefs.tips !== i) return; prefs.tips++; store.set(PREF, prefs); tip(); }
 $('hintX').onclick = () => { prefs.tips = 99; prefs.seen = Object.keys(NOTES); notes = []; store.set(PREF, prefs); tip(); };
 
@@ -153,15 +176,16 @@ $('hintX').onclick = () => { prefs.tips = 99; prefs.seen = Object.keys(NOTES); n
 const PRIZE = { siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
 const sideOf = o => { const q = s.players.filter(p => Sim.ally(s, p.id, o)).sort((a, b) => (b.id === ME) - (a.id === ME) || a.id - b.id).map(p => called(p.id)); return q.length > 1 ? q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1] : q[0]; }; // everyone on a team, in words
 const called = i => i === ME ? 'You' : net?.names[i] || s.players[i]?.name || LINES[s.players[i]?.color]?.name || 'Nobody';
-function news(text, o = -1, big = false, said = false, mood = null) { // mood: a rival is speaking, so show who
+function news(text, o = -1, big = false, said = false, mood = null, who = null) { // who: somebody in the campaign is speaking, on the map or not, so show their face
   const p = document.createElement('p'); p.textContent = text; p.className = big ? 'big' : said ? 'say' : ''; if (o >= 0) { const l = LINES[s.players[o].color]; p.style.setProperty('--c', l.c); p.style.setProperty('--o', l.on); }
-  if (mood) { const f = document.createElement('span'); f.className = 'face'; f.innerHTML = Faces.svg(Campaign.of(s).rival, LINES[s.players[o].color].c, mood, true); p.prepend(f); }
+  if (who) { const f = document.createElement('span'), l = LINES[Campaign.hue(who, s.players[ME].color)]; f.className = 'face'; f.innerHTML = face(who, mood, true, s.players[ME].color); p.prepend(f); p.style.setProperty('--c', l.c); p.style.setProperty('--o', l.on); }
   $('news').append(p); while ($('news').childElementCount > 3) $('news').firstChild.remove(); setTimeout(() => p.remove(), said ? 5000 : big ? 3600 : 3000);
 }
 function report() {
   for (const e of s.ev) {
     if (e.k === 'crown' && e.o >= 0) note('crown'); else if (e.k === 'duel' && (e.a[0] === ME || e.b[0] === ME)) note('dice'); else if (e.k === 'hit' && e.o !== ME && s.troops.some(t => t.id === e.by && t.o === ME)) note('walls');
-    if (e.k === 'say') news(e.text, e.o, e.big, !e.big, s.mission && e.mood);
+    if (e.k === 'say') news(e.text, e.o, e.big, !e.big, e.mood, s.mission && e.who);
+    else if (e.k === 'join') note('team');
     else if (e.k === 'mend') news(e.o === ME ? `Dawn. ${e.n} of your walls stand again` : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`, e.o);
     else if (e.k === 'final') { news('The endgame', -1, true); news('Faster takeovers, no new barracks, and no wall lasts'); note('final'); }
     else if (e.k === 'spent') news(e.o === ME ? 'Your siege power is spent' : `${called(e.o)}'s siege power is spent`, e.o);
@@ -211,7 +235,7 @@ function frameOn(pts) { // fit these points into the space between the clock and
   glide = { z, x: (x0 + x1) / 2, y: (y0 + y1) / 2 + (bot - top) / 2 / z };
 }
 function teach() {
-  if (!$('ready').hidden) return;
+  if (!$('ready').hidden || !$('rules').hidden) return;
   const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, looked: lesson.looked, touch: matchMedia('(pointer: coarse)').matches, me: LINES[s.players[ME].color].name, foe: LINES[s.players[1].color].name, wait: view.now - lesson.since, now: view.now, paused: !speed };
   if (st.done(e)) { [st.note].flat().forEach(seen); return onward(); } const now = st.tick?.(s, e); if (now === true) frameOn(st.view(s)); else if (now === 'roll') Music.touch('dice'); view.duel = s.duel; Lesson.care(s, lesson.i);
   const oops = lesson.slip && view.now < lesson.slip.till && Lesson.slip(lesson.slip.k, e, st, lesson.slip.why), say = speed ? oops || st.say(e) : 'Paused. Open the menu under the clock and press play to carry on.'; if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
@@ -222,41 +246,43 @@ function onward() { if (lesson.i === Lesson.BASICS - 1 && !lesson.past) return b
 $('learn').onclick = () => { const o = halfway(); if (o) relearn(o); else learn(prefs.learnt === 1 ? Lesson.BASICS : 0); }; $('relearn').onclick = () => learn(); $('lessonSkip').onclick = () => { Lesson.STEPS[lesson.i].skip?.(s); onward(); };
 $('readyPlay').onclick = () => fresh(); $('readyMenu').onclick = toMenu; $('readyMore').onclick = () => { $('ready').hidden = true; nextStep(); };
 
-// ---- campaign: pick a mission, read the briefing, go ---------------------------------------
+// ---- campaign: one line of missions, a word from whoever asks, go ---------------------------
 const won = () => store.get(WON) || {}, LEVEL = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
-const face = (id, color, mood, near) => Faces.svg(id, LINES[color].c, mood, near);
-let pick = null;
+const under = () => { const o = store.get(MSAVE); return o?.s?.mission && Campaign.find(o.s.mission.id) ? o : null; }; // an update may have dropped the mission
+const face = (who, mood, near, mine = prefs.color) => Faces.svg(who, LINES[Campaign.hue(who, mine)].c, mood, near);
+const tag = (name, text) => Object.assign(document.createElement(name), { textContent: text });
+let pick = null, friend = null; // the mission, and the character, being looked at
 function campaign(id) {
   toMenu(); $('menu').hidden = true; $('campaign').hidden = false; $('campaign').scrollTop = 0;
-  const done = won(), old = store.get(MSAVE); pick = id || old?.s.mission?.id || (Campaign.MISSIONS.find(m => !done[m.id]) || Campaign.MISSIONS[0]).id; brief();
+  const done = won(), old = under(); pick = id || old?.s.mission.id || (Campaign.MISSIONS.find(m => !done[m.id]) || Campaign.MISSIONS[0]).id; friend = null; brief();
 }
 function brief() {
-  const done = won(), old = store.get(MSAVE), M = Campaign.MISSIONS.find(m => m.id === pick), R = Campaign.RIVALS[M.rival], on = old?.s.mission?.id === pick;
-  $('cpTitle').textContent = R.name; $('cpAbout').textContent = R.about; $('cpQuote').textContent = M.quote; $('cpFace').innerHTML = face(M.rival, R.colors.find(c => c !== prefs.color), done[M.id] ? 'cross' : 'calm');
-  $('cpRivals').replaceChildren(...Object.entries(Campaign.RIVALS).map(([id, r]) => { const b = document.createElement('button'), t = document.createElement('div'), all = Campaign.MISSIONS.filter(m => m.rival === id); b.type = 'button'; b.dataset.rival = id; b.setAttribute('aria-pressed', id === M.rival); b.style.setProperty('--c', LINES[r.colors.find(c => c !== prefs.color)].c);
-    t.append(r.short, Object.assign(document.createElement('span'), { textContent: Campaign.beaten(id, done) ? 'Beaten' : `${all.filter(m => done[m.id]).length} of ${all.length} won` })); const i = document.createElement('i'); i.innerHTML = face(id, r.colors.find(c => c !== prefs.color), 'calm', true); b.append(i, t); return b; }));
-  $('cpList').replaceChildren(...Campaign.MISSIONS.filter(m => m.rival === M.rival).map(m => { const li = document.createElement('li'), b = document.createElement('button'), d = done[m.id], t = document.createElement('div'); b.type = 'button'; b.dataset.id = m.id; b.disabled = !Campaign.open(m.id, done);
-    if (d) b.className = 'done'; b.setAttribute('aria-pressed', m.id === pick); t.append(Object.assign(document.createElement('b'), { textContent: m.name }), Object.assign(document.createElement('span'), { textContent: b.disabled ? 'Win the mission before it' : d ? `Won on ${LEVEL[d.level]}, day ${d.day}` : m.task })); b.append(document.createElement('i'), t); li.append(b); return li; }));
-  const p = (tag, text) => Object.assign(document.createElement(tag), { textContent: text }); $('cpBrief').replaceChildren(p('p', M.brief), p('p', `Scouts say: ${M.hint}`));
-  if (Campaign.beaten(M.rival, done)) $('cpBrief').append(p('p', R.prize));
-  $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : done[pick] ? 'Play again' : 'Start'; $('cpOver').hidden = !on; $('cpLevel-' + prefs.level).checked = true; frameDemo();
+  const done = won(), old = under(), M = Campaign.find(pick), on = old?.s.mission.id === pick, d = done[pick];
+  $('cpList').replaceChildren(...Campaign.MISSIONS.map((m, i) => { const li = document.createElement('li'), b = document.createElement('button'), can = Campaign.open(m.id, done), f = document.createElement('i'); b.type = 'button'; b.dataset.id = m.id; b.disabled = !can;
+    b.className = done[m.id] ? 'done' : ''; b.setAttribute('aria-pressed', m.id === pick); b.setAttribute('aria-label', `Mission ${i + 1}${can ? `, ${m.name}${done[m.id] ? ', won' : ''}` : ', locked'}`); b.style.setProperty('--c', LINES[Campaign.hue(m.star || m.foe, prefs.color)].c);
+    if (can) f.innerHTML = face(m.star || m.foe, 'calm', true); else f.textContent = i + 1; b.append(f); li.append(b); return li; }));
+  $('cpNo').textContent = `Mission ${Campaign.index(pick) + 1} of ${Campaign.MISSIONS.length}`; $('cpTitle').textContent = M.name; $('cpQuote').textContent = M.quote; $('cpWho').textContent = Campaign.CAST[M.from].name; $('cpFace').innerHTML = face(M.from, 'calm');
+  $('cpBrief').replaceChildren(tag('b', M.task), tag('p', M.how), ...d ? [tag('p', `Won on ${LEVEL[d.level]}, day ${d.day}`)] : []);
+  $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : d ? 'Play again' : 'Start'; $('cpOver').hidden = !on; $('cpLevel-' + prefs.level).checked = true; folk(); frameDemo();
 }
-let intro = null; // a look at the goal first, then home
+function folk() { // everyone met so far. Tap a face for a word about them
+  const all = Campaign.people(won()), who = all.find(c => c.id === friend);
+  $('cpCast').replaceChildren(...all.map(c => { const b = document.createElement('button'), f = document.createElement('i'); b.type = 'button'; b.dataset.id = c.id; b.setAttribute('aria-pressed', c.id === friend); b.setAttribute('aria-label', `${c.name}, ${c.side}`); b.style.setProperty('--c', LINES[Campaign.hue(c.id, prefs.color)].c); f.innerHTML = face(c.id, c.side === 'foe' ? 'cross' : c.side === 'friend' ? 'glad' : 'calm', true); b.append(f, tag('span', c.side)); return b; }));
+  $('cpLore').hidden = !who; if (who) $('cpLore').replaceChildren(tag('b', who.name), ' ' + who.text);
+}
 function mission(id) {
   prefs.wars ||= 1; store.set(PREF, prefs);
-  const st = Campaign.build(id, { color: prefs.color, seed: seed(), done: won(), level: prefs.level }), [x, y] = Campaign.of(st).look; begin(st, prefs.level); counted('campaign');
-  intro = { x: cam.x, y: cam.y, z: cam.z, at: view.now + (view.calm ? 0.9 : 1.5) }; cam.x = x; cam.y = y; clampCam();
+  const st = Campaign.build(id, { color: prefs.color, seed: seed(), done: won(), level: prefs.level }); begin(st, prefs.level); survey(); counted('campaign');
 }
 function goal() {
-  if (intro && view.now > intro.at) { if (!press && !glide) glide = { x: intro.x, y: intro.y, z: intro.z }; intro = null; }
   const q = Campaign.goal(s); $('goal').style.setProperty('--foe', LINES[s.players[1].color].c); if ($('goalText').textContent !== q.text) $('goalText').textContent = q.text; if ($('goalFoe').textContent !== q.foeText) $('goalFoe').textContent = q.foeText;
   $('goalBar').style.transform = `scaleX(${Math.max(0, Math.min(1, q.k))})`; $('goalFoeBar').style.transform = `scaleX(${Math.max(0, Math.min(1, q.foe))})`;
   view.marks = s.over === null ? Campaign.marks(s) : [];
 }
 $('campaignBtn').onclick = () => campaign(); $('cpBack').onclick = toMenu;
-$('cpRivals').onclick = e => { const b = e.target.closest('button'); if (!b) return; const done = won(), old = store.get(MSAVE)?.s.mission?.id, all = Campaign.MISSIONS.filter(m => m.rival === b.dataset.rival); pick = (all.find(m => m.id === old) || all.find(m => !done[m.id]) || all[0]).id; brief(); $('cpRivals').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); };
-$('cpList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { pick = b.dataset.id; brief(); } };
-$('cpGo').onclick = () => { const o = store.get(MSAVE); if (o?.s.mission?.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
+$('cpList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { pick = b.dataset.id; brief(); $('cpList').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } };
+$('cpCast').onclick = e => { const b = e.target.closest('button'); if (!b) return; friend = friend === b.dataset.id ? null : b.dataset.id; folk(); $('cpCast').querySelector(`[data-id=${b.dataset.id}]`).focus({ preventScroll: true }); if (friend) $('cpLore').scrollIntoView({ block: 'nearest' }); };
+$('cpGo').onclick = () => { const o = under(); if (o?.s.mission.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
 $('cpLevels').innerHTML = Object.entries(LEVEL).map(([v, t]) => `<label><input type="radio" name="cpLevel" id="cpLevel-${v}" value="${v}">${t}</label>`).join('');
 $('cpLevels').onchange = e => { prefs.level = e.target.value; store.set(PREF, prefs); $('menu').elements.level.value = prefs.level; };
 
@@ -314,8 +340,8 @@ Net.cb.change = () => room();
 Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
   const st = Sim.create({ players: colors.length, seed, colors, human: false, teams }); seats.forEach((_, i) => { st.players[i].ai = false; });
-  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); news(Sim.country(s)); counted(teams ? 'teams' : 'online', seats.length, Net.warId);
-  if (teams) { note('team'); const all = s.players.filter(p => Sim.ally(s, p.id, ME)).length; if (all > 1) news(`${sideOf(ME)} against ${sideOf(s.players.find(p => !Sim.ally(s, p.id, ME)).id)}`, -1, true); }
+  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); survey(); news(Sim.country(s)); counted(teams ? 'teams' : 'online', seats.length, Net.warId);
+  if (teams) { note('team'); const all = s.players.filter(p => Sim.ally(s, p.id, ME)).length; if (all > 1) later(() => news(`${sideOf(ME)} against ${sideOf(s.players.find(p => !Sim.ally(s, p.id, ME)).id)}`, -1, true)); }
 };
 Net.cb.lost = (why, was) => {
   if (was === 'lobby') return room(WHY[why] || WHY.gone);
@@ -330,7 +356,7 @@ Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
 };
 function online() { // things only an online war needs on screen
   const lost = s.over === null && $('end').hidden ? Net.away : 0; // for a moment a line says so, after that a page
-  if (lost > 5 === $('away').hidden) { $('away').hidden = lost <= 5; if (lost > 5) { press = null; view.gather = view.ghost = null; } else if (!lost && s.players[ME].alive) news('You are back in the war', ME); }
+  if (lost > 5 === $('away').hidden) { $('away').hidden = lost <= 5; if (lost > 5) { rules(false); press = null; view.gather = view.ghost = null; } else if (!lost && s.players[ME].alive) news('You are back in the war', ME); }
   const p = s.players[ME], wait = s.players.some(q => !q.ai && q.alive && q.offer), left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
   if (p.offer && p.alive && $('dawn').hidden && $('end').hidden) { dawn(); acc = 0; }
   if (!$('dawn').hidden) { if (!p.offer) { $('dawn').hidden = true; hud(true); } else { if (left < 6 && left !== online.left && !$('cards').inert) Music.touch('clock'); online.left = left; } if (p.offer) $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`; }
@@ -344,6 +370,7 @@ for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(
 
 // ---- morning and the end ------------------------------------------------------------
 function dawn() {
+  rules(false);
   const p = s.players[ME]; if (lesson) p.offer = ['barracks', 'castle']; Music.accent('dawn'); tool = null; view.gather = view.ghost = null; press = null;
   $('dawnTitle').textContent = Sim.DAYS[s.day % 7]; const wait = lesson || s.mission || !RULES.final.on ? -1 : RULES.final.late - s.day; // the endgame comes on this day at the latest
   $('gift').textContent = s.final !== null ? 'The endgame: no free walls, and those standing crumble.' : wait === 0 || wait === 1 ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}` : `You receive ${RULES.dailyWalls} walls.${!s.mission && s.walls.some(w => w.o === ME && !Sim.rings(s, w)) ? ' Walls away from a base lose a third of their strength.' : ''}`;
@@ -356,6 +383,7 @@ $('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.p
   act(['pick', i]); took(); $('dawn').hidden = true; hud(true); save(); };
 const victory = () => s.over !== null && Sim.ally(s, s.over, ME);
 function finish(victory) {
+  rules(false);
   $('end').dataset.net = net ? 1 : ''; endShown = true; ended = s.over !== null; const p = s.players[ME]; if (ended || !s.teams) Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken, gave: !!p.gave }, s); if (net) saveRoom(); else store.set(lesson ? LSAVE : s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
@@ -367,18 +395,18 @@ function finish(victory) {
   if (s.teams) { if (ended) { $('endTitle').textContent = victory ? 'Your team wins' : 'Your team is beaten'; $('endText').textContent = victory ? (p.alive ? 'Every base on the map is in your hands.' : 'You fell, but your team took every base on the map.') : `${sideOf(s.over)} took the whole map.`; } else $('endTitle').textContent = 'You are out'; }
   if (p.gave && !victory) { $('endTitle').textContent = 'You conceded'; if (!ended) $('endText').textContent = s.teams ? 'Your team fights on, and can still win it for you.' : 'The others fight on.'; else if (!s.teams) $('endText').textContent = `The map goes to ${called(s.over)}.`; }
   if (lesson) { prefs.tips = 99; prefs.learnt = 2; store.set(PREF, prefs); $('endTitle').textContent = 'You are ready'; $('endText').textContent = 'You have used every rule in the game. Real rivals train troops, build castles and come for you too.'; if (!prefs.wars) $('again').textContent = 'Play an easy war'; }
-  $('endFace').hidden = !s.mission;
-  if (s.mission) { const M = Campaign.of(s), done = won(), was = Campaign.beaten(M.rival, done), next = Campaign.next(M.id);
+  $('endFace').hidden = !s.mission; $('endPrize').textContent = '';
+  if (s.mission) { const M = Campaign.of(s), done = won(), next = Campaign.next(M.id), [who, line, mood] = victory ? M.won : [M.foe, '', 'glad'];
     if (victory) { done[M.id] = { level, day: s.day + 1 }; store.set(WON, done); }
-    $('endTitle').textContent = victory ? M.name : 'Not this time'; $('endText').textContent = victory ? M.won + (!was && Campaign.beaten(M.rival, done) ? ' ' + Campaign.RIVALS[M.rival].prize : '') : s.mission.why || 'Your last base has been taken.';
-    $('endFace').innerHTML = face(M.rival, s.players[1].color, !victory ? 'glad' : Campaign.next(M.id)?.rival === M.rival ? 'cross' : 'calm'); // they take the last defeat well
+    $('endTitle').textContent = victory ? M.name : 'Not this time'; $('endText').textContent = victory ? Campaign.quote(who, line) : s.mission.why || 'Your last base has been taken.';
+    $('endPrize').textContent = victory && M.prize || ''; $('endFace').innerHTML = face(who, mood || 'calm', false, p.color);
     $('again').textContent = !victory ? 'Try again' : next ? 'Next mission' : 'Campaign'; }
   $('watch').hidden = s.over !== null; $('dawn').hidden = true; $('end').hidden = false; $('again').focus({ preventScroll: true });
 }
 const fresh = first => { // someone who comes out of the tutorial to their first war meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k]; howLong(); }
-  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); counted('solo'); news(Sim.country(s)); if (prefs.wars <= 3) news('Take every rival base to win', -1, true); };
-$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (s.over !== ME) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (net?.cut) rejoin(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
+  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
+$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (net?.cut) rejoin(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
 
 // ---- menu ----------------------------------------------------------------------------
 $('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${l.c}" aria-label="${l.name}">`).join('');
@@ -432,9 +460,10 @@ for (const b of $('tray').children) { // drag from the tray, or tap to arm and t
 
 // ---- the map: hold to gather, tap to send, drag to pan, pinch or wheel to zoom ---------------
 const HOLD = 0.17, ptrs = new Map(); let pinch = null;
-const frozen = () => demo || !$('ready').hidden || !$('paused').hidden || !$('dawn').hidden || !$('end').hidden;
+const frozen = () => demo || !$('rules').hidden || !$('ready').hidden || !$('paused').hidden || !$('dawn').hidden || !$('end').hidden;
 cv.oncontextmenu = e => { e.preventDefault(); if (view.sel.size) slip('free'); release(); tool = null; };
 cv.onpointerdown = e => {
+  if (!demo && !$('rules').hidden) return rules(false); // the map beside them is a way back to it
   if (frozen()) return; glide = fling = null; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2) { press = null; view.gather = view.ghost = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
   if (ptrs.size > 1 || e.button === 2) return;
@@ -551,8 +580,8 @@ function frame(ms) {
     }
   }
   if (!net) view.lerp = Math.min(1, acc / STEP);
-  if (!demo && !lesson) Stats.watch(war, s, ME, $('paused').hidden && (net || speed) ? dt : 0);
-  if (demo) { if (s.over !== null || s.day > 25) toMenu(); }
+  if (!demo && !lesson) Stats.watch(war, s, ME, $('paused').hidden && (net || speed && $('rules').hidden) ? dt : 0);
+  if (demo) { if ((s.over !== null || s.day > 25) && $('rules').hidden) toMenu(); }
   else {
     if (view.sel.size) { const live = new Set(); for (const t of s.troops) if (view.sel.has(t.id)) live.add(t.id); view.sel = live; }
     if (!$('dawn').hidden || !$('end').hidden) keys.clear();
@@ -564,6 +593,8 @@ function frame(ms) {
     for (const k of keys) { const v = 700 * dt / cam.z; cam.x += k === 'ArrowRight' ? v : k === 'ArrowLeft' ? -v : 0; cam.y += k === 'ArrowDown' ? v : k === 'ArrowUp' ? -v : 0; }
     if (keys.size) clampCam();
     if (glide) { const k = view.calm ? 1 : 1 - Math.exp(-dt * 5); for (const c of ['x', 'y', 'z']) cam[c] += (glide[c] - cam[c]) * k; if (Math.abs(glide.x - cam.x) + Math.abs(glide.y - cam.y) < 1 && Math.abs(glide.z - cam.z) < 0.004) glide = null; }
+    if (intro) flyHome(dt);
+    if (hush && !(intro && !intro.from)) { const all = hush; hush = null; tip(); all.forEach(f => f()); }
     gather(dt); hud(); if (s.mission) goal(); if (lesson && s.over === null) teach(); else if (lesson) $('lesson').hidden = true;
     if (tool && !s.players[ME].inv[tool]) tool = null;
     if (!tool && !press) view.ghost = null;
@@ -577,7 +608,7 @@ function frame(ms) {
   if ((stayAwake.no || 0) < 3) stayAwake();
   view.pings = view.pings.filter(p => now - p.t < 0.7);
   if (!demo && !lesson && s.ev.length) report();
-  Music.feed(s, view.me, { dt, cam, W, H, speed: net ? 1 : speed, calm: !demo && (!speed && !net || !$('ready').hidden || !$('dawn').hidden || !$('end').hidden) });
+  Music.feed(s, view.me, { dt, cam, W, H, speed: net ? 1 : speed, calm: !demo && (!net && (!speed || !$('rules').hidden) || !$('ready').hidden || !$('dawn').hidden || !$('end').hidden) });
   Render.draw(g, s, { ...view, W, H, dpr }); s.ev.length = 0;
   requestAnimationFrame(frame);
 }
@@ -592,6 +623,6 @@ function invited() { // someone opened a friend's link
   friends(); invite = `You are invited to room ${c}. Add your name and join.`; $('frCode').value = c; room(Net.status === 'ready' ? invite : undefined); }
 sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange', invited);
 prev = performance.now() / 1000; requestAnimationFrame(frame);
-self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
+self.__game = { get me() { return ME; }, get s() { return s; }, get opening() { return !!intro; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('ca8e3270'); // written by test/stamp.js
+globalThis.build?.('ba149565'); // written by test/stamp.js

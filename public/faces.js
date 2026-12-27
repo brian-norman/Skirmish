@@ -1,6 +1,7 @@
 'use strict';
-// Portraits of the campaign's rivals, in the style of the map: flat colours, one thick ink line, and a simple shape each
-// (the Magpie is a triangle, the Mason a square). Middle of the face is 0, 0. Faces.svg(id, colour, mood).
+// Portraits of the campaign's characters, in the style of the map: flat colours, one thick ink line, and a simple shape each
+// (the Magpie is a triangle, the Mason a square, the Beekeeper a dome, the Major a wide hat over a moustache, the Duchess a tower).
+// They know each other, and it shows: the twins share a nose, and the Magpie and the Duchess a pair of earrings. Middle of the face is 0, 0. Faces.svg(id, colour, mood).
 (root => {
 const INK = '#1d1d1b', PAPER = '#ffffff', GOLD = '#f5b50a';
 const path = (d, fill = 'none', w = 9, line = INK) => `<path d="${d}" fill="${fill}" stroke="${w ? line : 'none'}" stroke-width="${w}"/>`, dot = (x, y, r, fill = INK, w = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${w ? INK : 'none'}" stroke-width="${w}"/>`;
@@ -33,6 +34,48 @@ const HEADS = {
       + path('M-70 -46Q-82 -104 -26 -104H30Q82 -104 72 -46Z', own) + path('M-88 -46H72', 'none', 13)
       + `<g transform="translate(82 -26) rotate(24)">${path('M-7 -34H7V20L0 34L-7 20Z', GOLD, 7)}${path('M-3 27L0 34L3 27Z', INK, 3)}</g>`;
   } },
+  // A dome: straw hat, veil, half asleep, with the Mason's nose. One of the bees is always about.
+  bees: { near: [-100, -112, 200], draw(own, mood) {
+    const skin = '#b5764f', straw = '#ecd9a0', mesh = '#c9c5ba', lid = { calm: 4, glad: 8, cross: 0 }[mood];
+    const eye = x => path(`M${x - 15} ${-6 + lid}H${x + 15}A15 ${15 - lid} 0 0 1 ${x - 15} ${-6 + lid}Z`, PAPER, 7) + dot(x, -1 + lid * 0.7, 5);
+    return path('M-88 -38Q-108 50 -84 112H84Q108 50 88 -38Z', '#efece2') + path('M-90 -4H90M-94 32H94M-93 68H93M-72 -34Q-88 50 -74 110M72 -34Q88 50 74 110', 'none', 4, mesh)
+      + path('M-104 134V122Q-98 92 -58 92H58Q98 92 104 122V134Z', own)
+      + path('M-58 -44V26Q-58 84 0 84Q58 84 58 26V-44Z', skin)
+      + eye(-30) + eye(30) + (mood === 'cross' ? path('M-46 -26L-18 -16M46 -26L18 -16', 'none', 9) : path('M-46 -18Q-30 -28 -16 -20M46 -18Q30 -28 16 -20', 'none', 8))
+      + path('M-15 -2V14Q-15 27 0 27Q15 27 15 14V-2', skin, 8)
+      + (mood === 'glad' ? path('M-26 44Q0 54 26 44Q20 68 0 68Q-20 68 -26 44Z', PAPER, 7) : mood === 'cross' ? path('M-16 58Q0 48 16 58', 'none', 8) : path('M-18 50Q0 58 18 50', 'none', 8))
+      + path('M-56 -50Q-54 -120 0 -120Q54 -120 56 -50Z', straw) + path('M-57 -56Q0 -78 57 -56L56 -80Q0 -100 -56 -80Z', own, 7) + path('M-104 -40Q0 -84 104 -40Q0 -22 -104 -40Z', straw)
+      + `<g transform="translate(66 -88) rotate(-18)">${path('M-4 -8Q-18 -32 -2 -30Q8 -28 4 -8M4 -8Q14 -34 22 -24Q26 -14 8 -6', PAPER, 5)}<ellipse cx="0" cy="2" rx="17" ry="12" fill="${GOLD}" stroke="${INK}" stroke-width="6"/>${path('M-3 -9V13M6 -8V12', 'none', 5)}</g>`;
+  } },
+  // Wide: a hat worn sideways, a moustache with opinions, and three medals of which one is missing.
+  major: { near: [-104, -118, 208], draw(own, mood) {
+    const skin = '#eeb193', hair = '#f1efe8', up = { calm: 0, glad: -10, cross: 8 }[mood];
+    return path('M-108 134V116Q-100 92 -60 92H60Q100 92 108 116V134Z', own) + path('M-24 92L0 116L24 92', PAPER, 8)
+      + dot(-82, 116, 9, GOLD, 6) + dot(-56, 116, 9, GOLD, 6) + `<circle cx="-32" cy="118" r="8" fill="none" stroke="${INK}" stroke-width="4" stroke-dasharray="4 7"/>`
+      + path('M-62 -54H62L70 40Q66 96 0 96Q-66 96 -70 40Z', skin)
+      + dot(-28, -10, 7) + dot(30, -10, 7) + `<circle cx="30" cy="-10" r="20" fill="none" stroke="${INK}" stroke-width="6"/>` + path('M48 0Q62 30 56 70', 'none', 4)
+      + path(`M-52 ${-26 - up}Q-32 ${-44 + up} -12 ${-28 + up}M52 ${-34 - up}Q32 ${-52 + up} 14 ${-36 + up}`, 'none', 18) + path(`M-52 ${-26 - up}Q-32 ${-44 + up} -12 ${-28 + up}M52 ${-34 - up}Q32 ${-52 + up} 14 ${-36 + up}`, 'none', 8, hair)
+      + (mood === 'glad' ? path('M-24 56H24Q20 82 0 82Q-20 82 -24 56Z', PAPER, 7) : mood === 'cross' ? path('M-18 82Q0 60 18 82Z', '#7c2f2b', 7) : path('M-12 78H12', 'none', 7))
+      + path(`M0 34Q-24 30 -44 44Q-70 60 -96 ${34 + up}Q-92 82 -48 76Q-14 72 0 56Q14 72 48 76Q92 82 96 ${34 + up}Q70 60 44 44Q24 30 0 34Z`, hair)
+      + path('M-16 6Q-24 38 0 38Q24 38 16 6', '#e08a72', 8)
+      + path('M-104 -34Q-84 -76 -44 -92Q0 -142 44 -92Q84 -76 104 -34Q50 -62 0 -60Q-50 -62 -104 -34Z', own) + path('M-82 -58Q-40 -82 0 -82Q40 -82 82 -58', 'none', 6, GOLD) + dot(0, -98, 13, PAPER, 7) + dot(0, -98, 4);
+  } },
+  // Tall: a tower of hair with a crown on top, eyes that have seen better, and only one earring. The brooch is a little crate.
+  duchess: { near: [-96, -112, 192], draw(own, mood) {
+    const skin = '#f7dccb', hair = '#cfc9dc', shade = '#a49cb8', lid = { calm: 3, glad: 7, cross: 0 }[mood];
+    const eye = x => path(`M${x - 16} ${-6 + lid}H${x + 16}A16 ${15 - lid} 0 0 1 ${x - 16} ${-6 + lid}Z`, PAPER, 7) + dot(x, 0 + lid * 0.6, 5.5) + path(`M${x + 16 * Math.sign(x)} ${-6 + lid}l${10 * Math.sign(x)} -7`, 'none', 6);
+    return path('M-100 134Q-92 96 -40 88H40Q92 96 100 134Z', own) + path('M-22 56V94H22V56Z', skin)
+      + path('M-52 86Q-30 100 0 100Q30 100 52 86L62 112Q30 128 0 128Q-30 128 -62 112Z', PAPER)
+      + path('M-60 10Q-88 -4 -80 -34Q-92 -64 -66 -82Q-66 -122 -30 -122Q0 -142 30 -122Q66 -122 66 -82Q92 -64 80 -34Q88 -4 60 10Z', hair)
+      + dot(56, 40, 10, GOLD, 7)
+      + path('M-54 -34Q-56 34 -30 60Q0 84 30 60Q56 34 54 -34Q30 -58 0 -40Q-30 -58 -54 -34Z', skin)
+      + path('M-44 -72Q-22 -98 0 -74Q22 -98 44 -72M-66 -40Q-72 -58 -56 -66M66 -40Q72 -58 56 -66', 'none', 6, shade)
+      + eye(-26) + eye(26) + (mood === 'cross' ? path('M-44 -26L-16 -16M44 -26L16 -16', 'none', 7) : path('M-44 -20Q-28 -36 -14 -24M44 -20Q28 -36 14 -24', 'none', 6))
+      + path('M-2 6Q-10 24 4 26', 'none', 6) + dot(26, 38, 4)
+      + (mood === 'glad' ? path('M-18 42Q0 50 18 42Q12 60 0 60Q-12 60 -18 42Z', '#c23b52', 6) : mood === 'cross' ? path('M-13 52Q0 42 13 52', 'none', 8, '#c23b52') : path('M-14 44Q2 54 16 42', 'none', 8, '#c23b52'))
+      + path('M-30 -112L-36 -146L-15 -130L0 -150L15 -130L36 -146L30 -112Z', GOLD, 7)
+      + path('M-13 98H13V122H-13Z', GOLD, 6) + path('M-13 98L13 122M13 98L-13 122', 'none', 4);
+  } },
 };
 const cache = {};
 function svg(id, own = '#888888', mood = 'calm', near = false) { // near: cropped square, for small sizes
@@ -42,4 +85,4 @@ function svg(id, own = '#888888', mood = 'calm', near = false) { // near: croppe
 const Faces = { svg, has: id => id in HEADS };
 if (typeof module !== 'undefined') module.exports = Faces; else root.Faces = Faces;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('ca8e3270'); // written by test/stamp.js
+globalThis.build?.('ba149565'); // written by test/stamp.js
