@@ -18,8 +18,9 @@ async function rough() {
   const a = await dial('abcd', secret('a')), b = await dial('abcd', secret('b')), z = await dial('wxyz', secret('c')), ida = a.got[0]?.you, idb = b.got[0]?.you;
   ok('two people get different ids', /^[0-9a-f]{16}$/.test(ida) && ida !== idb); ok('the second hears about the first', b.got[0].here[0][0] === ida);
   a.send({ p: { name: 'A' }, id: idb }); await nap(150); ok('messages carry the true sender, whatever they claim', b.got.some(m => m.id === ida && m.p.name === 'A') && !b.got.some(m => m.id === idb));
-  ok('other rooms hear nothing', z.got.length === 1); const n = b.got.length;
+  ok('other rooms hear nothing', z.got.length === 1); let n = b.got.length;
   a.send({ p: { x: 'y'.repeat(5000) } }); a.send('not json'); a.send('null'); a.send({ p: [1] }); a.send({ p: 7 }); await nap(150); ok('oversized and broken messages go nowhere', b.got.length === n && a.shut === null);
+  const w = z.got.length, m = b.got.length, x = a.got.length; a.send({ to: idb, m: 'hello' }); a.send({ to: z.got[0].you, m: 'psst' }); a.send({ to: idb, m: 'y'.repeat(5000) }); a.send({ to: 5, m: {} }); await nap(150); ok('a letter reaches one person, in the same room only', b.got.length === m + 1 && b.got.at(-1).from === ida && b.got.at(-1).m === 'hello' && a.got.length === x && z.got.length === w); n = b.got.length;
   a.send('ping'); await nap(100); ok('ping is answered', a.got.includes('pong'));
   for (let i = 0; i < 300; i++) a.send({ p: { i } }); await nap(400); const through = b.got.length - n; ok(`a flood is thinned (${through} of 300 passed)`, through > 20 && through < 130);
   const quiet = await dial('abcd'); quiet.send({ p: { name: 'ghost' } }); await nap(150); ok('nobody speaks before saying hello', !b.got.some(m => m.p?.name === 'ghost')); quiet.ws.close();
@@ -41,5 +42,5 @@ async function guesses() { const tries = []; for (let i = 0; i < 90; i++) /* ove
 const each = async fs => { for (const r of await Promise.allSettled(fs)) if (r.reason) ok(r.reason.stack, false); };
 (async () => {
   [site, target] = await Promise.all([serve(P0), serve(P0 + 1)]);
-  await each([rough().then(guesses), screens(), play('codes'), play('blip')]); await each([play('war'), play('leaderLeaves'), play('morning')]); await each([play('eight')]);
+  await each([rough().then(guesses), screens(), play('codes'), play('blip')]); await each([play('war'), play('leaderLeaves'), play('morning')]); await each([play('dropout'), play('reload'), play('alone'), play('asleep')]); await each([play('eight')]);
 })().catch(e => ok(e.stack, false)).finally(() => { devs.forEach(d => d.kill()); setTimeout(() => process.exit(), 1500); });

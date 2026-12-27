@@ -1,4 +1,4 @@
-// The relay. It introduces the people in a room and passes their latest state to each other.
+// The relay. It introduces the people in a room, passes their latest state to each other, and letters from one to another.
 // It knows nothing about the game, stores nothing and logs nothing. (Anonymous numbers about wars go to stats.mjs.)
 import { DurableObject } from 'cloudflare:workers';
 import { stat } from './stats.mjs';
@@ -58,6 +58,8 @@ export class Room extends DurableObject {
       ws.send(JSON.stringify({ you: id, here: here.map(([, b]) => [b.id, b.p]) }));
       return this.tell(ws, { id, p: {} });
     }
+    if (a.id && typeof m.to === 'string' && typeof m.m === 'string') { // a letter for one person in the room
+      const o = this.others(ws).find(([, b]) => b.id === m.to)?.[0]; try { o?.send(JSON.stringify({ from: a.id, m: m.m })); } catch {} return; }
     if (!a.id || !m.p || typeof m.p !== 'object' || Array.isArray(m.p) || new TextEncoder().encode(JSON.stringify(m.p)).length > BYTES) return;
     ws.serializeAttachment({ ...a, p: m.p, seen: Date.now() });
     this.tell(ws, { id: a.id, p: m.p }); this.sweep();

@@ -17,12 +17,10 @@ const MINDS = {
   mason: { guard: 10, stay: true, posts: 2, loot: 0, lurk: 0, want: { wall: 1.4, castle: 0.8 } },
   magpie: { guard: 6, stay: true, shy: true, posts: 3, loot: 0, lurk: 0, want: { strike: 0.6, castle: -1, wall: -0.6 } },
 };
-const clocks = new WeakMap();
 
 function step(s, dt, level = 'normal') {
   if (s.over !== null) return;
-  let c = clocks.get(s);
-  if (!c) clocks.set(s, c = s.players.map(() => rnd(s) * LEVELS[level].think));
+  const c = s.clocks ||= s.players.map(() => rnd(s) * LEVELS[level].think); // in the state, so a war handed to someone else goes on exactly alike
   for (const p of s.players) if (p.ai && p.alive) {
     const L = p.mind ? { ...LEVELS[level], ...MINDS[p.mind] } : LEVELS[level];
     if (p.offer) pick(s, p, L);
@@ -130,4 +128,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS, MINDS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('019c470a'); // written by test/stamp.js
+globalThis.build?.('43b2b045'); // written by test/stamp.js

@@ -28,7 +28,7 @@ Every file in `test/` except the helpers `room.js` and `serve.js` is a standalon
 
 - To play the running game from a script and take screenshots, use the `run-skirmish` skill.
 - `<dir>` is an existing folder for screenshots.
-- `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `eight`, `teams`, `coop`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
+- `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `dropout`, `asleep`, `reload`, `alone`, `eight`, `teams`, `coop`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
 - `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
 - Browser tests need Playwright, which is not in `package.json`. `stamp`, `exact`, `teams`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `drama` run in Node alone.
 - `drama.js` and `balance.js` play random wars and are noisy. Compare rule changes on the same seeds, over dozens of wars, before believing a difference.
@@ -45,12 +45,12 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `F
 
 **The simulation is the centre.** `Sim.create()` returns a plain JSON state `s`; `Sim.step(s, 1/30)` advances it. All balance numbers are in `RULES` at the top of `sim.js`. Everything a player does, whether from a finger, the network or the AI, uses the same functions in `sim.js`; people's commands go through `Sim.apply(s, pid, cmd)`, which must treat its input as untrusted.
 
-**Online play is deterministic lockstep.** Every browser runs the same simulation and only commands travel (`net.js`). One player leads and orders the commands; if they leave, the others elect a new leader. The relay knows nothing about the game. This leads to hard rules for `sim.js` and `ai.js`:
+**Online play is deterministic lockstep.** Every browser runs the same simulation and only commands travel (`net.js`). One player leads and orders the commands; if they leave, the others elect a new leader. The relay knows nothing about the game. Nobody is thrown out for good: a player who has missed too much, was replaced by the computer or closed the page goes through `fall` or `resume`, asks the leader for the state (`want` in their presence), gets it as letters (`feed`, `load`) and is given their seat back by the command `me`, the reverse of `ai`. With nobody left to ask, `carry` goes on from the player's own copy, which `main.js` keeps in `localStorage`. A state from another player is checked by `sane`, because parts of it reach the page. This leads to hard rules for `sim.js` and `ai.js`:
 
 - No `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos`, `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
 - Terrain (`s.woods`, `s.hills`, `s.bridges`) is part of the state, listed in seat order. When picking from it, take the nearest, not the first, or seat 0 gains an edge.
 - Deep water is outlines: `s.coast` (empty when land fills the map) and `s.lakes`. Replace these lists, never edit them in place: `chart` and `ways` cache what follows from them. Anything that sets a position or a target needs `ashore`, and anything that sends troops at something near needs `dryWay`.
-- State must survive `JSON.stringify`: solo wars are saved to `localStorage` and the tutorial clones its state.
+- State must survive `JSON.stringify` and go on exactly alike afterwards, AI timers included, since it is handed to returning players: solo wars are saved to `localStorage` and the tutorial clones its state.
 - New state that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.
 
 **Teams** are online only so far. Every player has a `team`, their own id in a free-for-all, and `s.teams` is set when there are real ones. Never write `t.o !== pid` to mean a rival: ask `Sim.ally(s, a, b)`, which is also true for the same player. Compare owners only for what stays personal (orders, housing, tray, last stand). `s.over` names one winner, so whether you won is `Sim.ally(s, s.over, ME)`. The lobby sends only the mode and each person's side; `Net.teams` works out everyone's team from that, the same in every browser. Teammates' things are edged in your colour (`mate` in `render.js`). The tutorial is solo, so teams are explained by a line in `NOTES` instead of a step.
