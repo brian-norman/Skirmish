@@ -55,7 +55,7 @@ h1,h2,p{margin:0}
 .tray span{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:7px;padding:3px 7px 1px;border-radius:9px;background:var(--paper);font-size:13px;font-weight:700;line-height:1.1;white-space:nowrap}
 .tray button[disabled]{cursor:default;border-color:color-mix(in srgb,var(--ink) 35%,var(--paper))}
 .tray button[disabled]>*{opacity:.3}.tray button[disabled] span{opacity:1;color:var(--soft)}.tray button[disabled] b{visibility:hidden}
-body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
+body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 .tray button[aria-pressed=true]{background:var(--me)}
 .tray button[aria-pressed=true] :is(.body,.line,.shine){stroke:var(--on)}.tray button[aria-pressed=true] .gap{fill:var(--on)}
 .row{display:flex;gap:8px;justify-content:center}
@@ -189,6 +189,14 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .stations button[disabled]{opacity:1}.stations button[disabled] :is(b,span){opacity:.6}
 #campaign .row{position:sticky;bottom:calc(-1*clamp(20px,4vh,44px));padding:12px 0 clamp(20px,4vh,44px);margin-bottom:calc(-1*clamp(20px,4vh,44px));background:var(--me)}
 .brief{display:grid;gap:10px}
+/* the rules: a page to look things up in, so the way back stays in sight */
+#rules{gap:0;padding-top:0;outline:0}#rules .top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:clamp(16px,3vh,28px) 0 12px;background:var(--me)}#rules .back{align-self:center}
+.guide{display:grid;gap:28px;padding-top:6px}.guide h3{margin:0 0 8px;font-size:23px;font-weight:800;line-height:1.1}.guide section>p{margin-bottom:12px}
+.guide dl{margin:0;display:grid;gap:12px}.guide dt{font-weight:800;line-height:1.25}.guide dd{margin:0;line-height:1.35}
+.guide ul{margin:4px 0 0;padding-left:20px}
+.guide .pic{position:relative;min-height:48px;padding-left:62px}.guide i{--paper:#fff;--ink:#1d1d1b;position:absolute;left:0;top:0;width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.guide i svg{width:30px;height:30px;overflow:visible}.guide i canvas{position:static;width:34px;height:34px;cursor:inherit}
+@media(hover:none){.guide .keys{display:none}}
 /* faces: drawn in faces.js */
 .face svg{display:block;width:100%;height:100%}
 .who{display:grid;grid-template-columns:112px 1fr;gap:16px;align-items:center}.who .face{height:140px;border-radius:26px;overflow:hidden;background:#f7f6f1}.who h2{font-size:clamp(28px,3.4vw,36px)}.who q{display:block;margin-top:8px;font-weight:700;font-size:18px;line-height:1.25}
