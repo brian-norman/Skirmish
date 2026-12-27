@@ -49,11 +49,24 @@ const back = u => 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; // overshoots a l
 const age = (o, now) => { let t = born.get(o); if (t === undefined) born.set(o, t = now); return now - t; };
 function hop(list, now) { list.forEach((t, i) => hops.set(t, now + Math.min(0.12, i * 0.003))); }
 function burst(e, n, now) { for (let i = 0; i < n && fx.length < 420; i++) { const a = Math.random() * TAU, v = 90 + Math.random() * (n > 40 ? 420 : 230); fx.push({ k: 'bit', x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 6, o: i % 3 && e.k === 'out' ? e.who : e.k === 'out' ? e.by : e.o, t: now, d: 0.7 + Math.random() * 0.6 }); } }
-// What is in a crate, as a small picture
+// The pieces, in map units around 0, 0. The body takes its owner's colour and a thick ink line, a gap shows paper through it,
+// and `line` is more ink. The map, the tray and the morning cards all draw from here. Walls on the map are plain lines.
+const PIECES = {
+  base:     { body: 'M29 0A29 29 0 1 1 -29 0A29 29 0 1 1 29 0Z', gap: 'M0 -18L5.1 -6L18.1 -4.9L8.2 3.7L11.2 16.4L0 9.6L-11.2 16.4L-8.2 3.7L-18.1 -4.9L-5.1 -6Z' }, // a star, like a capital on a map
+  barracks: { body: 'M-23 15V-4L0 -17L23 -4V15Z', gap: 'M-17 12V4A4 4 0 0 1 -9 4V12ZM-4 12V4A4 4 0 0 1 4 4V12ZM9 12V4A4 4 0 0 1 17 4V12Z' }, // a long hall with three doors
+  castle:   { body: 'M-19 18V-18H-14.5V-8.5H-2.2V-18H2.2V-8.5H14.5V-18H19V18Z', gap: 'M-6.5 15V7A6.5 6.5 0 0 1 6.5 7V15Z' },
+  wall:     { body: 'M-22 -13H22V13H-22Z', line: 'M-22 0H22M-7 -13V0M9 -13V0M-14 0V13M1 0V13M15 0V13' },
+  strike:   { body: 'M0 -10L-10 -14V-24L0 -19L10 -24V-14ZM0 22C-6 22 -11 12 -11 4C-11 -4 -7 -11 0 -11C7 -11 11 -4 11 4C11 12 6 22 0 22Z', shine: 'M-5 4Q-5 -1 -2.5 -4', turn: 35 }, // a falling bomb
+};
+const INKED = Object.fromEntries(Object.entries(PIECES).map(([k, p]) => [k, { body: new Path2D(p.body), gap: new Path2D(p.gap || '') }]));
+const icon = k => { const p = PIECES[k], part = c => p[c] ? `<path class="${c}" d="${p[c]}"/>` : ''; // coloured in style.css
+  return `<svg class="piece" viewBox="-26 -26 52 52" aria-hidden="true"><g transform="rotate(${p.turn || 0})">${['body', 'gap', 'line', 'shine'].map(part).join('')}</g></svg>`; };
+// What is in a crate, as a small picture. `aim` marks where an airstrike will land.
 function prize(g, k, x, y, r, c) {
   g.save(); g.translate(x, y); g.scale(r / 10, r / 10); g.fillStyle = g.strokeStyle = c; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.beginPath();
   if (k === 'reinforce') { for (const [i, j] of [[0, -5], [-5.5, 4], [5.5, 4]]) { g.moveTo(i + 3.7, j); g.arc(i, j, 3.7, 0, TAU); } g.fill(); }
-  else if (k === 'strike') { g.arc(0, 0, 5, 0, TAU); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(i * 3, j * 3); g.lineTo(i * 9, j * 9); } g.stroke(); }
+  else if (k === 'strike') { g.rotate(PIECES.strike.turn * Math.PI / 180); g.scale(0.4, 0.4); g.lineWidth = 3; g.fill(INKED.strike.body); g.stroke(INKED.strike.body); }
+  else if (k === 'aim') { g.arc(0, 0, 5, 0, TAU); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(i * 3, j * 3); g.lineTo(i * 9, j * 9); } g.stroke(); }
   else if (k === 'rush') { for (const i of [-6, 1]) { g.moveTo(i, -6); g.lineTo(i + 6, 0); g.lineTo(i, 6); } g.stroke(); }
   else { g.moveTo(-8, -3.5); g.lineTo(7, -3.5); g.moveTo(3, -7.5); g.lineTo(7, -3.5); g.lineTo(3, 0.5); g.moveTo(8, 4); g.lineTo(-7, 4); g.moveTo(-3, 0); g.lineTo(-7, 4); g.lineTo(-3, 8); g.stroke(); }
   g.restore();
@@ -70,23 +83,11 @@ function crate(g, d, x, y, P, up) { // up: 1 high in the air, 0 on the ground
 const PRIZE = { reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
 const color = (s, o, P) => o < 0 ? P.none : LINES[s.players[o].color].c;
 
-function shape(g, k, r) {
-  g.beginPath();
-  if (k === 'base') g.arc(0, 0, r, 0, TAU);
-  else if (k === 'barracks') { g.moveTo(0, -r * 1.02); g.lineTo(r * 1.05, r * 0.78); g.lineTo(-r * 1.05, r * 0.78); g.closePath(); }
-  else { // a square with battlements
-    const a = r * 0.86, m = a * 0.4;
-    g.moveTo(-a, a); g.lineTo(-a, -a); g.lineTo(-a + m, -a); g.lineTo(-a + m, -a + m); g.lineTo(-m / 2, -a + m); g.lineTo(-m / 2, -a);
-    g.lineTo(m / 2, -a); g.lineTo(m / 2, -a + m); g.lineTo(a - m, -a + m); g.lineTo(a - m, -a); g.lineTo(a, -a); g.lineTo(a, a); g.closePath();
-  }
-}
 function building(g, k, x, y, fill, P, scale = 1) {
-  const r = RULES[k].r;
+  const { body, gap } = INKED[k];
   g.save(); g.translate(x, y); g.scale(scale, scale); g.lineJoin = 'round';
-  shape(g, k, r - 3); g.fillStyle = fill; g.fill(); g.lineWidth = 6; g.strokeStyle = P.ink; g.stroke();
-  g.fillStyle = P.paper; g.beginPath();
-  if (k === 'base') { g.arc(0, 0, 9, 0, TAU); g.fill(); }
-  g.restore();
+  g.fillStyle = fill; g.fill(body); g.lineWidth = 6; g.strokeStyle = P.ink; g.stroke(body);
+  g.fillStyle = P.paper; g.fill(gap); g.restore();
 }
 function die(g, x, y, n, c, on) { // one little die, with pips
   g.fillStyle = c; g.beginPath(); g.roundRect(x - 7, y - 7, 14, 14, 3.4); g.fill(); g.fillStyle = on;
@@ -249,7 +250,7 @@ function draw(g, s, view) {
   const G = view.ghost;
   if (G && G.k !== 'wall' && G.x !== undefined) {
     const R = RULES[G.k], c = G.why ? P.no : C(view.me);
-    if (G.k === 'strike') { g.globalAlpha = 0.22; g.fillStyle = c; g.beginPath(); g.arc(G.x, G.y, R.r, 0, TAU); g.fill(); g.globalAlpha = 1; g.strokeStyle = c; g.lineWidth = 4; g.stroke(); prize(g, 'strike', G.x, G.y, 26, c); } else {
+    if (G.k === 'strike') { g.globalAlpha = 0.22; g.fillStyle = c; g.beginPath(); g.arc(G.x, G.y, R.r, 0, TAU); g.fill(); g.globalAlpha = 1; g.strokeStyle = c; g.lineWidth = 4; g.stroke(); prize(g, 'aim', G.x, G.y, 26, c); } else {
     g.globalAlpha = 0.14; g.fillStyle = c; g.beginPath(); g.arc(G.x, G.y, R.aura || R.attackRadius, 0, TAU); g.fill();
     g.globalAlpha = G.why ? 0.45 : 0.9; building(g, G.k, G.x, G.y, G.why ? P.none : c, P); g.globalAlpha = 1; }
   }
@@ -299,6 +300,6 @@ function label(g, text, x, y, bg, fg, W) {
   g.fillStyle = bg; g.beginPath(); g.roundRect(x - w / 2, y - 14, w, 28, 14); g.fill();
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 1.5);
 }
-root.Render = { draw, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
+root.Render = { draw, icon, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('ec2edcf3'); // written by test/stamp.js
+globalThis.build?.('d48a87d0'); // written by test/stamp.js
