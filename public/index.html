@@ -51,10 +51,6 @@
   <h2 id="awayTitle">Reconnecting…</h2><p role="status">You lost touch with the room. You will be back in the war as soon as there is a connection. Until then the computer looks after your colour.</p>
   <div class="row"><button class="pill" type="button" id="awayMenu">Menu</button></div></div></div>
 
-<div class="veil end" id="ready" role="dialog" aria-modal="true" aria-labelledby="readyTitle" hidden><div>
-  <h2 id="readyTitle">You know the basics</h2><p>Try them in a war, or go on to forests, hills, rivers, crates and the crown.</p>
-  <div class="row"><button class="go" type="button" id="readyPlay">Play</button><button class="pill" type="button" id="readyMore">Learn tactics</button><button class="pill" type="button" id="readyMenu">Menu</button></div></div></div>
-
 <div class="veil end" id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden><div>
   <div class="face" id="endFace" hidden></div><h2 id="endTitle"></h2><p id="endText"></p><p id="endPrize"></p><div class="tally" id="tally"></div>
   <div class="row"><button class="go" id="again">Play again</button><button class="pill" id="watch">Keep watching</button><button class="pill" id="toMenu">Menu</button></div></div></div>
@@ -63,9 +59,9 @@
   <button class="snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg></button>
   <div id="home">
     <div><h1><svg class="logo" viewBox="4 4 56 56" aria-hidden="true"><g transform="rotate(-12 32 32)"><rect x="8" y="8" width="48" height="48" rx="12"/><path class="pips" d="M17 17h0M47 17h0M17 47h0M47 47h0"/><path class="crown" transform="translate(32 33) scale(1.2)" d="M-10 6L-11-5L-5 0L0-9L5 0L11-5L10 6Z"/></g></svg>Skirmish</h1><p>Raise an army, capture every rival base and be the last colour on the map.</p></div>
-    <div class="choices" id="choices"><button type="button" id="rejoin"></button><button type="button" id="resume"></button><button type="button" id="learn"></button><button type="button" id="campaignBtn"></button><button type="button" id="soloBtn"></button><button type="button" id="friendsBtn"></button></div>
+    <div class="choices" id="choices"><button type="button" id="rejoin"></button><button type="button" id="resume"></button><button type="button" id="firstBtn"></button><button type="button" id="learn"></button><button type="button" id="campaignBtn"></button><button type="button" id="soloBtn"></button><button type="button" id="friendsBtn"></button></div>
     <fieldset><legend>Your colour <small id="inkName"></small></legend><div class="inks" id="inks"></div></fieldset>
-    <div class="links" id="links"><button type="button" id="relearn">Restart tutorial</button><button type="button" id="guideBtn">Rules</button></div>
+    <div class="links" id="links"><button type="button" id="relearn">Restart practice</button><button type="button" id="guideBtn">Rules</button></div>
   </div>
   <div id="setup" hidden>
     <button class="back" type="button" id="setupBack">Back</button>
@@ -125,6 +121,7 @@
 <script src="render.js"></script>
 <script src="songs.js"></script>
 <script src="music.js"></script>
+<script src="coach.js"></script>
 <script src="tutorial.js"></script>
 <script src="guide.js"></script>
 <script src="faces.js"></script>

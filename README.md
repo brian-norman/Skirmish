@@ -18,7 +18,8 @@ Everything the browser needs is in `public/`. The logo is `icon.svg`; `icon.png`
 | `main.js` | Input, camera, menus, room screen, saving |
 | `songs.js` | The pieces of music as plain data: chords, tunes, drum patterns, and which pieces suit which kind of war |
 | `music.js` | Plays them, building with the fighting, and makes every other sound: steel, stone, crates, birds, the touch of a button |
-| `tutorial.js` | Practice map and its twenty-five steps, one for every rule in the game, in two parts: the basics, then tactics |
+| `coach.js` | The first war: a small map, one gentle rival, five prompts to learn the controls, then a hint whenever there is a use for it |
+| `tutorial.js` | Practice map with twelve tactics to try, for whoever wants them |
 | `guide.js` | The rules on one page, opened from the menu or during a war. Takes its numbers from `RULES` |
 | `faces.js` | The faces of the campaign's five characters, drawn as SVG in the style of the map, in three moods |
 | `campaign.js` | The campaign: one story in fifteen missions, its five characters, hand-made maps, and each mission's goal and script |
@@ -72,7 +73,7 @@ The game can keep anonymous numbers in a D1 database, which the free plan includ
 2. In `wrangler.jsonc`, put the ID in the `d1_databases` line and push. The table makes itself when the first report arrives, and an older table gets new columns the same way.
 3. To see the numbers, paste a question from `worker/queries.sql` into the database's **Console**: players a day, multiplayer sessions, win rates by rivals and difficulty, campaign missions, wars given up and where, real lengths, how often people play again.
 
-What is kept, for each person in each war: a random number standing for their browser, a random number for the war, solo, campaign, online or online in teams, how many people and rivals, the difficulty, the mission, when it started and ended, and the result (won, lost or conceded, with your team if you had one, days, duels won, captures). Also how the war went, so that real wars can be judged like simulated ones (`test/METRICS.md`): the kind of map, how long it ran, how long you played it, how long nothing happened to you, which morning cards you took and left, how many rivals were left, and everyone's number of troops and buildings at each dawn (not in teams). An unfinished war is reported when you look away from the page, at most once a day of the war, so it shows how far people get. No names, addresses or room codes. The tutorial, branch previews, local copies and browsers driven by scripts are not counted. Anyone can send made-up reports, so take the numbers as a guide.
+What is kept, for each person in each war: a random number standing for their browser, a random number for the war, whether it was the first war, solo, campaign, online or online in teams, how many people and rivals, the difficulty, the mission, when it started and ended, and the result (won, lost or conceded, with your team if you had one, days, duels won, captures). Also how the war went, so that real wars can be judged like simulated ones (`test/METRICS.md`): the kind of map, how long it ran, how long you played it, how long nothing happened to you, which morning cards you took and left, how many rivals were left, and everyone's number of troops and buildings at each dawn (not in teams). An unfinished war is reported when you look away from the page, at most once a day of the war, so it shows how far people get. No names, addresses or room codes. The practice map, branch previews, local copies and browsers driven by scripts are not counted. Anyone can send made-up reports, so take the numbers as a guide.
 
 ## Tests
 
@@ -90,7 +91,8 @@ What is kept, for each person in each war: a random number standing for their br
     node test/exact.js              # repeatable maths, and bad commands are ignored
     node test/music.js              # every piece and every sound: loudness, clipping, cost
     node test/endgame.js shots      # announcement with two sides left and with more, siege crate, conceding
-    node test/lesson.js shots       # plays the tutorial
+    node test/first.js shots        # the first war: does following the coach win it? Then plays it, mouse and touch
+    node test/lesson.js shots       # plays the practice map
     node test/net.js shots          # several players in one stand-in room
     node test/play.js shots         # real browser, mouse and touch (needs Playwright and an existing shots/ folder)
     node test/feel.js shots         # touch: flicks, pinches, taps, buzzes, on a phone
