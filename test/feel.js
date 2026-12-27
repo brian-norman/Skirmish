@@ -14,7 +14,8 @@ const { chromium, devices } = require('playwright'), out = process.argv[2] || '.
   const base = await on(...await get(() => { const b = __game.s.structs[0]; return [b.x, b.y]; })); await get(() => { buzzes.length = 0; }); base[0] -= 55; await send('touchStart', [base]); await nap(110); await p.screenshot({ path: `${out}/F-press.png` }); await nap(330); await p.screenshot({ path: `${out}/F-hold.png` }); await nap(500); await send('touchEnd', []); ok('gathering ticks as troops join: ' + await get(() => buzzes.length), await get(() => buzzes.length >= 2 && __game.view.sel.size >= 12));
   await get(() => { __game.cam.x = __game.s.w / 2; __game.cam.y = __game.s.h / 2; }); await nap(60); // the war is a random one, and its base may be near an edge
   await send('touchStart', [empty]); await send('touchEnd', []); await nap(130); await p.screenshot({ path: `${out}/F-send.png` }); ok('an order leaves a mark on the map', await get(() => !!__game.view.goal && !!__game.view.trail)); 
-  // off the map is nowhere to go
+  // off the map is nowhere to go (an order lets go of the troops, so pick them up again)
+  await p.click('#allBtn');
   await get(() => { __game.cam.x = 0; __game.cam.y = __game.s.h / 2; __game.view.goal = null; buzzes.length = 0; }); await nap(60); const aims = () => get(() => __game.s.troops.filter(t => t.o === 0 && __game.view.sel.has(t.id)).map(t => [t.id, t.tx, t.ty].join()).join(';')), aim = await aims(), off = await on(-60, await get(() => __game.s.h / 2));
   await send('touchStart', [off]); await send('touchEnd', []); await nap(60); ok('a tap off the map sends nobody, and they stay selected', off[0] > 0 && aim && aim === await aims() && await get(() => !__game.view.goal && buzzes.length === 1));
   // flick, and catch it

@@ -281,4 +281,4 @@ function leave(s) {
 const Campaign = { MISSIONS, RIVALS, build, step, of, open, next, beaten, goal: s => of(s).goal(s), marks: s => of(s).marks(s) };
 if (typeof module !== 'undefined') module.exports = Campaign; else root.Campaign = Campaign;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('0e87f2a2'); // written by test/stamp.js
+globalThis.build?.('40668afd'); // written by test/stamp.js
