@@ -48,14 +48,15 @@ const strays = s => s.troops.filter(t => t.o === RED && hyp(t.tx - P.foe[0], t.t
 const reds = s => strays(s).length;
 const clear = s => { const gone = new Set(strays(s)); s.troops = s.troops.filter(t => !gone.has(t)); };
 
-// Two troops face each other on the map and the learner rolls for them, slowly. Nothing here touches the war:
-// main.js draws s.duel. Rounds are fixed, [our dice, their dice], so that each shows what it is meant to. On a hill, `up` says who stands at the top in each round.
-const ROLL = 0.9, face = (s, at, rounds, up) => { s.duel = { x: at[0], y: at[1], rounds, up, n: 0, rolled: 0, over: false }; };
-const next = d => { if (d.n + 1 < d.rounds.length) { d.n++; d.rolled = 0; } else d.over = true; };
-const roll = (s, x, y, now) => { const d = s.duel; if (!d.rolled) d.rolled = now; else if (now - d.rolled > ROLL + 0.8) next(d); else return false; return true; };
-const settle = (s, e) => { const d = s.duel; if (d.rolled && e.now - d.rolled > ROLL + 4) next(d); };
+// Two troops walk up to each other on the map and roll, slowly and by themselves: a learner who had to tap here would think every battle needs it.
+// Nothing here touches the war: render.js draws s.duel, and `t` is the seconds into this round. Rounds are fixed, [our dice, their dice], so that each
+// shows what it is meant to. On a hill, `up` says who stands at the top in each round.
+const MEET = 1.4, WAIT = 4.2, ROLL = 0.9, SHOW = 5.5; // they have met, they roll, how long that takes, and time to read what came of it
+const face = (s, at, rounds, up) => { s.duel = { x: at[0], y: at[1], rounds, up, n: 0, t: 0, last: 0, over: false }; };
+const fight = (s, e) => { const d = s.duel, was = d.t; if (d.last && !e.paused) d.t += Math.min(0.1, e.now - d.last); d.last = e.now;
+  if (d.t > WAIT + ROLL + SHOW) { if (d.n + 1 < d.rounds.length) { d.n++; d.t = 0; } else d.over = true; } return was < WAIT && d.t >= WAIT ? 'roll' : false; };
 const atop = s => { const up = s.troops.filter(t => t.o === ME && hyp(t.tx - P.hill[0], t.ty - P.hill[1]) < 78), n = up.filter(t => !t.moving && t.high).length; return n >= 12 || n >= 5 && up.every(t => !t.moving); }; // settled on the hill, however many were sent
-const phase = e => { const d = e.s.duel; return !d.rolled ? 'wait' : e.now - d.rolled < ROLL ? 'roll' : 'shown'; };
+const phase = e => e.s.duel.t < WAIT + ROLL ? 'wait' : 'shown';
 const raze = s => { s.walls = s.walls.filter(w => !s.breach?.includes(w.id)); }; // what is left of the practice ring
 const rivalWall = s => s.walls.filter(w => s.breach?.includes(w.id));
 
@@ -67,7 +68,7 @@ const TOUR = [
   { at: 'foe', r: 56, wide: 150, tag: e => `${e.foe}'s base`, say: e => `This is ${e.foe}, your rival. Capture every rival base to win. Lose your last one and you are out. Tap it.` },
 ];
 
-// e: {s, sel, busy, looked, touch, me, foe, wait, now}. enter(s) sets the scene, tick(s, e) keeps it going (true: frame the view again),
+// e: {s, sel, busy, looked, touch, me, foe, wait, now, paused}. enter(s) sets the scene, tick(s, e) keeps it going (true: frame the view again, 'roll': dice are thrown),
 // tap(s, x, y, now) takes over taps on the map, pace slows the war down, and
 // skip(s) leaves the map as if the step had been done, so that any step can be passed over.
 const STEPS = [
@@ -82,8 +83,8 @@ const STEPS = [
   { id: 'build', say: () => `It is yours! It trains troops and makes room for ${RULES.barracks.houses} more. Drag another from below into the dotted ring.`, tray: 'barracks',
     view: () => [...near(P.me, 130), ...near(P.spot, 50)], mark: () => [{ at: P.spot, r: 34, tag: 'Barracks here' }], done: e => e.s.players[ME].inv.barracks < 1, skip: s => { Sim.place(s, ME, 'barracks', ...P.spot); s.players[ME].inv.barracks = 0; } },
   { id: 'look', say: e => `Now look around. Drag the map to move, and ${e.touch ? 'pinch' : 'scroll'} to zoom.`, done: e => e.looked },
-  { id: 'dice', note: 'dice', say: e => ({ wait: e.s.duel.n ? 'Once more. Tap to roll.' : 'When two troops meet, each rolls a die. Tap to roll for yours.', roll: 'Rolling…', shown: e.s.duel.n ? '2 against 6. This time yours is gone. Luck turns, so bring more troops than they have.' : '5 beats 3. The higher number lives, the lower one is gone.' })[phase(e)],
-    enter: s => face(s, P.face, [[[5], [3]], [[2], [6]]]), view: () => near(P.face, 90), tap: roll, tick: settle, done: e => e.s.duel.over },
+  { id: 'dice', note: 'dice', say: e => ({ wait: e.s.duel.n ? 'Here come two more. You never roll yourself, it just happens.' : 'When two troops meet, they fight by themselves. Each rolls a die. Just watch.', shown: e.s.duel.n ? '2 against 6. This time yours is gone. Luck turns, so bring more troops than they have.' : '5 beats 3. The higher number lives, the lower one is gone.' })[phase(e)],
+    enter: s => face(s, P.face, [[[5], [3]], [[2], [6]]]), view: () => near(P.face, 90), tap: () => false, tick: fight, done: e => e.s.duel.over },
   { id: 'wall', say: e => `${e.foe} is coming from below! ${e.touch ? 'Tap' : 'Click'} the wall button, then draw a wall along the dotted line.`, tray: 'wall',
     view: () => [...near(P.me, 130), ...near(P.line[0], 25), ...near(P.line[1], 25)], mark: () => [{ line: P.line }], done: e => e.s.players[ME].inv.wall <= 4 && !e.busy,
     skip: s => { const [[x, y], [z]] = P.line; for (let i = x; i < z; i += RULES.wall.length) Sim.placeWall(s, ME, { x1: i, y1: y, x2: i + RULES.wall.length, y2: y }); } },
@@ -97,8 +98,8 @@ const STEPS = [
   { id: 'castle', say: () => 'A castle helps the troops inside its circle win. Drag it into the dotted ring.', tray: 'castle',
     enter: s => { s.players[ME].inv.castle = Math.max(1, s.players[ME].inv.castle); }, view: () => [...near(P.post, 90), ...near(P.keep, 90)], mark: () => [{ at: P.keep, r: 34, tag: 'Castle here' }], done: e => e.s.structs.some(b => b.k === 'castle' && b.o === ME),
     skip: s => { s.players[ME].inv.castle = 1; Sim.place(s, ME, 'castle', ...P.keep); s.players[ME].inv.castle = 0; } },
-  { id: 'extra', say: e => ({ wait: 'Inside the circle you roll two dice, and only the best one counts. Tap to roll.', roll: 'Rolling…', shown: 'Your 6 counts, so you win. Hills, long run-ups and attacks from behind earn extra dice too.' })[phase(e)],
-    enter: s => { const b = s.structs.find(b => b.k === 'castle' && b.o === ME); face(s, b ? [b.x, b.y - 66] : P.keep, [[[2, 6], [4]]]); }, view: s => near([s.duel.x, s.duel.y + 30], 100), tap: roll, tick: settle, done: e => e.s.duel.over },
+  { id: 'extra', say: e => ({ wait: 'Inside the circle you roll two dice, and only the best one counts. Watch.', shown: 'Your 6 counts, so you win. Hills, long run-ups and attacks from behind earn extra dice too.' })[phase(e)],
+    enter: s => { const b = s.structs.find(b => b.k === 'castle' && b.o === ME); face(s, b ? [b.x, b.y - 66] : P.keep, [[[2, 6], [4]]]); }, view: s => near([s.duel.x, s.duel.y + 30], 100), tap: () => false, tick: fight, done: e => e.s.duel.over },
   // ---- the basics end here ----
   { id: 'charge', part: 1, say: e => reds(e.s) && e.s.troops.some(t => t.o === ME && t.moving) ? 'See the tails? That is a charge. Hitting someone from behind earns an extra die too.' : `Troops that run a good way before they hit roll an extra die. ${e.sel ? 'Tap' : pick} this camp to charge it.`,
     all: true, enter: s => { muster(s, 12); squad(s, RED, 6, P.camp, -Math.PI / 2); s.structs.push({ id: s.next++, k: 'barracks', o: RED, x: P.camp[0], y: P.camp[1] - 34, spawn: -1e6, capBy: -1, cap: 0 }); s.crown = RED; }, view: () => [...near(P.post, 90), ...near(P.camp, 70)], mark: e => e.s.troops.some(t => t.o === ME && t.moving) ? [] : [{ at: P.camp, r: 40 }], done: e => !reds(e.s), skip: clear },
@@ -112,9 +113,9 @@ const STEPS = [
   { id: 'wood', note: 'wood', say: e => e.s.lured ? 'Here they come, and they cannot see you! The first blow from the trees rolls an extra die.' : heading(e.s, P.wood, 90) ? 'Forests hide troops until a rival is close. Nobody can charge in there.' : `Set an ambush. ${e.sel ? 'Tap' : pick} the forest.`,
     all: true, enter: s => { muster(s, 12); s.lured = false; }, tick: s => { if (!s.lured && mine(s, P.wood, 80) >= 8) { s.lured = true; Sim.order(s, RED, squad(s, RED, 5, P.bait), ...P.lure); } },
     view: () => [...near(P.wood, 110), P.bait, P.post], mark: e => heading(e.s, P.wood, 90) ? [] : [{ at: P.wood, r: 60 }], done: e => e.s.lured && !reds(e.s), skip: clear },
-  { id: 'slope', note: 'hill', say: e => ({ wait: e.s.duel.n ? `Now the other way round: ${e.foe} holds the top and you attack uphill. Tap to roll.` : 'This is a hill, and each ring is a step up. You stand higher here, so you roll two dice. Tap to roll.', roll: 'Rolling…',
+  { id: 'slope', note: 'hill', say: e => ({ wait: e.s.duel.n ? `Now the other way round: ${e.foe} holds the top and you attack uphill.` : 'This is a hill, and each ring is a step up. You stand higher here, so you roll two dice.',
       shown: e.s.duel.n ? 'Their best die counts now. Avoid attacking uphill: go round, or wait for them to come down.' : 'Your best die counts. From higher ground you win more than twice as often as they do.' })[phase(e)],
-    enter: s => face(s, P.hill, [[[2, 5], [4]], [[4], [1, 6]]], [0, 1]), view: () => near(P.hill, 110), tap: roll, tick: settle, done: e => e.s.duel.over },
+    enter: s => face(s, P.hill, [[[2, 5], [4]], [[4], [1, 6]]], [0, 1]), view: () => near(P.hill, 110), tap: () => false, tick: fight, done: e => e.s.duel.over },
   { id: 'hill', say: e => heading(e.s, P.hill, 80) ? 'Wait for them to climb up.' : `So take the high ground first. ${e.sel ? 'Tap' : pick} the top of the hill.`,
     all: true, enter: s => muster(s, 12), view: () => [...near(P.hill, 110), ...near(P.me, 100)], mark: e => heading(e.s, P.hill, 80) ? [] : [{ at: P.hill, r: 31, tag: 'The top' }], done: e => atop(e.s), skip: s => { muster(s, 12); squad(s, ME, 8, P.hill); } },
   { id: 'uphill', pace: 0.45, say: e => e.s.troops.some(t => t.o === RED && t.high) ? `${e.foe} is fighting uphill: one die against your two. Watch who falls.` : `Here comes ${e.foe}! Stay on top and let them climb to you.`,
@@ -143,12 +144,13 @@ function care(s, i) {
 // What to say when something else happened than the learner meant. Nothing means carry on as before.
 function slip(k, e, st, why) {
   if (k === 'spot') return `${why}. ${st.tray === 'barracks' || st.tray === 'castle' ? 'Try the dotted ring.' : 'Try another place.'}`;
+  if (k === 'off') return 'That is off the map. Tap somewhere on it.';
   if (e.sel || !(st.all || st.id === 'gather' || st.id === 'send')) return '';
   if (k === 'free') return 'A right-click lets your troops go. Pick them up again, then left-click where they should go.';
   if (k === 'tap') return `Nearly! ${e.touch ? 'Keep your finger down' : 'Keep the button down'} beside your troops. A circle grows and picks up everyone inside it.`;
   if (k === 'drag' && st.id === 'gather') return 'Dragging moves the map. To pick up troops, hold still beside them until the circle covers them.';
   return '';
 }
-root.Lesson = { build, STEPS, ROLL, BASICS, care, slip };
+root.Lesson = { build, STEPS, MEET, WAIT, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('a26dccd0'); // written by test/stamp.js
+globalThis.build?.('8cd5be51'); // written by test/stamp.js

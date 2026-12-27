@@ -173,8 +173,8 @@ function frameOn(pts) { // fit these points into the space between the clock and
 }
 function teach() {
   if (!$('ready').hidden) return;
-  const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, looked: lesson.looked, touch: matchMedia('(pointer: coarse)').matches, me: LINES[s.players[ME].color].name, foe: LINES[s.players[1].color].name, wait: view.now - lesson.since, now: view.now };
-  if (st.done(e)) { seen(st.note); return onward(); } if (st.tick?.(s, e) === true) frameOn(st.view(s)); view.duel = s.duel; Lesson.care(s, lesson.i);
+  const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, looked: lesson.looked, touch: matchMedia('(pointer: coarse)').matches, me: LINES[s.players[ME].color].name, foe: LINES[s.players[1].color].name, wait: view.now - lesson.since, now: view.now, paused: !speed };
+  if (st.done(e)) { seen(st.note); return onward(); } const now = st.tick?.(s, e); if (now === true) frameOn(st.view(s)); else if (now === 'roll') Music.touch('dice'); view.duel = s.duel; Lesson.care(s, lesson.i);
   const oops = lesson.slip && view.now < lesson.slip.till && Lesson.slip(lesson.slip.k, e, st, lesson.slip.why), say = speed ? oops || st.say(e) : 'Paused. Press the play button under the clock to carry on.'; if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
   view.marks = st.mark ? st.mark(e) : [];
   nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'), st.clock && document.querySelector('.date'));
@@ -401,7 +401,8 @@ function lift(e, cancelled) {
   else if (p.mode === 'wait') view.sel.size ? send(p) : touchTroops(p);
 }
 function send(p) {
-  const x = r1(wx(p.x)), y = r1(wy(p.y)), b = Sim.structAt(s, x, y), at = b || { x, y }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
+  const x = r1(wx(p.x)), y = r1(wy(p.y)); if (Sim.offMap(s, x, y)) { slip('off'); Music.touch('no'); buzz([10, 40, 10]); return; } // they stay selected, for another try
+  const b = Sim.structAt(s, x, y), at = b || { x, y }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
   if (!act(['go', x, y, n === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) return;
   view.pings.push({ x: at.x, y: at.y, t: view.now }); view.trail = { x0: go.reduce((q, t) => q + t.x, 0) / n, y0: go.reduce((q, t) => q + t.y, 0) / n, x: at.x, y: at.y, t: view.now };
   view.goal = { x: at.x, y: at.y, r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10), t: view.now, ids: view.sel };
@@ -526,4 +527,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('a26dccd0'); // written by test/stamp.js
+globalThis.build?.('8cd5be51'); // written by test/stamp.js

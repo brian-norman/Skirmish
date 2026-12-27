@@ -60,4 +60,4 @@ const SETS = { war: ['march', 'ride', 'road', 'ford', 'watch', 'drums'], last: [
 const Songs = { SONGS, SETS };
 if (typeof module !== 'undefined') module.exports = Songs; else root.Songs = Songs;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('a26dccd0'); // written by test/stamp.js
+globalThis.build?.('8cd5be51'); // written by test/stamp.js

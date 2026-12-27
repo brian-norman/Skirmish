@@ -285,7 +285,7 @@ function addTroop(s, o, x, y) {
 // Why a building cannot go here, or '' when it can.
 function blockedAt(s, pid, k, x, y) {
   const r = RULES[k].r;
-  if (k === 'strike') return x < 0 || y < 0 || x > s.w || y > s.h ? 'Off the map' : '';
+  if (k === 'strike') return offMap(s, x, y) ? 'Off the map' : '';
   if (x < r + 16 || y < r + 16 || x > s.w - r - 16 || y > s.h - r - 16) return 'Off the map';
   if (s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + r + 4) return 'Water';
   if (within(s.woods, x, y, r - 6)) return 'Trees are in the way';
@@ -323,6 +323,7 @@ function placeWall(s, pid, seg) {
   if (!p.alive || p.inv.wall < 1 || wallBlockedAt(s, pid, seg)) return null;
   p.inv.wall--; return addWall(s, pid, seg.x1, seg.y1, seg.x2, seg.y2);
 }
+const offMap = (s, x, y) => x < 0 || y < 0 || x > s.w || y > s.h;
 function structAt(s, x, y, pad = 12) { return s.structs.find(b => hyp(b.x - x, b.y - y) < RULES[b.k].r + pad); }
 // Send troops somewhere. They fan out in a tidy disc around the spot, or a ring around a building.
 function order(s, pid, ids, x, y) {
@@ -346,7 +347,7 @@ function choose(s, pid, i) {
 const num = (...v) => v.every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5);
 function apply(s, pid, c) {
   if (!Array.isArray(c) || !s.players[pid]) return null; const [k, ...v] = c;
-  if (k === 'go' && num(v[0], v[1])) return order(s, pid, v[2] === '*' ? s.troops.filter(t => t.o === pid).map(t => t.id) : unpack(v[2]), v[0], v[1]);
+  if (k === 'go' && num(v[0], v[1]) && !offMap(s, v[0], v[1])) return order(s, pid, v[2] === '*' ? s.troops.filter(t => t.o === pid).map(t => t.id) : unpack(v[2]), v[0], v[1]);
   if (k === 'put' && (v[0] === 'barracks' || v[0] === 'castle' || v[0] === 'strike') && num(v[1], v[2])) return place(s, pid, v[0], v[1], v[2]);
   if (k === 'wall' && Array.isArray(v[0])) { for (const w of v[0].slice(0, 60)) if (Array.isArray(w) && w.length === 4 && num(...w) && hyp(w[2] - w[0], w[3] - w[1]) < RULES.wall.length * 1.1 && hyp(w[2] - w[0], w[3] - w[1]) > 8) placeWall(s, pid, { x1: w[0], y1: w[1], x2: w[2], y2: w[3] }); return true; }
   if (k === 'pick' && (v[0] === 0 || v[0] === 1)) return choose(s, pid, v[0]);
@@ -677,8 +678,8 @@ function knockOut(s, who, by, at) {
 // Wars saved before drops, or forests and hills, existed
 function fit(s) { s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; for (const p of s.players) { p.inv.strike ||= 0; p.rubble ||= []; } return s; }
 
-const Sim = { fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, structAt,
+const Sim = { fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('a26dccd0'); // written by test/stamp.js
+globalThis.build?.('8cd5be51'); // written by test/stamp.js
