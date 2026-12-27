@@ -8,7 +8,8 @@ const { RULES, ally, rnd, sin, cos, atan2 } = Sim, hyp = (x, y) => Math.sqrt(x *
 // think: seconds between decisions. nerve: how much of an edge it wants before attacking.
 // keep: how many stay at every outpost while there are three sides or more. fort: builds around its castles.
 // tally: counts who is on the way, not only who has arrived: its own people running to a building in trouble, and rivals making for a crate.
-// Without it, thinking often means sending too many again and again. alarm: how many it sends for each attacker. reach: how far it goes for a crate.
+// Without it, thinking often means sending too many again and again. It also goes for a siege crate only with enough to take it: when everyone
+// feeds in whoever they have, nobody ever opens it and the war never ends. alarm: how many it sends for each attacker. reach: how far it goes for a crate.
 // mission: laid over the level in the campaign, whose characters have their own ways and were balanced without all this.
 const LEVELS = {
   easy:   { think: 6,   nerve: 3,   guard: 14, firstRaid: 2.5, share: 0, posts: 3, loot: 0.3, aim: 0.25, crowd: 14 },  // cautious, and never builds much
@@ -117,15 +118,16 @@ function command(s, p, L) {
   }
   // A crate is worth a squad, if one can get there with a fair chance.
   const might = s.players.map(q => q.alive ? Sim.strength(s, q.id) : 0), top = Math.max(...might), behind = might[p.id] < 0.6 * top;
+  const rush = (d, r) => seen.filter(t => foe(t) && (hyp(t.x - d.x, t.y - d.y) < r || L.tally && bound(t, d.x, d.y, 90))).length; // rivals at a crate
   const crates = () => { for (const d of s.drops) {
     if (d.own === p.id) continue;
     if (d.k === 'siege') { // whoever gets this one probably wins, so send half of everyone, and more if that is not enough
-      const there = s.troops.filter(t => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length, need = Math.ceil(near(d.x, d.y, 220, foe).length * 1.2) + 10 - there;
-      if (need > 0 && free.length >= Math.min(need, 8) && rnd(s) < L.loot) Sim.order(s, p.id, closest(d.x, d.y, Math.max(need, Math.ceil(free.length / 2))), d.x, d.y);
+      const there = s.troops.filter(t => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length, need = Math.ceil(rush(d, 220) * 1.2) + 10 - there;
+      if (need > 0 && free.length >= (L.tally ? need : Math.min(need, 8)) && rnd(s) < L.loot) Sim.order(s, p.id, closest(d.x, d.y, Math.max(need, Math.ceil(free.length / 2))), d.x, d.y);
       continue;
     }
     if (rnd(s) > L.loot || s.troops.some(t => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < 60)) continue;
-    const need = Math.ceil(seen.filter(t => foe(t) && (hyp(t.x - d.x, t.y - d.y) < 160 || L.tally && bound(t, d.x, d.y, 90))).length * Math.min(1.2, L.nerve)) + 5, squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
+    const need = Math.ceil(rush(d, 160) * Math.min(1.2, L.nerve)) + 5, squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
     if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < (L.reach || 900)) Sim.order(s, p.id, closest(d.x, d.y, need + 2), d.x, d.y);
   } };
   if (behind) crates(); // nothing to lose
