@@ -33,10 +33,10 @@ async function reports() {
 async function wars() {
   const b = await chromium.launch(), errs = [], pg = async (person = true) => { const c = await b.newContext({ viewport: { width: 760, height: 640 } }); if (person) await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(site); return p; };
   const mine = async (p, more = '') => ask(`SELECT * FROM wars WHERE player = '${await p.evaluate(() => localStorage.getItem('skirmish.player'))}' ${more} ORDER BY started`), over = (p, who) => p.evaluate(w => { __game.s.over = w === 'me' ? __game.me : w; }, who);
-  const robot = await pg(false); await robot.click('#play'); await nap(500); ok('a browser driven by a script is not counted', await robot.evaluate(() => localStorage.getItem('skirmish.player')) === null); await robot.close();
+  const robot = await pg(false); await robot.click('#soloBtn'); await robot.click('#play'); await nap(500); ok('a browser driven by a script is not counted', await robot.evaluate(() => localStorage.getItem('skirmish.player')) === null); await robot.close();
 
   const a = await pg(); await nap(300); ok('the menu alone reports nothing', await a.evaluate(() => localStorage.getItem('skirmish.player')) === null);
-  await a.click('#play'); await nap(500); let r = await mine(a); ok('a solo war is counted when it starts', r.length === 1 && r[0].mode === 'solo' && r[0].people === 1 && r[0].rivals === await a.evaluate(() => __game.s.players.length - 1) && r[0].level !== null && r[0].ended === null);
+  await a.click('#soloBtn'); await a.click('#play'); await nap(500); let r = await mine(a); ok('a solo war is counted when it starts', r.length === 1 && r[0].mode === 'solo' && r[0].people === 1 && r[0].rivals === await a.evaluate(() => __game.s.players.length - 1) && r[0].level !== null && r[0].ended === null);
   await a.reload(); await a.click('#resume'); await over(a, 'me'); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a); ok('resumed after a reload and won, it is the same war', r.length === 1 && r[0].won === 1 && r[0].days === 1);
   await a.click('#again'); await over(a, 1); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a, 'AND won = 0'); ok('playing again is another war, and a loss is a loss', r.length === 1);
   // A war with two dawns in it: what was picked, how everyone stood, and how far somebody got who looked away

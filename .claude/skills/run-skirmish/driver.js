@@ -35,7 +35,7 @@ const DO = {
   async as([n]) { who = n; if (!pages[n]) await person(n); },
   async play([rivals = '3', level = 'normal', seed]) { // the menu, or an exact map when a seed is given
     if (seed) await P().evaluate(([n, l, s]) => __game.begin(Sim.create({ players: +n + 1, seed: +s }), l), [rivals, level, seed]);
-    else { await P().evaluate(([n, l]) => { const f = document.querySelector('#menu'); f.elements.rivals.value = n; f.elements.level.value = l; f.onchange(); }, [rivals, level]); await P().click('#play'); await P().waitForFunction(() => !__game.opening); /* the look at the whole map */ }
+    else { await P().evaluate(([n, l]) => { const f = document.querySelector('#menu'); f.elements.rivals.value = n; f.elements.level.value = l; f.onchange(); }, [rivals, level]); await P().click('#soloBtn'); await P().click('#play'); await P().waitForFunction(() => !__game.opening); /* the look at the whole map */ }
     DO.level = level; /* main.js keeps its own private */ await P().waitForSelector('#hud', { state: 'visible' }); await nap(300); },
   async mission([id = 'hill', level = 'normal', seed = '1']) { await P().evaluate(([id, l, n]) => __game.begin(Campaign.build(id, { seed: +n, level: l }), l), [id, level, seed]); DO.level = level; await P().waitForSelector('#hud', { state: 'visible' }); await nap(300); },
   async host([n]) { await P().click('#friendsBtn'); await P().waitForFunction(() => Net.status === 'ready', null, { timeout: 15000 }); await P().fill('#frName', n || who); await P().click('#frHost'); await P().waitForFunction(() => Net.code, null, { timeout: 15000 }); DO.code = await P().evaluate(() => Net.code); return 'room ' + DO.code; },
