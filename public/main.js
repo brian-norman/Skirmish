@@ -88,10 +88,10 @@ function hud(force) {
   $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
   $('allBtn').hidden = !!view.sel.size;
 }
-function setSpeed(v) { speed = v; for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.v === v); }
-let before = 1;
+let before = 1; // the speed to go back to after a pause
+function setSpeed(v) { speed = v; if (v) before = v; for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.v === v); }
 const pace = v => { if (v !== speed) Music.touch(!v ? 'halt' : v > speed ? 'faster' : 'slower'); setSpeed(v); };
-const togglePause = () => { if (net) return; if (speed) { before = speed; pace(0); } else pace(before || 1); };
+const togglePause = () => { if (net) return; pace(speed ? 0 : before); };
 $('speed').onclick = e => { const b = e.target.closest('button'); if (b) pace(+b.dataset.v); };
 $('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = null; glide = { x: q.x, y: q.y, z: cam.z }; } };
 const release = () => { if (view.sel.size) Music.touch('release'); view.sel = new Set(); };
@@ -423,7 +423,7 @@ addEventListener('keydown', e => {
   if (k.startsWith('Arrow')) { keys.add(k); e.preventDefault(); }
   else if (k === ' ' && e.target.tagName !== 'BUTTON') { togglePause(); e.preventDefault(); }
   else if (k === 'Escape') { tool = null; view.ghost = null; release(); } else if (k === 'a') selectAll(); else if (k === 'm') sound(!prefs.sound);
-  else if (k === '1' && !net) pace(1); else if (k === '2' && !net) pace(2.5); else if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2);
+  else if (k === 's' && !net) pace(0.5); else if (k === '1' && !net) pace(1); else if (k === '2' && !net) pace(2.5); else if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2);
 });
 addEventListener('keyup', e => keys.delete(e.key)); addEventListener('blur', () => keys.clear());
 
@@ -515,8 +515,8 @@ function frame(ms) {
 addEventListener('resize', resize);
 // Leaving the page pauses a solo war, and says so when you come back. The morning and end screens already wait.
 function hold() { press = null; ptrs.clear(); pinch = null; view.gather = view.ghost = null; keys.clear(); setSpeed(0); $('paused').hidden = false; $('unpause').focus({ preventScroll: true }); }
-$('unpause').onclick = () => { $('paused').hidden = true; setSpeed(before || 1); }; $('pausedMenu').onclick = toMenu;
-document.addEventListener('visibilitychange', () => { if (!document.hidden || demo) return; save(); if (speed && !net && !frozen()) { before = speed; hold(); } });
+$('unpause').onclick = () => { $('paused').hidden = true; setSpeed(before); }; $('pausedMenu').onclick = toMenu;
+document.addEventListener('visibilitychange', () => { if (!document.hidden || demo) return; save(); if (speed && !net && !frozen()) hold(); });
 
 function invited() { // someone opened a friend's link
   const c = location.hash.slice(1).toUpperCase(); if (!/^[A-HJ-NP-Z]{4}$/.test(c) || !demo || Net.phase !== 'idle') return;
@@ -525,4 +525,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('a5cf27b2'); // written by test/stamp.js
+globalThis.build?.('1ec08444'); // written by test/stamp.js

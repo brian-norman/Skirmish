@@ -6,6 +6,8 @@
 
 A minimalist real-time war game. Plain HTML, CSS and JavaScript with no build step: open `public/index.html` to play alone.
 
+Playing alone, the buttons under the clock pause the war or run it at half, normal or two and a half times speed. On a keyboard: space, `s`, `1` and `2`. Online wars always run at normal speed.
+
 Everything the browser needs is in `public/`. The logo is `icon.svg`; `icon.png` is the same picture at 180 px, square-cornered, for phone home screens and browsers without SVG icons. `worker/relay.mjs` is the small server that connects online players.
 
 | File | Job |
