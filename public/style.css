@@ -42,14 +42,14 @@ h1,h2,p{margin:0}
 .tray{display:flex;gap:18px}
 .tray button{position:relative;width:68px;height:68px;border-radius:50%;background:var(--paper);border:5px solid var(--ink);display:grid;place-items:center;touch-action:none}
 .tray svg,.cards svg{width:36px;height:36px;overflow:visible}
-.ico{fill:var(--me);stroke:var(--ink);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
-.ico.line{fill:none;stroke:var(--me);stroke-width:8}.ico.ink{stroke:var(--ink);stroke-width:5}
+.piece{stroke-linejoin:round;stroke-linecap:round}.piece .body{fill:var(--me);stroke:var(--ink);stroke-width:5.5}.piece .gap{fill:var(--paper)}
+.piece .line{fill:none;stroke:var(--ink);stroke-width:3.5}.piece .shine{fill:none;stroke:var(--paper);stroke-width:3.5}
 .tray b{position:absolute;right:-10px;top:-8px;min-width:28px;height:28px;padding:2px 7px 0;border-radius:14px;background:var(--ink);color:var(--land);font-size:16px;line-height:26px}
 .tray button[disabled]{cursor:default;border-color:color-mix(in srgb,var(--ink) 35%,var(--paper))}
 .tray button[disabled]>*{opacity:.3}.tray button[disabled] b{visibility:hidden}
 body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .tray button[aria-pressed=true]{background:var(--me)}
-.tray button[aria-pressed=true] .ico{fill:var(--on);stroke:var(--on)}.tray button[aria-pressed=true] .ico.line{fill:none}
+.tray button[aria-pressed=true] :is(.body,.line,.shine){stroke:var(--on)}.tray button[aria-pressed=true] .gap{fill:var(--on)}
 .row{display:flex;gap:8px;justify-content:center}
 .pill{height:44px;padding:2px 18px 0;border-radius:22px;background:var(--paper);font-weight:700}
 .pill.dark{background:var(--ink);color:var(--land)}
