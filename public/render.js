@@ -301,4 +301,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('a3482d84'); // written by test/stamp.js
+globalThis.build?.('a26dccd0'); // written by test/stamp.js
