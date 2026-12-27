@@ -49,10 +49,15 @@ const MEASURES = [
   { group: 'Dramatic', id: 'back', name: 'Comebacks', unit: '%', goal: 0, want: n => n < 3 ? [10, 30] : [15, 40], of: (R, S) => 100 * mean(S.filter(q => q.back !== null).map(q => +q.back)) },
   { group: 'Dramatic', id: 'quiet', name: 'Dead air', unit: '%', goal: -1, want: () => [0, 5], of: R => 100 * sum(R.map(r => sum(r.quiet))) / sum(R.map(r => sum(r.out.map(o => o ?? r.min * 60)))) },
   { group: 'Dramatic', id: 'lost', name: 'Hopeless', unit: 's', goal: -1, want: () => [0, DAY], of: (R, S) => mean(S.flatMap(q => q.lost)) },
+  { group: 'Dramatic', id: 'apart', name: 'Rivals apart', unit: 'x', goal: 1, want: () => [1.15, 99], of: R => R[0].did ? mean(R.map(gap)) : NaN },
   { group: 'Fair', id: 'early', name: 'Out before Day 4', unit: '%', goal: -1, min: 3, want: () => [0, 5], of: R => 100 * mean(R.flatMap(r => r.out.map(o => +(o !== null && o < 3 * DAY)))) },
   { group: 'Fair', id: 'stuck', name: 'Never ends', unit: '%', goal: -1, want: () => [0, 1], of: R => 100 * mean(R.map(r => +(r.over === null))) },
 ];
-function measure(R, W) { W = learn(R, W); const S = R.map(r => story(r, W)), v = {}; for (const m of MEASURES) if (!(R[0].n < m.min)) v[m.id] = m.of(R, S); return { W, S, v }; }
+// How differently the players at one table play: the usual gap between two of them over how often they do what, against the gap that luck alone makes
+// between equal computers. USUAL holds the spread of each trait (TRAITS in strategies.js), and LUCK the gap, among computers that were all alike.
+const USUAL = { first: 2.58, abroad: 5.29, barracks: 0.18, castles: 0.13, walls: 1.41, strikes: 0.16, crates: 0.34, outposts: 1.15, bases: 1.59, woods: 1.9, fronts: 0.71 }, LUCK = 1.34;
+function gap(r) { const ks = Object.keys(USUAL); let all = 0, pairs = 0; for (let i = 0; i < r.n; i++) for (let j = 0; j < i; j++) { all += Math.sqrt(mean(ks.map(k => ((r.did[i][k] - r.did[j][k]) / USUAL[k]) ** 2))); pairs++; } return all / pairs / LUCK; }
+function measure(R, W) { W = learn(R, W); const S = R.map(r => story(r, W)), v = {}; for (const m of MEASURES) if (!(R[0].n < m.min) && !(m.id === 'apart' && !R[0].did)) v[m.id] = m.of(R, S); return { W, S, v }; }
 
 // ---- how sure ----------------------------------------------------------------
 // The bootstrap: draw as many wars again from these, with repeats, and see how much the answer moves. The win chances are learnt anew each time.
@@ -109,4 +114,4 @@ function apart(did) { // { id: { trait: average } }
   return { z, gap: (a, b) => Math.sqrt(mean(z[a].map((x, i) => (x - z[b][i]) ** 2))) };
 }
 
-module.exports = { DAY, STEP, SURE, twist, MEASURES, measure, learn, chances, story, bootstrap, share, luck, honest, mean, at, field, band, BALANCE, wobble, apart };
+module.exports = { USUAL, DAY, STEP, SURE, twist, MEASURES, measure, learn, chances, story, bootstrap, share, luck, honest, mean, at, field, band, BALANCE, wobble, apart };

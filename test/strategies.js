@@ -105,9 +105,9 @@ function kit(Sim, s, me) {
 
 // ---- what somebody really did -----------------------------------------------------
 // Seen from outside, so it also shows whether a script does what its words say, and which two plans are really one.
-const TRAITS = { first: 'min to 1st attack', abroad: '% away from home', barracks: 'barracks/day', castles: 'castles/day', walls: 'walls/day', strikes: 'strikes/day', crates: 'crates/day', greys: 'greys in 2 days', outposts: 'outposts/day', bases: 'bases taken', crowned: 'rewards per day of a rival\'s crown', woods: '% in woods', sieges: 'siege crates per endgame' };
+const TRAITS = { first: 'min to 1st attack', abroad: '% away from home', barracks: 'barracks/day', castles: 'castles/day', walls: 'walls/day', strikes: 'strikes/day', crates: 'crates/day', greys: 'greys in 2 days', outposts: 'outposts/day', bases: 'bases taken', crowned: 'rewards per day of a rival\'s crown', woods: '% in woods', sieges: 'siege crates per endgame', fronts: 'attacks at once' };
 function watcher(Sim, s) {
-  const did = s.players.map(() => ({ first: null, abroad: 0, woods: 0, seen: 0, barracks: 0, castles: 0, walls: 0, strikes: 0, crates: 0, greys: 0, outposts: 0, bases: 0, crowned: 0, sieges: 0, king: 0 })), dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2); let last = s.next;
+  const did = s.players.map(() => ({ first: null, abroad: 0, woods: 0, seen: 0, barracks: 0, castles: 0, walls: 0, strikes: 0, crates: 0, greys: 0, outposts: 0, bases: 0, crowned: 0, sieges: 0, king: 0, fronts: 0 })), dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2); let last = s.next;
   return {
     event(e) { // before the list is emptied
       if (e.k === 'aim') did[e.o].strikes++; else if (e.k === 'open') did[e.o][e.kind === 'siege' ? 'sieges' : 'crates']++;
@@ -116,9 +116,9 @@ function watcher(Sim, s) {
     look() { // every few seconds
       for (const w of s.walls) if (w.id >= last && did[w.o]) did[w.o].walls++; last = s.next;
       for (const p of s.players) if (p.alive) { const d = did[p.id], mine = s.troops.filter(t => t.o === p.id), own = s.structs.filter(b => b.o === p.id), theirs = s.structs.filter(b => b.k === 'base' && b.o >= 0 && !Sim.ally(s, b.o, p.id)); d.seen++; d.king += s.crown >= 0 && !Sim.ally(s, s.crown, p.id); if (!mine.length) continue;
-        d.woods += mine.filter(t => t.land === Sim.WOOD).length / mine.length; d.abroad += mine.filter(t => own.every(b => dist(b, t) > 220)).length / mine.length;
+        d.woods += mine.filter(t => t.land === Sim.WOOD).length / mine.length; d.fronts += s.structs.filter(b => b.o >= 0 && !Sim.ally(s, b.o, p.id) && mine.filter(t => t.moving && Math.abs(t.tx - b.x) < 60 && Math.abs(t.ty - b.y) < 60).length >= 3).length; d.abroad += mine.filter(t => own.every(b => dist(b, t) > 220)).length / mine.length;
         if (d.first === null && theirs.some(b => mine.filter(t => dist(t, b) < 200).length >= 6)) d.first = s.t / 60; } },
-    done: () => did.map((d, i) => { const out = {}, days = Math.max(1, d.seen * 5 / 45), r = v => Math.round(v * 1000) / 1000; for (const t in TRAITS) out[t] = t === 'first' ? r(d.first ?? Math.max(6, s.t / 60)) : t === 'abroad' || t === 'woods' ? r(100 * d[t] / Math.max(1, d.seen)) : t === 'bases' || t === 'greys' ? d[t] : t === 'sieges' ? (s.final === null ? null : d[t]) : t === 'crowned' ? (d.king < 3 ? null : r(d[t] * 9 / d.king)) : r(d[t] / days); return out; }),
+    done: () => did.map((d, i) => { const out = {}, days = Math.max(1, d.seen * 5 / 45), r = v => Math.round(v * 1000) / 1000; for (const t in TRAITS) out[t] = t === 'first' ? r(d.first ?? Math.max(6, s.t / 60)) : t === 'abroad' || t === 'woods' || t === 'fronts' ? r((t === 'fronts' ? 1 : 100) * d[t] / Math.max(1, d.seen)) : t === 'bases' || t === 'greys' ? d[t] : t === 'sieges' ? (s.final === null ? null : d[t]) : t === 'crowned' ? (d.king < 3 ? null : r(d[t] * 9 / d.king)) : r(d[t] / days); return out; }),
   };
 }
 module.exports = { CATALOG, AMBIENT, TRAITS, playable, kit, watcher };

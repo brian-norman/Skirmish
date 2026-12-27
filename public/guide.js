@@ -30,6 +30,7 @@ const PAGES = [
   ] },
   { title: 'Capturing', lines: [
     ['Fill the dial', `Keep a troop beside a building: ${R.barracks.captureHours} hours for a barracks or castle, ${R.base.captureHours} for a base. More troops are safer, not faster.`],
+    ['Cut off', 'A building trains nobody while its dial is filling, so even a few troops at the door hurt.'],
     ['Stop a capture', 'Clear every attacker away from the building, and the dial starts over.'],
     ['Grey buildings', 'These belong to nobody. Capture them the same way.'],
   ] },
@@ -58,12 +59,13 @@ const PAGES = [
     ['Catching up', `In a war of two, the weaker player trains up to ${share(R.behind.most - 1)} faster.`],
   ] },
   { title: 'The endgame', intro: `Starts once two sides are left and ${F.from} days have passed, and on Day ${F.late + 1} at the latest.`, lines: [
-    ['Faster takeovers', `Capturing goes ${times(F.capture)} as fast, and a building being captured trains nobody.`],
+    ['Faster takeovers', `Capturing goes ${times(F.capture)} as fast.`],
     ['Walls crumble', 'All of them lose half their strength every dawn, even round a base, and nobody is given new ones.'],
     ['Dawn', 'The cards are always an airstrike or a castle.'],
     ['Siege crate', `Hold its ring for ${F.open} seconds to get ${F.troops} troops and a day of siege power: walls break ${times(F.raze)} as fast, and capturing goes ${times(F.take)} as fast again.`, 'siege'],
     ['Concede', 'You can give up from the menu under the clock.'],
   ] },
+  { title: 'Computer rivals', intro: 'In a single war or online, each has a way of its own. Tap its colour at the top to see which.', lines: Object.values(AI.TEMPERS).map(t => [t.is.replace(/^an? /, '').replace(/^./, c => c.toUpperCase()), `${t.way}.`]) },
   { title: 'Teams', lines: [
     ['Shared', 'Teammates use each other\'s castles, walk through each other\'s walls and see what the others see. Idle troops help teammates nearby.'],
     ['Your own', 'Troops, buildings and the morning card. Teammates\' things are edged in your colour.'],

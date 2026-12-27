@@ -1,7 +1,8 @@
 # What we are aiming for
 
-A war should be **short, dramatic and fair**. This page says what each word means as a number, and `lab.js` measures it. `metrics.js` holds the same definitions as code; change both together.
+A war should be **short, dramatic and fair**, and no two alike. This page says what each word means as a number, and `lab.js` measures it. `metrics.js` holds the same definitions as code; change both together.
 
+    node test/improve.js                    # everything on one page, and what misses its aim
     node test/lab.js                        # scorecard for four players
     node test/lab.js 2,3,6 --shapes         # other sizes, and length by kind of map
     node test/lab.js --set crown.lead=1.1   # today's rules against a change, on the same maps
@@ -50,6 +51,7 @@ Most of these rest on **win chance**: how likely each player is to win at a give
 | Changes of favourite | How often a new player becomes the likeliest winner, by 10 points or more | The story has turns | At least 2 a war, in a duel 1 |
 | Comebacks | Share of wars whose winner had, at some point after the first day, less than half of an even chance (under 12.5% with four players) | Too few: falling behind is the end. Too many: the opening does not matter | 15–40%, in a duel 10–30% |
 | Dead air | Share of players' time in stretches of 15 seconds or more when nothing happened to them: no fight, loss, takeover or crate | Boredom | At most 5% |
+| **Rivals apart** | How differently two players at one table play, over eleven traits such as walls, crates and attacks at once. 1.0 is the gap that luck makes between equal computers | Every war should have its own cast. `cast.js` looks at each temper | At least 1.15× |
 | Hopeless | Seconds a loser plays on, on average, after their chance fell for good below a fifth of an even one (5% with four players) | Losing is fine, waiting to lose is not | At most a day, 45 s |
 
 ## Fair
@@ -87,16 +89,16 @@ Two **controls** guard against winning this game the wrong way. The easiest way 
 
 **Add a strategy** as one entry in `CATALOG`: what it `uses`, how to recognise it (`shows`), how it leans on the ordinary computer (`mind`), and what it does by itself (`plan`). Common mixes of mechanics deserve one of their own. `lab.js check`, part of `npm test`, fails when `RULES` has an entry that no strategy uses and `AMBIENT` does not excuse. A rule tried with `--mod` can bring its own: return `strategies: [...]` beside `tick`. Changing one plan only replays the wars it is in.
 
-**Where we stand**, with hills slow to climb and fast to come down (normal computers, 13 plans, 48 duels a pair and 480 tables of four, plus the controls). In brackets: the same before that change.
+**Where we stand**, now that a building being taken trains nobody (normal computers, 13 plans, 8 duels a pair and 160 tables of four, plus the controls, so rough). In brackets: the same before that change. The computers' tempers play no part here.
 
 | | Duel | Four players |
 | --- | --- | --- |
-| Viable strategies | 9, could be 7–11 (10) | 10, could be 8–12 (10) |
-| Real choices | 10.6 (10.4) | 9.8 (8.5) |
-| Best against the rest | 1.32×: too strong (1.34×) | 1.40× (1.44×) |
-| Counterplay | none found (1.4 points) | - |
-| On top | scavenger, warden | boomer, rusher |
-| Weak | rusher, ambusher, finisher, vulture | vulture, bomber, ambusher |
+| Viable strategies | 6 (3) | 11 (9) |
+| Real choices | 9.9 (8.5) | 8.2 (7.7) |
+| Best against the rest | 1.28×: too strong (1.45×) | 1.53× (1.48×) |
+| Counterplay | 6.4 points (none found) | - |
+| On top | scavenger, warden | finisher, rusher |
+| Weak | rusher, finisher, ambusher | warden, vulture |
 
 **What to doubt:**
 
@@ -115,6 +117,26 @@ Two **controls** guard against winning this game the wrong way. The easiest way 
 - Under `--set`, `--mod` and `--vs` both sides play the same maps.
 - A war always counts, however long it takes. Leaving out the slow ones would make every answer look shorter than it is.
 - Every seed gives the same war on every computer. Wars are kept in `test/.lab` by a fingerprint of the rules, so asking for more only plays the new ones. Delete the folder whenever you like.
+
+## Tried and dropped
+
+Measured, and not worth trying again without a new reason. *Four* and *duel* are the number of players.
+
+| Idea | What came of it |
+| --- | --- |
+| No last stand (`stand.on=false`) | More people out before Day 4 (2% → 5%), nothing better |
+| No catching up (`behind.on=false`) | *In doubt* in a duel perhaps 47% → 40% |
+| More catching up (`behind.most=1.4`) | *In doubt* in a duel 47% → 53%, but the better player wins less than its aim |
+| Walls that never wear (`wall.wear=0`) | Nothing gained, and more people out before Day 4 |
+| No flanks, or no momentum downhill | No difference beyond luck, and less to be clever with |
+| More hands take a building faster | No difference beyond luck |
+| Outnumbered troops run away | No difference beyond luck, and 3% of wars never ended |
+| Only outposts, not bases, train nobody while being taken | The same, and harder to explain |
+| The computer gathers before it attacks | Wins 0.84 times as often. Tempo is worth more |
+| It answers marches it sees from afar | 0.73 times. It runs about and loses the initiative |
+| It helps an outpost only if enough are near | Better by itself, but worse in a duel once it counts who is on the way (`tally`), which cures the same mistake |
+| Raiding squads for every hard computer | Weaker with four players. It suits the raider alone |
+| `nerve` 0.84 on hard | 1.10 times in a duel, 0.82 times with four |
 
 ## Trying a rule that does not exist yet
 
