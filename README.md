@@ -19,6 +19,7 @@ Everything the browser needs is in `public/`. The logo is `icon.svg`; `icon.png`
 | `songs.js` | The pieces of music as plain data: chords, tunes, drum patterns, and which pieces suit which kind of war |
 | `music.js` | Plays them, building with the fighting, and makes every other sound: steel, stone, crates, birds, the touch of a button |
 | `tutorial.js` | Practice map and its twenty-five steps, one for every rule in the game, in two parts: the basics, then tactics |
+| `guide.js` | The rules on one page, opened from the menu or during a war. Takes its numbers from `RULES` |
 | `faces.js` | The rivals' faces, drawn as SVG in the style of the map, in three moods |
 | `campaign.js` | The campaign: rivals with a character, hand-made maps, and each mission's goal and script |
 | `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. |
