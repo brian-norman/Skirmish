@@ -3,14 +3,17 @@
 (root => {
 const ME = 0, RED = 1, { RULES } = Sim, hyp = Math.hypot;
 let P; // where things are on this map
-function build(portrait, colors) {
-  const s = JSON.parse(JSON.stringify(Sim.create({ players: 2, seed: 7, colors })));
+function lay(portrait) { // also needed on its own, to come back to a saved lesson
   P = portrait ? { w: 800, h: 1240, me: [400, 940], post: [400, 600], foe: [400, 250], spot: [165, 760], line: [[320, 1105], [480, 1105]], storm: [400, 1215], face: [400, 765], past: [165, 600],
                    keep: [575, 765], camp: [150, 590], crate: [665, 610], gate: [400, 382], river: [[-40, 452], [400, 452], [1400, 452]],
                    wood: [655, 905], bait: [735, 700], lure: [735, 1100], hill: [130, 965], climb: [130, 1115], bridge: [655, 452, 0, 1], over: [655, 345] }
                : { w: 1320, h: 820, me: [270, 420], post: [645, 420], foe: [1040, 420], spot: [380, 180], line: [[190, 610], [350, 610]], storm: [270, 785], face: [500, 420], past: [645, 190],
                    keep: [560, 580], camp: [640, 165], crate: [700, 645], gate: [908, 420], river: [[832, -40], [832, 410], [832, 1500]],
                    wood: [470, 715], bait: [690, 765], lure: [250, 765], hill: [150, 145], climb: [150, 16], bridge: [832, 640, 1, 0], over: [945, 640] };
+}
+function build(portrait, colors) {
+  const s = JSON.parse(JSON.stringify(Sim.create({ players: 2, seed: 7, colors })));
+  lay(portrait);
   s.w = P.w; s.h = P.h; s.river = P.river; s.bridges = [P.bridge]; // ground is one forest, one hill and one bridge
   s.woods = [[0, -8, 50], [42, 14, 34], [-42, 14, 34]].map(([x, y, r]) => [P.wood[0] + x, P.wood[1] + y, r]); s.hills = [[...P.hill, 78]];
   s.nextDrop = 1e9; s.scripted = true; // the only crate is the one in the lesson
@@ -72,7 +75,7 @@ const TOUR = [
 // tap(s, x, y, now) takes over taps on the map, pace slows the war down, and
 // skip(s) leaves the map as if the step had been done, so that any step can be passed over.
 const STEPS = [
-  { id: 'tour', say: e => TOUR[e.s.stage || 0].say(e), view: s => near(P[TOUR[s.stage].at], TOUR[s.stage].wide), mark: e => { const q = TOUR[e.s.stage || 0]; return [{ at: P[q.at], r: q.r, tag: q.tag(e) }]; }, done: e => e.s.stage >= TOUR.length,
+  { id: 'tour', say: e => TOUR[e.s.stage || 0].say(e), view: s => { const q = TOUR[Math.min(s.stage, TOUR.length - 1)]; return near(P[q.at], q.wide); }, mark: e => { const q = TOUR[e.s.stage || 0]; return [{ at: P[q.at], r: q.r, tag: q.tag(e) }]; }, done: e => e.s.stage >= TOUR.length,
     tap: (s, x, y) => { const q = TOUR[s.stage], at = P[q.at]; if (hyp(x - at[0], y - at[1]) > q.r + 40) return false; s.stage++; s.pan = s.stage < TOUR.length; return q.at === 'me' ? 'hop' : true; }, tick: s => { const p = s.pan; s.pan = false; return p; } },
   { id: 'gather', say: e => (e.touch ? 'Now pick up your troops. Hold a finger down beside your base until the circle covers them, then let go.' : 'Now pick up your troops. Hold the mouse button down beside your base until the circle covers them, then let go.') + (e.wait > 12 ? ' Or press Select all.' : ''),
     view: () => near(P.me, 150), mark: () => [{ at: P.me, r: 92 }], done: e => e.sel > 0 && !e.busy },
@@ -151,6 +154,6 @@ function slip(k, e, st, why) {
   if (k === 'drag' && st.id === 'gather') return 'Dragging moves the map. To pick up troops, hold still beside them until the circle covers them.';
   return '';
 }
-root.Lesson = { build, STEPS, MEET, WAIT, ROLL, BASICS, care, slip };
+root.Lesson = { build, lay, STEPS, MEET, WAIT, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('40668afd'); // written by test/stamp.js
+globalThis.build?.('d861eac4'); // written by test/stamp.js

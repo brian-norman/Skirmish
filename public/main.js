@@ -1,7 +1,7 @@
 'use strict';
 {
 const $ = id => document.getElementById(id), { RULES } = Sim, { LINES } = Render;
-const cv = $('map'), g = cv.getContext('2d'), STEP = 1 / 30, SAVE = 'skirmish.v1', PREF = 'skirmish.prefs', MSAVE = 'skirmish.mission', WON = 'skirmish.campaign';
+const cv = $('map'), g = cv.getContext('2d'), STEP = 1 / 30, SAVE = 'skirmish.v1', PREF = 'skirmish.prefs', MSAVE = 'skirmish.mission', WON = 'skirmish.campaign', LSAVE = 'skirmish.lesson';
 // the game used to be called Terminus: bring along wars and settings saved under that name
 try { for (const k of ['v1', 'prefs']) { const was = localStorage.getItem('terminus.' + k); if (was === null) continue; if (localStorage.getItem('skirmish.' + k) === null) localStorage.setItem('skirmish.' + k, was); localStorage.removeItem('terminus.' + k); } } catch {}
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -50,15 +50,16 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { notes = []; intro = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = false; Render.clear(); }
+function reset() { more(false); notes = []; intro = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = false; Render.clear(); }
 function toMenu() {
   if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
   s = Sim.create({ players: 4, seed: seed(), human: false, colors: palette(prefs.color, 4) });
   for (let i = 0; i < 30 * 40; i++) { Sim.step(s, STEP); AI.step(s, STEP, 'hard'); s.ev.length = 0; }
   reset(); $('hud').hidden = $('dawn').hidden = $('end').hidden = true; $('friends').hidden = $('campaign').hidden = true; $('menu').hidden = false; tint(prefs.color);
-  const fresher = !prefs.wars && !prefs.learnt; $('menu').classList.toggle('new', fresher); $('learn').textContent = fresher ? 'Learn to play' : prefs.learnt === 1 ? 'Learn tactics' : 'Tutorial'; $('learn').className = fresher ? 'go' : 'pill'; $('play').className = fresher ? 'pill' : 'go';
-  const old = store.get(SAVE); $('resume').hidden = !old; if (old) $('resume').textContent = `Resume day ${old.s.day + 1}`;
+  const fresher = !prefs.wars && !prefs.learnt, left = halfway(); $('menu').classList.toggle('new', fresher); $('relearn').hidden = !left; $('learn').textContent = left ? 'Resume tutorial' : fresher ? 'Learn to play' : prefs.learnt === 1 ? 'Learn tactics' : 'Tutorial'; $('learn').className = fresher ? 'go' : 'pill';
+  const old = store.get(SAVE); $('menu').classList.toggle('mid', !!(old || left)); $('resume').hidden = !old; $('resume').className = fresher ? 'pill' : 'go'; $('play').className = fresher || old ? 'pill' : 'go'; $('play').textContent = old ? 'New game' : 'Play'; // a war left behind comes first
+  if (old) $('resume').textContent = `Resume day ${old.s.day + 1}`;
   frameDemo();
 }
 function begin(state, lv, sp = 1) {
@@ -68,7 +69,7 @@ function begin(state, lv, sp = 1) {
 const resume = o => { begin(o.s, o.level); war = o.war || null; }; // a war saved by an older version is not counted
 const packed = () => ({ s: { ...s, ev: [] }, level, war });
 function counted(mode, people = 1, id) { war = Stats.start({ mode, people, rivals: s.players.length - 1, level: people < s.players.length ? level : null, mission: s.mission?.id ?? null, ...id && { war: id } }); save(); } // saved at once, so a war resumed after a crash is still the same one
-function save() { if (!demo && !lesson && !net) store.set(s.mission ? MSAVE : SAVE, s.over === null && s.players[ME].alive ? packed() : null); }
+function save() { if (lesson) saveLesson(); else if (!demo && !net) store.set(s.mission ? MSAVE : SAVE, s.over === null && s.players[ME].alive ? packed() : null); }
 
 // ---- heads-up display ------------------------------------------------------------
 $('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`).join('');
@@ -98,6 +99,9 @@ const release = () => { if (view.sel.size) Music.touch('release'); view.sel = ne
 $('selChip').onclick = release;
 const selectAll = () => { const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
 $('allBtn').onclick = selectAll; $('menuBtn').onclick = toMenu;
+const more = on => { $('more').hidden = !on; $('moreBtn').setAttribute('aria-expanded', on); };
+$('moreBtn').onclick = () => more($('more').hidden);
+addEventListener('pointerdown', e => { if (!$('more').hidden && !e.target.closest('#more,#moreBtn')) more(false); }, true); // any touch elsewhere folds it away
 
 // Tips move on when you do the thing.
 const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywhere on the map to send them', 'Drag a barracks from the tray onto open ground',
@@ -151,20 +155,29 @@ function report() {
 
 // ---- tutorial: its own little map, one instruction at a time ----------------------------
 function nudge(...on) { for (const el of [...$('tray').children, $('allBtn'), document.querySelector('.date')]) el.classList.toggle('nudge', on.includes(el)); }
+// A lesson left halfway is kept, map and all, until it is finished or started over. The halfway screen is a clean break, so nothing is kept there.
+function saveLesson() { const st = Lesson.STEPS[lesson.i], begun = lesson.i > 0 || s.stage > 0; store.set(LSAVE, begun && s.over === null && $('ready').hidden ? { ...packed(), step: st.id } : null); }
+function halfway() { const o = store.get(LSAVE); return o?.s && Lesson.STEPS.some(q => q.id === o.step) ? o : null; } // an update may have dropped the step
+function relearn(o) {
+  Lesson.lay(o.s.h > o.s.w); begin(o.s, o.level); if (s.duel) s.duel.t = s.duel.last = 0; // play this round again: `last` is from a clock which may have restarted
+  lesson = { i: Lesson.STEPS.findIndex(q => q.id === o.step) - 1, looked: false }; $('hint').hidden = true; $('lesson').hidden = false; nextStep(true, true);
+}
 function learn(from = 0) { // from the start, or straight to the second part with the first already done
   begin(Lesson.build(H > W, palette(prefs.color, 2)), 'easy'); for (const st of Lesson.STEPS.slice(0, from)) st.skip?.(s);
   lesson = { i: from - 1, looked: false }; $('hint').hidden = true; $('lesson').hidden = false; nextStep(true);
 }
 function basics() { // halfway: enough to play with, so offer a war or the rest
   lesson.past = true; prefs.learnt = Math.max(prefs.learnt, 1); prefs.tips = Math.max(prefs.tips, 4); store.set(PREF, prefs); nudge(); Music.accent('win'); view.marks = []; press = null; view.gather = view.ghost = null;
-  $('readyPlay').textContent = prefs.wars ? 'Play' : 'Play an easy war'; $('ready').hidden = false; $('readyPlay').focus({ preventScroll: true });
+  $('readyPlay').textContent = prefs.wars ? 'Play' : 'Play an easy war'; $('ready').hidden = false; save(); $('readyPlay').focus({ preventScroll: true });
 }
 const slip = (k, why) => { if (lesson) lesson.slip = { k, why, till: view.now + 6 }; };
-function nextStep(jump) {
-  const st = Lesson.STEPS[++lesson.i], part = lesson.i < Lesson.BASICS ? [0, Lesson.BASICS] : [Lesson.BASICS, Lesson.STEPS.length], at = lesson.i - part[0], of = part[1] - part[0]; lesson.slip = null; lesson.since = view.now; s.stage = 0; s.duel = view.duel = null; $('route').dataset.step = st.id; if (!jump) Music.accent('learn'); tool = null; press = null; view.gather = view.ghost = null; lesson.looked = false; lesson.said = ''; if (st.all) view.sel = new Set();
+function nextStep(jump, back) { // back: this step had already begun, so leave the map as it is
+  const st = Lesson.STEPS[++lesson.i], part = lesson.i < Lesson.BASICS ? [0, Lesson.BASICS] : [Lesson.BASICS, Lesson.STEPS.length], at = lesson.i - part[0], of = part[1] - part[0]; lesson.slip = null; lesson.since = view.now; if (!back) { s.stage = 0; s.duel = null; } view.duel = null; $('route').dataset.step = st.id; if (!jump) Music.accent('learn'); tool = null; press = null; view.gather = view.ghost = null; lesson.looked = false; lesson.said = ''; if (st.all) view.sel = new Set();
   $('route').innerHTML = Array.from({ length: of }, (_, i) => `<i class="${i < at ? 'on' : i === at ? 'now' : ''}"></i>`).join(''); $('lessonSkip').hidden = lesson.i === Lesson.STEPS.length - 1;
   $('route').setAttribute('aria-label', `${part[0] ? 'Tactics' : 'Basics'}, step ${at + 1} of ${of}`); $('route').setAttribute('role', 'img');
-  st.enter?.(s); if (st.view) { frameOn(st.view(s)); if (jump) { Object.assign(cam, glide); glide = null; } }
+  if (!back) st.enter?.(s);
+  const from = back ? Lesson.STEPS.slice(0, lesson.i + 1).reverse().find(q => q.view) : st; // some steps keep the view of the one before
+  if (from.view) { frameOn(from.view(s)); if (jump) { Object.assign(cam, glide); glide = null; } }
 }
 function frameOn(pts) { // fit these points into the space between the clock and the tutorial card
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -180,7 +193,7 @@ function teach() {
   nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'), st.clock && document.querySelector('.date'));
 }
 function onward() { if (lesson.i === Lesson.BASICS - 1 && !lesson.past) return basics(); nextStep(); teach(); }
-$('learn').onclick = () => learn(prefs.learnt === 1 ? Lesson.BASICS : 0); $('lessonSkip').onclick = () => { Lesson.STEPS[lesson.i].skip?.(s); onward(); };
+$('learn').onclick = () => { const o = halfway(); if (o) relearn(o); else learn(prefs.learnt === 1 ? Lesson.BASICS : 0); }; $('relearn').onclick = () => learn(); $('lessonSkip').onclick = () => { Lesson.STEPS[lesson.i].skip?.(s); onward(); };
 $('readyPlay').onclick = () => fresh(); $('readyMenu').onclick = toMenu; $('readyMore').onclick = () => { $('ready').hidden = true; nextStep(); };
 
 // ---- campaign: pick a mission, read the briefing, go ---------------------------------------
@@ -295,7 +308,7 @@ function dawn() {
 $('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; Music.touch('card', +b.dataset.i); if (net) { if (act(['pick', +b.dataset.i])) $('cards').inert = true; return; }
   act(['pick', +b.dataset.i]); $('dawn').hidden = true; hud(true); save(); };
 function finish(victory) {
-  $('end').dataset.net = net ? 1 : ''; endShown = true; const p = s.players[ME]; Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken }); if (!lesson) store.set(s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
+  $('end').dataset.net = net ? 1 : ''; endShown = true; const p = s.players[ME]; Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken }); store.set(lesson ? LSAVE : s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
   $('tally').innerHTML = [[s.day + 1, s.day ? 'days' : 'day'], [p.kills, 'duels won'], [p.lost, 'troops lost'], [p.taken, 'captures']].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
@@ -527,4 +540,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('40668afd'); // written by test/stamp.js
+globalThis.build?.('d861eac4'); // written by test/stamp.js
