@@ -4,10 +4,10 @@
 const ME = 0, RED = 1, { RULES } = Sim, hyp = Math.hypot;
 let P; // where things are on this map
 function lay(portrait) { // also needed on its own, to come back to a saved lesson
-  P = portrait ? { w: 800, h: 1240, me: [400, 940], post: [400, 600], foe: [400, 250], spot: [165, 760], line: [[320, 1105], [480, 1105]], storm: [400, 1215], face: [400, 765], past: [165, 600],
+  P = portrait ? { w: 800, h: 1240, me: [400, 940], post: [400, 600], foe: [400, 250], spot: [165, 760], line: [[320, 1105], [480, 1105]], storm: [400, 1215], face: [400, 765], past: [610, 570],
                    keep: [575, 765], camp: [150, 590], crate: [665, 610], gate: [400, 382], river: [[-40, 452], [400, 452], [1400, 452]],
                    wood: [655, 905], bait: [735, 700], lure: [735, 1100], hill: [130, 965], climb: [130, 1115], bridge: [655, 452, 0, 1], over: [655, 345] }
-               : { w: 1320, h: 820, me: [270, 420], post: [645, 420], foe: [1040, 420], spot: [380, 180], line: [[190, 610], [350, 610]], storm: [270, 785], face: [500, 420], past: [645, 190],
+               : { w: 1320, h: 820, me: [270, 420], post: [645, 420], foe: [1040, 420], spot: [380, 180], line: [[190, 610], [350, 610]], storm: [270, 785], face: [500, 420], past: [720, 555],
                    keep: [560, 580], camp: [640, 165], crate: [700, 645], gate: [908, 420], river: [[832, -40], [832, 410], [832, 1500]],
                    wood: [470, 715], bait: [690, 765], lure: [250, 765], hill: [150, 145], climb: [150, 16], bridge: [832, 640, 1, 0], over: [945, 640] };
 }
@@ -156,4 +156,4 @@ function slip(k, e, st, why) {
 }
 root.Lesson = { build, lay, STEPS, MEET, WAIT, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('d861eac4'); // written by test/stamp.js
+globalThis.build?.('5b381bc0'); // written by test/stamp.js
