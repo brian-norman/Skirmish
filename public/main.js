@@ -39,8 +39,10 @@ function resize() {
   W = innerWidth; H = innerHeight; view.top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr;
   if (s) demo ? frameDemo() : intro && !intro.from ? overview() : clampCam();
 }
-function frameDemo() { // keep the live battle clear of the menu panel
+function frameDemo() { // keep the live battle, or the mission's map, clear of the menu panel
   const tall = W <= 640, mw = tall ? 0 : Math.min(430, W * 0.46), mh = tall ? Math.min(H * 0.86, $('menu').offsetHeight || $('friends').offsetHeight || $('rules').offsetHeight || $('campaign').offsetHeight) : 0;
+  if (s.mission) { // a map to look over before playing it: all of it, in the space that is left
+    const top = view.top || 0; cam.z = Math.min((W - mw) / (s.w + 60), (H - mh - top) / (s.h + 60)); cam.x = s.w / 2 - mw / 2 / cam.z; cam.y = s.h / 2 + (mh - top) / 2 / cam.z; return; }
   cam.z = tall ? Math.max(0.5, (H - mh) / s.h) : Math.max((W - mw) / s.w, H / s.h);
   cam.x = s.w / 2 - mw / 2 / cam.z; cam.y = s.h / 2 + mh / 2 / cam.z;
 }
@@ -263,7 +265,12 @@ function brief() {
     if (can) f.innerHTML = face(m.star || m.foe, 'calm', true); else f.textContent = i + 1; b.append(f); li.append(b); return li; }));
   $('cpNo').textContent = `Mission ${Campaign.index(pick) + 1} of ${Campaign.MISSIONS.length}`; $('cpTitle').textContent = M.name; $('cpQuote').textContent = M.quote; $('cpWho').textContent = Campaign.CAST[M.from].name; $('cpFace').innerHTML = face(M.from, 'calm');
   $('cpBrief').replaceChildren(tag('b', M.task), tag('p', M.how), ...d ? [tag('p', `Won on ${LEVEL[d.level]}, day ${d.day}`)] : []);
-  $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : d ? 'Play again' : 'Start'; $('cpOver').hidden = !on; $('cpLevel-' + prefs.level).checked = true; folk(); frameDemo();
+  $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : d ? 'Play again' : 'Start'; $('cpOver').hidden = !on; $('cpLevel-' + prefs.level).checked = true; folk(); preview();
+}
+// Behind the briefing lies the map of that mission as you will find it: at its start, or where you left it. It stands still: `demo` with an `s.mission` is this.
+function preview() {
+  const old = under(); s = Sim.fit(old?.s.mission.id === pick ? old.s : Campaign.build(pick, { color: prefs.color, done: won(), level: prefs.level }));
+  s.ev = []; acc = 0; view.me = ME; view.marks = Campaign.marks(s); Render.clear(); frameDemo();
 }
 function folk() { // everyone met so far. Tap a face for a word about them
   const all = Campaign.people(won()), who = all.find(c => c.id === friend);
@@ -284,7 +291,7 @@ $('cpList').onclick = e => { const b = e.target.closest('button'); if (b && !b.d
 $('cpCast').onclick = e => { const b = e.target.closest('button'); if (!b) return; friend = friend === b.dataset.id ? null : b.dataset.id; folk(); $('cpCast').querySelector(`[data-id=${b.dataset.id}]`).focus({ preventScroll: true }); if (friend) $('cpLore').scrollIntoView({ block: 'nearest' }); };
 $('cpGo').onclick = () => { const o = under(); if (o?.s.mission.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
 $('cpLevels').innerHTML = Object.entries(LEVEL).map(([v, t]) => `<label><input type="radio" name="cpLevel" id="cpLevel-${v}" value="${v}">${t}</label>`).join('');
-$('cpLevels').onchange = e => { prefs.level = e.target.value; store.set(PREF, prefs); $('menu').elements.level.value = prefs.level; };
+$('cpLevels').onchange = e => { prefs.level = e.target.value; store.set(PREF, prefs); $('menu').elements.level.value = prefs.level; preview(); };
 
 // ---- friends: host a room, share its code, or type one in --------------------------------
 const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
@@ -569,7 +576,7 @@ function frame(ms) {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - prev); prev = now; view.now = now;
   view.night = dark.matches;
   if (net) { if (!net.cut) { view.lerp = Net.drive(s, dt, () => { if (s.ev.some(e => e.k === 'take' && e.o === ME)) did(3); }); if (net && !net.cut) online(); } }
-  else if (!frozen() || demo || $('end').hidden === false && s.over === null) {
+  else if (!frozen() || demo && !s.mission || $('end').hidden === false && s.over === null) {
     acc += dt * (demo || endShown && !speed ? 1 : speed) * (now < slowTill ? 0.22 : 1) * (lesson && Lesson.STEPS[lesson.i].pace || 1);
     while (acc >= STEP) {
       acc -= STEP;
@@ -581,7 +588,7 @@ function frame(ms) {
   }
   if (!net) view.lerp = Math.min(1, acc / STEP);
   if (!demo && !lesson) Stats.watch(war, s, ME, $('paused').hidden && (net || speed && $('rules').hidden) ? dt : 0);
-  if (demo) { if ((s.over !== null || s.day > 25) && $('rules').hidden) toMenu(); }
+  if (demo) { if (!s.mission && (s.over !== null || s.day > 25) && $('rules').hidden) toMenu(); }
   else {
     if (view.sel.size) { const live = new Set(); for (const t of s.troops) if (view.sel.has(t.id)) live.add(t.id); view.sel = live; }
     if (!$('dawn').hidden || !$('end').hidden) keys.clear();
@@ -608,7 +615,7 @@ function frame(ms) {
   if ((stayAwake.no || 0) < 3) stayAwake();
   view.pings = view.pings.filter(p => now - p.t < 0.7);
   if (!demo && !lesson && s.ev.length) report();
-  Music.feed(s, view.me, { dt, cam, W, H, speed: net ? 1 : speed, calm: !demo && (!net && (!speed || !$('rules').hidden) || !$('ready').hidden || !$('dawn').hidden || !$('end').hidden) });
+  Music.feed(s, view.me, { dt, cam, W, H, speed: net ? 1 : speed, calm: demo ? !!s.mission : (!net && (!speed || !$('rules').hidden) || !$('ready').hidden || !$('dawn').hidden || !$('end').hidden) });
   Render.draw(g, s, { ...view, W, H, dpr }); s.ev.length = 0;
   requestAnimationFrame(frame);
 }
@@ -625,4 +632,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, get opening() { return !!intro; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('ba149565'); // written by test/stamp.js
+globalThis.build?.('e6cced60'); // written by test/stamp.js

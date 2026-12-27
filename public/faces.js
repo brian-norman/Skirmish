@@ -85,4 +85,4 @@ function svg(id, own = '#888888', mood = 'calm', near = false) { // near: croppe
 const Faces = { svg, has: id => id in HEADS };
 if (typeof module !== 'undefined') module.exports = Faces; else root.Faces = Faces;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('ba149565'); // written by test/stamp.js
+globalThis.build?.('e6cced60'); // written by test/stamp.js
