@@ -106,6 +106,14 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   const none = s => s.crown === -1 && s.players.every(p => p.spur === 1); say(none(war(30, s => { s.players[2].alive = false; }, 3)) && none(war(30, null, 4, [0, 0, 1, 1])) && none(war(30, s => { s.mission = { id: 'x' }; })), 'none of it with two left of three, two teams or in the campaign');
   const old = JSON.parse(JSON.stringify(far)); for (const p of old.players) delete p.spur; Sim.fit(old); say(old.players.every(p => p.spur === 1), 'and an older save still loads'); }
 
+// The hard computer builds under its castle, and leaves a few at an outpost while a third side could walk in. The campaign's rivals do neither.
+{ const AI = require('../public/ai.js'), post = (players, level, seed, mind) => { const s = Sim.create({ players, seed, human: false, shape: 'plains', climate: 'meadow' }), b = s.structs.find(q => q.k === 'base' && q.o === 0), x = b.x + (b.x < s.w / 2 ? 230 : -230), y = b.y; flat(s); s.nextDrop = 1e9; for (const p of s.players) p.ai = p.id === 0; if (mind) { s.players[0].mind = mind; s.mission = { id: 'x' }; }
+    s.structs = s.structs.filter(q => q.k === 'base'); s.structs.push({ id: s.next++, k: 'castle', o: 0, x, y, spawn: 0, capBy: -1, cap: 0 }); s.players[0].inv = { barracks: 1, castle: 0, wall: 0, strike: 0 }; for (let n = 0; n < 30 * 9; n++) { s.ev.length = 0; Sim.step(s, 1 / 30); AI.step(s, 1 / 30, level); }
+    const k = s.structs.find(q => q.k === 'barracks' && q.o === 0); return { built: !!k, under: k && Math.hypot(k.x - x, k.y - y) < Sim.RULES.castle.aura, guards: s.troops.filter(t => t.o === 0 && Math.hypot(t.tx - x, t.ty - y) < 90).length }; }, all = (...a) => [1, 2, 3, 4, 5, 6, 7, 8].map(g => post(a[0], a[1], g, a[2]));
+  const hard = all(3, 'hard'), normal = all(3, 'normal'), duel = all(2, 'hard'), mason = all(3, 'hard', 'mason'), n = (r, f) => r.filter(f).length, few = AI.LEVELS.hard.keep;
+  say(hard.every(r => r.built && r.under) && n(normal, r => r.under) < 8, `the hard computer builds under its castle (${n(hard, r => r.under)} of 8, normal ${n(normal, r => r.under)})`);
+  say(hard.every(r => r.guards >= few) && n(duel, r => r.guards >= few) < 8, `and guards its outposts (${n(hard, r => r.guards >= few)} of 8), but not in a duel (${n(duel, r => r.guards >= few)})`); say(n(mason, r => r.under) < 8 && n(mason, r => r.guards >= few) < 8, 'the campaign keeps its own ways'); }
+
 // Everyone is offered the same two things at dawn, the ones announced the day before. The dead get nothing, and choosing leaves the others' offers alone.
 { const dawn = s => { s.t = (s.day + 1) * Sim.RULES.daySeconds; s.ev.length = 0; Sim.step(s, 1 / 30); }, seen = {}; let same = true, told = true, own = true, dead = true, marked = true;
   for (let seed = 1; seed <= 40; seed++) { const s = Sim.create({ players: 4, seed, human: false }); s.nextDrop = 1e9; s.troops = []; s.players[3].alive = false; let next = null;
