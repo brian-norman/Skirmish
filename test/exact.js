@@ -8,3 +8,9 @@ for (const c of [null, 5, [], ['go', NaN, 1, '*'], ['go', '1', 2, '*'], ['put', 
 console.log(Sim.mark(s) === before ? 'ok   bad commands change nothing' : (process.exitCode = 1, 'FAIL bad command got through'));
 for (const [x, y] of [[-1, 300], [300, -1], [s.w + 1, 300], [300, s.h + 1]]) Sim.apply(s, 0, ['go', x, y, '*']);
 console.log(s.troops.some(t => t.moving) ? (process.exitCode = 1, 'FAIL troops sent off the map') : 'ok   nobody can be sent off the map');
+// Someone who drops out of an online war is handed the state as JSON, at any moment, and must then stay in step.
+{ let bad = 0, n = 0; for (const [players, seed] of [[2, 11], [3, 5], [5, 8], [8, 42]]) { let a = Sim.create({ players, seed, human: false }), b = null; const go = s => { s.ev.length = 0; Sim.step(s, 1 / 30); AI.step(s, 1 / 30, 'normal'); };
+    for (let i = 0; i < 30 * 110 && a.over === null; i++) { if (i % 211 === 0) b = Sim.fit(JSON.parse(JSON.stringify({ ...a, ev: [] })));
+      if (i % 50 === 0) { const c = ['go', a.w * ((i * 7 % 97) / 97), a.h * ((i * 3 % 89) / 89), '*']; Sim.apply(a, i % players, c); Sim.apply(b, i % players, c); }
+      go(a); go(b); n++; if (Sim.mark(a) !== Sim.mark(b)) { bad++; break; } } }
+  console.log(bad ? (process.exitCode = 1, 'FAIL a copied war drifts') : `ok   a copied war stays the same for ${n} steps`); }

@@ -7,20 +7,28 @@ let cur = null, cut = false; const conn = new Set(), stats = { max: 0, sent: 0, 
 const base = () => location.origin.replace(/^http/, 'ws') + '/relay/';
 
 class Room {
-  constructor(code) { this.code = code; this.mine = {}; this.me = null; this.all = new Map(); this.fns = []; this.up = false; this.tries = 0; this.last = 0; }
+  constructor(code, key) { this.code = code; this.key = key; this.letters = () => {}; this.mine = {}; this.me = null; this.all = new Map(); this.fns = []; this.up = false; this.tries = 0; this.last = 0; }
   dial(first) {
     if (this.closed || cut) return; const ws = this.ws = new WebSocket(base() + this.code); let settled = false;
-    const fail = why => { if (this.ws !== ws) return; this.ws = null; clearInterval(this.beat); this.set(false); try { ws.close(); } catch {} if (first && !settled) { settled = true; this.closed = true; return first(new Error(why)); } if (why === 'full' || why === 'moved') return this.end(); this.again(); };
+    const fail = why => { if (this.ws !== ws) return; this.ws = null; clearInterval(this.beat); this.set(false); try { ws.close(); } catch {} if (first && !settled) { settled = true; this.closed = true; return first(new Error(why)); } if (why === 'moved') return this.end(why); this.again(); };
+    this.lapse = () => fail('server');
     const late = setTimeout(() => fail('server'), 8000);
-    ws.onopen = () => ws.send(JSON.stringify({ hello: secret }));
+    ws.onopen = () => ws.send(JSON.stringify({ hello: this.key }));
     ws.onmessage = e => { this.heard = now(); if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch { return; } stats.got++;
+      if (m.from) return this.letters(m.from, m.m);
       if (m.you) { clearTimeout(late); this.me = m.you; this.tries = 0; this.all = new Map(m.here.map(([id, p]) => [id, this.peer(id, p)])); this.set(true); this.push();
         this.beat = setInterval(() => { if (now() - this.heard > 12000) return fail('server'); try { ws.send('ping'); } catch {} }, 5000); if (first && !settled) { settled = true; first(); } }
-      else if (m.left) this.all.delete(m.left); else if (m.id && m.id !== this.me) this.all.set(m.id, this.peer(m.id, m.p)); this.tell(); };
+      else if (m.left) { if (!this.all.get(m.left)?.presence.bye) this.all.delete(m.left); } // a goodbye stays to be read: it can arrive together with the leaving
+      else if (m.id && m.id !== this.me) this.all.set(m.id, this.peer(m.id, m.p)); this.tell(); };
     ws.onclose = e => { clearTimeout(late); fail(e.code === 4001 ? 'full' : e.code === 4010 ? 'moved' : 'server'); };
   }
   again() { if (this.closed) return; clearTimeout(this.wait); this.wait = setTimeout(() => this.dial(), Math.min(4000, 300 * 2 ** this.tries++)); }
-  end() { this.closed = true; clearInterval(this.beat); clearTimeout(this.wait); this.fns.forEach(([, bad]) => bad?.({ code: 'upstream_error' })); }
+  wake() { // the phone is back, or has a network again: do not wait for a timer to find out where we stand
+    if (this.closed || cut) return; const ws = this.ws; if (!ws) { this.tries = 0; clearTimeout(this.wait); return this.dial(); } if (!this.up) return;
+    const t = now(); try { ws.send('ping'); } catch {} setTimeout(() => { if (this.ws === ws && this.up && !(this.heard > t)) this.lapse?.(); }, 2500); }
+  post(to, m) { if (this.up && this.ws?.readyState === 1) { stats.sent++; this.ws.send(JSON.stringify({ to, m })); return true; } return false; } // a letter to one person, up to 4 KB
+  onPost(f) { this.letters = f; }
+  end(why) { this.closed = true; clearInterval(this.beat); clearTimeout(this.wait); this.fns.forEach(([, bad]) => bad?.(why)); }
   peer(id, p) { return { peer: id, presence: p && typeof p === 'object' ? p : {}, sameTab: id === this.me }; }
   set(up) { if (this.up === up) return; this.up = up; if (cur === this) conn.forEach(f => f(up)); }
   tell() { if (this.due) return; this.due = true; setTimeout(() => { this.due = false; this.fns.forEach(([f]) => f({ peers: this.peers() })); }, 8); }
@@ -39,8 +47,10 @@ const Relay = {
 };
 const api = {
   connected: () => cur ? cur.up : true, onConnection(f) { conn.add(f); setTimeout(() => f(api.connected()), 0); return () => conn.delete(f); },
-  join: name => new Promise((ok, no) => { const r = new Room(name.slice(-4)); cur = r; r.dial(e => { if (e) { if (cur === r) cur = null; no(e); } else ok(r); }); }),
+  // key: the secret that makes you the same person again, to come back to a room you were in
+  join: (name, key = secret) => new Promise((ok, no) => { const r = new Room(name.slice(-4), key); cur = r; r.dial(e => { if (e) { if (cur === r) cur = null; no(e); } else ok(r); }); }),
 };
+addEventListener('online', () => cur?.wake()); document.addEventListener('visibilitychange', () => { if (!document.hidden) cur?.wake(); });
 root.Relay = Relay;
 })(self);
-globalThis.build?.('b4bc3bd3'); // written by test/stamp.js
+globalThis.build?.('a3d82929'); // written by test/stamp.js

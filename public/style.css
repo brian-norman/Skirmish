@@ -122,11 +122,11 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 /* friends: the same panel, for hosting and joining rooms */
 .menu h2{font-size:clamp(32px,4vw,42px);font-weight:800;line-height:1.05}
 .menu h2+p{margin-top:8px;min-height:1.4em}
-.menu.new #learn{order:-1}
+.menu.new #learn,#rejoin{order:-1}
 /* something to go back to means more buttons: even them out, and on a phone make room */
 .menu.mid .row{align-items:center}.menu.mid .row .pill{height:52px}
 @media(max-width:640px){.menu.mid h1+p{display:none}.menu.mid .row .pill{height:44px}}
-@media(max-width:640px){.menu :is(#learn,#play,#resume){padding-inline:20px}.menu :is(#campaignBtn,#friendsBtn){padding-inline:12px}}
+@media(max-width:640px){.menu :is(#learn,#play,#resume,#rejoin){padding-inline:20px}.menu :is(#campaignBtn,#friendsBtn){padding-inline:12px}}
 .menu .wide{flex:1 1 auto;height:52px;padding-inline:14px}
 .back{align-self:flex-start;height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .field{display:grid;gap:8px;font-weight:700}
@@ -159,7 +159,7 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.nudge{animation:none;box-shadow:0 0 0 5px var(--me)}}
 @media(max-width:360px){.tray{gap:12px}.tray button{width:62px;height:62px}}
 .stale body>*{display:none}.stale body::after{content:"Getting the latest version…";position:fixed;inset:0;display:grid;place-items:center;font-size:20px;font-weight:700}
-:is(#paused,#ready) .row{margin-top:26px}
+:is(#paused,#ready,#away) .row{margin-top:26px}
 .powers button{position:relative}
 .powers .crown::before{content:"";position:absolute;left:10px;top:-7px;width:23px;height:17px;background:#1d1d1b;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}
 .powers .crown::after{content:"";position:absolute;left:13px;top:-2px;width:17px;height:10px;background:#ffd34d;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}

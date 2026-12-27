@@ -1,7 +1,7 @@
 'use strict';
 {
 const $ = id => document.getElementById(id), { RULES } = Sim, { LINES } = Render;
-const cv = $('map'), g = cv.getContext('2d'), STEP = 1 / 30, SAVE = 'skirmish.v1', PREF = 'skirmish.prefs', MSAVE = 'skirmish.mission', WON = 'skirmish.campaign', LSAVE = 'skirmish.lesson';
+const cv = $('map'), g = cv.getContext('2d'), STEP = 1 / 30, SAVE = 'skirmish.v1', PREF = 'skirmish.prefs', MSAVE = 'skirmish.mission', WON = 'skirmish.campaign', LSAVE = 'skirmish.lesson', RSAVE = 'skirmish.room';
 // the game used to be called Terminus: bring along wars and settings saved under that name
 try { for (const k of ['v1', 'prefs']) { const was = localStorage.getItem('terminus.' + k); if (was === null) continue; if (localStorage.getItem('skirmish.' + k) === null) localStorage.setItem('skirmish.' + k, was); localStorage.removeItem('terminus.' + k); } } catch {}
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -50,15 +50,16 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { more(false); notes = []; intro = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = false; Render.clear(); }
+function reset() { more(false); notes = []; intro = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = null; lesson = null; $('paused').hidden = $('ready').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = false; Render.clear(); }
 function toMenu() {
   if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
   s = Sim.create({ players: 4, seed: seed(), human: false, colors: palette(prefs.color, 4) });
   for (let i = 0; i < 30 * 40; i++) { Sim.step(s, STEP); AI.step(s, STEP, 'hard'); s.ev.length = 0; }
   reset(); $('hud').hidden = $('dawn').hidden = $('end').hidden = true; $('friends').hidden = $('campaign').hidden = true; $('menu').hidden = false; tint(prefs.color);
-  const fresher = !prefs.wars && !prefs.learnt, left = halfway(); $('menu').classList.toggle('new', fresher); $('relearn').hidden = !left; $('learn').textContent = left ? 'Resume tutorial' : fresher ? 'Learn to play' : prefs.learnt === 1 ? 'Learn tactics' : 'Tutorial'; $('learn').className = fresher ? 'go' : 'pill';
-  const old = store.get(SAVE); $('menu').classList.toggle('mid', !!(old || left)); $('resume').hidden = !old; $('resume').className = fresher ? 'pill' : 'go'; $('play').className = fresher || old ? 'pill' : 'go'; $('play').textContent = old ? 'New game' : 'Play'; // a war left behind comes first
+  const room = away(), fresher = !prefs.wars && !prefs.learnt && !room, left = halfway(); $('menu').classList.toggle('new', fresher); $('relearn').hidden = !left; $('learn').textContent = left ? 'Resume tutorial' : fresher ? 'Learn to play' : prefs.learnt === 1 ? 'Learn tactics' : 'Tutorial'; $('learn').className = fresher ? 'go' : 'pill';
+  const old = store.get(SAVE); $('rejoin').hidden = !room; if (room) $('rejoin').textContent = `Rejoin room ${room.code}`;
+  $('menu').classList.toggle('mid', !!(old || left || room)); $('resume').hidden = !old; $('resume').className = room ? 'pill' : 'go'; $('play').className = fresher || old || room ? 'pill' : 'go'; $('play').textContent = old ? 'New game' : 'Play'; // a war left behind comes first
   if (old) $('resume').textContent = `Resume day ${old.s.day + 1}`;
   frameDemo();
 }
@@ -69,7 +70,10 @@ function begin(state, lv, sp = 1) {
 const resume = o => { begin(o.s, o.level); war = o.war || null; }; // a war saved by an older version is not counted
 const packed = () => ({ s: { ...s, ev: [] }, level, war });
 function counted(mode, people = 1, id) { war = Stats.start({ mode, people, rivals: s.players.length - 1, level: people < s.players.length ? level : null, mission: s.mission?.id ?? null, ...id && { war: id } }); save(); } // saved at once, so a war resumed after a crash is still the same one
-function save() { if (lesson) saveLesson(); else if (!demo && !net) store.set(s.mission ? MSAVE : SAVE, s.over === null && s.players[ME].alive ? packed() : null); }
+// An online war is kept too: the way back into the room, and the war itself in case nobody is left there.
+const away = () => { const o = store.get(RSAVE); return o?.go && o.code && Date.now() - o.saved < 6 * 36e5 ? o : null; };
+function saveRoom() { if (net.cut) return; if (s.over !== null || !s.players[ME].alive) return store.set(RSAVE, null); const t = Net.ticket; if (t) store.set(RSAVE, { ...t, war, saved: Date.now() }); }
+function save() { if (lesson) saveLesson(); else if (net) saveRoom(); else if (!demo) store.set(s.mission ? MSAVE : SAVE, s.over === null && s.players[ME].alive ? packed() : null); }
 
 // ---- heads-up display ------------------------------------------------------------
 $('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`).join('');
@@ -236,8 +240,9 @@ $('cpLevels').innerHTML = Object.entries(LEVEL).map(([v, t]) => `<label><input t
 $('cpLevels').onchange = e => { prefs.level = e.target.value; store.set(PREF, prefs); $('menu').elements.level.value = prefs.level; };
 
 // ---- friends: host a room, share its code, or type one in --------------------------------
-const WHY = { nobody: 'No room has that code right now. Check it with the host.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
-  server: 'The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today\'s free limit.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
+const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
+  server: 'The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today\'s free limit.',
+  moved: 'You are playing this war in another tab.', drift: 'This device kept falling out of step with the others.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
 const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
 const who = () => ({ name: prefs.name || '', color: prefs.color });
 let invite = '';
@@ -247,7 +252,7 @@ function room(say) {
   const here = Net.phase === 'lobby' && Net.view?.seats.length || 0; if (here !== seated) { if (!$('friends').hidden && (here || seated)) Music.touch(here > seated ? 'join' : 'leave'); seated = here; }
   if ($('friends').hidden) return; const live = Net.status === 'ready', inside = Net.phase === 'lobby', v = Net.view;
   if (say !== undefined) $('frSay').textContent = say;
-  if (!live && !inside) $('frSay').textContent = Net.status === 'none' ? WHY.nowhere : 'Connecting…'; else if ($('frSay').textContent === 'Connecting…') { $('frSay').textContent = invite; invite = ''; }
+  if (!live && !inside) $('frSay').textContent = Net.status === 'none' ? WHY.nowhere : 'Connecting…'; else if ($('frSay').textContent === 'Connecting…') { $('frSay').textContent = invite || doing; invite = ''; }
   $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = $('frGo').disabled = !live || !!doing; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
   if (!inside || !v) return frameDemo();
   $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
@@ -259,12 +264,15 @@ function room(say) {
   for (const r of $('frBots').querySelectorAll('input')) { r.checked = +r.value === v.bots; r.disabled = +r.value + v.seats.length > Net.SEATS || (v.seats.length < 2 && r.value === '0'); }
   for (const r of $('frLevels').querySelectorAll('input')) r.checked = r.value === v.level; frameDemo();
 }
-async function tryRoom(f, label) { if (doing) return; doing = label; room(label); try { await f(); doing = ''; room(''); } catch (e) { doing = ''; Net.close(); room(WHY[e.message] || 'That did not work. Try again in a moment.'); } }
+const REJOIN = 'Getting you back into the war…';
+function rejoin() { const t = away(); friends(); if (!t) return room(WHY.over); $('frCode').value = t.code; tryRoom(() => Net.resume(t), REJOIN); }
+$('rejoin').onclick = rejoin;
+async function tryRoom(f, label) { if (doing) return; doing = label; room(label); try { await f(); doing = ''; room(''); } catch (e) { if (e.message === 'left') return; doing = ''; let why = e.message; if (why === 'nobody' && label === REJOIN) { store.set(RSAVE, null); why = 'over'; } Net.close(); room(WHY[why] || 'That did not work. Try again in a moment.'); } }
 $('friendsBtn').onclick = () => friends(); $('frBack').onclick = () => { if (Net.phase === 'lobby' || doing) { Net.close(); doing = ''; room(''); } else toMenu(); };
 $('frName').oninput = () => { prefs.name = $('frName').value; store.set(PREF, prefs); Net.profile(who()); };
 $('frHost').onclick = () => tryRoom(() => Net.create(who()), 'Opening a room…');
 $('frCode').oninput = () => { $('frCode').value = $('frCode').value.toUpperCase().replace(/[^A-Z]/g, ''); };
-$('frJoin').onsubmit = e => { e.preventDefault(); const c = $('frCode').value; if (c.length !== 4) return room('Codes are four letters.'); $('frCode').blur(); tryRoom(() => Net.join(c, who()), 'Looking for the room…'); };
+$('frJoin').onsubmit = e => { e.preventDefault(); const c = $('frCode').value; if (c.length !== 4) return room('Codes are four letters.'); $('frCode').blur(); if (away()?.code === c) return rejoin(); tryRoom(() => Net.join(c, who()), 'Looking for the room…'); };
 let copied = 0;
 $('frCopy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(link()); } catch { ok = false; } $('frCopy').textContent = ok ? 'Copied' : 'Select it'; clearTimeout(copied); copied = setTimeout(() => { copied = 0; room(); }, 1500); };
 $('frStart').onclick = () => Net.start();
@@ -281,15 +289,22 @@ Net.cb.start = ({ seat, seed, level: lv, bots, seats }) => {
 };
 Net.cb.lost = (why, was) => {
   if (was === 'lobby') return room(WHY[why] || WHY.gone);
-  endShown = true; tool = null; view.gather = view.ghost = null; press = null; $('end').dataset.net = 1; $('again').textContent = 'New room'; $('endTitle').textContent = 'You were cut off';
-  $('endText').textContent = why === 'replaced' ? 'You were out of touch for too long, so the computer took over your colour.' : 'The connection to the room was lost.';
+  endShown = true; tool = null; view.gather = view.ghost = null; press = null; $('end').dataset.net = 1; $('again').textContent = why === 'moved' ? 'Play here' : 'Rejoin'; $('endTitle').textContent = why === 'moved' ? 'You left this tab' : 'You were cut off'; $('away').hidden = true;
+  $('endText').textContent = WHY[why] || WHY.gone;
   $('tally').hidden = $('watch').hidden = true; $('dawn').hidden = true; $('end').hidden = false; net.cut = true;
 };
+// The war as it stands now, after being out of touch or after coming back to the page.
+Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
+  if (cold) { const t = away(); net = { names: seats.map(x => x.name) }; ME = seat; begin(state, lv); war = t?.war || null; save(); return news('Welcome back', ME, true); }
+  s = state; view.sel = new Set(); view.trail = view.goal = view.gather = view.ghost = null; press = tool = null; Render.clear(); $('dawn').hidden = true; hud(true); // online() shows the morning again if it is still to come
+};
 function online() { // things only an online war needs on screen
+  const lost = s.over === null && $('end').hidden ? Net.away : 0; // for a moment a line says so, after that a page
+  if (lost > 5 === $('away').hidden) { $('away').hidden = lost <= 5; if (lost > 5) { press = null; view.gather = view.ghost = null; } else if (!lost && s.players[ME].alive) news('You are back in the war', ME); }
   const p = s.players[ME], wait = s.players.some(q => !q.ai && q.alive && q.offer), left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
   if (p.offer && p.alive && $('dawn').hidden && $('end').hidden) { dawn(); acc = 0; }
   if (!$('dawn').hidden) { if (!p.offer) { $('dawn').hidden = true; hud(true); } else { if (left < 6 && left !== online.left && !$('cards').inert) Music.touch('clock'); online.left = left; } if (p.offer) $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`; }
-  const note = Net.stalled ? 'Waiting for a player to reconnect…' : wait && !p.offer ? 'Waiting for the others to choose…' : ''; $('netNote').hidden = !note || !$('end').hidden; if ($('netNote').textContent !== note) $('netNote').textContent = note;
+  const note = lost > 1.5 ? 'Reconnecting…' : Net.stalled && !lost ? 'Waiting for a player to reconnect…' : wait && !p.offer ? 'Waiting for the others to choose…' : ''; $('netNote').hidden = !note || !$('end').hidden; if ($('netNote').textContent !== note) $('netNote').textContent = note;
 }
 
 // ---- sound ---------------------------------------------------------------------------------
@@ -309,7 +324,7 @@ function dawn() {
 $('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; Music.touch('card', +b.dataset.i); if (net) { if (act(['pick', +b.dataset.i])) $('cards').inert = true; return; }
   act(['pick', +b.dataset.i]); $('dawn').hidden = true; hud(true); save(); };
 function finish(victory) {
-  $('end').dataset.net = net ? 1 : ''; endShown = true; const p = s.players[ME]; Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken }); store.set(lesson ? LSAVE : s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
+  $('end').dataset.net = net ? 1 : ''; endShown = true; const p = s.players[ME]; Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken }); store.set(net ? RSAVE : lesson ? LSAVE : s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
   $('tally').innerHTML = [[s.day + 1, s.day ? 'days' : 'day'], [p.kills, 'duels won'], [p.lost, 'troops lost'], [p.taken, 'captures']].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
@@ -327,7 +342,7 @@ function finish(victory) {
 const fresh = first => { // someone who comes out of the tutorial to their first war meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k]; howLong(); }
   prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); counted('solo'); news(Sim.country(s)); if (prefs.wars <= 3) news('Take every rival base to win', -1, true); };
-$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (s.over !== ME) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
+$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (s.over !== ME) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (net?.cut) rejoin(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
 
 // ---- menu ----------------------------------------------------------------------------
 $('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${l.c}" aria-label="${l.name}">`).join('');
@@ -531,7 +546,7 @@ function frame(ms) {
 addEventListener('resize', resize);
 // Leaving the page pauses a solo war, and says so when you come back. The morning and end screens already wait.
 function hold() { press = null; ptrs.clear(); pinch = null; view.gather = view.ghost = null; keys.clear(); setSpeed(0); $('paused').hidden = false; $('unpause').focus({ preventScroll: true }); }
-$('unpause').onclick = () => { $('paused').hidden = true; setSpeed(before); }; $('pausedMenu').onclick = toMenu;
+$('awayMenu').onclick = toMenu; $('unpause').onclick = () => { $('paused').hidden = true; setSpeed(before); }; $('pausedMenu').onclick = toMenu;
 document.addEventListener('visibilitychange', () => { if (!document.hidden || demo) return; save(); if (speed && !net && !frozen()) hold(); });
 
 function invited() { // someone opened a friend's link
@@ -541,4 +556,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('b4bc3bd3'); // written by test/stamp.js
+globalThis.build?.('a3d82929'); // written by test/stamp.js

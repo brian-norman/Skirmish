@@ -53,6 +53,8 @@ Friends open that address and type the 4-letter code, or use the host's **Copy l
 
 What free covers: 100,000 room requests a day, where 20 messages count as one, and 13,000 GB-seconds of room time. Measured here, a war with four people sends about 38 messages a second, so that is roughly 14 hours of four-player war a day across all rooms, or 8 hours with eight people. Past the limit, rooms stop working until midnight UTC; on the free plan nothing is charged. Solo play keeps working because plain files are not counted.
 
+Someone who loses touch keeps trying to reconnect, and whoever closed the page finds *Rejoin room* in the menu for six hours. The leader then sends them the whole war (up to about 70 KB, as some 20 messages) and they take their colour back from the computer. If nobody is left in the room, their browser's own copy of the war goes on.
+
 The relay itself stores nothing. It limits each connection's message size and rate, each address to about 40 new connections a minute, and each room to 12 connections, and it only accepts pages from its own address.
 
     npm install

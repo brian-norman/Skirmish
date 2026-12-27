@@ -833,4 +833,4 @@ const Sim = { deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMAT
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('b4bc3bd3'); // written by test/stamp.js
+globalThis.build?.('a3d82929'); // written by test/stamp.js
