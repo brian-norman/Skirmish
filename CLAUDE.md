@@ -21,7 +21,7 @@ Every file in `test/` except the helpers `room.js`, `serve.js`, `metrics.js` and
 | Input, HUD, menus | `play.js <dir>`, `feel.js <dir>` (touch) |
 | Tutorial, or anything it teaches | `lesson.js <dir>` |
 | Endgame, siege crate, conceding | `fights.js`, `endgame.js <dir>`, `net.js <dir> concede` |
-| Campaign | `missions.js [wars] [mission or foe]` (can bots win it?), `campaign.js <dir>` (screens, saving) |
+| Campaign | `missions.js [wars] [mission or foe]` (can bots win it, and does it get harder?), `campaign.js <dir>` (screens, saving) |
 | `music.js`, `songs.js` | `music.js [dir]` (every piece and sound: clipping, loudness; `dir` gets WAV files to listen to) |
 | Teams, or who counts as a rival | `teams.js [wars]`, `net.js <dir> teams`, `net.js <dir> coop` |
 | Online play | `net.js <dir> [case]`, `relay.js <dir>` |
@@ -87,7 +87,7 @@ A mission is an ordinary war with `s.mission = { id, … }`, saved in its own sl
 
 The map behind the briefing is the chosen mission's own (`preview` in `main.js`), standing still at its start or where the player left it: `demo` with an `s.mission` means this, not the live battle behind the other menus.
 
-Each character also needs a face in `HEADS` (`faces.js`): built from one simple shape in flat colours with a thick ink line, like the buildings on the map. `Faces.svg(id, colour, mood)` draws it, with `calm`, `glad` and `cross` moods. It must still be recognisable at 44 px. Colours are fixed (`hue`); whoever's colour the player has taken wears `SPARE`. Several steps can run before `s.ev` is emptied, so never count events in a mission; keep counts in the state (`p.opened`). Check any balance change with `missions.js`: every mission is a gate now, so none may be much harder than its neighbours.
+Each character also needs a face in `HEADS` (`faces.js`): built from one simple shape in flat colours with a thick ink line, like the buildings on the map. `Faces.svg(id, colour, mood)` draws it, with `calm`, `glad` and `cross` moods. It must still be recognisable at 44 px. Colours are fixed (`hue`); whoever's colour the player has taken wears `SPARE`. Several steps can run before `s.ev` is emptied, so never count events in a mission; keep counts in the state (`p.opened`). **Difficulty** is never chosen. A mission's `push` scales the foe's numbers, training and wits (`sharp`, see `honed` in `ai.js`; friends always think like `normal`). The numbers do not rise in order, because the same push is harsher on some maps: set one so that the bots in `missions.js` win a little less often than in the mission before (`missions.js 8 palace 1.4,1.8,2.2` tries values). `form` (`prefs.form`) follows the player: a loss takes a step off the next try, a win adds half of one, and going back to a mission already won does not count. Push is fixed when a mission is built and kept in `s.mission.push`. Every mission needs a way to be lost, or push only makes it longer. A loss shows the mission's `tip`, one or two sentences on how to play it better. Check any balance change with `missions.js`: every mission is a gate, so plain play must get through each one after a few losses.
 
 ## Things to keep working
 
