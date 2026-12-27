@@ -192,4 +192,4 @@ root.Net = { open, create, join, close, profile, pick: take, teams, fair, setup,
   get warId() { return P && P.go.seats.map(x => x[0]).join('').slice(0, 16) + P.go.seed.toString(36).padStart(6, '0'); }, // the same for everyone in the war
   get stalled() { return !!P && (P.wait || !P.run && now() - P.heard > 1.5 || !!offAir); }, get debug() { return P; } };
 })(self);
-globalThis.build?.('33f8bb94'); // written by test/stamp.js
+globalThis.build?.('019c470a'); // written by test/stamp.js

@@ -159,4 +159,4 @@ function slip(k, e, st, why) {
 }
 root.Lesson = { build, lay, STEPS, MEET, WAIT, ROLL, BASICS, care, slip };
 })(self);
-globalThis.build?.('33f8bb94'); // written by test/stamp.js
+globalThis.build?.('019c470a'); // written by test/stamp.js

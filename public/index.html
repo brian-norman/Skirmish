@@ -22,12 +22,12 @@
     <button type="button" class="pill more" id="moreBtn" aria-label="Menu, speed and sound" aria-expanded="false" aria-controls="more"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span id="pace" hidden></span></button>
     <div class="extra" id="more" hidden>
     <div class="speed" id="speed">
-      <button data-v="0" aria-label="Pause" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
-      <button data-v="0.5" aria-label="Slow" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M3 3h3v14H3zM8 3l10 7-10 7z"/></svg></button>
-      <button data-v="1" aria-label="Play" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M5 2l12 8-12 8z"/></svg></button>
-      <button data-v="2.5" aria-label="Fast" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M1 3l9 7-9 7zM10 3l9 7-9 7z"/></svg></button>
+      <button data-v="0" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg><span>Pause</span></button>
+      <button data-v="0.5" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h3v14H3zM8 3l10 7-10 7z"/></svg><span>Slow</span></button>
+      <button data-v="1" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l12 8-12 8z"/></svg><span>Play</span></button>
+      <button data-v="2.5" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 3l9 7-9 7zM10 3l9 7-9 7z"/></svg><span>Fast</span></button>
     </div>
-    <div class="row"><button class="pill" type="button" id="menuBtn">Menu</button><button class="pill snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg></button></div></div>
+    <div class="row"><button class="pill" type="button" id="menuBtn">Menu</button><button class="pill snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg>Sound</button></div></div>
   </div>
   <div class="news" id="news" role="status"></div>
   <div class="foot">
@@ -98,7 +98,7 @@
 <script>
 // While an update spreads, a browser can be handed some old files and some new. Every script reports the
 // build it belongs to; if they do not all match this page, load it again shortly.
-{ const mine = '33f8bb94', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
+{ const mine = '019c470a', all = document.scripts, max = 6; let n = 0, stale = false, tries = 0; try { tries = +sessionStorage.getItem('stale') || 0; } catch {}
   const again = () => { if (stale || tries >= max) return; stale = true; try { sessionStorage.setItem('stale', tries + 1); } catch { return; } document.documentElement.classList.add('stale'); setTimeout(() => location.reload(), 2500); };
   self.build = b => { if (b === mine) n++; else again(); };
   addEventListener('load', () => { if (n < [...all].filter(x => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length) again(); else try { sessionStorage.removeItem('stale'); } catch {} }); }

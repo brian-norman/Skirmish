@@ -73,7 +73,7 @@ function save() { if (lesson) saveLesson(); else if (!demo && !net) store.set(s.
 
 // ---- heads-up display ------------------------------------------------------------
 $('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`).join('');
-$('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<b>0</b></button>`).join('');
+$('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<span>${KIT[k].name}</span><b>0</b></button>`).join('');
 let last = '';
 const mate = i => i !== ME && Sim.ally(s, i, ME); // on your team, but not you
 function hud(force) {
@@ -95,7 +95,7 @@ function setSpeed(v) {
   speed = v; if (v) before = v;
   for (const b of $('speed').children) {
     const on = +b.dataset.v === v; b.setAttribute('aria-pressed', on);
-    if (on) { $('pace').hidden = v === 1; $('pace').innerHTML = b.innerHTML; $('moreBtn').setAttribute('aria-label', 'Menu, speed and sound' + (v === 1 ? '' : `, now on ${b.getAttribute('aria-label').toLowerCase()}`)); } // folded away, a war standing still must say why
+    if (on) { $('pace').hidden = v === 1; $('pace').innerHTML = b.firstElementChild.outerHTML; $('moreBtn').setAttribute('aria-label', 'Menu, speed and sound' + (v === 1 ? '' : `, now on ${b.textContent.trim().toLowerCase()}`)); } // folded away, a war standing still must say why
   }
 }
 const pace = v => { if (v !== speed) Music.touch(!v ? 'halt' : v > speed ? 'faster' : 'slower'); setSpeed(v); };
@@ -562,4 +562,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('33f8bb94'); // written by test/stamp.js
+globalThis.build?.('019c470a'); // written by test/stamp.js
