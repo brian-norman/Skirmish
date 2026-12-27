@@ -70,6 +70,7 @@ const PAGES = [
   ] },
   { title: 'Campaign', lines: [
     ['Different here', 'Each mission has its own goal. There is no endgame, and walls do not wear down at dawn.'],
+    ['Difficulty', 'Every mission is a little harder than the last. Lose one, and the next try is a bit easier. Win, and the next is a bit harder.'],
     ['Friends', 'They fight on your side in some missions, and some teach you a trick that lasts for the rest of the story.'],
   ] },
 ];
@@ -88,4 +89,4 @@ function fill(box) {
 }
 root.Guide = { PAGES, fill };
 })(self);
-globalThis.build?.('5a6966fa'); // written by test/stamp.js
+globalThis.build?.('380873a9'); // written by test/stamp.js

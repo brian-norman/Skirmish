@@ -21,11 +21,16 @@ const MINDS = {
   duchess: { guard: 14, stay: true, posts: 2, loot: 0, lurk: 0, want: { castle: 0.6 } },
 };
 
+// How sharp a campaign foe is: 1 thinks like normal, 1.3 like hard, 0.7 like easy, and anything between
+function honed(L, k) {
+  const { easy, normal, hard } = LEVELS, w = Math.max(-1, Math.min(1, (k - 1) / 0.3)), to = w < 0 ? easy : hard, o = { ...L };
+  for (const n of ['think', 'aim', 'crowd']) o[n] = normal[n] + (to[n] - normal[n]) * Math.abs(w); return o;
+}
 function step(s, dt, level = 'normal') {
   if (s.over !== null) return;
   const c = s.clocks ||= s.players.map(() => rnd(s) * LEVELS[level].think); // in the state, so a war handed to someone else goes on exactly alike
   for (const p of s.players) if (p.ai && p.alive) {
-    const L = p.mind ? { ...LEVELS[level], ...MINDS[p.mind] } : LEVELS[level];
+    const L = p.mind ? { ...honed(LEVELS[level], p.sharp || 1), ...MINDS[p.mind] } : LEVELS[level];
     if (p.offer) pick(s, p, L);
     if ((c[p.id] -= dt) <= 0) { c[p.id] = L.think * (0.8 + rnd(s) * 0.4); build(s, p, L); if (p.inv.strike > 0 && rnd(s) < L.aim) strike(s, p, L); command(s, p, L); }
   }
@@ -136,4 +141,4 @@ function command(s, p, L) {
 const AI = { step, LEVELS, MINDS };
 if (typeof module !== 'undefined') module.exports = AI; else root.AI = AI;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('5a6966fa'); // written by test/stamp.js
+globalThis.build?.('380873a9'); // written by test/stamp.js
