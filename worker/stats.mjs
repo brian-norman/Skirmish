@@ -9,7 +9,7 @@ const TABLE = `CREATE TABLE IF NOT EXISTS wars (
 const WRITE = `INSERT INTO wars (war, player, mode, people, rivals, level, mission, started, ended, won, days, kills, taken) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
   ON CONFLICT (war, player) DO UPDATE SET ended = excluded.ended, won = excluded.won, days = excluded.days, kills = excluded.kills, taken = excluded.taken
   WHERE wars.ended IS NULL AND excluded.ended IS NOT NULL`;
-const MODES = ['solo', 'campaign', 'online'], LEVELS = ['easy', 'normal', 'hard'], BYTES = 600;
+const MODES = ['solo', 'campaign', 'online', 'teams'], LEVELS = ['easy', 'normal', 'hard'], BYTES = 600;
 const id = v => typeof v === 'string' && /^[a-z0-9]{8,32}$/.test(v), int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 function row(m, t) { // what a browser sent, as values to store, or null if it makes no sense
