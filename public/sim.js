@@ -30,11 +30,12 @@ const RULES = {
   // Down to one base and under `under` of the strongest player: an extra die near that base, and its gate is
   // mended every morning. It lasts `days`, or until back to `until` of the strongest, which also earns another.
   stand:    { on: true, under: 0.5, until: 0.7, aura: 170, days: 1 },
-  // The endgame, once two sides are left and `from` days have passed: takeovers go `capture` times as fast, a building
-  // being taken trains nobody, nobody is given walls, and every wall loses `wear` at dawn. A siege crate lands `first`
+  // The endgame, once two sides are left and `from` days have passed, or after `late` days with any number, so that no
+  // stand-off lasts: takeovers go `capture` times as fast, a building
+  // being taken trains nobody, mornings offer `cards` (no more barracks, or armies grow as fast as they fall), nobody is given walls, and every wall loses `wear` at dawn. A siege crate lands `first`
   // seconds in, then every dawn, announced `fall` seconds ahead: it takes `open` seconds in a ring of `r`, and brings `troops`
   // and, for `days`, siege power: walls break `raze` times and takeovers go `take` times as fast. Anyone may concede.
-  final:    { on: true, from: 5, capture: 2, wear: 40, first: 26, fall: 22.5, r: 90, open: 14, troops: 20, days: 1, raze: 4, take: 2 },
+  final:    { on: true, from: 5, late: 8, capture: 2, cards: ['strike', 'castle'], wear: 40, first: 26, fall: 22.5, r: 90, open: 14, troops: 20, days: 1, raze: 4, take: 2 },
   // spawnHours = X, captureHours = Y, houses = how many troops the building supports
   base:     { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
@@ -535,6 +536,7 @@ function step(s, dt) {
 }
 // Two things to choose between at dawn. Everyone gets the same two, and s.morrow holds the next day's so they can plan.
 function deal(s) {
+  if (s.final !== null) return [...RULES.final.cards];
   const pool = ['barracks', 'castle', 'wall']; pool.splice(Math.floor(rnd(s) * 3), 1); if (rnd(s) < 0.25) pool[Math.floor(rnd(s) * 2)] = 'strike'; return pool;
 }
 function morning(s) {
@@ -754,7 +756,7 @@ function fortunes(s) {
   if (s.scripted) return; // the tutorial hands these out itself
   const might = s.players.map(p => p.alive ? strength(s, p.id) : 0), top = Math.max(...might), C = RULES.crown, S = RULES.stand;
   const sides = new Set(s.players.filter(p => p.alive).map(p => p.team)).size, F = RULES.final;
-  if (F.on && s.final === null && !s.mission && sides === 2 && s.t >= F.from * RULES.daySeconds) { s.final = s.t; s.siegeAt = s.t + F.first; emit(s, 'final', {}); }
+  if (F.on && s.final === null && !s.mission && sides > 1 && s.t >= (sides === 2 ? F.from : F.late) * RULES.daySeconds) { s.final = s.t; s.siegeAt = s.t + F.first; s.morrow = [...F.cards]; emit(s, 'final', {}); }
   for (const p of s.players) if (p.siege && !sieging(s, p.id)) { p.siege = 0; if (p.alive) emit(s, 'spent', { o: p.id }); }
   const o = might.indexOf(top), against = o => Math.max(...might.filter((_, i) => !ally(s, i, o))), next = against(o), many = sides > 2;
   const now = !C.on || !many || s.t < C.from ? NOBODY : top >= next * (o === s.crown ? C.keep : C.lead) ? o : NOBODY;
@@ -787,11 +789,13 @@ function sieges(s) {
   }
   s.siegeAt = Math.ceil((s.siegeAt + D / 2) / D) * D; // the first dawn that is at least half a day later
 }
-// Open ground that both sides reach in about the same time, as near the middle as can be.
+// Open ground that every side reaches in about the same time, as near the middle as can be.
 // A river between them may be the only fair place, and it is shallow. Walls are only in the way if there is a choice.
 function fairSpot(s) {
   const F = RULES.final, homes = [...new Set(s.players.filter(p => p.alive).map(p => p.team))].map(t => s.structs.filter(b => b.k === 'base' && b.o >= 0 && team(s, b.o) === t));
   const edge = F.r + 20, lead = f => Math.min(...homes[0].map(f)) - Math.min(...homes[1].map(f)); // how much further the first side has to go
+  const wet = (x, y) => s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + 30 ? 60 : 0, middle = (x, y) => 0.1 * hyp(x - s.w / 2, y - s.h / 2);
+  const apart = f => { const d = homes.map(h => Math.min(...h.map(f))); return Math.max(...d) - Math.min(...d); }; // with more than two sides: how much further the last has to go than the first
   for (const strict of [true, false]) {
     const all = [];
     for (let i = 0; i < 160; i++) {
@@ -799,14 +803,17 @@ function fairSpot(s) {
       if (within(s.woods, x, y, 30) || deep(s, x, y) || shores(s).length && shoreDist(s, x, y) < 70) continue;
       if (s.structs.some(b => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + F.r : 80)) || s.drops.some(d => hyp(d.x - x, d.y - y) < F.r + 80)) continue;
       if (strict && s.walls.some(w => segDist(x, y, w.x1, w.y1, w.x2, w.y2) < 45)) continue;
-      all.push([lead(b => hyp(b.x - x, b.y - y)), x, y]);
+      all.push([(homes.length > 2 ? apart : lead)(b => hyp(b.x - x, b.y - y)), x, y]);
     }
     all.sort((a, b) => a[0] - b[0]);
+    if (homes.length > 2) { // the fairest by eye, then by walking
+      let best = null, score = 1e8; for (const [, x, y] of all.slice(0, 20)) { const q = apart(b => quickest(s, b.x, b.y, x, y).cost) + wet(x, y) + middle(x, y); if (q < score) { score = q; best = [x, y]; } }
+      if (best) return best; continue; }
     // By eye they now run from one side to the other. Walking them, round lakes and over bridges, shifts where the middle is, so halve the list until it is found.
     const walk = i => all[i][3] ??= lead(b => quickest(s, b.x, b.y, all[i][1], all[i][2]).cost); let lo = 0, hi = all.length;
     while (hi - lo > 16) { const m = (lo + hi) >> 1; if (walk(m) < 0) lo = m - 2; else hi = m + 2; }
     let best = null, score = 1e8;
-    for (let i = Math.max(0, lo - 4); i < Math.min(all.length, hi + 4); i++) { const [, x, y] = all[i], wet = s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + 30, q = Math.abs(walk(i)) + (wet ? 60 : 0) + 0.1 * hyp(x - s.w / 2, y - s.h / 2); if (q < score) { score = q; best = [x, y]; } }
+    for (let i = Math.max(0, lo - 4); i < Math.min(all.length, hi + 4); i++) { const [, x, y] = all[i], q = Math.abs(walk(i)) + wet(x, y) + middle(x, y); if (q < score) { score = q; best = [x, y]; } }
     if (best) return best;
   }
   return null;
@@ -901,4 +908,4 @@ const Sim = { ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, 
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('0485a28f'); // written by test/stamp.js
+globalThis.build?.('e9db844d'); // written by test/stamp.js

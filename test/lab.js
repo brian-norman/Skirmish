@@ -3,7 +3,7 @@
 //   node test/lab.js 2,3,6 --wars 60        other numbers of players, and how many wars of each
 //   node test/lab.js --set crown.lead=1.1   today's game against the same wars with another rule value
 //   node test/lab.js --mod idea.js          or with a rule that does not exist yet: idea.js exports (Sim, AI) => ({ start(s), tick(s) })
-//   node test/lab.js --vs main              the files as they are now against another commit
+//   node test/lab.js --vs origin/main              the files as they are now against another commit
 //   node test/lab.js --suite skill          one hard computer among normal ones. Also: styles, cards
 //   node test/lab.js --real wars.json       real wars, from the stats database, by the same measures. METRICS.md says how to get the file
 //   node test/lab.js check                  tests of the lab itself (part of npm test)
@@ -60,6 +60,7 @@ function rulesOf({ ref = null, set = '', mod = null }) {
   const [sim, ai] = ['sim.js', 'ai.js'].map(f => (ref ? cp.execFileSync('git', ['show', `${ref}:public/${f}`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 1e8 }) : fs.readFileSync(path.join(__dirname, '../public', f), 'utf8')).replace(/\nglobalThis\.build[^\n]*/, ''));
   const pairs = set.split(',').filter(Boolean).map(kv => { const [k, v] = kv.split('='); return [k.trim(), JSON.parse(v)]; }), file = mod && path.resolve(mod), key = hash(FORM, sim, ai, JSON.stringify(pairs), file ? fs.readFileSync(file, 'utf8') : '', String(play), String(minds));
   const dir = path.join(HOME, key); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'sim.js'), sim); fs.writeFileSync(path.join(dir, 'ai.js'), ai);
+  if (!/const AI = \{[^}]*MINDS/.test(ai)) throw new Error(`${ref || 'this game'} is too old to compare with. If you meant the latest main, use origin/main`);
   const Sim = require(path.join(dir, 'sim.js')); for (const [k] of pairs) if (k.split('.').reduce((o, x) => o?.[x], Sim.RULES) === undefined) throw new Error(`no rule called ${k}`);
   return { key, dir, set: pairs, mod: file, name: [ref || 'now', set, mod && path.basename(mod)].filter(Boolean).join(' + ') };
 }
