@@ -68,4 +68,45 @@ function luck(wins) { const N = sum(wins), n = wins.length, e = N / n, chi = w =
 // Can the chances be trusted? Learn them from four fifths of the wars, test them on the rest.
 function honest(R) { const bins = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let f = 0; f < 5; f++) { const W = learn(R.filter((_, i) => i % 5 !== f)); R.forEach((r, i) => { if (i % 5 === f && r.over !== null) chances(r, W).forEach((p, k) => { if (k) p.forEach((x, j) => { if (!x) return; const b = bins[x < 0.3 ? 0 : x < 0.7 ? 1 : 2], w = 1 / r.samples.length; b[0] += w; b[1] += w * x; b[2] += w * (j === r.over); }); }); }); } return bins.map(([n, said, came]) => n ? [100 * said / n, 100 * came / n] : null); }
 
-module.exports = { DAY, STEP, SURE, twist, MEASURES, measure, learn, chances, story, bootstrap, share, luck, honest, mean, at };
+// ---- strategies against each other -------------------------------------------------
+// From wars between the plans in strategies.js. A win share of 1 is an even one: half the duels, a quarter of the wars of four.
+const PULL = Math.log(2) / 0.2; // how fast people drift to what wins: twice as many pick a plan that wins 60% of its duels as one that wins 50%
+const band = n => n < 3 ? [0.8, 1.2] : n < 4 ? [0.7, 1.35] : [0.6, 1.5], KNOWN = 8; // viable: neither below nor above this. KNOWN: how many wars a guess at a match-up is worth
+function field(R, ids) {
+  const n = R[0]?.seats.length || 2, K = ids.length, at = new Map(ids.map((k, i) => [k, i])), won = Array(K).fill(0), sat = Array(K).fill(0), met = ids.map(() => Array(K).fill(0)), beat = ids.map(() => Array(K).fill(0));
+  for (const r of R) if (r.over !== null) { const w = r.seats[r.over], here = r.seats.map(k => at.get(k)); r.seats.forEach((k, i) => { const a = here[i]; sat[a]++; if (k === w) won[a]++; for (const b of here) if (b !== a) { met[a][b]++; if (k === w) beat[a][b]++; } }); }
+  const share = won.map((w, i) => sat[i] ? n * w / sat[i] : 1);
+  // How strong each is by itself: the chance to win is your strength as a share of all the strength at the table. Half a war won and half lost against an average player stand in for what was never played.
+  let w = Array(K).fill(1); const sets = new Map(); for (const r of R) if (r.over !== null) { const here = r.seats.map(k => at.get(k)).sort((x, y) => x - y), k = here.join(); (sets.get(k) || sets.set(k, [here, 0]).get(k))[1]++; }
+  for (let i = 0; i < 60; i++) { const d = w.map(x => 1 / (x + 1)); for (const [here, N] of sets.values()) { let all = 0; for (const x of here) all += w[x]; for (const x of here) d[x] += N / all; } w = w.map((_, x) => (won[x] + 0.5) / d[x]); }
+  // What a wins with b at the table. A few wars say little, so they are mixed with what the strength of the two explains.
+  const even = mean(w), guess = (a, b) => n * w[a] / (w[a] + w[b] + (n - 2) * even), M = ids.map((_, a) => ids.map((_, b) => a === b ? guess(a, a) : (n * beat[a][b] + KNOWN * guess(a, b)) / (met[a][b] + KNOWN)));
+  // The settled field: everyone keeps moving towards what wins against what the others play, until nobody moves.
+  let mix = Array(K).fill(1 / K), worth; const score = () => { const usual = sum(mix.map((x, b) => x * w[b])); return ids.map((_, a) => n < 3 ? sum(mix.map((x, b) => x * M[a][b])) : Math.max(0, n * w[a] / (w[a] + (n - 1) * usual) + (n - 1) * sum(mix.map((x, b) => x * (M[a][b] - guess(a, b)))))); };
+  for (let i = 0; i < 300; i++) { worth = score(); const e = worth.map(v => Math.exp(PULL * (v - 1))), all = sum(e), k = i < 100 ? 0.2 : 0.05; mix = mix.map((v, a) => v + k * (e[a] / all - v)); }
+  worth = score(); // and what each wins there from the others: one that beats them all mostly meets itself in the end, and would look even
+  const rest = ids.map((_, a) => { const m = mix.map((x, b) => b === a ? 0 : x / (1 - mix[a])), usual = sum(m.map((x, b) => x * w[b])), extra = sum(m.map((x, b) => x * (M[a][b] - (n < 3 ? 0 : guess(a, b))))); return n < 3 ? extra : Math.max(0, n * w[a] / (w[a] + (n - 1) * usual) + (n - 1) * extra); });
+  const [lo, hi] = band(n), v = { viable: worth.filter(x => x >= lo).length, real: Math.exp(-sum(mix.map(x => x > 0 ? x * Math.log(x) : 0))), top: Math.max(...rest) };
+  if (n === 2) { // how far match-ups stray from what the strength of the two explains, less what luck alone would add
+    let off = 0, pairs = 0; for (let a = 0; a < K; a++) for (let b = 0; b < a; b++) if (met[a][b] > 1) { const N = met[a][b], p = beat[a][b] / N; off += (p - guess(a, b) / 2) ** 2 - p * (1 - p) / (N - 1) * (1 - 2 / K); pairs++; }
+    v.spread = 1e4 * off / Math.max(1, pairs); v.counter = Math.sqrt(Math.max(0, v.spread)); } // spread, its square, may fall below nothing: that is luck, and the ranges need it
+  return { n, ids, share, sat, won, met, beat, mix, worth, rest, lo, hi, v };
+}
+const BALANCE = [ // want(n, K): K is how many strategies there are to choose from
+  { id: 'viable', name: 'Viable strategies', unit: '', goal: 1, want: (n, K) => [Math.ceil(K * 0.75), 99] },
+  { id: 'real', name: 'Real choices', unit: '', goal: 1, want: (n, K) => [K * 0.6, 99] },
+  { id: 'top', name: 'Best against the rest', unit: 'x', goal: -1, want: n => [0, band(n)[1]] },
+  { id: 'counter', name: 'Counterplay', unit: 'pt', goal: 1, want: () => [5, 99] },
+];
+// Drawn again and again like bootstrap, but these measures lean one way when wars are few, so the ranges are mirrored to lean back.
+function wobble(lists, of, real, squares = true, times = 200) { // squares: the range of counterplay comes from its square, which has luck taken out already, so it is only centred
+  const next = dice(7), got = {}; for (let b = 0; b < times; b++) { const pick = Array.from({ length: Math.max(...lists.map(l => l.length)) }, () => next()), v = of(lists.map(l => l.map((_, i) => l[Math.floor(pick[i] * l.length)]))); for (const k in v) (got[k] ||= []).push(v[k]); }
+  const out = {}; for (const k in got) out[k] = [2 * real[k] - at(got[k], 0.975), 2 * real[k] - at(got[k], 0.025)]; if (squares && got.spread) { const off = real.spread - mean(got.spread); out.counter = [0.025, 0.975].map(q => Math.sqrt(Math.max(0, at(got.spread, q) + off))); } return out;
+}
+// How differently two plans are played: the usual gap between them over all traits, where 1 is the usual gap of a plan from the average.
+function apart(did) { // { id: { trait: average } }
+  const ids = Object.keys(did), traits = Object.keys(did[ids[0]]), z = {}; for (const t of traits) { const a = ids.map(k => did[k][t]), m = mean(a), sd = Math.sqrt(mean(a.map(x => (x - m) ** 2))) || 1; ids.forEach((k, i) => (z[k] ||= []).push((a[i] - m) / sd)); }
+  return { z, gap: (a, b) => Math.sqrt(mean(z[a].map((x, i) => (x - z[b][i]) ** 2))) };
+}
+
+module.exports = { DAY, STEP, SURE, twist, MEASURES, measure, learn, chances, story, bootstrap, share, luck, honest, mean, at, field, band, BALANCE, wobble, apart };
