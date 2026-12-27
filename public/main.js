@@ -298,6 +298,7 @@ function brief() {
   $('cpList').replaceChildren(...Campaign.MISSIONS.map((m, i) => { const li = document.createElement('li'), b = document.createElement('button'), can = Campaign.open(m.id, done), f = document.createElement('i'); b.type = 'button'; b.dataset.id = m.id; b.disabled = !can;
     b.className = done[m.id] ? 'done' : ''; b.setAttribute('aria-pressed', m.id === pick); b.setAttribute('aria-label', `Mission ${i + 1}${can ? `, ${m.name}${done[m.id] ? ', won' : ''}` : ', locked'}`); b.style.setProperty('--c', LINES[Campaign.hue(m.star || m.foe, prefs.color)].c);
     if (can) f.innerHTML = face(m.star || m.foe, 'calm', true); else f.textContent = i + 1; b.append(f); li.append(b); return li; }));
+  const line = $('cpList'), at = line.children[Campaign.index(pick)]; line.scrollLeft = at.offsetLeft - line.offsetLeft - (line.clientWidth - at.offsetWidth) / 2; // on a phone the line slides
   $('cpNo').textContent = `Mission ${Campaign.index(pick) + 1} of ${Campaign.MISSIONS.length}`; $('cpTitle').textContent = M.name; $('cpQuote').textContent = M.quote; $('cpWho').textContent = Campaign.CAST[M.from].name; $('cpFace').innerHTML = face(M.from, 'calm');
   $('cpBrief').replaceChildren(tag('b', M.task), tag('p', M.how), ...d ? [tag('p', `Won on day ${d.day}`)] : []);
   $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : d ? 'Play again' : 'Start'; $('cpOver').hidden = !on; folk(); preview();

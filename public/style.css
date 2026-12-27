@@ -181,7 +181,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 .powers .crown::after{content:"";position:absolute;left:13px;top:-2px;width:17px;height:10px;background:#ffd34d;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}
 .powers .stand i{outline:3px dashed var(--c);outline-offset:1px}
 .powers .siege i{box-shadow:0 0 0 3px #ffd34d,0 0 0 4.5px var(--ink)}
-/* campaign: fifteen stops on a line that wraps, each with the face of whoever you meet there */
+/* campaign: fifteen stops on a line that wraps (on a phone it slides sideways, so the whole briefing fits), each with the face of whoever you meet there */
 .trail{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:10px 0}
 .trail li{position:relative;display:grid;justify-items:center}
 .trail li::before{content:"";position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;background:var(--on)}
@@ -194,7 +194,9 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 .folk{display:flex;gap:8px;flex-wrap:wrap}.folk button{display:grid;justify-items:center;gap:4px;width:60px;padding:0;font-size:14px;font-weight:600;line-height:1.1}
 .folk span{text-transform:capitalize}.folk [data-id] i{display:block;width:52px;height:52px;border-radius:50%;border:4px solid var(--c);background:#f7f6f1;overflow:hidden}.folk svg{display:block;width:100%;height:100%}
 .folk [aria-pressed=true] i{box-shadow:0 0 0 4px var(--on)}#cpLore{margin-top:10px;min-height:2.6em;scroll-margin-bottom:120px}#cpNo{font-weight:600}
-@media(max-width:640px){#campaign{gap:10px;max-height:72%;padding-top:8px}#campaign>.back{margin-bottom:-10px}#cpNo{position:absolute;top:8px;right:20px;line-height:44px}#campaign .go{height:50px}.trail{gap:4px 0}.trail button{width:46px;height:46px}.trail i{border-width:4px;font-size:17px}.trail button[disabled] i{width:34px;height:34px;margin:6px}#campaign .who{grid-template-columns:68px 1fr}#campaign .who .face{height:82px;border-radius:20px}.menu .who q{font-size:16px}}
+@media(max-width:640px){#campaign{gap:10px;max-height:72%;padding-top:8px}#campaign>.back{margin-bottom:-10px}#cpNo{position:absolute;top:8px;right:20px;line-height:44px}#campaign .go{height:50px}.trail{display:flex;gap:0;flex:none;margin-inline:-20px;padding:5px 20px;overflow-x:auto;scrollbar-width:none}.trail::-webkit-scrollbar{display:none}.trail li{flex:0 0 64px}.trail button{width:46px;height:46px}.trail i{border-width:4px;font-size:17px}.trail button[disabled] i{width:34px;height:34px;margin:6px}#campaign .who{grid-template-columns:68px 1fr}#campaign .who .face{height:82px;border-radius:20px}.menu .who q{font-size:16px}}
+@media(min-width:641px) and (max-height:840px){#campaign{gap:12px}#campaign .trail{gap:4px 0}.trail button{width:48px;height:48px}.trail button[disabled] i{width:36px;height:36px;margin:6px}#campaign .who{grid-template-columns:80px 1fr}#campaign .who .face{height:98px;border-radius:22px}}
+@media(max-width:640px) and (max-height:660px){#campaign{gap:6px;max-height:80%}#campaign .who{grid-template-columns:56px 1fr;gap:12px}#campaign .who .face{height:68px;border-radius:16px}#campaign .who p{margin-top:2px}.menu #cpTitle{font-size:24px}#campaign .brief{gap:3px}.brief b{font-size:17px}}
 #endPrize:not(:empty){margin-top:12px;font-weight:700}
 #campaign .row{position:sticky;bottom:calc(-1*clamp(20px,4vh,44px));padding:12px 0 clamp(20px,4vh,44px);margin-bottom:calc(-1*clamp(20px,4vh,44px));background:var(--me)}
 .brief{display:grid;gap:6px}.brief b{font-size:19px;font-weight:800;line-height:1.25}
