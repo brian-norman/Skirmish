@@ -6,12 +6,13 @@
 // older ones, so each message repeats whatever has not been confirmed yet.
 // If the leader goes quiet, the player who has heard the most takes over.
 (root => {
-const STEPS = 3, TURN = 0.1, SEATS = 8, COLORS = 8, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15;
+const STEPS = 3, TURN = 0.1, SEATS = 8, COLORS = 8, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15, MODES = ['free', 'sides', 'coop'];
 const now = () => performance.now() / 1000, size = v => JSON.stringify(v).length;
 const clean = v => String(v ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 14);
 const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 
-let R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal' }, mine = { name: '', color: 0 }, P = null, offAir = 0, joined = 0, seenBoss = 0;
+let R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal', mode: 'free' }, mine = { name: '', color: 0 }, P = null, offAir = 0, joined = 0, seenBoss = 0;
+let side = null, sat = new Map(); // the side I asked for, and as host, the side everyone is on
 const cb = { change() {}, start() {}, lost() {} };
 const peers = () => G ? G.peers() : [], self = () => peers().find(p => p.sameTab)?.peer;
 const say = o => G?.presence(o).catch(() => {});
@@ -26,7 +27,7 @@ async function open() {
 }
 function quit(why) { const was = phase; close(); if (was === 'play' || was === 'lobby') cb.lost(why, was); }
 let entry = 0;
-function close() { entry++; const g = G; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } }
+function close() { entry++; const g = G; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; side = null; sat = new Map(); if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } }
 async function enter(c) { const mineNow = ++entry, g = await R.join('skirmish-' + c.toLowerCase()); if (mineNow !== entry) { g.leave(); throw new Error('gone'); } G = g; code = c; joined = seenBoss = now(); G.onPeers(hear, () => { if (G === g) quit('gone'); }); }
 const nap = ms => new Promise(r => setTimeout(r, ms));
 
@@ -52,30 +53,41 @@ async function join(c, me) {
   close(); throw new Error('nobody');
 }
 // ---- before the war: who is in, which colours, how many computers -----------------
+// free: everyone for themselves. sides: people pick one of two teams, and computers fill up the smaller. coop: people against computers.
+// The team of every player, people first and then computers, or null without teams. Every browser works this out from the same numbers.
+function teams(v) {
+  if (v.mode === 'coop') return [...v.seats.map(() => 0), ...Array(v.bots).fill(1)]; if (v.mode !== 'sides') return null;
+  const t = v.seats.map(x => x[3]); for (let i = 0; i < v.bots; i++) { const ones = t.reduce((n, k) => n + k, 0); t.push(ones < t.length - ones ? 1 : 0); } return t;
+}
+const fair = v => { const t = teams(v); return !t || t.includes(0) && t.includes(1); }; // somebody to fight
 function lobby() {
   const here = peers().filter(p => !p.presence.bye), me = self(); if (!me) return;
   order = order.filter(id => here.some(p => p.peer === id)); if (!order.includes(me)) order.unshift(me);
   for (const p of here) if (!order.includes(p.peer) && order.length < SEATS && p.presence.name !== undefined) order.push(p.peer);
   const used = new Set(), seats = order.map(id => {
-    const d = id === me ? mine : here.find(p => p.peer === id).presence; let c = int(d.color, 0, COLORS - 1, 0); while (used.has(c)) c = (c + 1) % COLORS; used.add(c); return [id, c, clean(d.name) || 'Player ' + (order.indexOf(id) + 1)]; });
-  opts.bots = Math.max(seats.length < 2 ? 1 : 0, Math.min(SEATS - seats.length, opts.bots));
-  const o = { lead: 1, name: clean(mine.name), color: mine.color, set: { seats, bots: opts.bots, level: opts.level } }, j = JSON.stringify(o); if (j === told) return; told = j; say(o); view = { seats, ...opts }; cb.change();
+    const d = id === me ? mine : here.find(p => p.peer === id).presence; let c = int(d.color, 0, COLORS - 1, 0); while (used.has(c)) c = (c + 1) % COLORS; used.add(c); return [id, c, clean(d.name) || 'Player ' + (order.indexOf(id) + 1), seatSide(id, id === me ? side : d.side)]; });
+  for (const id of sat.keys()) if (!order.includes(id)) sat.delete(id);
+  opts.bots = Math.min(SEATS - seats.length, Math.max(seats.length < 2 || opts.mode === 'coop' ? 1 : 0, opts.bots));
+  const o = { lead: 1, name: clean(mine.name), color: mine.color, set: { seats, bots: opts.bots, level: opts.level, mode: opts.mode } }, j = JSON.stringify(o); if (j === told) return; told = j; say(o); view = { seats, ...opts }; cb.change();
 }
+// Whoever has not picked a side joins the smaller one, and stays there.
+function seatSide(id, asked) { if (int(asked, 0, 1, -1) >= 0) sat.set(id, asked); else if (!sat.has(id)) { const ones = [...sat.values()].reduce((n, k) => n + k, 0); sat.set(id, ones < sat.size - ones ? 1 : 0); } return sat.get(id); }
 let view = null, told = '';
 function profile(me) { mine = me; if (phase !== 'lobby') return; host ? lobby() : say({ name: clean(me.name), color: me.color }); }
+function take(k) { side = k; if (phase !== 'lobby') return; host ? lobby() : say({ side: k }); }
 function setup(o) { Object.assign(opts, o); if (host && phase === 'lobby') lobby(); }
 function start() {
-  if (!host || phase !== 'lobby') return; lobby(); const go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, ...view };
+  if (!host || phase !== 'lobby') return; lobby(); if (!fair(view)) return; const go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, ...view };
   say({ set: { closed: 1 }, go }); play(go);
 }
-function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.seats) && go.seats.length <= SEATS && int(go.bots, 0, SEATS - 1, -1) >= 0 && go.seats.length + go.bots >= 2 && go.seats.length + go.bots <= SEATS && Object.hasOwn(root.AI.LEVELS, go.level) && go.seats.every(x => Array.isArray(x) && int(x[1], 0, COLORS - 1, -1) >= 0); }
+function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.seats) && go.seats.length <= SEATS && int(go.bots, 0, SEATS - 1, -1) >= 0 && go.seats.length + go.bots >= 2 && go.seats.length + go.bots <= SEATS && Object.hasOwn(root.AI.LEVELS, go.level) && go.seats.every(x => Array.isArray(x) && int(x[1], 0, COLORS - 1, -1) >= 0 && int(x[3], 0, 1, -1) >= 0) && MODES.includes(go.mode) && fair(go); }
 
 // ---- the war --------------------------------------------------------------------------
 function play(go) {
   const seat = go.seats.findIndex(x => x[0] === self()); if (seat < 0) return quit('gone');
   const t = now(), n = go.seats.length;
   P = { go, seat, lead: go.seats.findIndex(x => x[0] === boss), e: 0, turn: 0, recv: 0, at: 0, sub: 0, acc: 0, hist: [], inbox: [], q: [], seq: 0, done: Array(n).fill(0), gone: new Set(), ack: Array(n).fill(0), ackAt: Array(n).fill(t), marks: new Map(), next: t, heard: t, vote: null, sent: '', sentAt: 0, run: false };
-  phase = 'play'; cb.start({ seat, seed: go.seed, level: go.level, bots: go.bots, seats: go.seats.map(x => ({ color: x[1], name: clean(x[2]) })) });
+  phase = 'play'; cb.start({ seat, seed: go.seed, level: go.level, bots: go.bots, teams: teams(go), seats: go.seats.map(x => ({ color: x[1], name: clean(x[2]) })) });
 }
 const peerOf = i => peers().find(p => p.peer === P.go.seats[i][0] && !p.presence.bye);
 function hear() {
@@ -84,7 +96,7 @@ function hear() {
     if (host) return lobby();
     const b = peers().find(p => p.peer === boss)?.presence; if (!b) return; seenBoss = now(); if (b.bye) return quit('host');
     if (good(b.go)) return play(b.go);
-    if (b.set?.seats) { view = { seats: b.set.seats.filter(x => Array.isArray(x)).slice(0, SEATS).map(x => [x[0], int(x[1], 0, COLORS - 1, 0), clean(x[2])]), bots: int(b.set.bots, 0, SEATS - 1, 0), level: String(b.set.level) }; cb.change(); }
+    if (b.set?.seats) { view = { seats: b.set.seats.filter(x => Array.isArray(x)).slice(0, SEATS).map(x => [x[0], int(x[1], 0, COLORS - 1, 0), clean(x[2]), int(x[3], 0, 1, 0)]), mode: MODES.includes(b.set.mode) ? b.set.mode : 'free', bots: int(b.set.bots, 0, SEATS - 1, 0), level: String(b.set.level) }; cb.change(); }
     return;
   }
   if (phase !== 'play') return;
@@ -176,8 +188,8 @@ function check(s) {
   if (P.marks.size > 80) for (const k of [...P.marks.keys()].slice(0, 30)) P.marks.delete(k);
 }
 setInterval(beat, 40);
-root.Net = { open, create, join, close, profile, setup, start, send, drive, tick, cb, SEATS, LETTERS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
+root.Net = { open, create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, tick, cb, SEATS, LETTERS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get warId() { return P && P.go.seats.map(x => x[0]).join('').slice(0, 16) + P.go.seed.toString(36).padStart(6, '0'); }, // the same for everyone in the war
   get stalled() { return !!P && (P.wait || !P.run && now() - P.heard > 1.5 || !!offAir); }, get debug() { return P; } };
 })(self);
-globalThis.build?.('dd74ac23'); // written by test/stamp.js
+globalThis.build?.('33f8bb94'); // written by test/stamp.js

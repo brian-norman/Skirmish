@@ -20,7 +20,8 @@ h1,h2,p{margin:0}
 .powers i{width:26px;height:26px;border-radius:50%;background:var(--c);border:4px solid var(--ink);flex:none}
 .powers em{font-style:normal}.powers em:empty{display:none}
 .powers .out>*{opacity:.35}.powers .out{text-decoration:line-through}
-.powers .me{box-shadow:0 0 0 3px var(--ink)}
+.powers .me{box-shadow:0 0 0 3px var(--ink)}.powers .mate{box-shadow:0 0 0 3px var(--me)}
+[data-teams] .powers{gap:9px}[data-teams] .powers button{order:2}[data-teams] .powers :is(.me,.mate){order:1}[data-teams] .powers .me{order:0}
 .time{position:absolute;top:14px;right:14px;display:grid;justify-items:end;gap:8px}
 .date{background:var(--paper);border-radius:33px;padding:3px 3px 3px 18px;display:flex;align-items:center;gap:12px;text-align:right}
 .date b{display:block;font-size:20px;font-weight:800;line-height:1.1}
@@ -139,10 +140,15 @@ body:has(.veil:not([hidden])) :is(.foot,.news){visibility:hidden}
 .menu button[disabled]{opacity:.45;cursor:default}
 .code{display:flex;align-items:end;justify-content:space-between;gap:12px}
 .code span{font-weight:700}.code b{display:block;font-size:clamp(56px,8vw,72px);line-height:.95;font-weight:800;letter-spacing:.08em;-webkit-user-select:text;user-select:text}
-#frSeats{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-#frSeats li{display:flex;align-items:center;gap:12px;min-height:36px;font-weight:700}
-#frSeats.many{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}#frSeats span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#frSeats i{width:28px;height:28px;border-radius:50%;border:4px solid var(--on);background:var(--c);flex:none}
+#frRoom ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+#frRoom li{display:flex;align-items:center;gap:12px;min-height:36px;font-weight:700}
+#frSeats.many{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}#frRoom li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#frRoom li i{width:28px;height:28px;border-radius:50%;border:4px solid var(--on);background:var(--c);flex:none}
+/* teams: two boxes, yours with the heavier edge */
+#frRoom [hidden]{display:none}
+.sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sides>div{display:flex;flex-direction:column;gap:6px;min-height:104px;padding:12px;border-radius:20px;box-shadow:inset 0 0 0 2px var(--on)}.sides>.on{box-shadow:inset 0 0 0 5px var(--on)}
+.sides b{font-weight:800}.sides li{gap:8px!important}.menu .sides .pill{height:44px;margin-top:auto}
+.wide3 label{flex:1 1 0;text-align:center;line-height:1.15}.wide3.stops::before{left:16.6%;right:16.6%}
 .note{display:grid;place-items:center}
 #morrow{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:22px;font-weight:600}#morrow[hidden]{display:none}#morrow svg{display:block;width:24px;height:24px;overflow:visible}
 #dawnWait{margin-top:18px;font-weight:600;min-height:1.5em}

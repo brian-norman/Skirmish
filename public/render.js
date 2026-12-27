@@ -153,6 +153,8 @@ function draw(g, s, view) {
   for (const [m, d] of [[lunge, 0.26], [rattle, 0.16], [beat, 0.3]]) for (const [k, v] of m) if (now - (v[0] ?? v) > d) m.delete(k);
   // Rubble: walls that will stand again at dawn unless somebody is in the way
   for (const p of s.players) if (p.rubble?.length) { g.beginPath(); for (const [x1, y1, x2, y2] of p.rubble) { g.moveTo(x1, y1); g.lineTo(x2, y2); } g.globalAlpha = 0.55; g.strokeStyle = C(p.id); g.lineWidth = 5; g.setLineDash([1, 9]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+  const mate = o => view.me !== null && o >= 0 && o !== view.me && Sim.ally(s, o, view.me); // teammates' things are edged in your colour
+  if (s.teams) { g.beginPath(); for (const w of s.walls) if (mate(w.o)) { g.moveTo(w.x1, w.y1); g.lineTo(w.x2, w.y2); } g.strokeStyle = C(view.me); g.lineWidth = 14; g.stroke(); }
   // Walls: pale track, solid part shrinks with health
   for (const pass of [0, 1]) for (const w of s.walls) {
     const u = view.calm ? 1 : Math.min(1, age(w, now) / 0.25), sh = rattle.has(w.id) ? Math.sin(now * 90 + w.id) * 1.8 : 0;
@@ -185,6 +187,7 @@ function draw(g, s, view) {
   for (const b of s.structs) {
     const f = fx.find(e => e.id === b.id && e.k === 'take'), q = f && !view.calm ? 1 + 0.3 * Math.sin(Math.min(1, (now - f.t) / f.d) * Math.PI) : 1;
     const u = view.calm ? 1 : Math.min(1, age(b, now) / 0.38), v = beat.has(b.id) ? Math.sin((now - beat.get(b.id)) / 0.3 * Math.PI) * 0.07 : 0;
+    if (mate(b.o)) { g.save(); g.translate(b.x, b.y - (u < 1 ? 34 * (1 - u) ** 2 : 0)); const m = (q + v) * (u < 1 ? 0.6 + 0.4 * back(u) : 1); g.scale(m, m); g.strokeStyle = C(view.me); g.lineWidth = 17; g.stroke(INKED[b.k].body); g.restore(); }
     building(g, b.k, b.x, b.y - (u < 1 ? 34 * (1 - u) ** 2 : 0), C(b.o), P, (q + v) * (u < 1 ? 0.6 + 0.4 * back(u) : 1));
     if (b.o >= 0 && b.o === s.crown) crown(g, b.x, b.y - RULES[b.k].r - (b.k === 'base' ? 13 : 10), b.k === 'base' ? 15 : 9, P);
   }
@@ -199,6 +202,7 @@ function draw(g, s, view) {
     g.beginPath(); for (const t of troops) if (view.sel.has(t.id)) { const x = X(t), y = Y(t), r = 9 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
     g.fillStyle = P.ink; g.fill();
   }
+  if (s.teams) { g.beginPath(); for (const t of troops) if (mate(t.o)) { const x = X(t), y = Y(t), r = 9 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } g.fillStyle = C(view.me); g.fill(); }
   if (z > 0.45) for (const p of s.players) { // speed lines on anyone ready to charge, or bursting out of the trees
     g.beginPath(); for (const t of troops) if (t.o === p.id && (t.x !== t.px || t.y !== t.py) && (Sim.charging(s, t) || Sim.lurking(t))) { const c = Math.cos(t.a), q = Math.sin(t.a); g.moveTo(X(t) - c * 8, Y(t) - q * 8); g.lineTo(X(t) - c * 17, Y(t) - q * 17); }
     g.strokeStyle = C(p.id); g.lineWidth = 3; g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
@@ -295,8 +299,8 @@ function draw(g, s, view) {
     const ex = Math.max(34, Math.min(W - 34, x)), ey = Math.max(150, Math.min(H - 160, y)), a = Math.atan2(y - ey, x - ex); g.fillStyle = P.ink; g.beginPath(); g.arc(ex, ey, 20, 0, TAU); g.fill();
     g.beginPath(); g.moveTo(ex + Math.cos(a) * 29, ey + Math.sin(a) * 29); g.lineTo(ex + Math.cos(a + 0.6) * 19, ey + Math.sin(a + 0.6) * 19); g.lineTo(ex + Math.cos(a - 0.6) * 19, ey + Math.sin(a - 0.6) * 19); g.fill(); prize(g, d.k, ex, ey, 11, P.land);
     if (d.capBy >= 0) { g.strokeStyle = C(d.capBy); g.lineWidth = 5; g.beginPath(); g.arc(ex, ey, 20, -TAU / 4, -TAU / 4 + TAU * Math.min(1, d.cap)); g.stroke(); } }
-  // Your buildings under attack off screen
-  if (view.me !== null) for (const b of s.structs) if (b.o === view.me && b.capBy >= 0) {
+  // Your buildings, and teammates' bases, under attack off screen
+  if (view.me !== null) for (const b of s.structs) if ((b.o === view.me || b.k === 'base' && mate(b.o)) && b.capBy >= 0) {
     const x = sx(b.x), y = sy(b.y); if (x > 0 && x < W && y > 0 && y < H) continue;
     const ex = Math.max(34, Math.min(W - 34, x)), ey = Math.max(120, Math.min(H - 130, y)), c = C(b.capBy);
     g.fillStyle = P.paper; g.beginPath(); g.arc(ex, ey, 21, 0, TAU); g.fill();
@@ -311,4 +315,4 @@ function label(g, text, x, y, bg, fg, W) {
 }
 root.Render = { draw, icon, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
 })(self);
-globalThis.build?.('dd74ac23'); // written by test/stamp.js
+globalThis.build?.('33f8bb94'); // written by test/stamp.js
