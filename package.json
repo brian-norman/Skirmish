@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node test/stamp.js check && node test/mixed.js && node test/exact.js && node test/relay.js"
+    "test": "node test/stamp.js check && node test/mixed.js && node test/exact.js && node test/relay.js && node test/stats.js"
   },
   "devDependencies": {
     "wrangler": "4.173.1"

@@ -1,0 +1,54 @@
+// Runs the real Worker with a throwaway D1 database: sends it good and bad reports, plays real wars in a browser,
+// then asks every question in worker/queries.sql.
+// node test/stats.js
+const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), { chromium } = require('playwright'), root = path.join(__dirname, '..'), wrangler = path.join(root, 'node_modules/wrangler/bin/wrangler.js');
+const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'stats:', n); if (!v) process.exitCode = 1; }, nap = ms => new Promise(r => setTimeout(r, ms));
+const port = 9000 + Math.random() * 500 | 0, site = `http://127.0.0.1:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-stats-')), env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' };
+function config(name, more) { // the real settings, from a folder of their own
+  const c = new Function('return ' + fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'))(), file = path.join(dir, name); delete c.previews; delete c.$schema; delete c.d1_databases;
+  fs.writeFileSync(file, JSON.stringify({ ...c, main: path.join(root, c.main), assets: { ...c.assets, directory: path.join(root, c.assets.directory) }, ...more })); return file; }
+const file = config('on.json', { d1_databases: [{ binding: 'STATS', database_name: 'skirmish-stats', database_id: 'test' }] }), devs = [];
+async function serve(file, port) {
+  const d = cp.spawn(process.execPath, [wrangler, 'dev', '-c', file, '--port', port, '--ip', '127.0.0.1', '--inspector-port', port + 1000, '--show-interactive-dev-session=false', '--persist-to', dir], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] }); devs.push(d); let log = ''; d.stdout.on('data', x => log += x); d.stderr.on('data', x => log += x);
+  for (let i = 0; i < 60; i++) { await nap(500); if (await fetch(`http://127.0.0.1:${port}/relay`).then(r => r.ok, () => false)) return; } console.log(log); throw new Error('the Worker did not start'); }
+const ask = sql => { const r = cp.spawnSync(process.execPath, [wrangler, 'd1', 'execute', 'skirmish-stats', '-c', file, '--local', '--persist-to', dir, '--json', '--command', sql], { cwd: root, env, encoding: 'utf8' }); try { return JSON.parse(r.stdout)[0].results; } catch { throw new Error(r.stdout + r.stderr); } };
+const post = (body, origin = site, to = site) => fetch(to + '/stat', { method: 'POST', headers: { origin }, body: typeof body === 'string' ? body : JSON.stringify(body) }).then(r => r.status);
+
+async function reports() {
+  const w = { war: 'aaaaaaaa', player: 'pppppppp', mode: 'solo', people: 1, rivals: 3, level: 'normal', mission: null }, end = { won: true, days: 4, kills: 9, taken: 3 };
+  ok('a new database makes its own table', await post(w) === 204); await post({ ...w, end }); await post({ ...w, end: { ...end, won: false } }); await post(w);
+  let r = ask('SELECT * FROM wars'); ok('start and end share a row, and the first end stands', r.length === 1 && r[0].won === 1 && r[0].days === 4 && r[0].ended >= r[0].started);
+  await post({ ...w, war: 'bbbbbbbb', end: { ...end, won: false } }); ok('an end without a start still counts', ask("SELECT won FROM wars WHERE war = 'bbbbbbbb'")[0]?.won === 0);
+  const bad = [];
+  for (const b of ['not json', 'null', '[]', { ...w, war: 'x' }, { ...w, player: "a' OR 1=1" }, { ...w, mode: 'odd' }, { ...w, rivals: 99 }, { ...w, people: 5 }, { ...w, level: 'toString' }, { ...w, mission: '<b>' }, { ...w, end: 5 }, { ...w, end: { ...end, days: 1.5 } }]) bad.push(await post(b));
+  ok('nonsense is refused', bad.every(x => x === 400)); ok('so is anything long', await post('x'.repeat(5000)) === 413); ok('and other sites', await post(w, 'https://example.com') === 403); ok('and reading', (await fetch(site + '/stat')).status === 405);
+  ok('none of it was stored', ask('SELECT * FROM wars').length === 2);
+}
+async function wars() {
+  const b = await chromium.launch(), errs = [], pg = async (person = true) => { const c = await b.newContext({ viewport: { width: 760, height: 640 } }); if (person) await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(site); return p; };
+  const mine = async (p, more = '') => ask(`SELECT * FROM wars WHERE player = '${await p.evaluate(() => localStorage.getItem('skirmish.player'))}' ${more} ORDER BY started`), over = (p, who) => p.evaluate(w => { __game.s.over = w === 'me' ? __game.me : w; }, who);
+  const robot = await pg(false); await robot.click('#play'); await nap(500); ok('a browser driven by a script is not counted', await robot.evaluate(() => localStorage.getItem('skirmish.player')) === null); await robot.close();
+
+  const a = await pg(); await nap(300); ok('the menu alone reports nothing', await a.evaluate(() => localStorage.getItem('skirmish.player')) === null);
+  await a.click('#play'); await nap(500); let r = await mine(a); ok('a solo war is counted when it starts', r.length === 1 && r[0].mode === 'solo' && r[0].people === 1 && r[0].rivals === await a.evaluate(() => __game.s.players.length - 1) && r[0].level !== null && r[0].ended === null);
+  await a.reload(); await a.click('#resume'); await over(a, 'me'); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a); ok('resumed after a reload and won, it is the same war', r.length === 1 && r[0].won === 1 && r[0].days === 1);
+  await a.click('#again'); await over(a, 1); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a, 'AND won = 0'); ok('playing again is another war, and a loss is a loss', r.length === 1);
+  await a.click('#toMenu'); await a.click('#campaignBtn'); await a.click('#cpGo'); await nap(500); r = await mine(a, "AND mode = 'campaign'"); ok('a mission is counted by name', r.length === 1 && r[0].mission === await a.evaluate(() => __game.s.mission.id));
+  await a.close();
+
+  const h = await pg(), j = await pg(); await h.click('#friendsBtn'); await h.fill('#frName', 'Ana'); await h.click('#frHost:not([disabled])'); await h.waitForSelector('#frRoom:not([hidden])'); const code = await h.textContent('#frShown');
+  await j.goto(`${site}/#${code}`); await j.reload(); await j.waitForFunction(() => Net.status === 'ready'); await j.fill('#frName', 'Ben'); await j.click('#frGo'); await j.waitForSelector('#frRoom:not([hidden])'); await h.waitForFunction(() => document.querySelector('#frSeats').textContent.includes('Ben')); await h.click('#frStart');
+  for (const p of [h, j]) await p.waitForFunction(() => Net.phase === 'play' && !document.querySelector('#hud').hidden); await nap(500);
+  for (const p of [h, j]) await over(p, 0); for (const p of [h, j]) await p.waitForSelector('#end:not([hidden])'); await nap(500);
+  r = ask("SELECT * FROM wars WHERE mode = 'online'"); ok('two people in a room are two rows of one war', r.length === 2 && r[0].war === r[1].war && r[0].player !== r[1].player && r.every(x => x.people === 2)); ok('one of them won', r.reduce((n, x) => n + x.won, 0) === 1);
+  ok('no page errors ' + errs, !errs.length); await b.close();
+}
+function queries() {
+  const all = fs.readFileSync(path.join(root, 'worker/queries.sql'), 'utf8').replace(/^--.*$/gm, '').split(';').map(q => q.trim()).filter(Boolean); ask("UPDATE wars SET started = started - 90000 WHERE mode = 'campaign'");
+  for (const q of all) { let r = []; try { r = ask(q); } catch (e) { console.log(e.message); } ok(`query answers: ${JSON.stringify(r[0])}`, r.length > 0); }
+}
+(async () => {
+  await serve(file, port); await reports(); await wars(); queries();
+  const off = port + 1; await serve(config('off.json', {}), off); ok('without a database reports are dropped quietly', await post({ war: 'cccccccc' }, `http://127.0.0.1:${off}`, `http://127.0.0.1:${off}`) === 204);
+  const codes = []; for (let i = 0; i < 90; i++) codes.push(post('null')); ok('one address cannot send without end', (await Promise.all(codes)).includes(429));
+})().catch(e => ok(e.stack, false)).finally(() => { devs.forEach(d => d.kill()); setTimeout(() => { fs.rmSync(dir, { recursive: true, force: true }); process.exit(); }, 1500); });

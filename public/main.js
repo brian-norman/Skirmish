@@ -21,7 +21,7 @@ let buzzed = 0; const buzz = p => { const t = performance.now(); if (demo || vie
 const icon = k => `<svg viewBox="0 0 44 44" aria-hidden="true">${KIT[k].svg}</svg>`;
 
 let lesson = null, glide = null, s, level = 'normal', demo = true, speed = 1, acc = 0, endShown = false, W = 0, H = 0, dpr = 1;
-const cam = { x: 0, y: 0, z: 1 }; let ME = 0, net = null; // net: {names} while playing online
+const cam = { x: 0, y: 0, z: 1 }; let ME = 0, net = null, war = null; // net: {names} while playing online. war: what stats.js is told about this one
 const view = { cam, sel: new Set(), pings: [], me: null, gather: null, ghost: null, night: false, lerp: 1, now: 0,
                calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
 
@@ -62,10 +62,12 @@ function toMenu() {
   frameDemo();
 }
 function begin(state, lv, sp = 1) {
-  s = Sim.fit(state); s.ev = []; $('news').replaceChildren(); level = lv; demo = false; if (!net) ME = 0; view.me = ME; reset(); tint(s.players[ME].color); setSpeed(sp);
+  s = Sim.fit(state); s.ev = []; $('news').replaceChildren(); level = lv; demo = false; war = null; if (!net) ME = 0; view.me = ME; reset(); tint(s.players[ME].color); setSpeed(sp);
   $('speed').hidden = !!net; $('netNote').hidden = true; $('friends').hidden = $('campaign').hidden = $('menu').hidden = $('dawn').hidden = $('end').hidden = true; $('hud').hidden = false; goHome(); Music.accent('begin'); $('goal').hidden = !s.mission; hud(true); tip();
 }
-const packed = () => ({ s: { ...s, ev: [] }, level });
+const resume = o => { begin(o.s, o.level); war = o.war || null; }; // a war saved by an older version is not counted
+const packed = () => ({ s: { ...s, ev: [] }, level, war });
+function counted(mode, people = 1, id) { war = Stats.start({ mode, people, rivals: s.players.length - 1, level: people < s.players.length ? level : null, mission: s.mission?.id ?? null, ...id && { war: id } }); save(); } // saved at once, so a war resumed after a crash is still the same one
 function save() { if (!demo && !lesson && !net) store.set(s.mission ? MSAVE : SAVE, s.over === null && s.players[ME].alive ? packed() : null); }
 
 // ---- heads-up display ------------------------------------------------------------
@@ -203,7 +205,7 @@ function brief() {
 let intro = null; // a look at the goal first, then home
 function mission(id) {
   prefs.wars ||= 1; store.set(PREF, prefs);
-  const st = Campaign.build(id, { color: prefs.color, seed: seed(), done: won(), level: prefs.level }), [x, y] = Campaign.of(st).look; begin(st, prefs.level);
+  const st = Campaign.build(id, { color: prefs.color, seed: seed(), done: won(), level: prefs.level }), [x, y] = Campaign.of(st).look; begin(st, prefs.level); counted('campaign');
   intro = { x: cam.x, y: cam.y, z: cam.z, at: view.now + (view.calm ? 0.9 : 1.5) }; cam.x = x; cam.y = y; clampCam();
 }
 function goal() {
@@ -215,7 +217,7 @@ function goal() {
 $('campaignBtn').onclick = () => campaign(); $('cpBack').onclick = toMenu;
 $('cpRivals').onclick = e => { const b = e.target.closest('button'); if (!b) return; const done = won(), old = store.get(MSAVE)?.s.mission?.id, all = Campaign.MISSIONS.filter(m => m.rival === b.dataset.rival); pick = (all.find(m => m.id === old) || all.find(m => !done[m.id]) || all[0]).id; brief(); $('cpRivals').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); };
 $('cpList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { pick = b.dataset.id; brief(); } };
-$('cpGo').onclick = () => { const o = store.get(MSAVE); if (o?.s.mission?.id === pick) begin(o.s, o.level); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
+$('cpGo').onclick = () => { const o = store.get(MSAVE); if (o?.s.mission?.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
 $('cpLevels').innerHTML = Object.entries(LEVEL).map(([v, t]) => `<label><input type="radio" name="cpLevel" id="cpLevel-${v}" value="${v}">${t}</label>`).join('');
 $('cpLevels').onchange = e => { prefs.level = e.target.value; store.set(PREF, prefs); $('menu').elements.level.value = prefs.level; };
 
@@ -261,7 +263,7 @@ Net.cb.change = () => room();
 Net.cb.start = ({ seat, seed, level: lv, bots, seats }) => {
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
   const st = Sim.create({ players: colors.length, seed, colors, human: false }); seats.forEach((_, i) => { st.players[i].ai = false; });
-  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv);
+  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); counted('online', seats.length, Net.warId);
 };
 Net.cb.lost = (why, was) => {
   if (was === 'lobby') return room(WHY[why] || WHY.gone);
@@ -293,7 +295,7 @@ function dawn() {
 $('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; Music.touch('card', +b.dataset.i); if (net) { if (act(['pick', +b.dataset.i])) $('cards').inert = true; return; }
   act(['pick', +b.dataset.i]); $('dawn').hidden = true; hud(true); save(); };
 function finish(victory) {
-  $('end').dataset.net = net ? 1 : ''; endShown = true; const p = s.players[ME]; if (!lesson) store.set(s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
+  $('end').dataset.net = net ? 1 : ''; endShown = true; const p = s.players[ME]; Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken }); if (!lesson) store.set(s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
   $('tally').innerHTML = [[s.day + 1, s.day ? 'days' : 'day'], [p.kills, 'duels won'], [p.lost, 'troops lost'], [p.taken, 'captures']].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
@@ -310,7 +312,7 @@ function finish(victory) {
 }
 const fresh = first => { // someone who comes out of the tutorial to their first war meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k]; howLong(); }
-  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); if (prefs.wars <= 3) news('Take every rival base to win', -1, true); };
+  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); counted('solo'); if (prefs.wars <= 3) news('Take every rival base to win', -1, true); };
 $('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (s.over !== ME) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
 
 // ---- menu ----------------------------------------------------------------------------
@@ -323,7 +325,7 @@ const howLong = () => { const n = prefs.rivals; $('howLong').textContent = n < 3
 $('menu').onchange = () => { const f = $('menu').elements; prefs.color = +f.color.value; prefs.rivals = +f.rivals.value; prefs.level = f.level.value; store.set(PREF, prefs); tint(prefs.color); howLong();
   if (demo) palette(prefs.color, s.players.length).forEach((c, i) => { s.players[i].color = c; }); };
 $('menu').onsubmit = e => { e.preventDefault(); fresh(true); }; // from the menu, what it shows is what you get
-$('resume').onclick = () => { const o = store.get(SAVE); if (o) begin(o.s, o.level); };
+$('resume').onclick = () => { const o = store.get(SAVE); if (o) resume(o); };
 
 // Every command goes through here: straight into the game, or out to the room first.
 const r1 = v => Math.round(v * 10) / 10;
@@ -523,4 +525,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('11bb6532'); // written by test/stamp.js
+globalThis.build?.('a3482d84'); // written by test/stamp.js

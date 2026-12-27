@@ -1,6 +1,7 @@
 // The relay. It introduces the people in a room and passes their latest state to each other.
-// It knows nothing about the game, stores nothing and logs nothing.
+// It knows nothing about the game, stores nothing and logs nothing. (Anonymous numbers about wars go to stats.mjs.)
 import { DurableObject } from 'cloudflare:workers';
+import { stat } from './stats.mjs';
 
 const CODE = /^\/relay\/([a-hj-np-z]{4})$/;   // the game's codes leave out I and O
 const PEOPLE = 12, // eight players, and room for latecomers to be told it is full
@@ -10,6 +11,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/relay') return Response.json({ relay: 1 }, { headers: { 'cache-control': 'no-store' } });
+    if (url.pathname === '/stat') return stat(req, env, url);
     const code = url.pathname.match(CODE)?.[1];
     if (!code) return new Response('No such room', { status: 404 });
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });

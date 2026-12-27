@@ -21,6 +21,7 @@ Everything the browser needs is in `public/`. The logo is `icon.svg`; `icon.png`
 | `campaign.js` | The campaign: rivals with a character, hand-made maps, and each mission's goal and script |
 | `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. |
 | `relay-client.js` | The browser's side of the relay |
+| `stats.js` | Reports, anonymously, when a war starts and how it ends |
 
 `sim.js` and `ai.js` must stay exactly repeatable for online play: no `Math.random`, `Math.sin` and friends, `**` or clocks. Use `Sim.rnd`, `Sim.sin`, `Sim.cos`, `Sim.atan2`.
 
@@ -48,14 +49,24 @@ Friends open that address and type the 4-letter code, or use the host's **Copy l
 
 What free covers: 100,000 room requests a day, where 20 messages count as one, and 13,000 GB-seconds of room time. Measured here, a war with four people sends about 38 messages a second, so that is roughly 14 hours of four-player war a day across all rooms, or 8 hours with eight people. Past the limit, rooms stop working until midnight UTC; on the free plan nothing is charged. Solo play keeps working because plain files are not counted.
 
-The relay stores nothing. It limits each connection's message size and rate, each address to about 40 new connections a minute, and each room to 12 connections, and it only accepts pages from its own address.
+The relay itself stores nothing. It limits each connection's message size and rate, each address to about 40 new connections a minute, and each room to 12 connections, and it only accepts pages from its own address.
 
     npm install
     npm run dev                     # the game and its rooms on this computer
 
+### Counting players and wars
+
+The game can keep anonymous numbers in a D1 database, which the free plan includes. For your own copy of the game, give it your own database, or remove the `d1_databases` line from `wrangler.jsonc` to turn this off:
+
+1. In the Cloudflare dashboard open **Storage & databases**, then **D1**, and create a database called `skirmish-stats`. Copy its ID.
+2. In `wrangler.jsonc`, put the ID in the `d1_databases` line and push. The table makes itself when the first report arrives.
+3. To see the numbers, paste a question from `worker/queries.sql` into the database's **Console**: players a day, multiplayer sessions, win rates by rivals and difficulty, campaign missions, wars given up.
+
+What is kept, for each person in each war: a random number standing for their browser, a random number for the war, solo, campaign or online, how many people and rivals, the difficulty, the mission, when it started and ended, and the result (won or lost, days, duels won, captures). No names, addresses or room codes. The tutorial, branch previews, local copies and browsers driven by scripts are not counted. Anyone can send made-up reports, so take the numbers as a guide.
+
 ## Tests
 
-    npm test                        # stamp.js, mixed.js, exact.js, then relay.js: the real relay, attacked and played through
+    npm test                        # stamp.js, mixed.js, exact.js, relay.js (the real relay, attacked and played through) and stats.js
     node test/balance.js 4 normal   # AI-only games: length, winners, speed
     node test/drama.js normal 4     # lead changes, comebacks, fights over crates
     node test/fights.js             # does good play beat numbers? idle troops, crates, old saves

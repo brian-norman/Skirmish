@@ -9,7 +9,7 @@ Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, w
     npm install
     npm run dev                     # game and rooms locally (wrangler dev)
     node test/stamp.js              # REQUIRED after any change in public/, see below
-    npm test                        # stamp check, mixed.js, exact.js, relay.js (takes a few minutes)
+    npm test                        # stamp check, mixed.js, exact.js, relay.js, stats.js (takes a few minutes)
 
 Every file in `test/` except the helpers `room.js` and `serve.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `drama`, `balance`, `bias` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
 
@@ -22,6 +22,7 @@ Every file in `test/` except the helpers `room.js` and `serve.js` is a standalon
 | Campaign | `missions.js [wars] [mission or rival]` (can bots win it?), `campaign.js <dir>` (screens, saving) |
 | `music.js`, `songs.js` | `music.js [dir]` (every piece and sound: clipping, loudness; `dir` gets WAV files to listen to) |
 | Online play | `net.js <dir> [case]`, `relay.js <dir>` |
+| `stats.js`, `worker/stats.mjs`, `queries.sql`, starting or ending a war | `stats.js` |
 
 - To play the running game from a script and take screenshots, use the `run-skirmish` skill.
 - `<dir>` is an existing folder for screenshots.
@@ -38,7 +39,7 @@ While an update spreads, a browser can be handed old and new files together. `te
 
 ## Architecture
 
-Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `Faces`, `Campaign`, `Relay`, `Net`), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `campaign.js` and `songs.js` also export through `module.exports` so tests can run them in Node.
+Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `Faces`, `Campaign`, `Relay`, `Net`, `Stats`), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `campaign.js` and `songs.js` also export through `module.exports` so tests can run them in Node.
 
 **The simulation is the centre.** `Sim.create()` returns a plain JSON state `s`; `Sim.step(s, 1/30)` advances it. All balance numbers are in `RULES` at the top of `sim.js`. Everything a player does, whether from a finger, the network or the AI, uses the same functions in `sim.js`; people's commands go through `Sim.apply(s, pid, cmd)`, which must treat its input as untrusted.
 
@@ -54,6 +55,8 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `F
 **Sound** is all synthesised. `songs.js` holds the pieces as data; `SETS` says which take turns in an ordinary war, against each campaign rival, with two players left, and in a last stand. A piece changes at the end of a phrase, usually after a new day. In `music.js`, a sound is an `accent` (played by the score, in tune and on the beat), an `fx` (a noise from a place on the map, panned and faded by the camera) or a `touch` (the player's own hand). `feed` turns events into these, and `watch` covers what has no event, such as dials filling. A new event should get a sound there. Limit frequent ones in `HUSH`. `Music.counts` in the console shows what has been heard.
 
 **`main.js`** holds input, camera, HUD, saving and the frame loop. Solo wars are stepped there; online ones by `Net.drive`. A player's action goes through `act(cmd)`, which picks `Sim.apply` or `Net.send`. `__game` in the browser console exposes the current state, camera and view, and the tests rely on it.
+
+**Stats** are anonymous and optional. `counted(mode, …)` in `main.js` reports a war when it starts and `finish` reports how it ended; `war` is saved with the war so a resumed one is not counted twice. `worker/stats.mjs` checks each report and writes one row per person per war to D1 (binding `STATS`, left out of `previews` on purpose; without it reports are dropped). The table is created on first use, so a new column needs an `ALTER TABLE` run by hand. Never send names, room codes or anything else about a person, and keep the list in `README.md` true. `stats.js` sends nothing when `navigator.webdriver` is set, so tests do not count.
 
 **The tutorial** (`tutorial.js`) is a small scripted map. `s.scripted` stops the crown and last stand from triggering by themselves and `nextDrop` is pushed out of reach, so steps hand these out in `enter(s)`. It is meant to cover every rule, so a new mechanic needs a step, and `lesson.js` plays them by id. Steps before the first with `part: 1` are the basics; after them the learner may leave for a war, so put a new mechanic in the second part unless nobody can play without it. Any step can be skipped: give one that changes the map a `skip(s)` that leaves it as if done. `care` stops the lesson reaching a dead end (no troops, a base taken early, a raider standing idle), and `slip` answers common mistakes. Keep an instruction to three lines on a phone, and teach by doing on the map, never with a page of text: `pace` slows a step down, `tap` gives it the taps, and `s.duel` stages a slow dice roll that `render.js` draws. `basics()` is the only screen between steps. A rule met on the map also gets a line in `NOTES` (`main.js`), shown once, the first time it comes up in a real war; the step that teaches it names it in `note`, so finishers are not told twice. `prefs.learnt` and `prefs.wars` decide what the menu offers a newcomer, whose first war after the tutorial is easy.
 
