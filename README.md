@@ -68,16 +68,16 @@ The relay itself stores nothing. It limits each connection's message size and ra
 The game can keep anonymous numbers in a D1 database, which the free plan includes. For your own copy of the game, give it your own database, or remove the `d1_databases` line from `wrangler.jsonc` to turn this off:
 
 1. In the Cloudflare dashboard open **Storage & databases**, then **D1**, and create a database called `skirmish-stats`. Copy its ID.
-2. In `wrangler.jsonc`, put the ID in the `d1_databases` line and push. The table makes itself when the first report arrives.
-3. To see the numbers, paste a question from `worker/queries.sql` into the database's **Console**: players a day, multiplayer sessions, win rates by rivals and difficulty, campaign missions, wars given up.
+2. In `wrangler.jsonc`, put the ID in the `d1_databases` line and push. The table makes itself when the first report arrives, and an older table gets new columns the same way.
+3. To see the numbers, paste a question from `worker/queries.sql` into the database's **Console**: players a day, multiplayer sessions, win rates by rivals and difficulty, campaign missions, wars given up and where, real lengths, how often people play again.
 
-What is kept, for each person in each war: a random number standing for their browser, a random number for the war, solo, campaign, online or online in teams, how many people and rivals, the difficulty, the mission, when it started and ended, and the result (won or lost, with your team if you had one, days, duels won, captures). No names, addresses or room codes. The tutorial, branch previews, local copies and browsers driven by scripts are not counted. Anyone can send made-up reports, so take the numbers as a guide.
+What is kept, for each person in each war: a random number standing for their browser, a random number for the war, solo, campaign, online or online in teams, how many people and rivals, the difficulty, the mission, when it started and ended, and the result (won, lost or conceded, with your team if you had one, days, duels won, captures). Also how the war went, so that real wars can be judged like simulated ones (`test/METRICS.md`): the kind of map, how long it ran, how long you played it, how long nothing happened to you, which morning cards you took and left, how many rivals were left, and everyone's number of troops and buildings at each dawn (not in teams). An unfinished war is reported when you look away from the page, at most once a day of the war, so it shows how far people get. No names, addresses or room codes. The tutorial, branch previews, local copies and browsers driven by scripts are not counted. Anyone can send made-up reports, so take the numbers as a guide.
 
 ## Tests
 
-    npm test                        # stamp.js, mixed.js, exact.js, teams.js, maps.js, relay.js (the real relay, attacked and played through) and stats.js
+    npm test                        # stamp.js, mixed.js, exact.js, teams.js, maps.js, relay.js (the real relay, attacked and played through), stats.js and the lab's own checks
     node test/balance.js 4 normal   # AI-only games: length, winners, speed
-    node test/drama.js normal 4     # lead changes, comebacks, fights over crates
+    node test/lab.js                # is it short, dramatic and fair? Scorecards, and one set of rules against another. See test/METRICS.md
     node test/fights.js             # does good play beat numbers? idle troops, crates, old saves
     node test/maps.js                # every kind of map: nobody cut off or in the water, ways round lakes
     node test/missions.js           # can bots of different skill win each campaign mission, and does idling lose them?

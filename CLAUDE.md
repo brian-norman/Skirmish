@@ -9,15 +9,15 @@ Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, w
     npm install
     npm run dev                     # game and rooms locally (wrangler dev)
     node test/stamp.js              # REQUIRED after any change in public/, see below
-    npm test                        # stamp check, mixed.js, exact.js, teams.js, maps.js, relay.js, stats.js (takes a few minutes)
+    npm test                        # stamp check, mixed.js, exact.js, teams.js, maps.js, relay.js, stats.js, lab.js check (takes a few minutes)
 
-Every file in `test/` except the helpers `room.js` and `serve.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `drama`, `balance`, `bias`, `fair` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
+Every file in `test/` except the helpers `room.js`, `serve.js` and `metrics.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `lab`, `balance`, `bias`, `fair` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
 
 | Changed | Run |
 | --- | --- |
 | Rules in `sim.js` | `fights.js` (staged fights, terrain, crates, crown, endgame, old saves), `exact.js` |
 | Maps, water, ways round | `maps.js`, `bias.js`, `fair.js [players] [shape] [climate]` (does one seat keep winning the same map?) |
-| Balance or `ai.js` | `drama.js normal 4`, `balance.js 4 normal`, `bias.js`, `idle.js` |
+| Balance or `ai.js` | `lab.js --vs main` (also with `--suite skill`, `styles`, `cards`), `balance.js 4 normal`, `bias.js`, `idle.js` |
 | Input, HUD, menus | `play.js <dir>`, `feel.js <dir>` (touch) |
 | Tutorial, or anything it teaches | `lesson.js <dir>` |
 | Endgame, siege crate, conceding | `fights.js`, `endgame.js <dir>`, `net.js <dir> concede` |
@@ -31,8 +31,8 @@ Every file in `test/` except the helpers `room.js` and `serve.js` is a standalon
 - `<dir>` is an existing folder for screenshots.
 - `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `dropout`, `asleep`, `reload`, `alone`, `eight`, `teams`, `concede`, `coop`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
 - `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
-- Browser tests need Playwright, which is not in `package.json`. `stamp`, `exact`, `teams`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `drama` run in Node alone.
-- `drama.js` and `balance.js` play random wars and are noisy. Compare rule changes on the same seeds, over dozens of wars, before believing a difference.
+- Browser tests need Playwright, which is not in `package.json`. `stamp`, `exact`, `teams`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `lab` run in Node alone.
+- `lab.js` is how to judge a change to the rules. `test/METRICS.md` defines what the game aims for (short, dramatic, fair) and how to decide: raise *In doubt* and *Days with a twist*, and keep length and fairness inside their aims. `metrics.js` holds the same definitions as code; change both together. It keeps wars in `test/.lab`, so more wars only cost the new ones. `balance.js` stops at a time limit, so do not compare rules with it.
 
 ## Deploying
 
@@ -67,7 +67,7 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `F
 
 **`main.js`** holds input, camera, HUD, saving and the frame loop. Solo wars are stepped there; online ones by `Net.drive`. A player's action goes through `act(cmd)`, which picks `Sim.apply` or `Net.send`. `__game` in the browser console exposes the current state, camera and view, and the tests rely on it.
 
-**Stats** are anonymous and optional. `counted(mode, …)` in `main.js` reports a war when it starts and `finish` reports how it ended; `war` is saved with the war so a resumed one is not counted twice. `worker/stats.mjs` checks each report and writes one row per person per war to D1 (binding `STATS`, left out of `previews` on purpose; without it reports are dropped). The table is created on first use, so a new column needs an `ALTER TABLE` run by hand. Never send names, room codes or anything else about a person, and keep the list in `README.md` true. `stats.js` sends nothing when `navigator.webdriver` is set, so tests do not count.
+**Stats** are anonymous and optional. `counted(mode, …)` in `main.js` reports a war when it starts and `finish` reports how it ended; `war` is saved with the war so a resumed one is not counted twice. `worker/stats.mjs` checks each report and writes one row per person per war to D1 (binding `STATS`, left out of `previews` on purpose; without it reports are dropped). The table is created on first use; add a new column to `MORE`, and an older table gets it with the first report that needs it. `Stats.watch` runs every frame and keeps count in `war.seen`; `away` reports how far somebody got when they leave the page, so an unfinished row says where they gave up. `lab.js --real` judges these rows by the same measures as simulated wars, so keep the meaning of dead air and the format of `story` alike in both. Never send names, room codes or anything else about a person, and keep the list in `README.md` true. `stats.js` sends nothing when `navigator.webdriver` is set, so tests do not count.
 
 **The tutorial** (`tutorial.js`) is a small scripted map. `s.scripted` stops the crown and last stand from triggering by themselves and `nextDrop` is pushed out of reach, so steps hand these out in `enter(s)`. It is meant to cover every rule, so a new mechanic needs a step, and `lesson.js` plays them by id. Steps before the first with `part: 1` are the basics; after them the learner may leave for a war, so put a new mechanic in the second part unless nobody can play without it. Any step can be skipped: give one that changes the map a `skip(s)` that leaves it as if done. `care` stops the lesson reaching a dead end (no troops, a base taken early, a raider standing idle), and `slip` answers common mistakes. Keep an instruction to three lines on a phone, and teach by doing on the map, never with a page of text: `pace` slows a step down, `tap` gives it the taps, and `s.duel` stages a slow dice roll that `render.js` draws. It plays by itself: never ask for a tap there, or learners think every battle needs one. `basics()` is the only screen between steps. A lesson left for the menu or a reload is saved in its own slot by step id, with the map as it stood, and `relearn` returns to it without calling `enter` again; so whatever a step needs must live in `s`, as plain data. A rule met on the map also gets a line in `NOTES` (`main.js`), shown once, the first time it comes up in a real war; the step that teaches it names it in `note`, so finishers are not told twice. `prefs.learnt` and `prefs.wars` decide what the menu offers a newcomer, whose first war after the tutorial is easy.
 
