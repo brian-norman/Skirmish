@@ -6,7 +6,7 @@ const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'stats:', n); if (!v) pr
 const port = 9000 + Math.random() * 500 | 0, site = `http://127.0.0.1:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-stats-')), env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' };
 function config(name, more) { // the real settings, from a folder of their own
   const c = new Function('return ' + fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'))(), file = path.join(dir, name); delete c.previews; delete c.$schema; delete c.d1_databases;
-  fs.writeFileSync(file, JSON.stringify({ ...c, main: path.join(root, c.main), assets: { ...c.assets, directory: path.join(root, c.assets.directory) }, ...more })); return file; }
+  fs.writeFileSync(file, JSON.stringify({ ...c, main: path.join(root, c.main), build: { ...c.build, watch_dir: path.join(root, c.build.watch_dir) }, assets: { ...c.assets, directory: path.join(root, c.assets.directory) }, ...more })); return file; }
 const file = config('on.json', { d1_databases: [{ binding: 'STATS', database_name: 'skirmish-stats', database_id: 'test' }] }), devs = [];
 async function serve(file, port) {
   const d = cp.spawn(process.execPath, [wrangler, 'dev', '-c', file, '--port', port, '--ip', '127.0.0.1', '--inspector-port', port + 1000, '--show-interactive-dev-session=false', '--persist-to', dir], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] }); devs.push(d); let log = ''; d.stdout.on('data', x => log += x); d.stderr.on('data', x => log += x);
@@ -33,10 +33,10 @@ async function reports() {
 async function wars() {
   const b = await chromium.launch(), errs = [], pg = async (person = true) => { const c = await b.newContext({ viewport: { width: 760, height: 640 } }); if (person) await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(site); return p; };
   const mine = async (p, more = '') => ask(`SELECT * FROM wars WHERE player = '${await p.evaluate(() => localStorage.getItem('skirmish.player'))}' ${more} ORDER BY started`), over = (p, who) => p.evaluate(w => { __game.s.over = w === 'me' ? __game.me : w; }, who);
-  const robot = await pg(false); await robot.click('#play'); await nap(500); ok('a browser driven by a script is not counted', await robot.evaluate(() => localStorage.getItem('skirmish.player')) === null); await robot.close();
+  const robot = await pg(false); await robot.click('#soloBtn'); await robot.click('#play'); await nap(500); ok('a browser driven by a script is not counted', await robot.evaluate(() => localStorage.getItem('skirmish.player')) === null); await robot.close();
 
   const a = await pg(); await nap(300); ok('the menu alone reports nothing', await a.evaluate(() => localStorage.getItem('skirmish.player')) === null);
-  await a.click('#play'); await nap(500); let r = await mine(a); ok('a solo war is counted when it starts', r.length === 1 && r[0].mode === 'solo' && r[0].people === 1 && r[0].rivals === await a.evaluate(() => __game.s.players.length - 1) && r[0].level !== null && r[0].ended === null);
+  await a.click('#soloBtn'); await a.click('#play'); await nap(500); let r = await mine(a); ok('a solo war is counted when it starts', r.length === 1 && r[0].mode === 'solo' && r[0].people === 1 && r[0].rivals === await a.evaluate(() => __game.s.players.length - 1) && r[0].level !== null && r[0].ended === null);
   await a.reload(); await a.click('#resume'); await over(a, 'me'); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a); ok('resumed after a reload and won, it is the same war', r.length === 1 && r[0].won === 1 && r[0].days === 1);
   await a.click('#again'); await over(a, 1); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a, 'AND won = 0'); ok('playing again is another war, and a loss is a loss', r.length === 1);
   // A war with two dawns in it: what was picked, how everyone stood, and how far somebody got who looked away

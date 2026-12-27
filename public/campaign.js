@@ -590,4 +590,3 @@ function leave(s) {
 const Campaign = { MISSIONS, CAST, BANTER, quote, form, build, step, find, of, open, next, people, hue, index, goal: s => of(s).goal(s), marks: s => of(s).marks(s) };
 if (typeof module !== 'undefined') module.exports = Campaign; else root.Campaign = Campaign;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('380873a9'); // written by test/stamp.js

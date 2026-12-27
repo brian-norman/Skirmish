@@ -116,9 +116,12 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 .stops label{position:relative;display:grid;justify-items:center;gap:2px;flex:0 1 44px;min-width:0;cursor:pointer;font-weight:600}
 .stops input{appearance:none;margin:0;width:44px;max-width:100%;height:44px;border-radius:50%;background:radial-gradient(circle,var(--me) 0 8px,var(--on) 8.8px 14px,transparent 14.8px);cursor:pointer}
 .stops input:checked{background:radial-gradient(circle,var(--on) 0 9px,#1d1d1b 9.8px 18px,transparent 18.8px)}
-.inks{display:flex;justify-content:space-between;gap:4px}
-.inks input{appearance:none;margin:0;flex:0 1 44px;min-width:0;aspect-ratio:1;border-radius:50%;background:var(--c);border:4px solid var(--on);cursor:pointer}
-.inks input:checked{box-shadow:inset 0 0 0 7px var(--on)}
+/* on white, so that every colour stands out, the one the panel already has too; the chosen one is ticked */
+.inks{display:flex;justify-content:space-between;gap:2px;padding:8px;border-radius:30px;background:#fff}
+.inks input{appearance:none;margin:0;flex:0 1 44px;min-width:0;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle closest-side,var(--c) 0 76%,transparent 80%);cursor:pointer}
+.inks input:checked{background:var(--c);box-shadow:inset 0 0 0 3px #1d1d1b}
+.inks input:checked::after{content:"";width:28%;height:52%;margin-top:-14%;border:solid var(--t);border-width:0 4px 4px 0;transform:rotate(45deg)}
+.menu .inks :focus-visible{outline-color:#1d1d1b;outline-offset:1px}
 .menu>*{flex:none}
 .menu .row{justify-content:start;flex-wrap:wrap;margin-top:auto}
 .menu .go{background:#1d1d1b;color:#fff;flex:1 0 auto}
@@ -127,12 +130,16 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 /* friends: the same panel, for hosting and joining rooms */
 .menu h2{font-size:clamp(32px,4vw,42px);font-weight:800;line-height:1.05}
 .menu h2+p{margin-top:8px;min-height:1.4em}
-.menu.new #learn,#rejoin{order:-1}
-/* something to go back to means more buttons: even them out, and on a phone make room */
-.menu.mid .row{align-items:center}.menu.mid .row .pill{height:52px}
-@media(max-width:640px){.menu.mid h1+p{display:none}.menu.mid .row .pill{height:44px}}
-@media(max-width:640px){.menu :is(#learn,#play,#resume,#rejoin){padding-inline:20px}.menu :is(#campaignBtn,#friendsBtn){padding-inline:12px}}
-.menu .wide{flex:1 1 auto;height:52px;padding-inline:14px}
+/* the first screen: one big button for what comes next, the other ways to play two by two, and links for the rest */
+#home,#setup{display:flex;flex-direction:column;gap:inherit}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choices b{font-weight:inherit}.choices .pill{height:52px;padding-inline:10px;line-height:1.15}
+.menu[data-dark-on] .choices .pill{background:#fff;color:#1d1d1b}
+.choices .go{grid-column:1/-1;height:auto;min-height:84px;padding:14px 24px 11px;font-size:26px;line-height:1.15}
+.choices small{display:block;margin-top:3px;font-size:16px;font-weight:500}
+.choices .pill:last-child:nth-child(even){grid-column:1/-1}
+@media(max-width:640px) and (max-height:600px){#home h1+p{display:none}}
+.links{display:flex;flex-wrap:wrap;gap:0 24px}.links button{height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px}.links b{font-weight:inherit}
 .back{align-self:flex-start;height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .field{display:grid;gap:8px;font-weight:700}
 .menu input:not([type=radio]){font:700 20px/1 Overpass,system-ui,sans-serif;height:56px;width:100%;padding:3px 18px 0;border:0;border-radius:16px;background:#fff;color:#1d1d1b;-webkit-user-select:text;user-select:text}
@@ -187,7 +194,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 .folk{display:flex;gap:8px;flex-wrap:wrap}.folk button{display:grid;justify-items:center;gap:4px;width:60px;padding:0;font-size:14px;font-weight:600;line-height:1.1}
 .folk span{text-transform:capitalize}.folk [data-id] i{display:block;width:52px;height:52px;border-radius:50%;border:4px solid var(--c);background:#f7f6f1;overflow:hidden}.folk svg{display:block;width:100%;height:100%}
 .folk [aria-pressed=true] i{box-shadow:0 0 0 4px var(--on)}#cpLore{margin-top:10px;min-height:2.6em;scroll-margin-bottom:120px}#cpNo{font-weight:600}
-@media(max-width:640px){#campaign{gap:12px}.trail{gap:4px 0}.trail button{width:46px;height:46px}.trail i{border-width:4px;font-size:17px}.trail button[disabled] i{width:34px;height:34px;margin:6px}#campaign .who{grid-template-columns:84px 1fr}.who .face{height:100px}.menu .who q{font-size:16px}}
+@media(max-width:640px){#campaign{gap:10px;max-height:72%;padding-top:8px}#campaign>.back{margin-bottom:-10px}#cpNo{position:absolute;top:8px;right:20px;line-height:44px}#campaign .go{height:50px}.trail{gap:4px 0}.trail button{width:46px;height:46px}.trail i{border-width:4px;font-size:17px}.trail button[disabled] i{width:34px;height:34px;margin:6px}#campaign .who{grid-template-columns:68px 1fr}#campaign .who .face{height:82px;border-radius:20px}.menu .who q{font-size:16px}}
 #endPrize:not(:empty){margin-top:12px;font-weight:700}
 #campaign .row{position:sticky;bottom:calc(-1*clamp(20px,4vh,44px));padding:12px 0 clamp(20px,4vh,44px);margin-bottom:calc(-1*clamp(20px,4vh,44px));background:var(--me)}
 .brief{display:grid;gap:6px}.brief b{font-size:19px;font-weight:800;line-height:1.25}

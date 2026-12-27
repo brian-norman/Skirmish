@@ -4,7 +4,7 @@
 
 **[Play it here: skirmish.briankn8.workers.dev](https://skirmish.briankn8.workers.dev/)**, alone or with up to eight people using a 4-letter room code.
 
-A minimalist real-time war game. Plain HTML, CSS and JavaScript with no build step: open `public/index.html` to play alone.
+A minimalist real-time war game. Plain HTML, CSS and JavaScript with nothing to compile: open `public/index.html` to play alone.
 
 Playing alone, the menu button under the clock opens the controls that pause the war or run it at half, normal or two and a half times speed. On a keyboard: space, `s`, `1` and `2`. Online wars always run at normal speed.
 
@@ -43,14 +43,14 @@ At dawn every player gets `dailyWalls` walls and chooses one of the same two thi
 Crates (`supply`) parachute onto ground two players can reach, leaning towards whoever is behind: reinforcements, an airstrike (`strike`), double time or turncoats. Set `supply.on` to `false` to drop them.
 To add a building, add it to `RULES` and `blockedAt` handles the rest of placement; give it a shape in `render.js` and a card in `KIT` in `main.js`.
 
-After changing anything in `public/`, run `node test/stamp.js`. It marks every script with one build code, so a browser handed a mix of old and new files while an update spreads notices and loads the page again.
+What goes online is a copy: `worker/build.js` puts `public/` in `dist/` and marks every script with one build code, so a browser handed a mix of old and new files while an update spreads notices and loads the page again. Wrangler runs it by itself before every deploy and in `npm run dev`.
 
 ## Putting it online with Cloudflare
 
 One Cloudflare Worker serves the game and runs the rooms. It fits the Workers Free plan.
 
 1. In the Cloudflare dashboard open **Workers & Pages**, choose **Create application**, then **GitHub**, and pick this repository.
-2. Keep the project name `skirmish` (it must match `name` in `wrangler.jsonc`), leave the build command empty and the deploy command as `npx wrangler deploy`.
+2. Keep the project name `skirmish` (it must match `name` in `wrangler.jsonc`), leave the build command empty (`wrangler.jsonc` has its own) and the deploy command as `npx wrangler deploy`.
 3. **Save and Deploy**. The game is then at `https://skirmish.<your subdomain>.workers.dev`, and every push to `main` updates it.
 
 Friends open that address and type the 4-letter code, or use the host's **Copy link**. No accounts.
@@ -76,7 +76,7 @@ What is kept, for each person in each war: a random number standing for their br
 
 ## Tests
 
-    npm test                        # stamp.js, mixed.js, exact.js, teams.js, maps.js, relay.js (the real relay, attacked and played through), stats.js and the lab's own checks
+    npm test                        # mixed.js (the build code), exact.js, teams.js, maps.js, relay.js (the real relay, attacked and played through), stats.js and the lab's own checks
     node test/balance.js 4 normal   # AI-only games: length, winners, speed
     node test/lab.js                # is it short, dramatic and fair? Scorecards, and one set of rules against another. See test/METRICS.md
     node test/fights.js             # does good play beat numbers? idle troops, crates, old saves
