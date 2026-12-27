@@ -83,13 +83,14 @@ const mate = i => i !== ME && Sim.ally(s, i, ME); // on your team, but not you
 function hud(force) {
   $('hand').setAttribute('transform', `rotate(${(s.t / RULES.daySeconds % 1) * 360} 50 50)`);
   const n = s.players.map(() => 0); for (const t of s.troops) n[t.o]++;
-  const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand])].join();
+  const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand, Sim.sieging(s, p.id)]), s.final !== null].join();
   if (k === last && !force) return; last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
   if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('many', s.players.length > 5);
   s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me ' : mate(i) ? 'mate ' : '') + (s.crown === i ? 'crown ' : '') + (p.stand ? 'stand' : '');
     b.children[1].textContent = i !== ME && (net?.names[i] || p.short) || ''; b.lastChild.textContent = (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
-    b.setAttribute('aria-label', `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : mate(i) ? ', on your team' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}`); });
+    b.classList.toggle('siege', Sim.sieging(s, i)); b.setAttribute('aria-label', `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : mate(i) ? ', on your team' : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}${Sim.sieging(s, i) ? ', siege power' : ''}`); });
+  $('concede').hidden = s.final === null || !me.alive || s.over !== null || !!lesson;
   for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; if (q > +b.lastChild.textContent) { const c = b.lastChild; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } b.lastChild.textContent = q; b.disabled = !q; if (b.dataset.k === 'strike') b.hidden = !q; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
   $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
   $('allBtn').hidden = !!view.sel.size;
@@ -110,8 +111,11 @@ const release = () => { if (view.sel.size) Music.touch('release'); view.sel = ne
 $('selChip').onclick = release;
 const selectAll = () => { const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
 $('allBtn').onclick = selectAll; $('menuBtn').onclick = toMenu;
-const more = on => { $('more').hidden = !on; $('moreBtn').setAttribute('aria-expanded', on); };
+const sure = on => { $('concede').classList.toggle('sure', on); $('concede').textContent = on ? 'Tap again to concede' : 'Concede'; };
+const more = on => { sure(false); $('more').hidden = !on; $('moreBtn').setAttribute('aria-expanded', on); };
 $('moreBtn').onclick = () => more($('more').hidden);
+// Giving up takes two taps, and is only offered in the endgame
+$('concede').onclick = () => { if (!$('concede').classList.contains('sure')) return sure(true); if (act(['yield'])) more(false); };
 addEventListener('pointerdown', e => { if (!$('more').hidden && !e.target.closest('#more,#moreBtn')) more(false); }, true); // any touch elsewhere folds it away
 
 // Tips move on when you do the thing.
@@ -125,6 +129,8 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops until they are clos
                 lake: 'Deep water: nobody can cross a lake or the sea. Troops walk round by themselves, so narrow ground between shores is worth holding',
                 crate: 'A supply crate is falling. Keep troops inside its ring, and rivals out, until it opens',
                 crown: 'The crown marks the strongest player. Take one of their buildings and fresh troops join you',
+                final: 'Two sides left: the endgame. Takeovers are twice as fast, and walls crumble at dawn. You can concede from the menu under the clock',
+                siege: `Whoever holds the siege crate's ring gets ${RULES.final.troops} troops and a day of siege power: walls and buildings fall much faster`,
                 dice: 'Every fight is a roll of the dice, and the higher number lives. An extra die means the best of two rolls counts',
                 walls: 'Your troops are breaking a rival wall. The more of them, the faster it falls',
                 team: 'Teammates share castles and what they see, walk through each other\'s walls and help each other\'s troops nearby. Those edged in your colour are on your team',
@@ -143,7 +149,7 @@ function did(i) { if (demo || lesson || prefs.tips !== i) return; prefs.tips++; 
 $('hintX').onclick = () => { prefs.tips = 99; prefs.seen = Object.keys(NOTES); notes = []; store.set(PREF, prefs); tip(); };
 
 // ---- news: big moments, in words -----------------------------------------------------------
-const PRIZE = { reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
+const PRIZE = { siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
 const sideOf = o => { const q = s.players.filter(p => Sim.ally(s, p.id, o)).sort((a, b) => (b.id === ME) - (a.id === ME) || a.id - b.id).map(p => called(p.id)); return q.length > 1 ? q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1] : q[0]; }; // everyone on a team, in words
 const called = i => i === ME ? 'You' : net?.names[i] || s.players[i]?.name || LINES[s.players[i]?.color]?.name || 'Nobody';
 function news(text, o = -1, big = false, said = false, mood = null) { // mood: a rival is speaking, so show who
@@ -156,6 +162,10 @@ function report() {
     if (e.k === 'crown' && e.o >= 0) note('crown'); else if (e.k === 'duel' && (e.a[0] === ME || e.b[0] === ME)) note('dice'); else if (e.k === 'hit' && e.o !== ME && s.troops.some(t => t.id === e.by && t.o === ME)) note('walls');
     if (e.k === 'say') news(e.text, e.o, e.big, !e.big, s.mission && e.mood);
     else if (e.k === 'mend') news(e.o === ME ? `Dawn. ${e.n} of your walls stand again` : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`, e.o);
+    else if (e.k === 'final') { news('The endgame', -1, true); news('Faster takeovers, crumbling walls'); note('final'); }
+    else if (e.k === 'spent') news(e.o === ME ? 'Your siege power is spent' : `${called(e.o)}'s siege power is spent`, e.o);
+    else if (e.k === 'drop' && e.kind === 'siege') { news('Siege crate coming!', -1, true); note('siege'); }
+    else if (e.k === 'open' && e.kind === 'siege') { news(e.o === ME ? 'Siege power!' : `${called(e.o)} has siege power`, e.o, true); news(e.o === ME ? 'Attack now! Walls fall fast for a day' : mate(e.o) ? 'Attack together while it lasts' : 'Guard your bases for a day', e.o); }
     else if (e.k === 'drop') { news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`); note('crate'); }
     else if (e.k === 'open' && e.o === ME) { news({ reinforce: `${e.n} reinforcements join you`, strike: 'Airstrike ready. Drag it from the tray', rush: 'Double time! Your troops move faster', turncoat: `${e.n} of ${called(e.from)}'s troops join you` }[e.kind], ME); }
     else if (e.k === 'open' && e.from === ME && e.n) news(`${called(e.o)} turned ${e.n} of your troops`, e.o);
@@ -164,7 +174,7 @@ function report() {
     else if (e.k === 'stand' && e.on && mate(e.o)) news(`${called(e.o)} is making a last stand. Send help`, e.o);
     if (e.k === 'take' && e.prize && e.o === ME) news(`${e.prize} troops join you for robbing the crown`, ME);
     if (e.k === 'take' && e.b === 'base' && e.was >= 0 && s.players[e.was].alive) { if (e.o === ME) news(`You took a base from ${called(e.was)}`, ME); else if (e.was === ME) news(`${called(e.o)} took one of your bases`, e.o); else if (mate(e.o)) news(`${called(e.o)} took a base from ${called(e.was)}`, e.o); else if (mate(e.was)) news(`${called(e.o)} took a base from ${called(e.was)}`, e.o); }
-    else if (e.k === 'out' && e.who !== ME && s.over === null) news(`${called(e.who)} is out`, e.who, true);
+    else if (e.k === 'out' && e.who !== ME && s.over === null) news(`${called(e.who)} ${e.gave ? 'concedes' : 'is out'}`, e.who, true);
   }
 }
 
@@ -202,7 +212,7 @@ function frameOn(pts) { // fit these points into the space between the clock and
 function teach() {
   if (!$('ready').hidden) return;
   const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, looked: lesson.looked, touch: matchMedia('(pointer: coarse)').matches, me: LINES[s.players[ME].color].name, foe: LINES[s.players[1].color].name, wait: view.now - lesson.since, now: view.now, paused: !speed };
-  if (st.done(e)) { seen(st.note); return onward(); } const now = st.tick?.(s, e); if (now === true) frameOn(st.view(s)); else if (now === 'roll') Music.touch('dice'); view.duel = s.duel; Lesson.care(s, lesson.i);
+  if (st.done(e)) { [st.note].flat().forEach(seen); return onward(); } const now = st.tick?.(s, e); if (now === true) frameOn(st.view(s)); else if (now === 'roll') Music.touch('dice'); view.duel = s.duel; Lesson.care(s, lesson.i);
   const oops = lesson.slip && view.now < lesson.slip.till && Lesson.slip(lesson.slip.k, e, st, lesson.slip.why), say = speed ? oops || st.say(e) : 'Paused. Open the menu under the clock and press play to carry on.'; if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
   view.marks = st.mark ? st.mark(e) : [];
   nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'), st.clock && document.querySelector('.date'));
@@ -334,7 +344,7 @@ for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(
 // ---- morning and the end ------------------------------------------------------------
 function dawn() {
   const p = s.players[ME]; if (lesson) p.offer = ['barracks', 'castle']; Music.accent('dawn'); tool = null; view.gather = view.ghost = null; press = null;
-  $('dawnTitle').textContent = Sim.DAYS[s.day % 7]; $('gift').textContent = `You receive ${RULES.dailyWalls} walls.`;
+  $('dawnTitle').textContent = Sim.DAYS[s.day % 7]; $('gift').textContent = s.final === null ? `You receive ${RULES.dailyWalls} walls.` : 'The endgame: no free walls, and those standing crumble.';
   $('cards').innerHTML = p.offer.map((k, i) => `<button type="button" data-i="${i}"><span>${icon(k)}</span><b>${k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name}</b><small>${KIT[k].about}</small></button>`).join('');
   $('morrow').hidden = !!lesson || !s.morrow; // the lesson hands out its own choice, and has only one
   if (s.morrow) $('morrow').innerHTML = 'Tomorrow' + s.morrow.map(k => `<span role="img" aria-label="${KIT[k].name}" title="${KIT[k].name}">${icon(k)}</span>`).join('');
@@ -347,10 +357,13 @@ function finish(victory) {
   $('end').dataset.net = net ? 1 : ''; endShown = true; ended = s.over !== null; const p = s.players[ME]; if (ended || !s.teams) Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken }); if (net) saveRoom(); else store.set(lesson ? LSAVE : s.mission ? MSAVE : SAVE, null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
+  const quit = s.players.find(q => q.gave && !Sim.ally(s, q.id, ME)); // a rival who gave up instead of being beaten
+  if (victory && quit && s.players.filter(q => !Sim.ally(s, q.id, ME)).every(q => !q.alive)) $('endText').textContent = `${called(quit.id)} conceded. The map is yours.`;
   $('tally').innerHTML = [[s.day + 1, s.day ? 'days' : 'day'], [p.kills, 'duels won'], [p.lost, 'troops lost'], [p.taken, 'captures']].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
   $('tally').hidden = !!lesson; $('again').textContent = lesson ? 'Play for real' : 'Play again';
   if (net) { $('again').textContent = 'New room'; if (!victory) $('endText').textContent = s.over !== null ? `${net.names[s.over] || LINES[s.players[s.over].color].name} took the whole map.` : s.teams ? 'Your last base has been taken. Your team fights on, and can still win it for you.' : 'Your last base has been taken. The others fight on.'; }
   if (s.teams) { if (ended) { $('endTitle').textContent = victory ? 'Your team wins' : 'Your team is beaten'; $('endText').textContent = victory ? (p.alive ? 'Every base on the map is in your hands.' : 'You fell, but your team took every base on the map.') : `${sideOf(s.over)} took the whole map.`; } else $('endTitle').textContent = 'You are out'; }
+  if (p.gave && !victory) { $('endTitle').textContent = 'You conceded'; if (!ended) $('endText').textContent = s.teams ? 'Your team fights on, and can still win it for you.' : 'The others fight on.'; else if (!s.teams) $('endText').textContent = `The map goes to ${called(s.over)}.`; }
   if (lesson) { prefs.tips = 99; prefs.learnt = 2; store.set(PREF, prefs); $('endTitle').textContent = 'You are ready'; $('endText').textContent = 'You have used every rule in the game. Real rivals train troops, build castles and come for you too.'; if (!prefs.wars) $('again').textContent = 'Play an easy war'; }
   $('endFace').hidden = !s.mission;
   if (s.mission) { const M = Campaign.of(s), done = won(), was = Campaign.beaten(M.rival, done), next = Campaign.next(M.id);
@@ -513,6 +526,7 @@ function weigh() {
     if (e.k === 'out' || e.k === 'take' && e.b === 'base' && mine) { buzz(e.was === ME ? [50, 50, 90] : [30, 40, 60]); if (!net && !view.calm && !lesson) slowTill = view.now + 0.4; }
     else if (e.k === 'boom') { if (Math.hypot(e.x - cam.x, e.y - cam.y) * cam.z < Math.max(W, H)) buzz(45); }
     else if (e.k === 'take' && mine) buzz(e.o === ME ? 25 : [20, 40, 20]); else if (e.k === 'open' && e.o === ME) buzz([15, 40, 25]);
+    else if (e.k === 'final' || e.k === 'drop' && e.kind === 'siege') buzz([30, 50, 30]);
     else if (e.k === 'stand' && e.on && e.o === ME) buzz([40, 60, 40, 60, 40]);
   }
 }
@@ -577,4 +591,4 @@ sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange'
 prev = performance.now() / 1000; requestAnimationFrame(frame);
 self.__game = { get me() { return ME; }, get s() { return s; }, cam, view, begin, dawn }; // handy in the console
 }
-globalThis.build?.('43b2b045'); // written by test/stamp.js
+globalThis.build?.('b264c984'); // written by test/stamp.js

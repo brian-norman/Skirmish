@@ -107,9 +107,14 @@ function engine(ctx, seed = 1) {
     open(t, n, note, root, k) { timp(t, root, 0.26);
       if (k === 'strike') { each([0, 1, 2, 3], j => osc('triangle', hz(note(j % 2 ? 4 : 3) + 12), t + j * beat, 0.004, 0.07, 0.12, out(0.25, 0.3, 0.5))); brass(t + 4 * beat, note(0), 0.07, 5 * beat); } // a signal, tapped out
       else if (k === 'rush') { for (let i = 0; i < 8; i++) chug(t + i * beat / 2, note(Math.floor(i / 2)) + 12, 0.08 + i * 0.006); brass(t + 4 * beat, note(4), 0.07, 4 * beat); roll(t, 4, 0.07); }
+      else if (k === 'siege') { open = n + 24; each([0, 2, 4, 5], (i, j) => brass(t + j * beat, note(i) + 12, 0.075, (j === 3 ? 8 : 0.8) * beat, -0.25 + j * 0.15)); each([0, 1, 2, 4, 6], j => { kick(t + j * beat, 0.4); timp(t + j * beat, root, 0.32); }); each([0, 1, 2, 3], i => anvil(t + (4 + i) * beat, 0.035, 0, 900)); } // hammers
       else if (k === 'turncoat') { each([5, 4, 3, 2, 1, 0], (i, j) => pluck(t + j * beat, 62 + key + i + (j % 2 ? 6 : 0), 0.09, j % 2 ? 0.5 : -0.5)); each([0, 2, 4], i => glass(t + 6 * beat, note(i) + 12, 0.05, 0)); } // something slips
       else { each([0, 2, 4], (i, j) => brass(t + j * beat, note(i) + 12, 0.06, (j === 2 ? 4 : 0.8) * beat)); roll(t + 3 * beat, 4, 0.06); } },
     robbed(t, n, note, root, k) { each([3, 2], (i, j) => pluck(t + j * 2 * beat, note(i), 0.07, 0.25)); if (k === 'turncoat') brass(t + 2 * beat, root + 1, 0.06, 4 * beat); }, // a rival got to a crate first
+    final(t, n, note, root) { open = n + 24; bell(t, root + 12, 0.07, 0, 4); each([0, 2, 4, 6], (at, j) => timp(t + at * beat, root - (j % 2 ? 0 : 12), 0.26 + j * 0.04)); each([0, 1, 2], (i, j) => brass(t + 8 * beat, note(i), 0.07, 8 * beat, j * 0.25 - 0.25)); }, // two are left
+    call(t, n, note, root) { each([0, 0, 2, 4], (i, j) => brass(t + [0, 1, 2, 4][j] * beat, note(i), 0.075, (j === 3 ? 7 : 0.9) * beat, 0)); roll(t, 4, 0.06); timp(t + 4 * beat, root, 0.32); }, // both sides are called to the middle
+    besieged(t, n, note, root) { open = n + 20; each([2, 1, 0], (i, j) => { brass(t + j * 2 * beat, note(i) - 12, 0.09, (j === 2 ? 8 : 1.8) * beat, 0.4); timp(t + j * 2 * beat, root - 12, 0.34); }); roll(t + 4 * beat, 6, 0.06); }, // a rival got the big one
+    spent(t, n, note) { each([4, 3, 1, 0], (i, j) => mallet(t + j * beat, note(i) + 12, 0.14 - j * 0.02, 0.3 - j * 0.2)); },
     boom(t, n, note, root) { timp(t, root - 12, 0.4); timp(t + 3 * beat, root - 12, 0.22); }, // the blast itself is an fx
     prize(t, n, note) { for (let i = 0; i < 7; i++) glass(t + i * beat / 2, note(4 + i % 5) + 12 + (i > 4 ? 12 : 0), 0.035, any([-0.5, 0, 0.5])); },
     base(t, n, note, root) { each([0, 1, 2], j => { timp(t + j * beat, j === 2 ? root - 12 : root, 0.2 + j * 0.11); }); kick(t + 2 * beat, 0.42); tick(t + 2 * beat, 0.1, 0.1, 5200, 0.9); }, // three drums and a cymbal
@@ -263,6 +268,10 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
     else if (e.k === 'turn') noise('turn', e.x, e.y);
     else if (e.k === 'aim') noise('falling', e.x, e.y, { k: Sim.RULES.strike.delay / (speed || 1), loud: 1.2 });
     else if (e.k === 'boom') { noise('boom', e.x, e.y); play('accent', 'boom'); }
+    else if (e.k === 'final') play('accent', 'final');
+    else if (e.k === 'spent') play('accent', 'spent');
+    else if (e.k === 'drop' && e.kind === 'siege') play('accent', 'call');
+    else if (e.k === 'open' && e.kind === 'siege') { noise('crack', e.x, e.y); if (Sim.ally(s, e.o, me)) play('accent', 'open', 'siege'); else play('accent', 'besieged'); }
     else if (e.k === 'drop') { play('accent', 'drop'); noise('chute', e.x, e.y, { loud: 1.3 }); }
     else if (e.k === 'open') { noise('crack', e.x, e.y); play('accent', own(e.o) ? 'open' : 'robbed', own(e.o) ? e.kind : own(e.from) ? 'turncoat' : ''); }
     else if (e.k === 'crown') { if (own(e.o)) play('accent', 'crown'); else if (own(e.was)) play('accent', 'uncrown'); else if (e.o >= 0) play('accent', 'rival'); }
@@ -288,7 +297,7 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
 function watch(s, me, noise) {
   const dial = (id, who, cap, parts, x, y, name) => { const was = ear.dial.get(id), k = who === me ? Math.floor(cap * parts) : -1; if (k !== was) { ear.dial.set(id, k); if (k > 0 && k > (was ?? k)) noise(name, x, y, { k }); } };
   for (const b of s.structs) { if (b.o === me && b.capBy >= 0) noise('alarm', b.x, b.y, { v: 1, far: 0 }); dial(b.id, b.capBy, b.cap, 6, b.x, b.y, 'gaining'); }
-  for (const d of s.drops) { if (s.t < d.at) continue; if (!ear.landed.has(d.id)) { ear.landed.add(d.id); noise('land', d.x, d.y, { loud: 1.3 }); } dial(d.id, d.mixed ? -1 : d.capBy, d.cap, 7, d.x, d.y, 'prying'); }
+  for (const d of s.drops) { if (s.t < d.at) continue; if (!ear.landed.has(d.id)) { ear.landed.add(d.id); noise('land', d.x, d.y, { loud: d.k === 'siege' ? 2 : 1.3 }); if (d.k === 'siege') noise('boom', d.x, d.y, { loud: 0.4 }); } dial(d.id, d.mixed ? -1 : d.capBy, d.cap, 7, d.x, d.y, 'prying'); }
   const h = hourOf(s), band = !!s.mission?.band?.length; if (ear.hour < 19 && h >= 19) play('accent', 'dusk'); ear.hour = h;
   if (band !== ear.band) { ear.band = band; play('accent', band ? 'muster' : 'march'); }
 }
@@ -306,4 +315,4 @@ function survey(s, me, cam, W, H) {
 if (root.document) document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else if (ctx) wake(); }); // never the first start: that needs a tap
 root.Music = { wake, set, feed, engine, mood, counts, accent: (a, k) => play('accent', a, k), touch: (a, k) => play('touch', a, k), get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; }, get song() { return eng?.song; } };
 })(self);
-globalThis.build?.('43b2b045'); // written by test/stamp.js
+globalThis.build?.('b264c984'); // written by test/stamp.js

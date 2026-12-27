@@ -15,11 +15,12 @@ Every file in `test/` except the helpers `room.js` and `serve.js` is a standalon
 
 | Changed | Run |
 | --- | --- |
-| Rules in `sim.js` | `fights.js` (staged fights, terrain, crates, crown, old saves), `exact.js` |
+| Rules in `sim.js` | `fights.js` (staged fights, terrain, crates, crown, endgame, old saves), `exact.js` |
 | Maps, water, ways round | `maps.js`, `bias.js`, `fair.js [players] [shape] [climate]` (does one seat keep winning the same map?) |
 | Balance or `ai.js` | `drama.js normal 4`, `balance.js 4 normal`, `bias.js`, `idle.js` |
 | Input, HUD, menus | `play.js <dir>`, `feel.js <dir>` (touch) |
 | Tutorial, or anything it teaches | `lesson.js <dir>` |
+| Endgame, siege crate, conceding | `fights.js`, `endgame.js <dir>`, `net.js <dir> concede` |
 | Campaign | `missions.js [wars] [mission or rival]` (can bots win it?), `campaign.js <dir>` (screens, saving) |
 | `music.js`, `songs.js` | `music.js [dir]` (every piece and sound: clipping, loudness; `dir` gets WAV files to listen to) |
 | Teams, or who counts as a rival | `teams.js [wars]`, `net.js <dir> teams`, `net.js <dir> coop` |
@@ -28,7 +29,7 @@ Every file in `test/` except the helpers `room.js` and `serve.js` is a standalon
 
 - To play the running game from a script and take screenshots, use the `run-skirmish` skill.
 - `<dir>` is an existing folder for screenshots.
-- `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `dropout`, `asleep`, `reload`, `alone`, `eight`, `teams`, `coop`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
+- `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `dropout`, `asleep`, `reload`, `alone`, `eight`, `teams`, `concede`, `coop`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
 - `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
 - Browser tests need Playwright, which is not in `package.json`. `stamp`, `exact`, `teams`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `drama` run in Node alone.
 - `drama.js` and `balance.js` play random wars and are noisy. Compare rule changes on the same seeds, over dozens of wars, before believing a difference.
@@ -54,6 +55,8 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Lesson`, `F
 - New state that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.
 
 **Teams** are online only so far. Every player has a `team`, their own id in a free-for-all, and `s.teams` is set when there are real ones. Never write `t.o !== pid` to mean a rival: ask `Sim.ally(s, a, b)`, which is also true for the same player. Compare owners only for what stays personal (orders, housing, tray, last stand). `s.over` names one winner, so whether you won is `Sim.ally(s, s.over, ME)`. The lobby sends only the mode and each person's side; `Net.teams` works out everyone's team from that, the same in every browser. Teammates' things are edged in your colour (`mate` in `render.js`). The tutorial is solo, so teams are explained by a line in `NOTES` instead of a step.
+
+**The endgame** (`RULES.final`) starts in `fortunes` when two sides are left and `from` days have passed; `s.final` is when it began, or null. It never starts in the campaign or the tutorial, which sets `s.final` itself. `sieges` schedules the siege crate, an ordinary drop of kind `siege` with its own ring (`Sim.ringOf`) and dial, and `fairSpot` places it by walking time, not distance. `p.siege` is when a player's siege power runs out. Conceding is the command `yield`, refused outside the endgame; it goes through `knockOut` and marks the player `gave`.
 
 **Everything else reacts to events.** The simulation pushes events with `emit(s, kind, data)` into `s.ev`; `render.js` (effects, shake), `music.js` (`feed`) and `main.js` (messages, vibration, tips) read them each frame, then `main.js` empties the list. Kinds in the `BIG` set are never dropped when the list is full. These readers must never change the state, so visual-only motion lives in `render.js`, keyed by object or id.
 

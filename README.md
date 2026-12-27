@@ -18,7 +18,7 @@ Everything the browser needs is in `public/`. The logo is `icon.svg`; `icon.png`
 | `main.js` | Input, camera, menus, room screen, saving |
 | `songs.js` | The pieces of music as plain data: chords, tunes, drum patterns, and which pieces suit which kind of war |
 | `music.js` | Plays them, building with the fighting, and makes every other sound: steel, stone, crates, birds, the touch of a button |
-| `tutorial.js` | Practice map and its twenty-four steps, one for every rule in the game, in two parts: the basics, then tactics |
+| `tutorial.js` | Practice map and its twenty-five steps, one for every rule in the game, in two parts: the basics, then tactics |
 | `faces.js` | The rivals' faces, drawn as SVG in the style of the map, in three moods |
 | `campaign.js` | The campaign: rivals with a character, hand-made maps, and each mission's goal and script |
 | `net.js` | Online rooms. Every player runs the same simulation and only commands are sent, over the relay. |
@@ -35,6 +35,7 @@ Lakes and the sea (`water`) are too deep to enter. Troops find the quickest way 
 Every player gets the same hills, forests and small lakes in the same places as seen from their base, except where water is in the way. Bays only ever bite in halfway between two bases.
 Online, a room can play free for all, in two teams (everyone picks one, and computers fill up the smaller) or together against the computers. Teammates never fight. They share castles and what they see, walk through each other's walls, help each other's troops nearby and carry on each other's takeovers, but each has their own troops, buildings and morning choice. Their bases are next to each other. The last team standing wins, including anyone who fell on the way. In code: `Sim.create({ teams: [0, 0, 1, 1] })`.
 The strongest player wears a crown (`crown`): taking one of their buildings brings troops on the spot. Someone outnumbered at their last base makes a last stand (`stand`): an extra die near it and a mended gate, for a day.
+Once two sides are left, and never before `final.from` full days, the endgame (`final`) begins, so that a war cannot stall. Takeovers go twice as fast, a building being taken trains nobody, nobody is given walls and those standing lose half their strength at dawn. A siege crate lands about equally far from both sides, soon after and then every dawn, announced half a day ahead. Holding its ring brings 20 troops and a day of siege power (`Sim.sieging`): walls break four times and takeovers go twice as fast again. Anyone may also concede, from the menu under the clock; in a team the others fight on. The campaign has no endgame.
 In the campaign, a player who is `quick` (the Magpie, and you once you have beaten them) opens crates `supply.quick` times as fast, and a crate with an `own` belongs to that player's hoard: they guard it, never open it, and it does not go away. A player who `mends` (the Mason, and you once you have beaten them) gets broken walls back at dawn, except within `mend.clear` of a rival. A map can put its river in flood with `s.wade`, and a rival trains at their own `pace`.
 At dawn every player gets `dailyWalls` walls and chooses one of the same two things. The next day's two (`s.morrow`) are already drawn and shown below the choice.
 Crates (`supply`) parachute onto ground two players can reach, leaning towards whoever is behind: reinforcements, an airstrike (`strike`), double time or turncoats. Set `supply.on` to `false` to drop them.
@@ -85,6 +86,7 @@ What is kept, for each person in each war: a random number standing for their br
     node test/idle.js               # how long does a player who does nothing last?
     node test/exact.js              # repeatable maths, and bad commands are ignored
     node test/music.js              # every piece and every sound: loudness, clipping, cost
+    node test/endgame.js shots      # the last two sides: announcement, siege crate, conceding
     node test/lesson.js shots       # plays the tutorial
     node test/net.js shots          # several players in one stand-in room
     node test/play.js shots         # real browser, mouse and touch (needs Playwright and an existing shots/ folder)

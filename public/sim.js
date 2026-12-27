@@ -30,6 +30,11 @@ const RULES = {
   // Down to one base and under `under` of the strongest player: an extra die near that base, and its gate is
   // mended every morning. It lasts `days`, or until back to `until` of the strongest, which also earns another.
   stand:    { on: true, under: 0.5, until: 0.7, aura: 170, days: 1 },
+  // The endgame, once two sides are left and `from` days have passed: takeovers go `capture` times as fast, a building
+  // being taken trains nobody, nobody is given walls, and every wall loses `wear` at dawn. A siege crate lands `first`
+  // seconds in, then every dawn, announced `fall` seconds ahead: it takes `open` seconds in a ring of `r`, and brings `troops`
+  // and, for `days`, siege power: walls break `raze` times and takeovers go `take` times as fast. Anyone may concede.
+  final:    { on: true, from: 5, capture: 2, wear: 40, first: 26, fall: 22.5, r: 90, open: 14, troops: 20, days: 1, raze: 4, take: 2 },
   // spawnHours = X, captureHours = Y, houses = how many troops the building supports
   base:     { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
@@ -229,14 +234,14 @@ function nearestEnemy(s, t, R) {
     }
   return best;
 }
-const BIG = new Set(['take', 'out', 'over', 'day', 'drop', 'open', 'aim', 'boom', 'crown', 'stand']); // never dropped, however busy the moment
+const BIG = new Set(['take', 'out', 'over', 'day', 'drop', 'open', 'aim', 'boom', 'crown', 'stand', 'final', 'spent']); // never dropped, however busy the moment
 const emit = (s, k, o) => { if (s.ev.length < 400 || BIG.has(k)) s.ev.push({ k, ...o }); };
 
 // ---- new game --------------------------------------------------------------
 // An empty map with players and nothing else. create() fills it by chance, campaign.js by hand.
 function blank({ players: n, w, h, seed = 1, colors = null, human = true }) {
   const s = { v: 1, n: 0, seed, rng: seed | 0, t: 0, day: 0, battle: 0, w, h, next: 1, over: null,
-              players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], coast: [], lakes: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, morrow: null, ev: [] };
+              players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], coast: [], lakes: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, morrow: null, final: null, siegeAt: 0, ev: [] };
   for (let i = 0; i < n; i++) s.players.push({
     id: i, team: i, color: colors ? colors[i] : i, ai: !(human && i === 0), alive: true,
     inv: { ...RULES.startKit }, offer: null, kills: 0, lost: 0, taken: 0 });
@@ -500,6 +505,7 @@ function apply(s, pid, c) {
   if (k === 'go' && num(v[0], v[1]) && !offMap(s, v[0], v[1])) return order(s, pid, v[2] === '*' ? s.troops.filter(t => t.o === pid).map(t => t.id) : unpack(v[2]), v[0], v[1]);
   if (k === 'put' && (v[0] === 'barracks' || v[0] === 'castle' || v[0] === 'strike') && num(v[1], v[2])) return place(s, pid, v[0], v[1], v[2]);
   if (k === 'wall' && Array.isArray(v[0])) { for (const w of v[0].slice(0, 60)) if (Array.isArray(w) && w.length === 4 && num(...w) && hyp(w[2] - w[0], w[3] - w[1]) < RULES.wall.length * 1.1 && hyp(w[2] - w[0], w[3] - w[1]) > 8) placeWall(s, pid, { x1: w[0], y1: w[1], x2: w[2], y2: w[3] }); return true; }
+  if (k === 'yield') return concede(s, pid);
   if (k === 'pick' && (v[0] === 0 || v[0] === 1)) return choose(s, pid, v[0]);
   return null;
 }
@@ -508,7 +514,7 @@ const pack = ids => { let p = 0; return [...ids].sort((a, b) => a - b).map(i => 
 const unpack = t => { let p = 0; return typeof t === 'string' ? t.slice(0, 4000).split('.').map(x => p += parseInt(x, 36) || 0) : []; };
 // A short fingerprint of a state, to notice if two players ever drift apart.
 const KINDS = ['barracks', 'castle', 'wall', 'strike'];
-function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); } return h >>> 0; }
+function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
 
 const housing = (s, pid) => s.structs.reduce((n, b) => n + (b.o === pid ? RULES[b.k].houses || 0 : 0), 0);
 const troopCount = (s, pid) => s.troops.reduce((n, t) => n + (t.o === pid), 0);
@@ -525,7 +531,7 @@ function step(s, dt) {
   s.battle += dt;
   if (s.battle >= RULES.battleTick) { s.battle -= RULES.battleTick; gridTroops(s); battle(s); gridTroops(s); rally(s); }
   capture(s, dt);
-  if (s.over === null) { supply(s, dt); bombs(s); if (s.n % 30 === 0) fortunes(s); }
+  if (s.over === null) { sieges(s); supply(s, dt); bombs(s); if (s.n % 30 === 0) fortunes(s); }
 }
 // Two things to choose between at dawn. Everyone gets the same two, and s.morrow holds the next day's so they can plan.
 function deal(s) {
@@ -533,12 +539,19 @@ function deal(s) {
 }
 function morning(s) {
   const pair = s.morrow || deal(s); s.morrow = deal(s); // nothing was announced before the first dawn, or in an older save
+  if (s.final !== null) crumble(s);
   for (const p of s.players) if (p.alive) {
-    p.inv.wall += RULES.dailyWalls; p.offer = [...pair];
+    if (s.final === null) p.inv.wall += RULES.dailyWalls;
+    p.offer = [...pair];
     if (p.stand) mendGate(s, p.id);
     if (p.mends) mend(s, p);
   }
   emit(s, 'day', { day: s.day });
+}
+// In the endgame nothing stays walled in for long.
+function crumble(s) {
+  for (const w of s.walls) if ((w.hp -= RULES.final.wear) <= 0) { fell(s, w); emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
+  s.walls = s.walls.filter(w => w.hp > 0); cache(s).walls = null;
 }
 // Whoever mends keeps the plan of every wall they lose, and has it back at dawn. Standing in the gap prevents it.
 const fell = (s, w) => { const p = s.players[w.o]; if (p?.mends) (p.rubble ||= []).push([w.x1, w.y1, w.x2, w.y2]); };
@@ -553,7 +566,7 @@ function spawn(s, dt) {
   const count = s.players.map(() => 0); for (const t of s.troops) count[t.o]++;
   const room = s.players.map(p => housing(s, p.id));
   for (const b of s.structs) {
-    const R = RULES[b.k]; if (b.o < 0 || !R.spawnHours || count[b.o] >= room[b.o]) continue;
+    const R = RULES[b.k]; if (b.o < 0 || !R.spawnHours || count[b.o] >= room[b.o] || s.final !== null && b.capBy >= 0) continue;
     b.spawn += dt / (R.spawnHours * HOUR) * (s.players[b.o].pace || 1); // campaign rivals train to a pace
     if (b.spawn >= 1) {
       b.spawn -= 1; count[b.o]++;
@@ -661,7 +674,7 @@ const lurking = t => t.lurk > 0 && t.land !== WOOD; // out of the trees, and abo
 // a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
 // pull down rival walls within reach. Orders always come first.
 function rally(s) {
-  const T = RULES.troop, busy = t => s.structs.some(b => b.capBy === t.o && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) || s.drops.some(d => d.capBy === t.o && hyp(d.x - t.x, d.y - t.y) < RULES.supply.r);
+  const T = RULES.troop, busy = t => s.structs.some(b => b.capBy === t.o && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) || s.drops.some(d => d.capBy === t.o && hyp(d.x - t.x, d.y - t.y) < ringOf(d));
   const idle = s.players.map(() => []), foes = s.players.map(() => []);
   for (const t of s.troops) { t.aid = null; if (!t.moving) idle[t.o].push(t); }
   for (const e of s.troops) {
@@ -709,7 +722,7 @@ function battle(s) {
     let w = t.wall && wg.byId.get(t.wall);
     if (!w && !t.moving) w = wallsNear(s, t.x, t.y).find(v => !ally(s, v.o, t.o) && segDist(t.x, t.y, v.x1, v.y1, v.x2, v.y2) < 17);
     if (w && w.hp > 0 && (t.moving || (Math.floor(s.n / 15) + t.id) % RULES.troop.slack === 0)) {
-      w.hp--; emit(s, 'hit', { x: t.x, y: t.y, o: w.o, id: w.id, by: t.id });
+      w.hp -= sieging(s, t.o) ? RULES.final.raze : 1; emit(s, 'hit', { x: t.x, y: t.y, o: w.o, id: w.id, by: t.id });
       if (w.hp <= 0) { broke = true; fell(s, w); emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
     }
   }
@@ -724,7 +737,7 @@ function capture(s, dt) {
     if (b.capBy >= 0 && !near[b.capBy]) { b.capBy = near.findIndex((n, i) => n && ally(s, i, b.capBy)); if (b.capBy < 0) b.cap = 0; }
     if (b.capBy < 0) { const m = Math.max(...near); if (m > 0) { b.capBy = near.indexOf(m); b.cap = 0; } }
     if (b.capBy < 0) continue;
-    b.cap += dt / (R.captureHours * HOUR);
+    b.cap += dt / (R.captureHours * HOUR) * (s.final !== null ? RULES.final.capture : 1) * (sieging(s, b.capBy) ? RULES.final.take : 1);
     if (b.cap < 1) continue;
     const was = b.o, now = b.capBy;
     b.o = now; b.capBy = NOBODY; b.cap = 0; b.spawn = 0; s.players[now].taken++;
@@ -739,7 +752,10 @@ const atBay = (s, t) => !!s.players[t.o].stand && s.structs.some(b => b.k === 'b
 function fortunes(s) {
   if (s.scripted) return; // the tutorial hands these out itself
   const might = s.players.map(p => p.alive ? strength(s, p.id) : 0), top = Math.max(...might), C = RULES.crown, S = RULES.stand;
-  const o = might.indexOf(top), against = o => Math.max(...might.filter((_, i) => !ally(s, i, o))), next = against(o), many = new Set(s.players.filter(p => p.alive).map(p => p.team)).size > 2;
+  const sides = new Set(s.players.filter(p => p.alive).map(p => p.team)).size, F = RULES.final;
+  if (F.on && s.final === null && !s.mission && sides === 2 && s.t >= F.from * RULES.daySeconds) { s.final = s.t; s.siegeAt = s.t + F.first; emit(s, 'final', {}); }
+  for (const p of s.players) if (p.siege && !sieging(s, p.id)) { p.siege = 0; if (p.alive) emit(s, 'spent', { o: p.id }); }
+  const o = might.indexOf(top), against = o => Math.max(...might.filter((_, i) => !ally(s, i, o))), next = against(o), many = sides > 2;
   const now = !C.on || !many || s.t < C.from ? NOBODY : top >= next * (o === s.crown ? C.keep : C.lead) ? o : NOBODY;
   if (now !== s.crown) { const was = s.crown; s.crown = now; emit(s, 'crown', { o: now, was }); }
   for (const p of s.players) {
@@ -759,6 +775,47 @@ function mendGate(s, o) {
     else if (!wallBlockedAt(s, o, w) && !s.troops.some(t => !ally(s, t.o, o) && segDist(t.x, t.y, w.x1, w.y1, w.x2, w.y2) < 16)) addWall(s, o, w.x1, w.y1, w.x2, w.y2);
   }
 }
+// ---- the endgame ---------------------------------------------------------------
+const sieging = (s, o) => o >= 0 && s.players[o].siege > s.t;
+const ringOf = d => d.k === 'siege' ? RULES.final.r : RULES.supply.r; // how near you must be to open a crate
+function sieges(s) {
+  const F = RULES.final, D = RULES.daySeconds; if (s.final === null || s.scripted || s.t < s.siegeAt - F.fall) return;
+  if (!s.drops.some(d => d.k === 'siege')) { // the last one may still be lying there
+    const spot = fairSpot(s); if (!spot) { s.siegeAt += 2; return; }
+    s.drops.push({ id: s.next++, k: 'siege', x: spot[0], y: spot[1], at: s.siegeAt, capBy: NOBODY, cap: 0 }); emit(s, 'drop', { x: spot[0], y: spot[1], kind: 'siege' });
+  }
+  s.siegeAt = Math.ceil((s.siegeAt + D / 2) / D) * D; // the first dawn that is at least half a day later
+}
+// Open ground that both sides reach in about the same time, as near the middle as can be.
+// A river between them may be the only fair place, and it is shallow. Walls are only in the way if there is a choice.
+function fairSpot(s) {
+  const F = RULES.final, homes = [...new Set(s.players.filter(p => p.alive).map(p => p.team))].map(t => s.structs.filter(b => b.k === 'base' && b.o >= 0 && team(s, b.o) === t));
+  const edge = F.r + 20, lead = f => Math.min(...homes[0].map(f)) - Math.min(...homes[1].map(f)); // how much further the first side has to go
+  for (const strict of [true, false]) {
+    const all = [];
+    for (let i = 0; i < 160; i++) {
+      const x = Math.round(edge + rnd(s) * (s.w - 2 * edge)), y = Math.round(edge + rnd(s) * (s.h - 2 * edge));
+      if (within(s.woods, x, y, 30) || deep(s, x, y) || shores(s).length && shoreDist(s, x, y) < 70) continue;
+      if (s.structs.some(b => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + F.r : 80)) || s.drops.some(d => hyp(d.x - x, d.y - y) < F.r + 80)) continue;
+      if (strict && s.walls.some(w => segDist(x, y, w.x1, w.y1, w.x2, w.y2) < 45)) continue;
+      all.push([lead(b => hyp(b.x - x, b.y - y)), x, y]);
+    }
+    all.sort((a, b) => a[0] - b[0]);
+    // By eye they now run from one side to the other. Walking them, round lakes and over bridges, shifts where the middle is, so halve the list until it is found.
+    const walk = i => all[i][3] ??= lead(b => quickest(s, b.x, b.y, all[i][1], all[i][2]).cost); let lo = 0, hi = all.length;
+    while (hi - lo > 16) { const m = (lo + hi) >> 1; if (walk(m) < 0) lo = m - 2; else hi = m + 2; }
+    let best = null, score = 1e8;
+    for (let i = Math.max(0, lo - 4); i < Math.min(all.length, hi + 4); i++) { const [, x, y] = all[i], wet = s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + 30, q = Math.abs(walk(i)) + (wet ? 60 : 0) + 0.1 * hyp(x - s.w / 2, y - s.h / 2); if (q < score) { score = q; best = [x, y]; } }
+    if (best) return best;
+  }
+  return null;
+}
+// Giving up is only for the endgame. In a team the others fight on, and what was theirs goes grey.
+function concede(s, pid) {
+  const p = s.players[pid], b = s.structs.find(q => q.k === 'base' && q.o === pid); if (s.over !== null || s.final === null || !p.alive || !b) return null;
+  const by = s.players.filter(q => q.alive && !ally(s, q.id, pid)).sort((a, c) => strength(s, c.id) - strength(s, a.id) || a.id - c.id)[0].id;
+  p.gave = true; knockOut(s, pid, by, b); return true;
+}
 // ---- supply drops and airstrikes -----------------------------------------------
 const CRATES = ['reinforce', 'strike', 'rush', 'turncoat'];
 const strength = (s, pid) => troopCount(s, pid) + 8 * s.structs.reduce((n, b) => n + (b.o === pid), 0);
@@ -773,14 +830,14 @@ function supply(s, dt) {
     } else s.nextDrop = s.t + 2;
   }
   for (const d of s.drops) {
-    if (s.t < d.at) continue; if (s.t > d.at + R.life && d.capBy < 0 && !(d.own >= 0)) { d.gone = true; continue; }
+    if (s.t < d.at) continue; if (d.k !== 'siege' && s.t > d.at + R.life && d.capBy < 0 && !(d.own >= 0)) { d.gone = true; continue; }
     let who = NOBODY, mixed = false, still = false;
-    for (const t of s.troops) if (hyp(t.x - d.x, t.y - d.y) < R.r) { if (who < 0) who = t.o; else if (!ally(s, who, t.o)) { mixed = true; break; } if (t.o === d.capBy) still = true; }
+    for (const t of s.troops) if (hyp(t.x - d.x, t.y - d.y) < ringOf(d)) { if (who < 0) who = t.o; else if (!ally(s, who, t.o)) { mixed = true; break; } if (t.o === d.capBy) still = true; }
     d.mixed = mixed; if (mixed) continue; // a fight stops the clock
     if (still) who = d.capBy; // teammates share a ring: whoever began opens it, and the other carries on if they go
     if (who === d.own) who = NOBODY; // somebody's hoard: they guard it, and leave it shut
     if (who !== d.capBy) { if (who < 0 || !ally(s, who, d.capBy)) d.cap = 0; d.capBy = who; }
-    if (who >= 0 && (d.cap += dt / R.open * (s.players[who].quick ? R.quick : 1)) >= 1) { d.gone = true; openCrate(s, d, who); }
+    if (who >= 0 && (d.cap += dt / (d.k === 'siege' ? RULES.final.open : R.open) * (s.players[who].quick ? R.quick : 1)) >= 1) { d.gone = true; openCrate(s, d, who); }
   }
   s.drops = s.drops.filter(d => !d.gone);
 }
@@ -803,6 +860,8 @@ function openCrate(s, d, o) {
   const R = RULES.supply, p = s.players[o]; let n = 0, from = NOBODY; p.opened = (p.opened || 0) + 1;
   if (d.k === 'reinforce') for (const most = Math.max(...s.players.map(q => troopCount(s, q.id))), all = Math.max(R.reinforce[0], Math.min(R.reinforce[1], Math.round((most - troopCount(s, o)) / 3))); n < all; n++) { // more for whoever is further behind
     const a = n * 2.39996, r = 12 + Math.sqrt(n) * 11; addTroop(s, o, d.x + cos(a) * r, d.y + sin(a) * r); }
+  else if (d.k === 'siege') { p.siege = s.t + RULES.final.days * RULES.daySeconds;
+    for (; n < RULES.final.troops; n++) { const a = n * 2.39996, r = 12 + Math.sqrt(n) * 11; addTroop(s, o, d.x + cos(a) * r, d.y + sin(a) * r); } }
   else if (d.k === 'strike') p.inv.strike = (p.inv.strike || 0) + 1;
   else if (d.k === 'rush') p.rush = s.t + R.rush;
   else { // a squad of the strongest rival's troops, the nearest ones, changes sides where it stands
@@ -824,21 +883,21 @@ function bombs(s) {
 }
 // Losing your last base ends you: outposts go grey for anyone to take, walls fall, troops scatter.
 function knockOut(s, who, by, at) {
-  const p = s.players[who]; p.alive = p.stand = false; if (s.crown === who) s.crown = NOBODY; p.offer = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
+  const p = s.players[who]; p.alive = p.stand = false; p.siege = 0; if (s.crown === who) s.crown = NOBODY; p.offer = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
   for (const b of s.structs) { if (b.o === who) { b.o = NOBODY; b.spawn = 0; } if (b.capBy === who) { b.capBy = NOBODY; b.cap = 0; } if (b.capBy === b.o) { b.capBy = NOBODY; b.cap = 0; } }
   for (const t of s.troops) if (t.o === who) emit(s, 'die', { x: t.x, y: t.y, o: who });
   s.troops = s.troops.filter(t => t.o !== who);
   s.walls = s.walls.filter(w => w.o !== who); cache(s).walls = null;
-  emit(s, 'out', { who, by, x: at.x, y: at.y });
+  emit(s, 'out', { who, by, x: at.x, y: at.y, gave: !!p.gave });
   // One player, or one team, is left. s.over names one of the winners: ask ally() who else won.
   const left = s.players.filter(q => q.alive); if (left.every(q => ally(s, q.id, left[0].id))) { s.over = left[0].id; emit(s, 'over', { who: s.over }); }
 }
 
 // Wars saved before drops, forests and hills, or lakes and coasts, existed
-function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.rubble ||= []; } return s; }
+function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.rubble ||= []; } return s; }
 
-const Sim = { ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
+const Sim = { ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, sieging, ringOf, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
-globalThis.build?.('43b2b045'); // written by test/stamp.js
+globalThis.build?.('b264c984'); // written by test/stamp.js
