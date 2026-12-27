@@ -12,7 +12,7 @@
 // Also --level easy|normal|hard and --shapes (length by kind of map). Wars already played with the same rules are kept in test/.lab,
 // so asking again is free, and asking for more wars only plays the new ones.
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), { Worker, isMainThread, parentPort } = require('worker_threads');
-const M = require('./metrics.js'), P = require('./strategies.js'), HOME = path.join(__dirname, '.lab'), CAP = 25, FORM = 1; // FORM: raise it when the records change
+const M = require('./metrics.js'), P = require('./strategies.js'), HOME = path.join(__dirname, '.lab'), CAP = 25, FORM = 2; // FORM: raise it when the records change
 const WARS = { 2: 96, 3: 60, 4: 48, 5: 36, 6: 24, 7: 16, 8: 12 };
 // Ways to play, laid over the normal computer. One of each sits at every table, in turn on every seat.
 const SUITES = {
@@ -41,7 +41,7 @@ function play({ rules, n, g, level, suite, table, key }) {
   const { Sim, AI, mod, plans } = load(rules), seed = 500 + g * 31, s = Sim.create({ players: n, seed, human: false }), seats = table || (suite ? SUITES[suite].seats(n, g) : null), dt = 1 / 30;
   const r = { g, n, seed, place: s.place, seats, over: null, min: 0, walk: 0, samples: [], out: Array(n).fill(null), quiet: Array(n).fill(0), days: [], crates: [0, 0, 0] }, last = Array(n).fill(0), hot = new Set();
   if (seats) seats.forEach((m, i) => { if (m) s.players[i].mind = table ? '~' + m : m; });
-  const crew = table ? table.map((k, i) => ({ c: plans[k], k: P.kit(Sim, s, s.players[i]), mem: {}, wait: 1 + i / n })) : [], eyes = table ? P.watcher(Sim, s) : null;
+  const crew = table ? table.map((k, i) => ({ c: plans[k], k: P.kit(Sim, s, s.players[i]), mem: {}, wait: 1 + i / n })) : [], eyes = P.watcher(Sim, s);
   const homes = s.structs.filter(b => b.k === 'base'); r.walk = Math.round(M.mean(homes.map(b => Math.min(...homes.filter(q => q !== b).map(q => Sim.quickest(s, b.x, b.y, q.x, q.y).cost)))) / Sim.RULES.troop.speed * 10) / 10;
   mod.start?.(s);
   const quiet = (o, t) => { const gap = t - last[o]; if (gap >= 15) r.quiet[o] += gap; last[o] = t; }, met = o => { if (o >= 0 && r.out[o] === null) quiet(o, s.t); }; // 15 s without anything happening to someone is dead air
@@ -50,14 +50,14 @@ function play({ rules, n, g, level, suite, table, key }) {
     for (const w of crew) if (w.k.me.alive && s.over === null) { const { c, k, mem } = w, p = k.me; if (p.offer && c.pick) Sim.choose(s, p.id, c.pick(k)); if ((w.wait -= dt) <= 0) { w.wait = AI.LEVELS[level].think * (0.8 + Sim.rnd(s) * 0.4); c.plan?.(k, mem); }
       for (const x of c.keeps || []) { kept.push([p, x, p.inv[x]]); p.inv[x] = 0; } } // out of the computer's sight for a moment
     AI.step(s, dt, level); for (const [p, x, v] of kept) p.inv[x] += v; mod.tick?.(s); const day = r.days[s.day] ||= [0, 0]; // deaths, buildings taken off a rival
-    for (const e of s.ev) { eyes?.event(e);
+    for (const e of s.ev) { eyes.event(e);
       if (e.k === 'duel') { met(e.a[0]); met(e.b[0]); } else if (e.k === 'die') { met(e.o); day[0]++; } else if (e.k === 'take') { met(e.o); met(e.was); if (e.was >= 0) day[1]++; }
       else if (e.k === 'open') { met(e.o); met(e.from); r.crates[1]++; } else if (e.k === 'drop') r.crates[0]++; else if (e.k === 'out') { quiet(e.who, s.t); r.out[e.who] = Math.round(s.t * 10) / 10; }
     }
     s.ev.length = 0; for (const d of s.drops) if (d.mixed && !hot.has(d.id)) { hot.add(d.id); r.crates[2]++; }
-    if (s.n % (30 * M.STEP) === 0) { eyes?.look(); const v = Array(n * 4).fill(0); for (const t of s.troops) v[t.o * 4]++; for (const b of s.structs) if (b.o >= 0) v[b.o * 4 + (b.k === 'base' ? 1 : b.k === 'barracks' ? 2 : 3)]++; r.samples.push(v); }
+    if (s.n % (30 * M.STEP) === 0) { eyes.look(); const v = Array(n * 4).fill(0); for (const t of s.troops) v[t.o * 4]++; for (const b of s.structs) if (b.o >= 0) v[b.o * 4 + (b.k === 'base' ? 1 : b.k === 'barracks' ? 2 : 3)]++; r.samples.push(v); }
   }
-  s.players.forEach(p => { if (p.alive) quiet(p.id, s.t); }); r.over = s.over; r.min = Math.round(s.t / 0.6) / 100; if (table) return { key, g, n, seats: table, over: r.over, min: r.min, did: eyes.done() }; return r;
+  s.players.forEach(p => { if (p.alive) quiet(p.id, s.t); }); r.over = s.over; r.min = Math.round(s.t / 0.6) / 100; if (table) return { key, g, n, seats: table, over: r.over, min: r.min, did: eyes.done() }; r.did = eyes.done(); return r;
 }
 if (!isMainThread) { parentPort.on('message', job => parentPort.postMessage(play(job))); return; }
 
