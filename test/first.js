@@ -4,23 +4,30 @@
 const Sim = require('../public/sim.js'), AI = require('../public/ai.js'), Coach = require('../public/coach.js'), out = process.argv[2] || '.', only = process.argv[3], part = n => !only || only === n;
 const ok = (tag, n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; };
 
+// Told to go for their base: does it fall within a minute if everybody is sent there, once?
+function falls(s) {
+  s = JSON.parse(JSON.stringify(s)); const b = s.structs.find(b => b.k === 'base' && b.o === 1), end = s.t + 60; Sim.apply(s, 0, ['go', b.x, b.y, '*']);
+  while (s.over === null && s.t < end) { s.ev.length = 0; Sim.step(s, 1 / 30); AI.step(s, 1 / 30, 'easy'); Coach.step(s); if (s.players[0].offer) Sim.choose(s, 0, 0); }
+  return s.over === 0;
+}
 function war(portrait, seed, act) { // act: do what the prompts say. Otherwise only the basics are skipped
-  let s = Coach.build({ portrait, seed }), last = 0; const said = new Set(), long = []; if (!act) Coach.skip(s);
+  let s = Coach.build({ portrait, seed }), last = 0, was = null; const said = new Set(), long = [], tries = []; if (!act) Coach.skip(s);
   while (s.over === null && s.day < 14) {
     s.ev.length = 0; Sim.step(s, 1 / 30); AI.step(s, 1 / 30, 'easy'); Coach.step(s); if (s.players[0].offer) Sim.choose(s, 0, seed % 2);
     if (s.n % 900 === 0) s = JSON.parse(JSON.stringify(s)); // a saved war goes on alike
-    if (!act || s.n % 6) continue; const e = { s, sel: s.n > 60 ? 1 : 0, busy: false, looked: true, touch: portrait, wait: 9, foe: 'Yellow' }, c = Coach.next(s, e); if (!c) continue;
+    if (!act || s.n % 6) continue; const e = { s, sel: s.n > 60 ? 1 : 0, busy: false, looked: true, touch: portrait, wait: 9, foe: 'Yellow' }, c = Coach.next(s, e); if (c?.id === 'attack' && was !== 'attack') tries.push(falls(s)); was = c?.id; if (!c) continue;
     const m = c.mark?.(e)[0]; said.add(c.id); for (const sel of [0, 1]) { const text = c.say({ ...e, sel }); if (text.length > 135) long.push(text); } if (s.n - last < 45) continue; last = s.n; // a second and a half between orders
     if (c.tray === 'wall') { const [[a, b], [x, y]] = m.line, at = k => [a + (x - a) * k / 3, b + (y - b) * k / 3]; for (let i = 0; i < 3; i++) Sim.placeWall(s, 0, { x1: at(i)[0], y1: at(i)[1], x2: at(i + 1)[0], y2: at(i + 1)[1] }); }
     else if (c.tray === 'strike') { const b = s.structs.find(b => b.k === 'base' && b.o === 1); Sim.place(s, 0, 'strike', b.x, b.y); }
     else if (c.tray) Sim.place(s, 0, c.tray, ...m.at); else if (m?.at) Sim.apply(s, 0, ['go', ...m.at, '*']);
   }
-  return { won: s.over === 0, lost: s.over === 1, min: s.t / 60, said, long };
+  return { won: s.over === 0, lost: s.over === 1, min: s.t / 60, said, long, tries };
 }
 function bots() {
   const N = 20;
   for (const portrait of [false, true]) if (part(portrait ? 'botsphone' : 'botsdesk')) { const tag = portrait ? 'phone' : 'desk', R = Array.from({ length: N }, (_, i) => war(portrait, 77 * i + 5, true)), won = R.filter(r => r.won).length, min = R.reduce((n, r) => n + r.min, 0) / N, I = Array.from({ length: 6 }, (_, i) => war(portrait, 31 * i + 7, false));
     ok(tag, `doing what the coach says usually wins: ${won} of ${N}, ${min.toFixed(1)} minutes`, won >= N * 0.6 && min < 7); ok(tag, `doing nothing never does: ${I.filter(r => r.lost).length} of 6 lost`, !I.some(r => r.won));
+    const tries = R.flatMap(r => r.tries), fell = tries.filter(Boolean).length; ok(tag, `their base falls when the coach says it will: ${fell} of ${tries.length}`, tries.length >= N / 2 && fell >= tries.length * 0.75);
     ok(tag, 'every prompt is short ' + (R.flatMap(r => r.long)[0] || ''), !R.some(r => r.long.length)); const all = [...Coach.BASICS, ...Coach.CUES].map(c => c.id), miss = all.filter(id => id !== 'gather' && !R.some(r => r.said.has(id))); ok(tag, 'every prompt comes up in some war ' + miss, !miss.length); }
 }
 
@@ -52,6 +59,10 @@ async function play(b, port, tag, opts, touch) {
     await quiet(); await wake('raid'); await p.evaluate(() => { const s = __game.s, to = s.structs.find(b => b.k === 'base' && b.o === 0); Sim.order(s, 1, s.troops.filter(t => t.o === 1).slice(0, 6).map(t => t.id), to.x, to.y); }); await reach('raid'); T('with the line in view', await p.evaluate(() => { const c = __game.cam, foot = document.querySelector('#lesson').getBoundingClientRect().top; return __game.view.marks[0].line.every(([x, y]) => { const X = (x - c.x) * c.z + innerWidth / 2, Y = (y - c.y) * c.z + innerHeight / 2; return X > 0 && X < innerWidth && Y > 0 && Y < foot; }); })); await quiet();
     await wake('crate'); await p.evaluate(() => { __game.s.nextDrop = __game.s.t; __game.s.coach.now = null; }); await reach('crate');
     if (await p.textContent('#lessonSkip') === 'Show me') { await p.click('#lessonSkip'); await p.waitForTimeout(1500); const at = await mark(); T('Show me brings it into view', at[0] > 0 && at[0] < v.width && at[1] > 0 && at[1] < v.height); await clear('the crate', at); }
+    await quiet(); await wake('siege'); await p.evaluate(() => { const s = __game.s; s.drops = []; s.final = s.t; s.siegeAt = s.t + 22; }); await reach('siege'); T('and what a siege crate is for', /troops, and the power to break a base/.test(await p.textContent('#lessonText')));
+    if (await p.textContent('#lessonSkip') === 'Show me') { await p.click('#lessonSkip'); await p.waitForTimeout(1500); } await p.evaluate(() => { const d = __game.s.drops.find(d => d.k === 'siege'); Sim.apply(__game.s, 0, ['go', d.x, d.y, '*']); }); T('then to hold its ring', await told(/^Hold the ring/)); await shot('siege2'); await short('siege');
+    await wake('attack'); await p.evaluate(() => { const s = __game.s, d = s.drops.find(d => d.k === 'siege'), b = s.structs.find(b => b.k === 'base' && b.o === 0); s.troops = s.troops.filter((t, i) => t.o === 0 || i % 4 === 0); s.players[0].siege = s.t + 45; s.drops = []; Sim.apply(s, 0, ['go', b.x, b.y, '*']); for (let i = 0; i < 25; i++) Sim.addTroop(s, 0, b.x + 50, b.y); s.coach.rest = 0; });
+    await reach('attack', 12000); T('and to use its power', /^Siege power!/.test(await p.textContent('#lessonText'))); await quiet(); await p.evaluate(() => { __game.s.players[0].siege = 0; });
     await p.click('#moreBtn'); await p.click('#menuBtn'); await p.waitForTimeout(200); T('an ordinary saved war has a place of its own', await p.evaluate(() => !!localStorage.getItem('skirmish.first') && !localStorage.getItem('skirmish.v1'))); await p.click('#firstBtn'); await p.waitForTimeout(300);
     // losing, then winning
     const end = async won => { await p.evaluate(won => { const s = __game.s, b = s.structs.find(b => b.k === 'base' && b.o === (won ? 1 : 0)); s.troops = s.troops.filter(t => t.o === (won ? 0 : 1)); b.capBy = won ? 0 : 1; b.cap = 0.999; const t = s.troops[0]; t.x = t.px = t.tx = b.x + 45; t.y = t.py = t.ty = b.y; t.moving = false; }, won); return until(() => !document.querySelector('#end').hidden, null, 9000); };
