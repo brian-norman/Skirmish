@@ -180,4 +180,4 @@ root.Net = { open, create, join, close, profile, setup, start, send, drive, tick
   get warId() { return P && P.go.seats.map(x => x[0]).join('').slice(0, 16) + P.go.seed.toString(36).padStart(6, '0'); }, // the same for everyone in the war
   get stalled() { return !!P && (P.wait || !P.run && now() - P.heard > 1.5 || !!offAir); }, get debug() { return P; } };
 })(self);
-globalThis.build?.('b4bc3bd3'); // written by test/stamp.js
+globalThis.build?.('dd74ac23'); // written by test/stamp.js
