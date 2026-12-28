@@ -137,7 +137,7 @@ function watcher(Sim, s) {
         if (Sim.sailing) d.afloat += mine.filter(t => Sim.sailing(s, t)).length / mine.length;
         d.woods += mine.filter(t => t.land === Sim.WOOD).length / mine.length; d.fronts += s.structs.filter(b => b.o >= 0 && !Sim.ally(s, b.o, p.id) && mine.filter(t => t.moving && Math.abs(t.tx - b.x) < 60 && Math.abs(t.ty - b.y) < 60).length >= 3).length; d.abroad += mine.filter(t => own.every(b => dist(b, t) > 220)).length / mine.length;
         if (d.first === null && theirs.some(b => mine.filter(t => dist(t, b) < 200).length >= 6)) d.first = s.t / 60; } },
-    done: () => did.map((d, i) => { const out = {}, days = Math.max(1, d.seen * 5 / 45), r = v => Math.round(v * 1000) / 1000; for (const t in TRAITS) out[t] = t === 'first' ? r(d.first ?? Math.max(6, s.t / 60)) : t === 'abroad' || t === 'woods' || t === 'afloat' || t === 'fronts' ? r((t === 'fronts' ? 1 : 100) * d[t] / Math.max(1, d.seen)) : t === 'bases' || t === 'greys' ? d[t] : t === 'sieges' ? (s.final === null ? null : d[t]) : t === 'crowned' ? (d.king < 3 ? null : r(d[t] * 9 / d.king)) : r(d[t] / days); return out; }),
+    done: () => did.map(d => { const out = {}, days = Math.max(1, d.seen * 5 / 45), r = v => Math.round(v * 1000) / 1000; for (const t in TRAITS) out[t] = t === 'first' ? r(d.first ?? Math.max(6, s.t / 60)) : t === 'abroad' || t === 'woods' || t === 'afloat' || t === 'fronts' ? r((t === 'fronts' ? 1 : 100) * d[t] / Math.max(1, d.seen)) : t === 'bases' || t === 'greys' ? d[t] : t === 'sieges' ? (s.final === null ? null : d[t]) : t === 'crowned' ? (d.king < 3 ? null : r(d[t] * 9 / d.king)) : r(d[t] / days); return out; }),
   };
 }
 module.exports = { CATALOG, AMBIENT, TRAITS, playable, kit, watcher };

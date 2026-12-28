@@ -13,7 +13,7 @@ const now = () => performance.now() / 1000, size = v => JSON.stringify(v).length
 const clean = v => String(v ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 14);
 const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 
-let R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal', mode: 'free' }, mine = { name: '', color: 0 }, P = null, offAir = 0, joined = 0, seenBoss = 0;
+let R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal', mode: 'free' }, mine = { name: '', color: 0 }, P = null, offAir = 0, seenBoss = 0;
 let side = null, sat = new Map(); // the side I asked for, and as host, the side everyone is on
 const cb = { change() {}, start() {}, lost() {}, back() {} };
 const peers = () => G ? G.peers() : [], self = () => peers().find(p => p.sameTab)?.peer;
@@ -30,7 +30,7 @@ async function open() {
 function quit(why) { const was = phase, cold = P?.cold; if (cold) P.cold = null; close(); if (cold) cold.no(new Error(why)); else if (was === 'play' || was === 'lobby') cb.lost(why, was); }
 let entry = 0;
 function close() { entry++; post.length = 0; const g = G, cold = P?.cold; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; side = null; sat = new Map(); if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } cold?.no(new Error('left')); }
-async function enter(c, key) { const mineNow = ++entry, g = await R.join('skirmish-' + c.toLowerCase(), key); if (mineNow !== entry) { g.leave(); throw new Error(key ? 'left' : 'gone'); } G = g; code = c; joined = seenBoss = now(); G.onPost((from, m) => { if (G === g) mail(from, m); }); G.onPeers(hear, why => { if (G === g) quit(why === 'moved' ? why : 'gone'); }); }
+async function enter(c, key) { const mineNow = ++entry, g = await R.join('skirmish-' + c.toLowerCase(), key); if (mineNow !== entry) { g.leave(); throw new Error(key ? 'left' : 'gone'); } G = g; code = c; seenBoss = now(); G.onPost((from, m) => { if (G === g) mail(from, m); }); G.onPeers(hear, why => { if (G === g) quit(why === 'moved' ? why : 'gone'); }); }
 const nap = ms => new Promise(r => setTimeout(r, ms));
 
 async function create(me) {
@@ -284,7 +284,7 @@ async function resume(t) {
 }
 setInterval(beat, 40);
 root.Net = { open, resume, get ticket() { return ticket(); }, get away() { return P?.lost ? now() - P.lost : 0; }, // seconds since we lost touch
-  create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, tick, cb, SEATS, LETTERS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
+  create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, cb, SEATS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get warId() { return P && P.id; },
   get stalled() { return !!P && (P.wait || !P.run && now() - P.heard > 1.5 || !!offAir); }, get debug() { return P; } };
 })(self);

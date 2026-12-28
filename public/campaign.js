@@ -804,6 +804,6 @@ function leave(s) {
   const M = s.mission; M.own ||= s.structs.filter(b => b.o === FOE).map(b => b.id);
   for (const e of [...s.ev]) if (e.k === 'take' && e.o === FOE && !M.own.includes(e.id)) { const b = s.structs.find(q => q.id === e.id); if (b) { b.o = Sim.NOBODY; b.spawn = 0; } if (home(s)) Sim.order(s, FOE, s.troops.filter(t => t.o === FOE && hyp(t.x - e.x, t.y - e.y) < 130).map(t => t.id), home(s).x, home(s).y + 60); tell(s, 'shoddy', 'mason', 'Shoddy work. Leave it.'); }
 }
-const Campaign = { CHAPTERS, chapter, tune: s => of(s).tune || s.players[FOE].mind, MISSIONS, CAST, BANTER, quote, form, build, step, find, of, open, next, people, hue, index, goal: s => of(s).goal(s), look: (s, b) => of(s).look?.(s, b), site: s => !s.structs.some(b => b.x === HILL[0] && b.y === HILL[1] && of(s).look?.(s, b)) && of(s).site?.(s), marks: s => of(s).marks(s) };
+const Campaign = { chapter, tune: s => of(s).tune || s.players[FOE].mind, MISSIONS, CAST, BANTER, quote, form, build, step, find, of, open, next, people, hue, index, goal: s => of(s).goal(s), look: (s, b) => of(s).look?.(s, b), site: s => !s.structs.some(b => b.x === HILL[0] && b.y === HILL[1] && of(s).look?.(s, b)) && of(s).site?.(s), marks: s => of(s).marks(s) };
 if (typeof module !== 'undefined') module.exports = Campaign; else root.Campaign = Campaign;
 })(typeof self !== 'undefined' ? self : globalThis);

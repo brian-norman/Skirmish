@@ -34,7 +34,6 @@ function build(portrait, colors) {
   s.day = 1; s.t = RULES.daySeconds + 0.01; s.players[ME].inv.wall += RULES.dailyWalls;
   return s;
 }
-const post = s => s.structs.find(b => b.x === P.post[0] && b.y === P.post[1]);
 const camp = s => s.structs.find(b => b.x === P.camp[0] && b.y === P.camp[1] - 34);
 const red = s => s.structs.find(b => b.x === P.foe[0] && b.y === P.foe[1]);
 const near = ([x, y], r) => [[x - r, y - r], [x + r, y + r]];

@@ -16,7 +16,7 @@ const written = o => Object.entries(o).map(([k, v]) => `${name(k)}=${JSON.string
     for (const maps of [32, 64, 128]) { for (const n of sizes) r[n].push(...await spread({ n, level, set: mine, than, from: round, to: round + (n > 2 ? maps / 2 : maps), old: old.file })); round += maps;
       const js = sizes.map(n => judge(r[n])), all = js.reduce((a, j) => a + j.gain / Math.max(1e-9, j.se * j.se), 0), w = js.reduce((a, j) => a + 1 / Math.max(1e-9, j.se * j.se), 0); z = all / Math.sqrt(w); say = sizes.map((n, i) => `${n}: ${js[i].share.toFixed(2)}×`).join('  '); if (z < 0.6 || js.some(j => j.share + j.off < 1)) break; }
     const good = z > 2.2 && r[sizes[0]].length > 100; console.log(`${good ? 'KEEP' : '    '} ${k} ${now[k]} → ${v}   ${say}   (${z.toFixed(1)})`);
-    if (good) { now[k] = v; kept.push(`${k}=${v}`); queue = queue.filter(q => q[0] !== k); queue.push(...steps(k, v).filter(x => typeof v !== 'boolean').map(x => [k, x])); } // and perhaps further the same way
+    if (good) { now[k] = v; kept.push(`${k}=${v}`); queue = queue.filter(q => q[0] !== k); queue.push(...steps(k, v).filter(() => typeof v !== 'boolean').map(x => [k, x])); } // and perhaps further the same way
   }
   old.drop(); console.log(kept.length ? `\nkept: ${kept.join(', ')}\n--set ${written(now).join(',')}` : '\nnothing beats what is there'); if (queue.length) console.log(`out of time with ${queue.length} left to try`);
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

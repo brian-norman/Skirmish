@@ -1,7 +1,7 @@
 'use strict';
 // Draws a Sim state to a canvas. Reads the state, never changes it.
 (root => {
-const { RULES, segDist } = Sim, TAU = Math.PI * 2;
+const { RULES } = Sim, TAU = Math.PI * 2;
 
 // Player colours, in the flat inks of a transit map. `on` is the text colour that reads on top.
 const LINES = [
