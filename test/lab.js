@@ -33,10 +33,10 @@ const minds = AI => ({
 
 // ---- playing one war ---------------------------------------------------------
 const loaded = new Map();
-function load(rules) { // a copy of the game to itself, so two sets of rules can never leak into each other
+function load(rules) { // a copy of the game to itself, so two sets of rules can never leak into each other. `posts`: normal's limit on barracks is not for those laid over it
   if (loaded.has(rules.key)) return loaded.get(rules.key);
   const Sim = require(path.join(rules.dir, 'sim.js')), AI = require(path.join(rules.dir, 'ai.js')); for (const [k, v] of rules.set) { const q = k.split('.'), last = q.pop(); q.reduce((o, x) => o[x], Sim.RULES)[last] = v; }
-  Object.assign(AI.MINDS, minds(AI)); const mod = rules.mod ? require(rules.mod)(Sim, AI) : {}, g = { Sim, AI, mod, plans: Object.fromEntries(P.playable(Sim.RULES, mod.strategies, rules.shape).map(c => [c.id, c])) }; for (const k in g.plans) AI.MINDS['~' + k] = g.plans[k].mind || {}; loaded.set(rules.key, g); return g;
+  for (const [k, m] of Object.entries(minds(AI))) AI.MINDS[k] = { posts: undefined, ...m }; const mod = rules.mod ? require(rules.mod)(Sim, AI) : {}, g = { Sim, AI, mod, plans: Object.fromEntries(P.playable(Sim.RULES, mod.strategies, rules.shape).map(c => [c.id, c])) }; for (const k in g.plans) AI.MINDS['~' + k] = { posts: undefined, ...g.plans[k].mind }; loaded.set(rules.key, g); return g;
 }
 function play({ rules, n, g, level, suite, table, key }) {
   const { Sim, AI, mod, plans } = load(rules), seed = 500 + g * 31, s = Sim.create({ players: n, seed, human: false, shape: rules.shape }), seats = table || (suite ? SUITES[suite].seats(n, g) : null), dt = 1 / 30;
