@@ -169,6 +169,8 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops until they are clos
                 hill: 'Hill: whoever stands on a higher ring rolls an extra die. Climbing is slow, but going down is fast and a short run is enough for a charge',
                 river: 'River: wading slows troops to a third and ends a charge. Bridges do neither, and troops use one by themselves when it is quicker',
                 lake: 'Deep water: nobody can cross a lake or the sea. Troops walk round by themselves, so narrow ground between shores is worth holding',
+                harbour: 'Hold a harbour, and your troops sail across by themselves. Land where nobody waits: they fight badly afloat',
+                wagon: 'Too heavy to open here. Stand by the wagon and your troops walk it home, unless rivals rob them on the way',
                 crate: 'A supply crate is falling. Keep troops inside its ring, and rivals out, until it opens',
                 crown: 'The crown marks the strongest player. Take one of their buildings and fresh troops join you',
                 behind: 'You are behind, so your buildings train a little faster until you catch up',
@@ -181,9 +183,9 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops until they are clos
 prefs.seen ??= prefs.tips >= 11 ? Object.keys(NOTES) : [];
 let notes = [], lookAt = 0;
 const seen = k => { if (NOTES[k] && !prefs.seen.includes(k)) { prefs.seen.push(k); store.set(PREF, prefs); } };
-const note = k => { if (coach && (Coach.learning(s) || Coach.CUES.some(c => c.note === k && s.coach.told[c.id] === undefined))) return; if (!prefs.seen.includes(k) && !notes.includes(k)) { notes.splice(k === 'crate' || k === 'siege' ? 1 : notes.length, 0, k); if (notes.length === 1) tip(); } }; // a crate does not wait, so its line goes next
+const note = k => { if (coach && (Coach.learning(s) || Coach.CUES.some(c => c.note === k && s.coach.told[c.id] === undefined))) return; if (!prefs.seen.includes(k) && !notes.includes(k)) { notes.splice(k === 'crate' || k === 'siege' || k === 'wagon' ? 1 : notes.length, 0, k); if (notes.length === 1) tip(); } }; // a crate does not wait, so its line goes next
 function meet() { // what are your troops standing on?
-  for (const t of s.troops) if (t.o === ME) { if (t.land === Sim.WOOD) note('wood'); if (t.high) note('hill'); if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river'); if ((s.lakes.length || s.coast.length) && Sim.shoreDist(s, t.x, t.y) < 34) note('lake'); }
+  for (const t of s.troops) if (t.o === ME) { if (t.land === Sim.WOOD) note('wood'); if (t.high) note('hill'); if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river'); if ((s.lakes.length || s.coast.length) && Sim.shoreDist(s, t.x, t.y) < 34) note(s.structs.some(b => b.k === 'harbour') ? 'harbour' : 'lake'); }
   if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full'); if (s.players[ME].spur >= RULES.behind.most) note('behind');
 }
 let tipAt = 0;
@@ -192,7 +194,7 @@ function did(i) { if (demo || lesson || coach || prefs.tips !== i) return; prefs
 $('hintX').onclick = () => { prefs.tips = 99; prefs.seen = Object.keys(NOTES); notes = []; store.set(PREF, prefs); tip(); };
 
 // ---- news: big moments, in words -----------------------------------------------------------
-const PRIZE = { siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
+const PRIZE = { wagon: 'Wagon', siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
 const sideOf = o => { const q = s.players.filter(p => Sim.ally(s, p.id, o)).sort((a, b) => (b.id === ME) - (a.id === ME) || a.id - b.id).map(p => called(p.id)); return q.length > 1 ? q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1] : q[0]; }; // everyone on a team, in words
 const called = i => i === ME ? 'You' : net?.names[i] || s.players[i]?.name || LINES[s.players[i]?.color]?.name || 'Nobody';
 function news(text, o = -1, big = false, said = false, mood = null, who = null) { // who: somebody in the campaign is speaking, on the map or not, so show their face
@@ -210,6 +212,9 @@ function report() {
     else if (e.k === 'spent') news(e.o === ME ? 'Your siege power is spent' : `${called(e.o)}'s siege power is spent`, e.o);
     else if (e.k === 'drop' && e.kind === 'siege') { news('Siege crate coming!', -1, true); note('siege'); }
     else if (e.k === 'open' && e.kind === 'siege') { news(e.o === ME ? 'Siege power!' : `${called(e.o)} has siege power`, e.o, true); news(e.o === ME ? 'Attack now! Walls fall fast for a day' : mate(e.o) ? 'Attack together while it lasts' : 'Guard your bases for a day', e.o); }
+    else if (e.k === 'drop' && e.kind === 'wagon') { news('A wagon is falling. Bring it home'); note('wagon'); }
+    else if (e.k === 'haul') { if (e.was === ME && !mate(e.o)) news(`${called(e.o)} took the wagon off you!`, e.o, true); else if (e.o === ME) news(e.was >= 0 && !mate(e.was) ? 'The wagon is yours now! It is going home' : 'Your troops are walking the wagon home', ME); else news(`${called(e.o)} is walking a wagon home`, e.o); }
+    else if (e.k === 'open' && e.kind === 'wagon') news(e.o === ME ? `The wagon is home! ${e.n} troops climb out` : `${called(e.o)} got a wagon home`, e.o);
     else if (e.k === 'drop') { news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`); note('crate'); }
     else if (e.k === 'open' && e.o === ME) { news({ reinforce: `${e.n} reinforcements join you`, strike: 'Airstrike ready. Drag it from the tray', rush: 'Double time! Your troops move faster', turncoat: `${e.n} of ${called(e.from)}'s troops join you` }[e.kind], ME); }
     else if (e.k === 'open' && e.from === ME && e.n) news(`${called(e.o)} turned ${e.n} of your troops`, e.o);
