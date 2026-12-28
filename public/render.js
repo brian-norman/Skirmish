@@ -494,7 +494,7 @@ function draw(g, s, view) {
   const sx = x => (x - cam.x) * z + W / 2, sy = y => (y - cam.y) * z + H / 2;
   // Online, people's names in their colours: on their bases, or on their troops when no base of theirs is in sight. Computers have none.
   if (view.names) for (const p of s.players) { const name = view.names[p.id]; if (!name || p.id === view.me || !p.alive) continue;
-    const homes = s.structs.filter(b => b.k === 'base' && b.o === p.id && on(b.x, b.y, 0)), k = Math.max(0.72, Math.min(1, z / 0.7)), at = (x, y) => { g.save(); g.translate(x, y); g.scale(k, k); label(g, name, 0, 0, LINES[p.color].c, LINES[p.color].on, 0); g.restore(); };
+    const homes = s.structs.filter(b => b.k === 'base' && b.o === p.id && on(b.x, b.y, 0)), k = W <= 640 ? 0.66 : Math.max(0.72, Math.min(1, z / 0.7)), at = (x, y) => { g.save(); g.translate(x, y); g.scale(k, k); label(g, name, 0, 0, LINES[p.color].c, LINES[p.color].on, 0); g.restore(); };
     for (const b of homes) at(sx(b.x), sy(b.y + RULES.base.r + 8) + 16 * k);
     const q = homes.length ? null : bearer(p.id, sides[p.id].filter(q => on(q.x, q.y, 0))); if (q) at(sx(q.x), sy(q.y - 12) - 16 * k); }
   if (G && G.why && G.sx !== undefined) label(g, G.why, G.sx, G.sy - 48, P.no, '#fff', W);
