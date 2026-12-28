@@ -49,7 +49,7 @@ h1,h2,p{margin:0}
 .tray button{position:relative;width:68px;height:68px;border-radius:50%;background:var(--paper);border:5px solid var(--ink);display:grid;place-items:center;touch-action:none}
 .tray svg,.cards svg{width:36px;height:36px;overflow:visible}
 .piece{stroke-linejoin:round;stroke-linecap:round}.piece .body{fill:var(--me);stroke:var(--ink);stroke-width:5.5}.piece .gap{fill:var(--paper)}
-.piece .line{fill:none;stroke:var(--ink);stroke-width:3.5}.piece .shine{fill:none;stroke:var(--paper);stroke-width:3.5}
+.piece.fine .body{stroke-width:4.2}.piece.fine .line{stroke-width:2.8}.piece .line{fill:none;stroke:var(--ink);stroke-width:3.5}.piece .shine{fill:none;stroke:var(--paper);stroke-width:3.5}
 .tray b{position:absolute;right:-10px;top:-8px;min-width:28px;height:28px;padding:2px 7px 0;border-radius:14px;background:var(--ink);color:var(--land);font-size:16px;line-height:26px}
 /* the name hangs below its circle, on paper so it reads over any ground */
 .tray span{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:7px;padding:3px 7px 1px;border-radius:9px;background:var(--paper);font-size:13px;font-weight:700;line-height:1.1;white-space:nowrap}
@@ -199,7 +199,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 @media(max-width:640px) and (max-height:660px){#campaign{gap:6px;max-height:80%}#campaign .who{grid-template-columns:56px 1fr;gap:12px}#campaign .who .face{height:68px;border-radius:16px}#campaign .who p{margin-top:2px}.menu #cpTitle{font-size:24px}#campaign .brief{gap:3px}.brief b{font-size:17px}}
 #endPrize:not(:empty){margin-top:12px;font-weight:700}
 #campaign .row{position:sticky;bottom:calc(-1*clamp(20px,4vh,44px));padding:12px 0 clamp(20px,4vh,44px);margin-bottom:calc(-1*clamp(20px,4vh,44px));background:var(--me)}
-.brief{display:grid;gap:6px}.brief b{font-size:19px;font-weight:800;line-height:1.25}
+.brief{display:grid;gap:6px}.brief .piece .body{fill:#fff}.brief b:has(.piece){display:flex;align-items:center;gap:10px}.brief .piece{--ink:#1d1d1b;--paper:#1d1d1b;flex:none;width:36px;height:36px;overflow:visible}.brief b{font-size:19px;font-weight:800;line-height:1.25}
 /* the rules: a page to look things up in, so the way back stays in sight */
 #rules{gap:0;padding-top:0;outline:0}#rules .top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:clamp(16px,3vh,28px) 0 12px;background:var(--me)}#rules .back{align-self:center}
 .guide{display:grid;gap:28px;padding-top:6px}.guide h3{margin:0 0 8px;font-size:23px;font-weight:800;line-height:1.1}.guide section>p{margin-bottom:12px}
@@ -215,7 +215,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 @media(max-height:640px){.end .face{width:18vh}}
 .news .say:has(.face){display:flex;align-items:center;gap:12px;padding:5px 22px 5px 6px;border-radius:36px;text-align:left}.news .face{flex:none;width:60px;height:60px;border-radius:50%;overflow:hidden;background:#f7f6f1}
 .goal{width:min(300px,100%);padding:9px 14px 12px;border-radius:20px;background:var(--paper);font-size:15px;line-height:1.25}
-.goal b{display:block;font-weight:700}.goal span{display:block;margin-top:8px;color:var(--soft)}
+.goal b{display:flex;align-items:center;gap:8px;font-weight:700}.goal small{display:block;flex:none}.goal small:empty{display:none}.goal .piece{display:block;width:30px;height:30px;overflow:visible}.goal>span{display:block;margin-top:8px;color:var(--soft)}
 .goal i{display:block;height:8px;margin-top:5px;border-radius:4px;background:color-mix(in srgb,var(--ink) 16%,var(--paper));overflow:hidden}
 .goal u{display:block;height:100%;width:100%;border-radius:4px;background:var(--me);transform-origin:left;transform:scaleX(0)}.goal .foe u{background:var(--foe)}
 .left:has(.goal:not([hidden]))~.news{top:clamp(200px,28vh,240px)}.news .say{animation-duration:5s}
