@@ -175,7 +175,7 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops in here until they 
                 crate: 'A supply crate is falling. Keep troops inside its ring, and rivals out, until it opens',
                 crown: 'The crown marks the strongest player. Take one of their buildings and fresh troops join you',
                 behind: 'You are behind, so your buildings train a little faster until you catch up',
-                final: 'The endgame has begun. Takeovers are twice as fast, there are no new barracks, and even walls round a base crumble. You can concede from the menu under the clock',
+                final: 'The endgame has begun. Takeovers are twice as fast, and even walls round a base crumble. You can concede from the menu under the clock',
                 siege: `Whoever holds the siege crate's ring gets ${RULES.final.troops} troops and a day of siege power: walls and buildings fall much faster`,
                 dice: 'Every fight is a roll of the dice, and the higher number lives. An extra die means the best of two rolls counts',
                 walls: 'Your troops are breaking a rival wall. The more of them, the faster it falls',
@@ -209,7 +209,7 @@ function report() {
     if (e.k === 'say') news(e.text, e.o, e.big, !e.big, e.mood, s.mission && e.who);
     else if (e.k === 'join') note('team');
     else if (e.k === 'mend') news(e.o === ME ? `Dawn. ${e.n} of your walls stand again` : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`, e.o);
-    else if (e.k === 'final') { news('The endgame', -1, true); news('Faster takeovers, no new barracks, and no wall lasts'); note('final'); }
+    else if (e.k === 'final') { news('The endgame', -1, true); news('Faster takeovers, and no wall lasts'); note('final'); }
     else if (e.k === 'spent') news(e.o === ME ? 'Your siege power is spent' : `${called(e.o)}'s siege power is spent`, e.o);
     else if (e.k === 'drop' && e.kind === 'siege') { news('Siege crate coming!', -1, true); note('siege'); }
     else if (e.k === 'open' && e.kind === 'siege') { news(e.o === ME ? 'Siege power!' : `${called(e.o)} has siege power`, e.o, true); news(e.o === ME ? 'Attack now! Walls fall fast for a day' : mate(e.o) ? 'Attack together while it lasts' : 'Guard your bases for a day', e.o); }
