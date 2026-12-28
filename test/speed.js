@@ -3,7 +3,7 @@
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), PUB = path.join(__dirname, '../public'), H = 1 / 30;
 if (process.argv[2] === 'time') { // the most crowded moments of a few wars, stepped over and over from the same start
   const Sim = require(path.join(process.argv[3], 'sim.js')), AI = require(path.join(process.argv[3], 'ai.js')), out = {};
-  for (const [n, days] of [[2, 3], [4, 5], [8, 5]]) { let best = [1e9, 1e9], troops = 0; const starts = [0, 1].map(g => JSON.parse(fs.readFileSync(path.join(process.argv[4], `${n}-${g}.json`), 'utf8')));
+  for (const n of [2, 4, 8]) { let best = [1e9, 1e9], troops = 0; const starts = [0, 1].map(g => JSON.parse(fs.readFileSync(path.join(process.argv[4], `${n}-${g}.json`), 'utf8')));
     for (let round = 0; round < 3; round++) { let sim = 0n, ai = 0n, k = 0; for (const start of starts) { const s = Sim.fit(JSON.parse(JSON.stringify(start))); troops = Math.max(troops, s.troops.length);
         for (let i = 0; i < 1500 && s.over === null; i++) { const a = process.hrtime.bigint(); Sim.step(s, H); const b = process.hrtime.bigint(); AI.step(s, H, 'hard'); ai += process.hrtime.bigint() - b; sim += b - a; k++; s.ev.length = 0; } }
       best = [Math.min(best[0], Number(sim) / k / 1e3), Math.min(best[1], Number(ai) / k / 1e3)]; } out[n] = [...best, troops]; }

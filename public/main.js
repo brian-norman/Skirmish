@@ -627,7 +627,7 @@ function weigh() {
 let awake = null, waking = false;
 async function stayAwake() { const want = !demo && !document.hidden && $('paused').hidden && $('end').hidden && (net || speed > 0); if (waking || !navigator.wakeLock || want === !!awake) return; waking = true;
   try { if (want) { awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => { awake = null; }); } else { await awake.release(); awake = null; } } catch { awake = null; stayAwake.no = (stayAwake.no || 0) + 1; } waking = false; }
-function frame(ms) {
+function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - prev); prev = now; view.now = now;
   view.night = dark.matches;
   if (net) { if (!net.cut) { view.lerp = Net.drive(s, dt, () => { if (s.ev.some(e => e.k === 'take' && e.o === ME)) did(3); }); if (net && !net.cut) online(); } }

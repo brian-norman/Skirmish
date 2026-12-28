@@ -45,7 +45,7 @@ const RULES = {
   // spawnHours = X, captureHours = Y, houses = how many troops the building supports. Nobody is trained while rivals are taking it
   base:     { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
-  castle:   { r: 23, captureHours: 6, attackRadius: 74, aura: 150, dice: 2 },
+  castle:   { r: 23, captureHours: 6, attackRadius: 74, aura: 150 },
   // Troops sent across deep water sail from a harbour of their side when that is quicker: `board` seconds to get in, then `speed` times as fast as walking. Afloat they roll
   // one die and whoever meets them rolls one more. grey: they stand on the shores from the start. sea: the map that is made for them.
   harbour:  { on: true, r: 20, captureHours: 6, attackRadius: 74, board: 3, speed: 1.6, gain: 250, grey: true, sea: true },
@@ -398,7 +398,7 @@ function create({ players = 4, seed = 1, colors = null, human = true, shape = nu
       let r = 0.26; if (F.sea) while (r < 0.46 && (deep(s, cx + cos(a) * w * r, cy + sin(a) * h * r) || shoreDist(s, cx + cos(a) * w * r, cy + sin(a) * h * r) < 90)) r += 0.01;
       scatter(s, 'barracks', cx + cos(a) * w * r, cy + sin(a) * h * r, 260);
     }
-    if (RULES.harbour.on && RULES.harbour.grey) harbours(s, a0);
+    if (RULES.harbour.on && RULES.harbour.grey) harbours(s);
   }
   const hill = (r0 = 74) => () => { const r = r0 + rnd(s) * 20, a = rnd(s) * TAU; return [[0, 0, r], [cos(a) * r * 0.6, sin(a) * r * 0.6, r * 0.78]]; };
   const wood = big => () => { const r = 40 + rnd(s) * 14 + (big ? 12 : 0), a = rnd(s) * TAU, out = [[0, 0, r]]; for (let i = 0; i < 3; i++) out.push([cos(a + i * 2.1) * r * 0.95, sin(a + i * 2.1) * r * 0.95, r * (0.6 + rnd(s) * 0.3)]); return out; };
@@ -415,8 +415,8 @@ function create({ players = 4, seed = 1, colors = null, human = true, shape = nu
   return s;
 }
 // Harbours stand where a boat saves a real walk (`gain`), one near each base. If somebody would have to do without, nobody gets one.
-function harbours(s, a0) {
-  if (!shores(s).length) return; const n = s.players.length, B = s.structs.filter(b => b.k === 'base'), { P } = ways(s), from = s.bridges.length * 2, out = [];
+function harbours(s) {
+  if (!shores(s).length) return; const B = s.structs.filter(b => b.k === 'base'), { P } = ways(s), from = s.bridges.length * 2, out = [];
   for (let l = from; l < P.length; l++) { const [x, y, nx, ny] = P[l], u = x + nx * 14, v = y + ny * 14; if (blockedAt(s, NOBODY, 'harbour', u, v) || s.structs.some(b => hyp(b.x - u, b.y - v) < (b.k === 'base' ? 215 : 110))) continue;
     const d = dock(s, { x: u, y: v }); let gain = 0; for (const b of B) { let sea = 1e9; P.forEach((p, j) => { if (d.to[j] < 1e9) sea = Math.min(sea, d.to[j] + leg(s, p[0], p[1], b.x, b.y)); }); const land = quickest(s, u, v, b.x, b.y).cost; if (land < 1e9) gain = Math.max(gain, land - sea); } if (gain > RULES.harbour.gain) out.push([u, v, gain]); }
   const ports = []; for (const b of B) { let best = null, score = 1e9; for (const [u, v, g] of out) { if (ports.some(q => hyp(q[0] - u, q[1] - v) < 110)) continue; const q = quickest(s, b.x, b.y, u, v).cost - g * 0.3; if (q < score && q < 700) { score = q; best = [u, v]; } } if (!best) return; ports.push(best); }

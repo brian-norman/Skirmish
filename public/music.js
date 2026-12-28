@@ -223,7 +223,7 @@ function engine(ctx, seed = 1) {
     clock: t => { wood(t, 1700, 0.1, 0); wood(t + 0.5, 1350, 0.07, 0); },
     dice: (t, k) => { tick(t, 0.05, 0.25, 3400 + (k % 5) * 420, 0.025); tick(t + 0.035, 0.035, 0.25, 4200 - (k % 3) * 500, 0.02); },
   };
-  return { step, master, names: { accent: Object.keys(ANSWER), touch: Object.keys(TOUCH), fx: Object.keys(FX) }, get song() { return P?.name; },
+  return { step, names: { accent: Object.keys(ANSWER), touch: Object.keys(TOUCH), fx: Object.keys(FX) }, get song() { return P?.name; },
     touch: (name, k = 0) => TOUCH[name]?.(ctx.currentTime + 0.002, k), accent: (a, k) => { if (accents.length < 4 && !accents.some(x => x[0] === a)) accents.push([a, k]); },
     fx: (name, { pan = 0, v = 1, far = 0, late = 0, k = 0 } = {}) => FX[name]?.(ctx.currentTime + 0.004 + late, Math.max(-1, Math.min(1, pan)), v, far > 0.3 ? 0.6 : 0.2, k) };
 }
@@ -319,5 +319,5 @@ function survey(s, me, cam, W, H) {
   for (const [x, y, r] of s.woods) mood.wood = Math.max(mood.wood, zoom * (1 - (Math.sqrt((x - cam.x) ** 2 + (y - cam.y) ** 2) - r) / (reach + 60))); mood.wood = Math.max(0, Math.min(1, mood.wood));
 }
 if (root.document) document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else if (ctx) wake(); }); // never the first start: that needs a tap
-root.Music = { wake, set, feed, engine, mood, counts, accent: (a, k) => play('accent', a, k), touch: (a, k) => play('touch', a, k), get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; }, get song() { return eng?.song; } };
+root.Music = { wake, set, feed, engine, counts, accent: (a, k) => play('accent', a, k), touch: (a, k) => play('touch', a, k), get state() { return ctx ? ctx.state : 'none'; }, get steps() { return n; } };
 })(self);
