@@ -9,7 +9,7 @@ Paths are relative to the repository root.
 
 ## Setup
 
-Node 22, and Playwright with its Chromium. In Claude Code cloud sessions both are already there, so do not install Playwright. Only `--rooms`, `npm run dev` and `test/relay.js` need this:
+Node 22, and Playwright with its Chromium. In Claude Code cloud sessions both are already there, so do not install Playwright. Only `--rooms`, `npm run dev`, `test/relay.js` and `test/stats.js` need this, and so does `npm test`, which runs both:
 
 ```bash
 npm ci
@@ -96,7 +96,7 @@ console.log('day', s.day + 1, 'troops', s.players.map(p => Sim.troopCount(s, p.i
 
 ## Test
 
-`CLAUDE.md` lists which test fits which change. After editing anything in `public/`:
+`CLAUDE.md` lists which test fits which change. After editing `sim.js` or `ai.js`, always run the quick check that the simulation still repeats exactly:
 
 ```bash
 node test/exact.js
