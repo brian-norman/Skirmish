@@ -28,7 +28,7 @@ const WORDS = 450, PAGES = [
   { title: 'Ground', lines: [
     ['Hill', 'Slow to climb, but good to fight from.'],
     ['Forest', 'Hides your troops until rivals are close.'],
-    ['River', 'Slow to wade. Bridges are not.'],
+    ['River', 'Slow to wade, and nobody in the water rolls an extra die. Bridges are dry.'],
   ] },
   { title: 'Crates', intro: `Keep troops in the ring, and rivals out, for ${S.open} seconds.`, lines: [
     ['Reinforcements', `${S.reinforce[0]} to ${S.reinforce[1]} troops, most if you are behind.`, 'reinforce'],

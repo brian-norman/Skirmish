@@ -21,7 +21,7 @@ What each rule does is in the comments in `RULES`, and as players read it, in `p
 
 - Terrain (`s.woods`, `s.hills`, `s.bridges`) is part of the state, listed in seat order.
 - Ways round (`quickest`) ignore hills, because going over the top is about as quick as going round. Check that again (`fights.js`) before making slopes steeper.
-- **Each thing does one thing:** a forest hides, a hill gives a die, a river slows. Every exception is one more line on the rules page.
+- **Each thing does one thing:** a forest hides, a hill gives a die, water slows and takes the extra die away. Every exception is one more line on the rules page.
 
 ## Water and boats
 

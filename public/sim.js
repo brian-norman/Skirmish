@@ -46,12 +46,13 @@ const RULES = {
   base:     { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
   castle:   { r: 23, captureHours: 6, attackRadius: 74, aura: 150 },
-  // Troops sent across deep water sail from a harbour of their side when that is quicker: `board` seconds to get in, then `speed` times as fast as walking. Afloat they roll
-  // one die and whoever meets them rolls one more. grey: they stand on the shores from the start. sea: the map that is made for them.
+  // Troops sent across deep water sail from a harbour of their side when that is quicker: `board` seconds to get in, then `speed` times as fast as walking. Afloat they never
+  // roll an extra die. grey: they stand on the shores from the start. sea: the map that is made for them.
   harbour:  { on: true, r: 20, captureHours: 6, attackRadius: 74, board: 3, speed: 1.6, gain: 250, grey: true, sea: true },
   wall:     { length: 40, hp: 80, thick: 9, wear: 27 },   // hp = Z, one point per attacker per tick. Loses `wear` at dawn, unless it rings a base
   mend:     { clear: 24 },   // a player who `mends` gets broken walls back at dawn, except where a rival stands this close
   gate:     { radius: 132, segments: 20 },
+  // Slow to wade (troop.wade), and like those afloat, whoever is in it never rolls an extra die.
   river:    { on: true, width: 64 },
   bridge:   { on: true, half: 46, wide: 24 },   // dry ground over the river: half its length, half its width
   // Forest: rivals only see who is inside from `spot` away.
@@ -744,7 +745,7 @@ function move(s, dt) {
     const foe = nearestEnemy(s, t, t.moving || (!t.alert && (s.n + t.id) % 6) ? T.contact : T.sight);
     if (!t.moving) t.alert = foe ? 1 : 0;
     const ex = foe ? foe.x - t.x : 0, ey = foe ? foe.y - t.y : 0, fd = foe ? Math.sqrt(ex * ex + ey * ey) : 1e9;
-    let gx = t.tx, gy = t.ty, go = t.moving;
+    let gx = t.tx, gy = t.ty, go = t.moving; const bank = !go && (t.aid ? t.aid[2] > 0 : !!foe); // bank: stay out of the river, even if pushed
     if (fd < T.contact) { // turn to face them, which takes a moment
       go = false; let da = bearing(ey, ex) - t.a; da -= TAU * Math.round(da / TAU); const q = T.turn * dt; t.a += Math.max(-q, Math.min(q, da)); }
     else if (!t.moving) {
@@ -785,6 +786,7 @@ function move(s, dt) {
       let ok = false; for (const [c, q] of SLIDE) { const x = t.x + vx * c - vy * q, y = t.y + vx * q + vy * c; if (x > 6 && y > 6 && x < s.w - 6 && y < s.h - 6 && !deep(s, x, y)) { nx = x; ny = y; ok = true; break; } }
       if (!ok) { if (deep(s, t.x, t.y)) { [t.x, t.y] = ashore(s, t.x, t.y); X[me] = t.x; Y[me] = t.y; jumped = true; g.reach = 1e9; } continue; }
     }
+    if (bank && inWater(s, nx, ny) && !inWater(s, t.x, t.y)) { t.run = 0; continue; }
     const w = wallInWay(s, t, nx, ny);
     if (!w) { t.x = X[me] = nx; t.y = Y[me] = ny; continue; }
     if (!go) continue;
@@ -792,12 +794,13 @@ function move(s, dt) {
     if (!t.wp) { t.wall = w.id; t.stuck = 0; t.run = 0; }
   }
 }
-// Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.js): `drill` shortens the run-up of a charge, `sails` boards at once and fights as well afloat as ashore,
+// Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.js): `drill` shortens the run-up of a charge, `sails` boards at once and fights as well in the water as ashore,
 // `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
 const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? 0.6 : 1);
 // Idle troops look after their own, and their teammates': whoever stands closest goes to meet rivals who are at a building,
 // a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
-// pull down rival walls within reach. Orders always come first.
+// pull down rival walls within reach. Rivals wading across are met on the bank, where an extra die still counts:
+// nobody goes in after them unless they have stopped there. Orders always come first.
 function rally(s) {
   const T = RULES.troop, busy = t => s.structs.some(b => b.capBy === t.o && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) || s.drops.some(d => d.capBy === t.o && hyp(d.x - t.x, d.y - t.y) < ringOf(d));
   const idle = s.players.map(() => []), foes = s.players.map(() => []);
@@ -813,9 +816,9 @@ function rally(s) {
     const walls = s.walls.filter(w => !ally(s, w.o, p.id)); if (!foes[p.id].length && !walls.length) { for (const t of idle[p.id]) t.raze = 0; continue; }
     const free = idle[p.id].filter(t => busy(t) ? t.raze = 0 : true);
     const spare = free.slice(), H = T.help * T.help; // in this order, so that of two as near the first goes
-    for (const e of foes[p.id]) { const ex = e.x, ey = e.y; if (!spare.length) break; for (let k = 0; k < T.helpers; k++) {
+    for (const e of foes[p.id]) { const ex = e.x, ey = e.y; if (!spare.length) break; const crossing = +(inWater(s, ex, ey) && (e.moving || hyp(e.tx - ex, e.ty - ey) > 14)); for (let k = 0; k < T.helpers; k++) {
       let best = -1, bd = 1e18; for (let i = 0; i < spare.length; i++) { const t = spare[i], u = t.x - ex, v = t.y - ey, d = u * u + v * v; if (d >= bd) continue; const a = t.tx - ex, b = t.ty - ey; if (a * a + b * b < H && dryWay(s, t.x, t.y, ex, ey)) { bd = d; best = i; } }
-      if (best < 0) break; spare[best].aid = [ex, ey]; spare.splice(best, 1);
+      if (best < 0) break; spare[best].aid = [ex, ey, crossing]; spare.splice(best, 1);
     } }
     for (const t of free) if (t.aid) t.raze = 0; else if (!(t.raze && wallGrid(s).byId.has(t.raze))) {
       let d = T.raze; t.raze = 0; // the wall nearest to where they stand, as long as it is near their post
@@ -831,11 +834,11 @@ function battle(s) {
     const e = nearestEnemy(s, t, RULES.troop.contact);
     if (e) {
       const k = Math.min(t.id, e.id) * 1e7 + Math.max(t.id, e.id); if (seen.has(k)) continue; seen.add(k);
-      // Risk dice: high roll wins. A castle, higher ground, a charge, a flank and a last stand each earn a second die, and the best one counts.
+      // Risk dice: high roll wins. A castle, higher ground, a charge, a flank and a last stand each earn a second die, and the best one counts. In the water nothing does.
       // On a tie a flank wins; failing that, the side holding its ground, unless it is being charged; if both or neither are, nothing happens.
       const d = hyp(e.x - t.x, e.y - t.y) || 1, ux = (e.x - t.x) / d, uy = (e.y - t.y) / d;
       const back = (v, side) => (cos(v.a) * ux + sin(v.a) * uy) * side < RULES.flank.side, ct = charging(s, t), ce = charging(s, e), ft = back(e, -1), fe = back(t, 1);
-      const extra = (u, v, edge) => sailing(s, u) && !s.players[u.o].sails ? 0 : Math.min(RULES.mostDice - 1, edge + ((u.high || 0) > (v.high || 0)) + inCastle(s, u) + atBay(s, u));
+      const extra = (u, v, edge) => (sailing(s, u) || inWater(s, u.x, u.y)) && !s.players[u.o].sails ? 0 : Math.min(RULES.mostDice - 1, edge + ((u.high || 0) > (v.high || 0)) + inCastle(s, u) + atBay(s, u));
       const roll = n => { let r = d6(s); for (; n > 0; n--) r = Math.max(r, d6(s)); return r; };
       const ta = extra(t, e, ct + ft), eb = extra(e, t, ce + fe), a = roll(ta), b = roll(eb); for (const u of [t, e]) u.run = Math.max(0, u.run - RULES.charge.run);
       const dead = a > b ? e : b > a ? t : ft !== fe ? (ft ? e : t) : ct || ce || t.moving === e.moving ? null : t.moving ? t : e;

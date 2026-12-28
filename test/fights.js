@@ -31,6 +31,22 @@ fight('20 stand on a hill, 26 climb it', [[0, 20, ...C], [1, 26, 950, 550, C, W]
 fight('20 charge 20 in a forest, as anywhere else', [[0, 20, 450, 550, C], [1, 20, ...C, null, W]], [50, 80], { woods: on });
 fight('20 walk at 20 on open ground', [[0, 20, 625, 550, C], [1, 20, ...C, null, W]], [5, 40]);
 
+// A river is a line worth holding: those waiting on the bank stay out of it, and whoever wades up to them has no extra die.
+const river = { river: [[560, -100], [560, 500], [560, 1400]] }, bank = [608, 550];
+fight('26 wade at 20 on the bank', [[0, 26, 380, 550, bank], [1, 20, ...bank, null, W]], [40, 85], river);
+fight('26 cross a bridge to 20 on the bank', [[0, 26, 380, 550, bank], [1, 20, ...bank, null, W]], [85, 100], { ...river, bridges: [[560, 550, 1, 0]] });
+{ const say = (good, name) => { console.log(good ? 'ok  ' : 'FAIL', name); if (!good) process.exitCode = 1; };
+  const scene = (theirs, to, post, seed = 7) => { const s = Sim.create({ players: 2, seed, human: false }), proto = s.troops[0]; flat(s); Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [] }, river);
+    if (post) s.structs.push({ id: s.next++, k: 'barracks', o: 1, x: post[0], y: post[1], spawn: -1e6, capBy: -1, cap: 0 });
+    const put = (o, n, x, y) => Array.from({ length: n }, (_, i) => { const X = x + (i % 2) * 13, Y = y + (i >> 1) * 13, id = s.next++; s.troops.push({ ...proto, id, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y }); return id; });
+    put(1, 12, 625, 510); const ids = put(0, 6, ...theirs); if (to) Sim.order(s, 0, ids, ...to);
+    let wet = 0, dice = 0, coming = 0; for (let k = 0; k < 900; k++) { Sim.step(s, 1 / 30); if (s.troops.some(t => t.o === 0 && Sim.inWater(s, t.x, t.y) && t.moving)) coming++; wet = Math.max(wet, s.troops.filter(t => t.o === 1 && Sim.inWater(s, t.x, t.y)).length);
+      for (const e of s.ev) if (e.k === 'duel') for (const [o, , more, id] of [e.a, e.b]) { const t = s.troops.find(t => t.id === id); if (t && Sim.inWater(s, t.x, t.y)) dice = Math.max(dice, more); } s.ev.length = 0; } return { s, wet, dice, coming }; };
+  const wade = scene([400, 520], [660, 540]); say(wade.coming > 30 && wade.wet === 0, 'idle troops wait on the bank for rivals wading across'); say(wade.dice === 0, 'nobody in the water rolls an extra die');
+  const across = scene([505, 510]); say(across.wet === 0 && Sim.troopCount(across.s, 0) === 6, 'and leave those on the other bank alone');
+  let saved = 0; for (let g = 0; g < 40; g++) { const { s } = scene([565, 510], null, [630, 480], g * 7 + 1); saved += s.structs[0].o === 1 && !Sim.troopCount(s, 0); }
+  say(saved > 28, `but go in to save a building from rivals standing in the river (${saved} of 40)`); }
+
 // Climbing is slow and coming down is fast, but only up and down the slope.
 { const H = Sim.RULES.hill, R = 95, walk = (x1, y1, x2, y2, hills) => { const s = Sim.create({ players: 2, seed: 7, human: false }), t = { ...s.troops[0], x: x1, y: y1, px: x1, py: y1, tx: x1, ty: y1, run: 0 }; flat(s); Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [t], hills }); Sim.order(s, 0, [t.id], x2, y2);
     let n = 0; while (t.moving && n < 900) { Sim.step(s, 1 / 30); n++; } return { secs: n / 30 }; };
