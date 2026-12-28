@@ -45,5 +45,6 @@ Every push to `main` goes live. To host a copy of your own, see [deploying](.cla
 | Elsewhere | |
 | --- | --- |
 | `worker/relay.mjs` | The server: serves the game and connects online players |
+| `worker/war.mjs` | The clock of an online war |
 | `worker/stats.mjs`, `worker/queries.sql` | Stores the reports, and questions to ask them |
 | `worker/build.js` | Makes the copy that goes online |

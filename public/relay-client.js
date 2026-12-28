@@ -1,31 +1,39 @@
 'use strict';
-// The browser's side of worker/relay.mjs: join a room, share a small state, see everyone else's.
+// The browser's side of worker/relay.mjs: join a room, share a small state, see everyone else's, and follow the clock of a war.
+// A phone's connection often dies without a word, so nothing here waits long: an open line that says nothing is dropped and dialled again.
 (root => {
 const GAP = 60, now = () => performance.now();
 const secret = Array.from(crypto.getRandomValues(new Uint8Array(20)), b => (b % 36).toString(36)).join('');
+const tab = Math.random().toString(36).slice(2, 12); let calls = 0; // so that the relay can tell this page's calls apart, and which came last
 let cur = null, cut = false; const conn = new Set(), stats = { max: 0, sent: 0, got: 0, over: 0 };
 const base = () => location.origin.replace(/^http/, 'ws') + '/relay/';
 
 class Room {
-  constructor(code, key) { this.code = code; this.key = key; this.letters = () => {}; this.mine = {}; this.me = null; this.all = new Map(); this.fns = []; this.up = false; this.tries = 0; this.last = 0; }
+  constructor(code, key) { this.code = code; this.key = key; this.letters = () => {}; this.words = () => {}; this.war = null; this.heard = 0; this.mine = {}; this.me = null; this.all = new Map(); this.fns = []; this.up = false; this.tries = 0; this.last = 0; }
   dial(first) {
-    if (this.closed || cut) return; const ws = this.ws = new WebSocket(base() + this.code); let settled = false;
+    if (this.closed || cut) return; const ws = this.ws = new WebSocket(base() + this.code), n = ++calls; let settled = false;
     const fail = why => { if (this.ws !== ws) return; this.ws = null; clearInterval(this.beat); this.set(false); try { ws.close(); } catch {} if (first && !settled) { settled = true; this.closed = true; return first(new Error(why)); } if (why === 'moved') return this.end(why); this.again(); };
     this.lapse = () => fail('server');
-    const late = setTimeout(() => fail('server'), 8000);
-    ws.onopen = () => ws.send(JSON.stringify({ hello: this.key }));
-    ws.onmessage = e => { this.heard = now(); if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch { return; } stats.got++;
+    const late = setTimeout(() => fail('server'), first ? 8000 : 5000);
+    ws.onopen = () => ws.send(JSON.stringify({ hello: this.key, tab, n }));
+    ws.onmessage = e => { if (this.ws !== ws) return; this.heard = now(); if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch { return; } stats.got++;
       if (m.from) return this.letters(m.from, m.m);
-      if (m.you) { clearTimeout(late); this.me = m.you; this.tries = 0; this.all = new Map(m.here.map(([id, p]) => [id, this.peer(id, p)])); this.set(true); this.push();
-        this.beat = setInterval(() => { if (now() - this.heard > 12000) return fail('server'); try { ws.send('ping'); } catch {} }, 5000); if (first && !settled) { settled = true; first(); } }
+      if (m.you) { clearTimeout(late); this.me = m.you; this.tries = 0; this.all = new Map(m.here.map(([id, p]) => [id, this.peer(id, p)])); this.war = m.war || null; clearInterval(this.beat); this.set(true); this.push(); this.words({ up: 1, war: m.war });
+        this.beat = setInterval(() => { if (now() - this.heard > 9000) return fail('server'); try { ws.send('ping'); } catch {} }, 4000); if (first && !settled) { settled = true; first(); } }
       else if (m.left) { if (!this.all.get(m.left)?.presence.bye) this.all.delete(m.left); } // a goodbye stays to be read: it can arrive together with the leaving
-      else if (m.id && m.id !== this.me) this.all.set(m.id, this.peer(m.id, m.p)); this.tell(); };
+      else if (m.id) { if (m.id !== this.me) this.all.set(m.id, this.peer(m.id, m.p)); }
+      else { if (m.war) this.war = m.war; return this.words(m); } this.tell(); };
     ws.onclose = e => { clearTimeout(late); fail(e.code === 4001 ? 'full' : e.code === 4010 ? 'moved' : 'server'); };
   }
-  again() { if (this.closed) return; clearTimeout(this.wait); this.wait = setTimeout(() => this.dial(), Math.min(4000, 300 * 2 ** this.tries++)); }
+  again() { if (this.closed) return; clearTimeout(this.wait); this.wait = setTimeout(() => this.dial(), Math.min(3000, 250 * 2 ** this.tries++) * (0.8 + Math.random() * 0.4)); }
   wake() { // the phone is back, or has a network again: do not wait for a timer to find out where we stand
     if (this.closed || cut) return; const ws = this.ws; if (!ws) { this.tries = 0; clearTimeout(this.wait); return this.dial(); } if (!this.up) return;
-    const t = now(); try { ws.send('ping'); } catch {} setTimeout(() => { if (this.ws === ws && this.up && !(this.heard > t)) this.lapse?.(); }, 2500); }
+    const t = now(); try { ws.send('ping'); } catch {} setTimeout(() => { if (this.ws === ws && this.up && !(this.heard > t)) this.lapse?.(); }, 1500); }
+  redial() { if (this.up) { this.tries = 0; this.lapse?.(); } } // nothing has come for too long
+  quiet() { return (now() - this.heard) / 1000; } // seconds since anything came
+  ping() { if (this.up && this.ws?.readyState === 1) this.ws.send('ping'); }
+  order(m) { if (!this.up || this.ws?.readyState !== 1) return false; stats.sent++; this.ws.send(JSON.stringify(m)); return true; } // something for the clock of the war
+  onWords(f) { this.words = f; }
   post(to, m) { if (this.up && this.ws?.readyState === 1) { stats.sent++; this.ws.send(JSON.stringify({ to, m })); return true; } return false; } // a letter to one person, up to 4 KB
   onPost(f) { this.letters = f; }
   end(why) { this.closed = true; clearInterval(this.beat); clearTimeout(this.wait); this.fns.forEach(([, bad]) => bad?.(why)); }
