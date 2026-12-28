@@ -38,10 +38,10 @@ const RULES = {
   // mended every morning. It lasts `days`, or until back to `until` of the strongest, which also earns another.
   stand:    { on: true, under: 0.5, until: 0.7, aura: 170, days: 1 },
   // The endgame, once two sides are left and `from` days have passed, or after `late` days with any number, so that no
-  // stand-off lasts: takeovers go `capture` times as fast, mornings offer `cards` (no more barracks, or armies grow as fast as they fall), nobody is given walls, and every wall loses `wear` at dawn. A siege crate lands `first`
+  // stand-off lasts: takeovers go `capture` times as fast, nobody is given walls, and every wall loses `wear` at dawn. A siege crate lands `first`
   // seconds in, then every dawn, announced `fall` seconds ahead: it takes `open` seconds in a ring of `r`, and brings `troops`
   // and, for `days`, siege power: walls break `raze` times and takeovers go `take` times as fast. Anyone may concede.
-  final:    { on: true, from: 5, late: 8, capture: 2, cards: ['strike', 'castle'], wear: 40, first: 26, fall: 22.5, r: 90, open: 14, troops: 20, days: 1, raze: 4, take: 2 },
+  final:    { on: true, from: 5, late: 8, capture: 2, wear: 40, first: 26, fall: 22.5, r: 90, open: 14, troops: 20, days: 1, raze: 4, take: 2 },
   // spawnHours = X, captureHours = Y, houses = how many troops the building supports. Nobody is trained while rivals are taking it
   base:     { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
@@ -643,7 +643,6 @@ function step(s, dt) {
 }
 // Two things to choose between at dawn. Everyone gets the same two, and s.morrow holds the next day's so they can plan.
 function deal(s) {
-  if (s.final !== null) return [...RULES.final.cards];
   const pool = ['barracks', 'castle', 'wall']; pool.splice(Math.floor(rnd(s) * 3), 1); if (rnd(s) < 0.25) pool[Math.floor(rnd(s) * 2)] = 'strike'; return pool;
 }
 function morning(s) {
@@ -881,7 +880,7 @@ function fortunes(s) {
   if (s.scripted) return; // the tutorial hands these out itself
   const might = s.players.map(p => p.alive ? strength(s, p.id) : 0), top = Math.max(...might), C = RULES.crown, S = RULES.stand;
   const sides = new Set(s.players.filter(p => p.alive).map(p => p.team)).size, F = RULES.final;
-  if (F.on && s.final === null && !s.mission && sides > 1 && s.t >= (sides === 2 ? F.from : F.late) * RULES.daySeconds) { s.final = s.t; s.siegeAt = s.t + F.first; s.morrow = [...F.cards]; emit(s, 'final', {}); }
+  if (F.on && s.final === null && !s.mission && sides > 1 && s.t >= (sides === 2 ? F.from : F.late) * RULES.daySeconds) { s.final = s.t; s.siegeAt = s.t + F.first; emit(s, 'final', {}); }
   for (const p of s.players) if (p.siege && !sieging(s, p.id)) { p.siege = 0; if (p.alive) emit(s, 'spent', { o: p.id }); }
   const o = might.indexOf(top), against = o => Math.max(...might.filter((_, i) => !ally(s, i, o))), next = against(o), duel = sides === 2 && s.players.length === 2 && !s.mission, many = sides > 2 || duel;
   const now = !C.on || !many || s.t < C.from ? NOBODY : top >= next * (o === s.crown ? C.keep : C.lead) ? o : NOBODY;
