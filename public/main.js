@@ -402,7 +402,7 @@ Net.cb.lost = (why, was) => {
   if (was === 'lobby') return room(WHY[why] || WHY.gone);
   endShown = true; tool = null; view.gather = view.ghost = null; press = null; $('end').dataset.net = 1; $('again').textContent = why === 'moved' ? 'Play here' : 'Rejoin'; $('endTitle').textContent = why === 'moved' ? 'You left this tab' : 'You were cut off'; $('away').hidden = true;
   $('endText').textContent = WHY[why] || WHY.gone;
-  $('tally').hidden = $('watch').hidden = true; $('dawn').hidden = true; $('end').hidden = false; net.cut = true;
+  $('rank').hidden = $('watch').hidden = true; $('dawn').hidden = true; $('end').hidden = false; net.cut = true;
 };
 // The war as it stands now, after being out of touch or after coming back to the page.
 Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
@@ -447,8 +447,9 @@ function finish(victory) {
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
   const quit = s.players.find(q => q.gave && !Sim.ally(s, q.id, ME)); // a rival who gave up instead of being beaten
   if (victory && quit && s.players.filter(q => !Sim.ally(s, q.id, ME)).every(q => !q.alive)) $('endText').textContent = `${called(quit.id)} conceded. The map is yours.`;
-  $('tally').innerHTML = [[s.day + 1, s.day ? 'days' : 'day'], [p.kills, 'duels won'], [p.lost, 'troops lost'], [p.taken, 'captures']].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
-  $('tally').hidden = !!lesson; $('again').textContent = lesson ? 'Play for real' : 'Play again';
+  const place = victory ? 1 : p.place; // only where it says more than won or lost
+  $('rank').hidden = !place || !!lesson || !!s.teams || !!s.mission || s.players.length < 3; $('rank').innerHTML = `<b>${['1st', '2nd', '3rd'][place - 1] || place + 'th'}</b> of ${s.players.length}`;
+  $('again').textContent = lesson ? 'Play for real' : 'Play again';
   if (net) { $('again').textContent = 'New room'; if (!victory) $('endText').textContent = s.over !== null ? `${net.names[s.over] || LINES[s.players[s.over].color].name} took the whole map.` : s.teams ? 'Your last base has been taken. Your team fights on, and can still win it for you.' : 'Your last base has been taken. The others fight on.'; }
   if (s.teams) { if (ended) { $('endTitle').textContent = victory ? 'Your team wins' : 'Your team is beaten'; $('endText').textContent = victory ? (p.alive ? 'Every base on the map is in your hands.' : 'You fell, but your team took every base on the map.') : `${sideOf(s.over)} took the whole map.`; } else $('endTitle').textContent = 'You are out'; }
   if (p.gave && !victory) { $('endTitle').textContent = 'You conceded'; if (!ended) $('endText').textContent = s.teams ? 'Your team fights on, and can still win it for you.' : 'The others fight on.'; else if (!s.teams) $('endText').textContent = `The map goes to ${called(s.over)}.`; }

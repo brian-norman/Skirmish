@@ -1156,7 +1156,7 @@ function bombs(s) {
 }
 // Losing your last base ends you: outposts go grey for anyone to take, walls fall, troops scatter.
 function knockOut(s, who, by, at) {
-  const p = s.players[who]; p.alive = p.stand = false; p.siege = 0; if (s.crown === who) s.crown = NOBODY; p.offer = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
+  const p = s.players[who]; p.alive = p.stand = false; p.place = 1 + s.players.filter(q => q.alive).length; p.siege = 0; if (s.crown === who) s.crown = NOBODY; p.offer = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
   for (const b of s.structs) { if (b.o === who) { b.o = NOBODY; b.spawn = 0; } if (b.capBy === who) { b.capBy = NOBODY; b.cap = 0; } if (b.capBy === b.o) { b.capBy = NOBODY; b.cap = 0; } }
   for (const t of s.troops) if (t.o === who) emit(s, 'die', { x: t.x, y: t.y, o: who });
   s.troops = s.troops.filter(t => t.o !== who);
