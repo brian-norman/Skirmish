@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node test/mixed.js && node test/exact.js && node test/clock.js && node test/pace.js && node test/teams.js 2 && node test/maps.js && node test/cargo.js && node test/relay.js && node test/stats.js && node test/lab.js check"
+    "test": "node test/verify.js --only mixed exact clock pace teams maps cargo relay stats lab"
   },
   "devDependencies": {
     "wrangler": "4.173.1"
