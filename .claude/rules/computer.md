@@ -21,6 +21,9 @@ The comments above `PLAIN`, `MINDS` and `TEMPERS` say what each setting does.
 - Use `lab.js 2,3,4 --suite skill --wars 200` or more: 100 wars can be 10 points out either way.
 - Check `--level hard` for length, because whoever picks hard meets only hard rivals.
 
+- **Normal belongs halfway between easy and hard, for a person.** Tempers multiply the level, so a low `guard` or a high `share` there turns some of them into hard rivals. Judge it by someone patient who builds up and then strikes in force, and with two rivals or more: a rival who swallows the others is what beats people.
+- **The campaign has its own numbers** (`FOES`), so that changing normal does not change it. `node test/verify.js --only same` must find every mission the same.
+
 ## Tempers
 
 - **Each needs something of its own to do:** `lay` builds; `first`, `act` and `raids` give orders. `cast.js` checks that a person could tell it from the others.
