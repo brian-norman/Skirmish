@@ -218,32 +218,40 @@ function paint(c, s, P, ox, oy, k, z) {
   dye(P.land); only('source-atop'); world(q, pad); land(q, s, P, z, box); only('source-over'); lay(0, 0); world(g); for (const b of s.bridges) if (b[0] > box[0] - 90 && b[0] < box[2] + 90 && b[1] > box[1] - 90 && b[1] < box[3] + 90) bridge(g, b, P); g.restore();
 }
 // The ground does not change, so it is painted in square tiles, a few milliseconds' worth to a frame, which move about with the camera. Under them lies the
-// whole map in one small picture (`wide`), so there is always something to see before a tile is ready. While zooming the tiles are stretched. New ones are
-// painted when the camera comes to rest or they no longer serve, and the old ones (`last`) are shown until those cover the screen.
+// whole map in one small picture (`wide`), so there is always something to see before a tile is ready. While zooming the tiles are stretched, and `wide` shows
+// what lies round them. New ones are painted when the camera comes to rest, or on the way in when the old ones are too coarse; those (`last`) are shown until the new
+// ones cover the screen. No spot is drawn twice in a frame if it can be helped: on a big screen that is most of the work.
 const TILE = 256; let scene = null; const spare = [];
 const drop = set => { for (const c of set?.tiles.values() || []) if (spare.length < 64) spare.push(c); };
 function ground(g, s, { cam: { x, y, z }, W, H, dpr, now }, P, jx, jy) {
   const k = dpr * z, of = [P, dpr, s.w, s.h, s.wade, s.coast, s.river, s.lakes, s.lakes.length, s.bridges, s.bridges.length, s.woods, s.woods.length, s.hills, s.hills.length], w = W * dpr, h = H * dpr, edge = 20 * dpr, afresh = !scene || of.some((v, i) => v !== scene.of[i]);
   const set = () => ({ k, z, tiles: new Map() }), key = (i, j) => i * 4096 + j, canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  if (afresh) { const far = 120, q = Math.min(2, Math.sqrt(2.5e6 / ((s.w + far * 2) * (s.h + far * 2)))), c = canvas(Math.ceil((s.w + far * 2) * q), Math.ceil((s.h + far * 2) * q)); paint(c, s, P, -far * q, -far * q, q, z);
+  if (afresh) { const far = 120, q = Math.min(2, Math.sqrt(Math.max(2.5e6, Math.min(5e6, w * h)) / ((s.w + far * 2) * (s.h + far * 2)))), c = canvas(Math.ceil((s.w + far * 2) * q), Math.ceil((s.h + far * 2) * q)); paint(c, s, P, -far * q, -far * q, q, z);
     drop(scene?.tiles); drop(scene?.last); scene = { of, wide: { c, q, far }, tiles: set(), last: null, z, moved: now }; }
   if (scene.z !== z) { scene.z = z; scene.moved = now; }
   // The tiles of a set on the screen, or up to `more` pixels beyond it, and which of them are still to be painted
   const seen = (t, more) => { const r = k / t.k, a = (w / 2 + more) / r, b = (h / 2 + more) / r, X = x * t.k, Y = y * t.k; return [Math.floor((X - a) / TILE), Math.floor((Y - b) / TILE), Math.ceil((X + a) / TILE), Math.ceil((Y + b) / TILE)]; };
   const wants = (t, more = edge) => { const [a, b, c, d] = seen(t, more), out = []; for (let i = a; i < c; i++) for (let j = b; j < d; j++) if (!t.tiles.has(key(i, j))) out.push([i, j]); return out; };
   const f = k / scene.tiles.k, rest = now - scene.moved >= 0.15;
-  if (f !== 1 && (rest || (f > 1.6 || f < 0.6) && !wants(scene.tiles).length)) { if (!scene.last || !wants(scene.tiles).length) { drop(scene.last); scene.last = scene.tiles; } else drop(scene.tiles); scene.tiles = set(); }
-  const T = scene.tiles, u = x * T.k / TILE - 0.5, v = y * T.k / TILE - 0.5, away = ([i, j]) => (i - u) * (i - u) + (j - v) * (j - v), from = performance.now(); let todo = wants(T), n = todo.length; if (!n && rest) { todo = wants(T, TILE * 1.5); n = 1; } // with nothing else to do, those just out of sight
+  if (f !== 1 && (rest || f > 1.6 && !wants(scene.tiles).length)) { if (!scene.last || !wants(scene.tiles).length) { drop(scene.last); scene.last = scene.tiles; } else drop(scene.tiles); scene.tiles = set(); }
+  const T = scene.tiles, u = x * T.k / TILE - 0.5, v = y * T.k / TILE - 0.5, away = ([i, j]) => (i - u) * (i - u) + (j - v) * (j - v), from = performance.now(); let todo = f < 1 && !rest ? [] : wants(T), n = todo.length; // on the way out they would be of no use a moment later
+  if (!n && rest) { todo = wants(T, TILE * 1.5); n = 1; } // with nothing else to do, those just out of sight
   if (n < todo.length || !afresh) todo.sort((a, b) => away(a) - away(b));
   for (const [i, j] of todo.slice(0, n)) { const c = spare.pop() || canvas(TILE, TILE); paint(c, s, P, i * TILE, j * TILE, T.k, T.z); T.tiles.set(key(i, j), c); if (!afresh && performance.now() - from > 4) break; }
   const [a, b, c, d] = seen(T, TILE * 3); for (const [q, pic] of T.tiles) { const i = Math.round(q / 4096), j = q - i * 4096; if (i < a || i >= c || j < b || j >= d) { T.tiles.delete(q); if (spare.length < 64) spare.push(pic); } }
-  const holes = wants(T); if (!holes.length && scene.last) { drop(scene.last); scene.last = null; }
+  if (scene.last && !wants(T).length) { drop(scene.last); scene.last = null; }
   g.setTransform(1, 0, 0, 1, 0, 0); const ox = w / 2 - x * k + jx * dpr, oy = h / 2 - y * k + jy * dpr;
   // Where a square goes: whole pixels, or a line would show between two of them
   const at = (t, i, j) => { const r = k / t.k, X = r === 1 ? Math.round(ox) : ox, Y = r === 1 ? Math.round(oy) : oy, u = Math.round(X + i * TILE * r), v = Math.round(Y + j * TILE * r); return [u, v, Math.round(X + (i + 1) * TILE * r) - u, Math.round(Y + (j + 1) * TILE * r) - v]; };
   const lay = t => { const [a, b, c, d] = seen(t, edge); for (let i = a; i < c; i++) for (let j = b; j < d; j++) { const pic = t.tiles.get(key(i, j)); if (pic) g.drawImage(pic, ...at(t, i, j)); } };
   const under = (x, y, w, h) => { const { c, q, far } = scene.wide, r = q / k; g.fillStyle = s.coast.length ? P.water : P.off; g.fillRect(x, y, w, h); g.drawImage(c, (x - ox) * r + far * q, (y - oy) * r + far * q, w * r, h * r, x, y, w, h); };
-  if (scene.last && !wants(scene.last).length) lay(scene.last); else { if (scene.last) { under(0, 0, w, h); lay(scene.last); } else for (const [i, j] of holes) under(...at(T, i, j)); lay(T); }
+  const top = scene.last || T, bare = wants(top); if (!bare.length) return lay(top); if (!rest && scene.wide.q > k * 0.7) return under(0, 0, w, h); // far enough off for the small picture to do
+  // `wide` round the block of tiles there is, and in the gaps in it
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of top.tiles.keys()) { const i = Math.round(q / 4096), j = q - i * 4096; x0 = Math.min(x0, i); y0 = Math.min(y0, j); x1 = Math.max(x1, i); y1 = Math.max(y1, j); }
+  const [l, t] = at(top, x0, y0), [r, m, dx, dy] = at(top, x1, y1), in_ = (v, most) => Math.max(0, Math.min(most, v)), L = in_(l, w), R = Math.max(L, in_(r + dx, w)), A = in_(t, h), B = Math.max(A, in_(m + dy, h));
+  for (const [x, y, a, b] of [[0, 0, w, A], [0, B, w, h - B], [0, A, L, B - A], [R, A, w - R, B - A]]) if (a > 0 && b > 0) under(x, y, a, b);
+  for (const [i, j] of bare) if (i >= x0 && i <= x1 && j >= y0 && j <= y1) under(...at(top, i, j));
+  lay(top); if (top !== T && now - scene.moved > 1) lay(T); // the new ones are long in coming: show what there is
 }
 
 // The light: how deep the night is and how red the sky, 0 to 1. It is dark from hour RULES.evening until the new day.
