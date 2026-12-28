@@ -221,11 +221,12 @@ function paint(c, s, P, ox, oy, k, z) {
 // whole map in one small picture (`wide`), so there is always something to see before a tile is ready. While zooming the tiles are stretched, and `wide` shows
 // what lies round them. New ones are painted when the camera comes to rest, or on the way in when the old ones are too coarse; those (`last`) are shown until the new
 // ones cover the screen. No spot is drawn twice in a frame if it can be helped: on a big screen that is most of the work.
-const TILE = 256; let scene = null; const spare = [];
-const drop = set => { for (const c of set?.tiles.values() || []) if (spare.length < 64) spare.push(c); };
-function ground(g, s, { cam: { x, y, z }, W, H, dpr, now }, P, jx, jy) {
+const TILE = 256; let scene = null; const spare = [], flare = document.createElement('canvas');
+const save = c => { if (c && spare.length < 64) spare.push(c); }, douse = set => { for (const l of set.lit.values()) save(l.c); set.lit.clear(); }, drop = set => { if (set) { for (const c of set.tiles.values()) save(c); douse(set); } };
+function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
+  const { cam: { x, y, z }, W, H, dpr, now } = view;
   const k = dpr * z, of = [P, dpr, s.w, s.h, s.wade, s.coast, s.river, s.lakes, s.lakes.length, s.bridges, s.bridges.length, s.woods, s.woods.length, s.hills, s.hills.length], w = W * dpr, h = H * dpr, edge = 20 * dpr, afresh = !scene || of.some((v, i) => v !== scene.of[i]);
-  const set = () => ({ k, z, tiles: new Map() }), key = (i, j) => i * 4096 + j, canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const set = () => ({ k, z, tiles: new Map(), lit: new Map() }), key = (i, j) => i * 4096 + j, canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   if (afresh) { const far = 120, q = Math.min(2, Math.sqrt(Math.max(2.5e6, Math.min(5e6, w * h)) / ((s.w + far * 2) * (s.h + far * 2)))), c = canvas(Math.ceil((s.w + far * 2) * q), Math.ceil((s.h + far * 2) * q)); paint(c, s, P, -far * q, -far * q, q, z);
     drop(scene?.tiles); drop(scene?.last); scene = { of, wide: { c, q, far }, tiles: set(), last: null, z, moved: now }; }
   if (scene.z !== z) { scene.z = z; scene.moved = now; }
@@ -237,8 +238,10 @@ function ground(g, s, { cam: { x, y, z }, W, H, dpr, now }, P, jx, jy) {
   const T = scene.tiles, u = x * T.k / TILE - 0.5, v = y * T.k / TILE - 0.5, away = ([i, j]) => (i - u) * (i - u) + (j - v) * (j - v), from = performance.now(); let todo = f < 1 && !rest ? [] : wants(T), n = todo.length; // on the way out they would be of no use a moment later
   if (!n && rest) { todo = wants(T, TILE * 1.5); n = 1; } // with nothing else to do, those just out of sight
   if (n < todo.length || !afresh) todo.sort((a, b) => away(a) - away(b));
-  for (const [i, j] of todo.slice(0, n)) { const c = spare.pop() || canvas(TILE, TILE); paint(c, s, P, i * TILE, j * TILE, T.k, T.z); T.tiles.set(key(i, j), c); if (!afresh && performance.now() - from > 4) break; }
-  const [a, b, c, d] = seen(T, TILE * 3); for (const [q, pic] of T.tiles) { const i = Math.round(q / 4096), j = q - i * 4096; if (i < a || i >= c || j < b || j >= d) { T.tiles.delete(q); if (spare.length < 64) spare.push(pic); } }
+  const dark = night > 0 || soon, glow = dark && lights(s), light = (i, j) => { const q = key(i, j), old = T.lit.get(q), h = glow.near(i, j, T.k); if (old?.h === h) return false; const c = old?.c || spare.pop() || canvas(TILE, TILE); stamp(c, T.tiles.get(q), s, view, P, i, j, T.k, glow); T.lit.set(q, { c, h }); return true; };
+  if (!dark && T.lit.size) douse(T);
+  for (const [i, j] of todo.slice(0, n)) { const c = spare.pop() || canvas(TILE, TILE); paint(c, s, P, i * TILE, j * TILE, T.k, T.z); T.tiles.set(key(i, j), c); if (dark) light(i, j); if (!afresh && performance.now() - from > 4) break; }
+  const [a, b, c, d] = seen(T, TILE * 3); for (const [q, pic] of T.tiles) { const i = Math.round(q / 4096), j = q - i * 4096; if (i < a || i >= c || j < b || j >= d) { T.tiles.delete(q); save(pic); save(T.lit.get(q)?.c); T.lit.delete(q); } }
   if (scene.last && !wants(T).length) { drop(scene.last); scene.last = null; }
   g.setTransform(1, 0, 0, 1, 0, 0); const ox = w / 2 - x * k + jx * dpr, oy = h / 2 - y * k + jy * dpr;
   // Where a square goes: whole pixels, or a line would show between two of them
@@ -247,35 +250,69 @@ function ground(g, s, { cam: { x, y, z }, W, H, dpr, now }, P, jx, jy) {
   // Only what the picture holds is asked of it: past its edges some browsers stretch what there is over the whole of the place
   const under = (x, y, w, h) => { const { c, q, far } = scene.wide, r = q / k, X = ox - far * k, Y = oy - far * k, l = Math.max(x, X), t = Math.max(y, Y), W = Math.min(x + w, X + c.width / r) - l, H = Math.min(y + h, Y + c.height / r) - t; g.fillStyle = s.coast.length ? P.water : P.off; g.fillRect(x, y, w, h);
     if (W > 0 && H > 0) { const a = Math.max(0, (l - X) * r), b = Math.max(0, (t - Y) * r); g.drawImage(c, a, b, Math.min(c.width - a, W * r), Math.min(c.height - b, H * r), l, t, W, H); } };
-  const top = scene.last || T, bare = wants(top); if (!bare.length) return lay(top); if (!rest && scene.wide.q > k * 0.7) return under(0, 0, w, h); // far enough off for the small picture to do
+  const top = scene.last || T, bare = wants(top); if (!bare.length) {
+    const blaze = flashes.reduce((n, [, , r]) => n + 4 * r * r * k * k, 0) > w * h / 5; // explosions over much of the screen are cheaper with all of it in one go
+    if (!dark || top !== T || k !== T.k || blaze) { lay(top); return false; }
+    // By night: the tiles as they are lit, made ready in the hour before, a few to a frame. A change of light may take a few frames too, but no tile is ever without
+    const [a, b, c, d] = seen(T, edge), all = []; for (let i = a; i < c; i++) for (let j = b; j < d; j++) all.push([i, j]);
+    let made = 0; for (const [i, j] of all) if (T.lit.has(key(i, j)) ? T.seal !== glow.seal && made < 4 : night > 0 || made < 3) made += light(i, j);
+    if (T.seal !== glow.seal && all.every(([i, j]) => T.lit.get(key(i, j))?.h === glow.near(i, j, T.k))) T.seal = glow.seal;
+    if (night < 1) { lay(T); g.setTransform(k, 0, 0, k, ox, oy); reach(g, s, view, P); g.setTransform(1, 0, 0, 1, 0, 0); if (!night) return true; }
+    g.globalAlpha = night; for (const [i, j] of all) g.drawImage(T.lit.get(key(i, j)).c, ...at(T, i, j)); g.globalAlpha = 1;
+    // Where something blows up the plain ground shows through
+    for (const [X, Y, R] of flashes) { const n = R * k, u = ox + X * k - n, v = oy + Y * k - n, l = Math.max(0, Math.floor(u)), t = Math.max(0, Math.floor(v)), p = Math.min(w, Math.ceil(u + n * 2)) - l, q = Math.min(h, Math.ceil(v + n * 2)) - t; if (p <= 0 || q <= 0) continue;
+      if (flare.width < p || flare.height < q) { flare.width = Math.max(flare.width, p); flare.height = Math.max(flare.height, q); } const f = flare.getContext('2d'); f.save(); f.beginPath(); f.rect(0, 0, p, q); f.clip();
+      for (const [i, j] of all) { const [x, y, a, b] = at(T, i, j); if (x < l + p && y < t + q && x + a > l && y + b > t) f.drawImage(T.tiles.get(key(i, j)), x - l, y - t); } f.setTransform(k, 0, 0, k, ox - l, oy - t); reach(f, s, view, P); f.setTransform(1, 0, 0, 1, 0, 0);
+      f.globalCompositeOperation = 'destination-in'; f.drawImage(HOLE, u - l, v - t, n * 2, n * 2); f.restore(); g.drawImage(flare, 0, 0, p, q, l, t, p, q); g.globalAlpha = night * (view.night ? 0.47 : 0.9); g.drawImage(LAMP, u, v, n * 2, n * 2); g.globalAlpha = 1; }
+    return true; }
+  if (!rest && scene.wide.q > k * 0.7) { under(0, 0, w, h); return false; } // far enough off for the small picture to do
   // `wide` round the block of tiles there is, and in the gaps in it
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of top.tiles.keys()) { const i = Math.round(q / 4096), j = q - i * 4096; x0 = Math.min(x0, i); y0 = Math.min(y0, j); x1 = Math.max(x1, i); y1 = Math.max(y1, j); }
   const [l, t] = at(top, x0, y0), [r, m, dx, dy] = at(top, x1, y1), in_ = (v, most) => Math.max(0, Math.min(most, v)), L = in_(l, w), R = Math.max(L, in_(r + dx, w)), A = in_(t, h), B = Math.max(A, in_(m + dy, h));
   for (const [x, y, a, b] of [[0, 0, w, A], [0, B, w, h - B], [0, A, L, B - A], [R, A, w - R, B - A]]) if (a > 0 && b > 0) under(x, y, a, b);
   for (const [i, j] of bare) if (i >= x0 && i <= x1 && j >= y0 && j <= y1) under(...at(top, i, j));
-  lay(top); if (top !== T && now - scene.moved > 1) lay(T); // the new ones are long in coming: show what there is
+  lay(top); if (top !== T && now - scene.moved > 1) lay(T); return false; // the new ones are long in coming: show what there is
 }
 
 // The light: how deep the night is and how red the sky, 0 to 1. It is dark from hour RULES.evening until the new day.
-const sky = s => { const F = RULES.evening, h = s.t / RULES.daySeconds % 1 * 24, up = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a))); if (s.scripted && !s.mission) return { night: 0, red: 0 };
-  const first = s.t < RULES.daySeconds, night = h < 2 ? first ? 0 : 0.55 * (1 - up(0, 2)) : h < 23 ? up(F - 2, F) : 1 - 0.45 * up(23, 24); return { night, red: h < 4 ? first ? 0 : 1 - up(0, 4) : h < 23 ? up(F - 4, F - 1) * (1 - up(F - 1, F + 1)) : up(23, 24) }; };
+const sky = s => { const F = RULES.evening, h = s.t / RULES.daySeconds % 1 * 24, up = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a))); if (s.scripted && !s.mission) return { night: 0, red: 0, soon: false };
+  const first = s.t < RULES.daySeconds, night = h < 2 ? first ? 0 : 0.55 * (1 - up(0, 2)) : h < 23 ? up(F - 2, F) : 1 - 0.45 * up(23, 24); return { night, soon: !night && h > F - 3, red: h < 4 ? first ? 0 : 1 - up(0, 4) : h < 23 ? up(F - 4, F - 1) * (1 - up(F - 1, F + 1)) : up(23, 24) }; };
 const spot = (stops, c = document.createElement('canvas')) => { c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [k, v] of stops) r.addColorStop(k, v); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return c; };
 const HOLE = spot([[0, '#000'], [0.72, 'rgba(0,0,0,.92)'], [1, 'rgba(0,0,0,0)']]), LAMP = spot([[0, 'rgba(255,196,84,.5)'], [0.7, 'rgba(255,196,84,.2)'], [1, 'rgba(255,196,84,0)']]), shade = document.createElement('canvas');
 // Night lies over the ground only, so troops and buildings keep their colours. Buildings somebody owns, crates and explosions give light.
-// All of it is made small, as soft edges need few pixels, and laid over the ground in one go: covering the whole screen is slow, and blending slower.
-function dusk(g, s, view, { night, red }) {
-  const { cam, W, H, dpr } = view, z = cam.z, k = 0.25, w = Math.ceil(W * k), h = Math.ceil(H * k), c = shade.getContext('2d'), lamps = [];
-  const glow = [red * (view.night ? 0.13 : 0.25), view.night ? '#ffb98a' : '#f76700']; if (!night) { g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); [g.globalAlpha, g.fillStyle] = glow; g.fillRect(0, 0, W, H); g.restore(); return; } // no lamps by day
-  const lamp = (x, y, r) => { const u = ((x - r - cam.x) * z + W / 2) * k, v = ((y - r - cam.y) * z + H / 2) * k, d = r * 2 * z * k; if (u < w && v < h && u + d > 0 && v + d > 0) lamps.push([u, v, d]); };
-  if (shade.width !== w || shade.height !== h) { shade.width = w; shade.height = h; } c.globalCompositeOperation = 'copy'; c.globalAlpha = 1; c.fillStyle = 'transparent'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over';
-  for (const b of s.structs) if (b.o >= 0) lamp(b.x, b.y, RULES[b.k].attackRadius + 50);
-  for (const d of s.drops) if (s.t >= d.at) lamp(d.x, d.y, Sim.ringOf(d) * 1.15);
-  for (const e of fx) if (e.k === 'boom') lamp(e.x, e.y, RULES.strike.r * 4 * Math.max(0, 1 - (view.now - e.t) / e.d));
-  c.globalAlpha = night * (view.night ? 0.62 : 0.386); c.fillStyle = view.night ? '#05080f' : '#002382'; c.fillRect(0, 0, w, h);
-  c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; for (const [u, v, d] of lamps) c.drawImage(HOLE, u, v, d, d);
-  c.globalCompositeOperation = 'source-over'; c.globalAlpha = night * (view.night ? 0.47 : 0.9); for (const [u, v, d] of lamps) c.drawImage(LAMP, u, v, d, d);
-  if (red > 0) { c.globalCompositeOperation = 'destination-over'; [c.globalAlpha, c.fillStyle] = glow; c.fillRect(0, 0, w, h); } // under the night
-  c.globalAlpha = 1; g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.drawImage(shade, 0, 0, w / k, h / k); g.restore();
+// Darkness with lamps in it on a small picture, as soft edges need few pixels. lamps: [x, y, r] in its own pixels
+function darken(c, w, h, lamps, dark, night) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.globalAlpha = night * (dark ? 0.62 : 0.386); c.fillStyle = dark ? '#05080f' : '#002382'; c.fillRect(0, 0, w, h);
+  c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; for (const [x, y, r] of lamps) c.drawImage(HOLE, x - r, y - r, r * 2, r * 2);
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = night * (dark ? 0.47 : 0.9); for (const [x, y, r] of lamps) c.drawImage(LAMP, x - r, y - r, r * 2, r * 2);
+}
+// Every lamp and every castle's reach, and a number (`seal`) that changes with them. near: the same number for what touches one tile
+function lights(s) {
+  const all = []; for (const b of s.structs) { if (b.o >= 0) all.push([b.x, b.y, RULES[b.k].attackRadius + 50, 0]); if (b.k === 'castle') all.push([b.x, b.y, RULES.castle.aura, b.o + 2]); }
+  for (const d of s.drops) if (s.t >= d.at) all.push([Math.round(d.x / 6) * 6, Math.round(d.y / 6) * 6, Sim.ringOf(d) * 1.15, 0]); // a wagon moves its light in small steps
+  const sum = l => { let h = 7; for (const q of l) for (const v of q) h = Math.imul(h ^ Math.round(v * 8), 16777619); return h; };
+  return { all, seal: sum(all), near(i, j, k) { const t = TILE / k; return sum(all.filter(([x, y, r]) => x + r > i * t && x - r < (i + 1) * t && y + r > j * t && y - r < (j + 1) * t)); } };
+}
+// A tile as it looks in the middle of the night: at dusk and dawn it is laid over the plain one, more or less of it. The darkness is a pixel wider all round, or the tiles would not meet.
+const CELL = 8, gloom = document.createElement('canvas'); gloom.width = gloom.height = TILE / CELL + 2;
+function stamp(c, pic, s, view, P, i, j, k, { all }) {
+  const g = c.getContext('2d', { alpha: false }), n = gloom.width, t = TILE / k; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(pic, 0, 0);
+  g.setTransform(k, 0, 0, k, -i * TILE, -j * TILE); reach(g, s, view, P, [i * t, j * t, (i + 1) * t, (j + 1) * t]);
+  darken(gloom.getContext('2d'), n, n, all.filter(l => !l[3]).map(([x, y, r]) => [(x * k - i * TILE) / CELL + 1, (y * k - j * TILE) / CELL + 1, r * k / CELL]).filter(([x, y, r]) => x + r > 0 && y + r > 0 && x - r < n && y - r < n), view.night, 1);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(gloom, -CELL, -CELL, n * CELL, n * CELL);
+}
+// The same over the whole screen, while zooming or before the tiles are ready
+function dusk(g, s, { cam, W, H, dpr, night: dark }, night, flashes) {
+  const k = 0.25, w = Math.ceil(W * k), h = Math.ceil(H * k), z = cam.z * k; if (shade.width !== w || shade.height !== h) { shade.width = w; shade.height = h; }
+  darken(shade.getContext('2d'), w, h, [...lights(s).all.filter(l => !l[3]), ...flashes].map(([x, y, r]) => [(x - cam.x) * z + W * k / 2, (y - cam.y) * z + H * k / 2, r * z]).filter(([x, y, r]) => x + r > 0 && y + r > 0 && x - r < w && y - r < h), dark, night);
+  g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.drawImage(shade, 0, 0, w / k, h / k); g.restore();
+}
+// Castle reach, on land only. Cutting it off at the shore is slow, so only where it gets there
+function reach(g, s, view, P, [x0, y0, x1, y1] = [-1e9, -1e9, 1e9, 1e9]) {
+  const R = RULES.castle.aura; for (const b of s.structs) if (b.k === 'castle' && b.x + R > x0 && b.x - R < x1 && b.y + R > y0 && b.y - R < y1) {
+    let cut = shoreside.get(b); if (cut === undefined) { const d = R + 30; shoreside.set(b, cut = s.coast.length ? Sim.shoreDist(s, b.x, b.y) < d : b.x < d || b.y < d || b.x > s.w - d || b.y > s.h - d); }
+    if (cut) { g.save(); g.beginPath(); s.coast.length ? outline(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46); g.clip(); }
+    g.beginPath(); g.arc(b.x, b.y, R, 0, TAU); g.globalAlpha = view.night ? 0.16 : 0.1; g.fillStyle = color(s, b.o, P); g.fill(); g.globalAlpha = 1; if (cut) g.restore(); }
 }
 // view: {cam:{x,y,z}, W,H,dpr, now, lerp, night, me, sel:Set, gather, ghost, pings, calm}
 function draw(g, s, view) {
@@ -283,18 +320,15 @@ function draw(g, s, view) {
   absorb(s, view);
   quake *= Math.exp(-Math.min(0.1, now - was) * 5.5); was = now; if (quake < 0.2) quake = 0;
   const jx = quake * Math.sin(now * 61), jy = quake * Math.sin(now * 47 + 2);
-  ground(g, s, view, P, jx, jy);
+  const { night, red, soon } = sky(s), flashes = night ? fx.filter(e => e.k === 'boom' && now - e.t < e.d).map(e => [e.x, e.y, RULES.strike.r * 4 * (1 - (now - e.t) / e.d)]) : [], lit = ground(g, s, view, P, jx, jy, { night, soon }, flashes);
   g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + jx), dpr * (H / 2 - cam.y * z + jy));
   g.lineCap = 'round'; g.lineJoin = 'round';
   const C = o => color(s, o, P), look = b => s.mission && Campaign.look(s, b) || b.k;
   const far = Math.max(1, Math.min(1.8, 0.42 / z)), big = k => PIECES[k].size ? far : 1; // on a map seen from far off, the campaign's own places stand out
 
   const mx = (W / 2 + quake) / z, my = (H / 2 + quake) / z, on = (x, y, d) => Math.abs(x - cam.x) < mx + d && Math.abs(y - cam.y) < my + d; // is it on the screen, if it reaches d far?
-  // Castle reach, on land only. Cutting it off at the shore is slow, so only where it gets there
-  const reach = (b, cut) => { if (cut) { g.save(); g.beginPath(); s.coast.length ? outline(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46); g.clip(); }
-    g.beginPath(); g.arc(b.x, b.y, RULES.castle.aura, 0, TAU); g.globalAlpha = view.night ? 0.16 : 0.1; g.fillStyle = C(b.o); g.fill(); g.globalAlpha = 1; if (cut) g.restore(); };
-  for (const b of s.structs) if (b.k === 'castle' && on(b.x, b.y, RULES.castle.aura)) { let cut = shoreside.get(b); if (cut === undefined) { const d = RULES.castle.aura + 30; shoreside.set(b, cut = s.coast.length ? Sim.shoreDist(s, b.x, b.y) < d : b.x < d || b.y < d || b.x > s.w - d || b.y > s.h - d); } reach(b, cut); }
-  const now24 = sky(s); if (now24.night || now24.red) dusk(g, s, view, now24);
+  if (!lit) { reach(g, s, view, P, [cam.x - mx, cam.y - my, cam.x + mx, cam.y + my]); if (night) dusk(g, s, view, night, flashes); }
+  if (red) { g.globalAlpha = red * (view.night ? 0.13 * (1 - 0.62 * night) : 0.25 * (1 - 0.386 * night)); g.fillStyle = view.night ? '#ffb98a' : '#f76700'; g.fillRect(cam.x - mx * 1.1, cam.y - my * 1.1, mx * 2.2, my * 2.2); g.globalAlpha = 1; } // a red sky
 
   // A last stand: the ground where its troops roll an extra die
   for (const p of s.players) if (p.stand) for (const b of s.structs) if (b.k === 'base' && b.o === p.id) {
