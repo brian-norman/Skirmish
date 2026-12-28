@@ -143,7 +143,7 @@ $('speed').onclick = e => { const b = e.target.closest('button'); if (b) pace(+b
 $('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = intro = null; glide = { x: q.x, y: q.y, z: cam.z }; } const who = +b.dataset.p, way = s.players[who].alive && nature(who); if (way) news(`${called(who)} is ${way.is}. ${way.way}`, who); };
 const release = () => { if (view.sel.size) Music.touch('release'); view.sel = new Set(); };
 $('selChip').onclick = release;
-const selectAll = () => { const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
+const selectAll = () => { tool = null; const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
 // The rules, over the menu or over a war. Alone, the war waits; online it goes on, so anything that needs an answer closes them.
 let opener = null;
 function rules(on) {
@@ -491,14 +491,16 @@ function extend(x, y) { // walls are drawn like a metro line; pull back to undo
   const N = press.nodes, L = RULES.wall.length, X = wx(x), Y = wy(y);
   for (let i = 0; i < 40; i++) {
     const a = N[N.length - 1], b = N[N.length - 2]; if (b && Math.hypot(b[0] - X, b[1] - Y) < L * 0.6) { N.pop(); continue; }
-    const d = Math.hypot(X - a[0], Y - a[1]); if (d < L) break; N.push([a[0] + (X - a[0]) / d * L, a[1] + (Y - a[1]) / d * L]);
+    const d = Math.hypot(X - a[0], Y - a[1]); if (d < L) break; press.drew = true; N.push([a[0] + (X - a[0]) / d * L, a[1] + (Y - a[1]) / d * L]);
   }
   if (press.n !== N.length) { if (press.n) { Music.touch('button'); buzz(5); } press.n = N.length; }
   const plan = planWalls(N), bad = plan.length ? plan[plan.length - 1].why : ''; view.ghost = { k: 'wall', plan, why: bad, sx: x, sy: y };
 }
-function layWalls() { const ok = (view.ghost?.plan || []).filter(w => !w.why).map(w => [w.x1, w.y1, w.x2, w.y2].map(r1)); view.ghost = null;
-  if (ok.length) { Music.touch('bricks', ok.length); buzz(18); }
-  for (let i = 0; i < ok.length; i += 20) act(['wall', ok.slice(i, i + 20)]); if (s.players[ME].inv.wall <= (net ? ok.length : 0)) tool = null; }
+function layWalls() { // one line, and the tray lets go, as it does after a building: left in hand, walls got drawn by people who meant to pick up troops
+  const plan = view.ghost?.plan || [], ok = plan.filter(w => !w.why).map(w => [w.x1, w.y1, w.x2, w.y2].map(r1)); view.ghost = null;
+  if (!ok.length) { if (plan.length) { slip('spot', plan[0].why); Music.touch('no'); buzz([10, 40, 10]); } return; } // refused, or pulled back to nothing: try again
+  Music.touch('bricks', ok.length); buzz(18); tool = null;
+  for (let i = 0; i < ok.length; i += 20) act(['wall', ok.slice(i, i + 20)]); }
 const wallStart = (x, y) => { let X = wx(x), Y = wy(y), d = 22; for (const w of s.walls) if (w.o === ME) for (const [a, b] of [[w.x1, w.y1], [w.x2, w.y2]]) { const q = Math.hypot(a - X, b - Y); if (q < d) { d = q; X = a; Y = b; } } return [X, Y]; };
 
 for (const b of $('tray').children) { // drag from the tray, or tap to arm and then use the map
@@ -508,7 +510,7 @@ for (const b of $('tray').children) { // drag from the tray, or tap to arm and t
     if (!out) return; const over = b.getBoundingClientRect().top > e.clientY;
     if (k !== 'wall') { over ? ghostAt(e.clientX, e.clientY, e.pointerType === 'touch') : view.ghost = null; return; }
     if (over && !press) press = { wall: true, tray: true, nodes: [wallStart(e.clientX, e.clientY)] }; if (press) extend(e.clientX, e.clientY); };
-  b.onpointerup = () => { if (!from) return; from = null; carried = false; if (!out) { tool = tool === k ? null : k; return; } if (k === 'wall') { if (press) layWalls(); press = null; } else { drop(); tool = null; } };
+  b.onpointerup = () => { if (!from) return; from = null; carried = false; if (!out) { tool = tool === k ? null : k; return; } if (k === 'wall') { if (press) layWalls(); press = null; } else drop(); tool = null; };
   b.onpointercancel = () => { from = null; carried = false; press = null; view.ghost = null; tool = null; };
   b.onclick = e => { if (e.detail === 0 && !b.disabled) tool = tool === k ? null : k; };
 }
@@ -527,7 +529,8 @@ cv.onpointerdown = e => {
 };
 cv.onpointermove = e => {
   const p = ptrs.get(e.pointerId);
-  if (!p) { if (tool && tool !== 'wall' && e.pointerType === 'mouse' && !frozen()) ghostAt(e.clientX, e.clientY); return; }
+  if (!p) { if (!tool || e.pointerType !== 'mouse' || frozen()) return; if (tool !== 'wall') return ghostAt(e.clientX, e.clientY);
+    const X = wx(e.clientX), Y = wy(e.clientY), h = RULES.wall.length / 2; view.ghost = { k: 'wall', plan: [{ x1: X - h, y1: Y, x2: X + h, y2: Y }] }; return; } // a piece in hand shows under the mouse, walls too
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
     cam.x -= (x - pinch.x) / cam.z; cam.y -= (y - pinch.y) / cam.z; zoomAt(x, y, d / (pinch.d || 1)); pinch = { d, x, y }; return; }
@@ -543,6 +546,8 @@ function lift(e, cancelled) {
     if (ptrs.size === 1) { const [q] = ptrs.values(); press = { x: q.x, y: q.y, sx: q.x, sy: q.y, t: performance.now() / 1000, mode: 'pan', touch: true }; cv.classList.add('pan'); } else ptrs.clear(); return; }
   const p = press; press = null; if (!p) return;
   if (cancelled) { view.gather = view.ghost = null; return; }
+  if (p.mode === 'build' && tool === 'wall' && !p.drew) { // a tap draws nothing, so with troops to send or to pick up it was meant for them
+    view.ghost = null; if (view.sel.size || touched(p).length) { tool = null; p.mode = 'wait'; } else return news('Drag to draw a wall'); }
   if (p.mode === 'build' && tool) tool === 'wall' ? layWalls() : drop();
   else if (p.mode === 'pan') { if (p.at && performance.now() / 1000 - p.at < 0.07 && Math.hypot(p.vx, p.vy) > 90 && !view.calm) { const v = Math.min(1, 3200 / Math.hypot(p.vx, p.vy)); fling = { x: p.vx * v, y: p.vy * v }; } }
   else if (p.mode === 'gather') { view.gather = null; if (view.sel.size) did(0); }
@@ -559,8 +564,9 @@ function send(p) {
   Render.hop(go, view.now); Music.touch('send', go.length); buzz(14); Music.accent('send', go.length); did(1);
 }
 // A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all.
+const touched = p => { const X = wx(p.x), Y = wy(p.y); return s.troops.filter(t => t.o === ME && Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / cam.z); };
 function touchTroops(p) {
-  const X = wx(p.x), Y = wy(p.y), mine = s.troops.filter(t => t.o === ME), hit = mine.filter(t => Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / cam.z);
+  const mine = s.troops.filter(t => t.o === ME), hit = touched(p);
   if (!hit.length) { if (!mine.length) return; if (!view.goal) slip('tap'); Music.touch('no'); const b = $('allBtn'); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
   const got = new Set(hit), todo = [...hit]; while (todo.length) { const a = todo.pop(); for (const t of mine) if (!got.has(t) && Math.hypot(t.x - a.x, t.y - a.y) < 34) { got.add(t); todo.push(t); } }
   view.sel = new Set([...got].map(t => t.id)); Render.hop([...got], view.now); Music.touch('gather', 4); buzz(10); did(0);
