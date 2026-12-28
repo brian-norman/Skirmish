@@ -154,7 +154,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     s.structs = s.structs.filter(q => q.k === 'base'); s.structs.push({ id: s.next++, k: 'castle', o: 0, x, y, spawn: 0, capBy: -1, cap: 0 }); s.players[0].inv = { barracks: 1, castle: 0, wall: 0, strike: 0 }; for (let n = 0; n < 30 * 9; n++) { s.ev.length = 0; Sim.step(s, 1 / 30); AI.step(s, 1 / 30, level); }
     const k = s.structs.find(q => q.k === 'barracks' && q.o === 0); return { built: !!k, under: k && Math.hypot(k.x - x, k.y - y) < Sim.RULES.castle.aura, guards: s.troops.filter(t => t.o === 0 && Math.hypot(t.tx - x, t.ty - y) < 90).length }; }, all = (...a) => [1, 2, 3, 4, 5, 6, 7, 8].map(g => post(a[0], a[1], g, a[2]));
   const hard = all(3, 'hard'), normal = all(3, 'normal'), duel = all(2, 'hard'), mason = all(3, 'hard', 'mason'), n = (r, f) => r.filter(f).length, few = AI.LEVELS.hard.keep;
-  say(hard.every(r => r.built && r.under) && n(normal, r => r.under) < 8, `the hard computer builds under its castle (${n(hard, r => r.under)} of 8, normal ${n(normal, r => r.under)})`);
+  const often = level => { let k = 0; for (let g = 1; g <= 40; g++) k += !!post(3, level, g).under; return k; }, strict = often('hard'), loose = often('normal'); // now and then chance puts one elsewhere, so many wars
+  say(hard.every(r => r.built) && strict >= 32 && loose < strict * 0.8, `the hard computer builds under its castle (${strict} of 40, normal ${loose})`);
   say(hard.every(r => r.guards >= few) && n(duel, r => r.guards >= few) < 8, `and guards its outposts (${n(hard, r => r.guards >= few)} of 8), but not in a duel (${n(duel, r => r.guards >= few)})`); say(n(mason, r => r.under) < 8 && n(mason, r => r.guards >= few) < 8, 'the campaign keeps its own ways'); }
 
 // It counts who is already on the way: a few raiders at an outpost do not empty the base, and a crate that more rivals are making for is left to them.

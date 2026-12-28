@@ -12,7 +12,7 @@ const CORES = os.availableParallelism(), LIMIT = 15 * 60e3;
 // script, where OUT is the folder for screenshots. parts: run side by side, each by its own name. needs: npm packages.
 const ALL = Infinity, OUT = '<out>', page = { cores: 1.3, args: [OUT] };
 const TESTS = {
-  exact: { secs: 9 }, clock: { secs: 1 }, fights: { secs: 17 }, cargo: { secs: 15 }, maps: { secs: 19 }, teams: { secs: 9, cores: 3, args: ['2'] }, lab: { secs: 3, cores: 2, args: ['check'] },
+  exact: { secs: 9 }, clock: { secs: 1 }, fights: { secs: 17 }, cargo: { secs: 15 }, maps: { secs: 45, parts: ['shore', 'isles', 'worlds', 'land', 'ways'] }, teams: { secs: 9, cores: 3, args: ['2'] }, lab: { secs: 3, cores: 2, args: ['check'] },
   missions: { secs: 260, cores: ALL }, cast: { secs: 60, cores: ALL }, same: { secs: 60, cores: ALL },
   mixed: { ...page, secs: 28, args: [] }, music: { ...page, secs: 91, args: [] }, play: { ...page, secs: 37 }, feel: { ...page, secs: 20 }, endgame: { ...page, secs: 23 }, campaign: { ...page, secs: 85 },
   first: { ...page, secs: 60, parts: ['botsdesk', 'botsphone', 'desk', 'phone'] }, lesson: { ...page, secs: 130, parts: ['fights', 'desk', 'phone', 'wrong'] },

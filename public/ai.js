@@ -99,7 +99,7 @@ function loot(s, p, L, k) {
   let out = s.troops.filter(t => t.o === p.id && t.moving && !bound(t, mine, 90) && !bound(t, s.drops, 95) && !taking.some(b => hyp(t.x - b.x, t.y - b.y) < 120));
   for (const d of s.drops) { if (d.k === 'wagon') { wagon(s, p, { ...L, loot: 1, nerve: 1.4 }, d, k); continue; }
     const siege = d.k === 'siege', there = s.troops.filter(t => t.o === p.id && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length, n = Math.max(siege && !there ? k.free.length >> 1 : 0, Math.ceil(k.rush(d, 200) * 1.4) + 9 - there);
-    const far = t => hyp(t.x - d.x, t.y - d.y), men = [...k.free, ...out.filter(t => far(t) < 450)]; if (n <= 0 || men.length < (siege || L.tally ? n : Math.min(n, 9))) continue;
+    const far = t => hyp(t.x - d.x, t.y - d.y), men = [...k.free, ...out.filter(t => far(t) < 700)]; if (n <= 0 || men.length < (siege || L.tally ? n : Math.min(n, 9))) continue;
     const go = new Set(men.sort((a, b) => far(a) - far(b)).slice(0, n).map(t => t.id)), left = k.free.filter(t => !go.has(t.id)); k.free.splice(0, k.free.length, ...left); out = out.filter(t => !go.has(t.id));
     for (const q of p.plans || []) { q.ids = q.ids.filter(i => !go.has(i)); q.wing = q.wing.filter(i => !go.has(i)); } Sim.order(s, p.id, [...go], d.x, d.y); }
 }
