@@ -3,6 +3,8 @@ paths:
   - "public/net.js"
   - "public/relay-client.js"
   - "worker/relay.mjs"
+  - "worker/war.mjs"
+  - "test/clock.js"
   - "test/net.js"
   - "test/relay.js"
   - "test/room.js"
@@ -10,13 +12,14 @@ paths:
 
 # Online play
 
-The comments at the top of `net.js` and `relay.mjs` say how players keep in step and what the relay does.
+The comments at the top of `net.js`, `relay.mjs` and `war.mjs` say how players keep in step and what the relay does.
 
-- **Nobody is thrown out for good.** A player who has missed too much, was replaced by the computer or closed the page goes through `fall` or `resume`:
-  1. They ask the leader for the state (`want` in their presence).
-  2. They get it as letters (`feed`, `load`).
-  3. The command `me`, the reverse of `ai`, gives them their seat back.
-- **Nobody left to ask:** `carry` goes on from the player's own copy, which `main.js` keeps in `localStorage` (`saveRoom`). The menu offers it as *Rejoin room*.
+- **Nobody waits for anybody.** Phones lose their connection all the time: a lift, a change from Wi-Fi to mobile data, a look at a message. Only the phone it happens to may notice. So nothing in the war may depend on one particular player's browser, and the clock must never stop for one. `net/faults` checks it. The mornings are the one exception, and a rule of the game (`CHOOSE`).
+- **A silent line is a dead line.** Browsers can take minutes to report a lost connection. Turns come ten times a second, so `follow` dials again as soon as they stop.
+- **Nobody is thrown out for good.** After `AWAY` without a word the computer plays (`ai`). Whoever is back, even after closing the page, asks the relay for the turns after their own copy (`sync`), runs through them, and gets their seat with `me`, the reverse of `ai`. `main.js` keeps that copy in `localStorage` (`saveRoom`), and the menu offers it as *Rejoin room*.
+- **The relay may forget the war at any time**, because it keeps it only in memory: a new version goes live, or everyone was away. Whoever has the most of it then opens it again (`need`, `open`). From there on it may differ from what others saw, which is what `eras` keep track of.
+- **A copy that does not fit** (`old`, `off`) is replaced by another player's, sent as letters (`fall`, `seek`, `feed`, `load`).
 - **Trust nothing:** a state from another player must pass `sane`, because parts of it reach the page.
 - **Teams:** the lobby sends only the mode and each person's side. `Net.teams` works out everyone's team from that, the same in every browser.
+- **Changing the messages:** pages stay open for days, so old and new ones meet in a room. Raise `V` in `net.js` when they can no longer play together.
 - **Connection limit:** the relay limits new connections from one address (`JOINS` in `wrangler.jsonc`), which is why `test/relay.js` starts two relays.

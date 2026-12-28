@@ -1,11 +1,14 @@
 // The relay. It introduces the people in a room, passes their latest state to each other, and letters from one to another.
+// Once a war begins it also keeps its clock (war.mjs), so that no player's phone has to.
 // It knows nothing about the game, stores nothing and logs nothing. (Anonymous numbers about wars go to stats.mjs.)
 import { DurableObject } from 'cloudflare:workers';
+import { War, TURN, FAR } from './war.mjs';
 import { stat } from './stats.mjs';
 
 const CODE = /^\/relay\/([a-hj-np-z]{4})$/;   // the game's codes leave out I and O
 const PEOPLE = 12, // eight players, and room for latecomers to be told it is full
-   BYTES = 4096, RATE = 40, BURST = 80, QUIET = 25000;
+   BYTES = 4096, RATE = 40, BURST = 80, QUIET = 25000,
+   WHOLE = 262144, CLAIMS = 1500; // the largest war that may be opened again, and how long to wait for everyone to say what they have of it
 
 export default {
   async fetch(req, env) {
@@ -24,6 +27,7 @@ export default {
 
 export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.buckets = new WeakMap(); this.swept = 0;
+    this.war = null; this.timer = null; this.on = new Map(); this.claims = new Map(); // on: who follows the war, connection -> seat
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } // answered without waking the room
   async fetch() {
     const [client, server] = Object.values(new WebSocketPair());
@@ -40,30 +44,68 @@ export class Room extends DurableObject {
     const t = Date.now(); if (t - this.swept < 5000) return; this.swept = t;
     for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment(), seen = Math.max(+(this.ctx.getWebSocketAutoResponseTimestamp(ws) || 0), a?.seen || 0, a?.born || 0); if (t - seen > QUIET) this.gone(ws, 4009, 'quiet'); }
   }
-  gone(ws, code, why) { const a = ws.deserializeAttachment(); if (a?.id) { ws.serializeAttachment({ ...a, id: null }); this.tell(ws, { left: a.id }); } try { ws.close(code, why); } catch {} }
+  gone(ws, code, why) { this.on.delete(ws); this.claims.delete(ws); const a = ws.deserializeAttachment(); if (a?.id) { ws.serializeAttachment({ ...a, id: null }); this.tell(ws, { left: a.id }); } try { ws.close(code, why); } catch {} }
 
   async webSocketMessage(ws, text) {
-    if (typeof text !== 'string' || text.length > BYTES + 100 || !this.allow(ws)) return;
+    if (typeof text !== 'string' || text.length > (text.startsWith('{"open"') ? WHOLE : BYTES + 100) || !this.allow(ws)) return;
     let m; try { m = JSON.parse(text); } catch { return; }
     if (!m || typeof m !== 'object') return;
     const a = ws.deserializeAttachment() || {};
     if (typeof m.hello === 'string') { // your id is a fingerprint of a secret only you hold, so nobody can pose as you
       if (a.id || !/^[a-z0-9]{20,40}$/.test(m.hello)) return;
       const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m.hello))), id = Array.from(h.slice(0, 8), b => b.toString(16).padStart(2, '0')).join('');
-      if (ws.deserializeAttachment()?.id) return; // said hello twice at once
+      if (ws.deserializeAttachment()?.id || ws.readyState !== 1) return; // said hello twice at once, or gone meanwhile
+      const tab = typeof m.tab === 'string' ? m.tab.slice(0, 20) : '', n = Number.isInteger(m.n) ? m.n : 0;
+      if (this.others(ws).some(([, b]) => b.id === id && tab && b.tab === tab && b.n > n)) return ws.close(4011, 'late'); // a call this page gave up on, arriving after the one it made instead
       this.sweep();
-      for (const [o, b] of this.others(ws)) if (b.id === id) { o.serializeAttachment({ ...b, id: null }); try { o.close(4010, 'moved'); } catch {} } // same person, new connection
+      for (const [o, b] of this.others(ws)) if (b.id === id) { this.on.delete(o); this.claims.delete(o); o.serializeAttachment({ ...b, id: null }); try { o.close(4010, 'moved'); } catch {} } // same person, new connection
       const here = this.others(ws); if (here.length >= PEOPLE) return ws.close(4001, 'full');
-      ws.serializeAttachment({ ...a, id, p: {}, seen: Date.now() });
-      ws.send(JSON.stringify({ you: id, here: here.map(([, b]) => [b.id, b.p]) }));
+      ws.serializeAttachment({ ...a, id, tab, n, p: {}, seen: Date.now() });
+      ws.send(JSON.stringify({ you: id, here: here.map(([, b]) => [b.id, b.p]), ...this.about(id) }));
       return this.tell(ws, { id, p: {} });
     }
     if (a.id && typeof m.to === 'string' && typeof m.m === 'string') { // a letter for one person in the room
       const o = this.others(ws).find(([, b]) => b.id === m.to)?.[0]; try { o?.send(JSON.stringify({ from: a.id, m: m.m })); } catch {} return; }
+    if (a.id && (m.open || m.sync || m.c || m.a !== undefined)) return this.play(ws, a.id, m);
     if (!a.id || !m.p || typeof m.p !== 'object' || Array.isArray(m.p) || new TextEncoder().encode(JSON.stringify(m.p)).length > BYTES) return;
     ws.serializeAttachment({ ...a, p: m.p, seen: Date.now() });
     this.tell(ws, { id: a.id, p: m.p }); this.sweep();
+    const i = m.p.bye ? this.war?.seats.indexOf(a.id) ?? -1 : -1; if (i >= 0) { this.on.delete(ws); this.war.heard[i] = -Infinity; this.war.leave(i); } // left on purpose: no need to wait
   }
+
+  // ---- the war -------------------------------------------------------------------------
+  // To the relay: open (begin a war, or go on with one it forgot), sync (send me everything after this turn, and each turn from now on), a (I am here),
+  // c (a command). From it: war (it begins), sync, t (a turn), old (your copy does not fit), need (it forgot the war and you have the most of it), off (you are out of step), none (it forgot the war), no.
+  following() { return [...this.on.keys()].some(o => o.readyState === 1); }
+  about(id) { const w = this.war, mine = w?.seats.includes(id); return mine || w && this.following() ? { war: { w: w.w, by: w.by, go: mine ? w.go : null } } : {}; }
+  play(ws, id, m) {
+    const t = Date.now(), say = o => ws.send(JSON.stringify(o)), w = this.war;
+    if (m.open) {
+      if (!War.good(m.open, id)) return; if (w && this.following()) return say(w.w === m.open.w ? { old: 1 } : { no: 1 });
+      const again = m.open.turn > 0 || this.claims.size > 0; this.war = new War(m.open, id, t); this.on.clear(); const news = JSON.stringify(this.about(id)), claims = [...this.claims]; this.claims.clear(); this.run();
+      if (again) { this.sync(ws, id, { era: this.war.eras.at(-1)[0], at: this.war.turn }); for (const [o, c] of claims) if (o !== ws) this.sync(o, c.id, c); }
+      else for (const o of this.ctx.getWebSockets()) if (o.readyState === 1 && o.deserializeAttachment()?.id) o.send(news);
+      return;
+    }
+    if (m.sync) return this.sync(ws, id, m.sync);
+    const i = this.on.get(ws); if (i === undefined || !w) return say({ none: 1 });
+    w.heard[i] = t; if (!this.timer) { w.wake(t); this.run(); }
+    if (Array.isArray(m.c)) w.command(i, m.c[0], m.c[1]);
+    if (m.me) w.back(i);
+    if (Array.isArray(m.k)) { const bad = w.mark(i, m.k[0], m.k[1], [...this.on.values()].filter(k => !w.gone.has(k)).length), good = bad && w.seats[bad.good]; if (bad) for (const [o, k] of this.on) if (bad.off.includes(k)) { this.on.delete(o); try { o.send(JSON.stringify({ off: good })); } catch {} } }
+  }
+  sync(ws, id, c) {
+    const w = this.war, say = o => { try { ws.send(JSON.stringify(o)); } catch {} }; if (!c || typeof c.w !== 'string' && !w) return;
+    if (!w) { // forgotten. Whoever has the most of it opens it again, so nobody loses a moment
+      this.claims.set(ws, { ...c, id, at: Number.isInteger(c.at) ? c.at : 0 }); const pick = () => { clearTimeout(this.vote); this.vote = null; const all = [...this.claims].filter(([o]) => o.readyState === 1).sort((a, b) => b[1].at - a[1].at); if (this.war || !all.length) return; all[0][0].send(JSON.stringify({ need: all.at(-1)[1].at })); this.claims.delete(all[0][0]); }; // should they not answer, somebody else is asked next time
+      if (this.claims.size >= c.n) return pick(); this.vote ||= setTimeout(pick, CLAIMS); return; }
+    const i = w.seats.indexOf(id); if (c.w !== undefined && c.w !== w.w || i < 0) return say({ no: 1 });
+    if (!w.fits(c.era, c.at) || w.turn - c.at > FAR && this.following()) return say({ old: 1 });
+    w.heard[i] = Date.now(); for (const got of w.marks.values()) got.delete(i); this.on.set(ws, i); if (!this.timer) { w.wake(Date.now()); this.run(); } say({ sync: w.since(c.at) });
+  }
+  run() { this.timer ||= setInterval(() => { // only while somebody is there, as a room with a timer costs the owner time
+    const out = this.war.due(Date.now()); if (!out) { clearInterval(this.timer); this.timer = null; return; } this.sweep();
+    for (const m of out) { const text = JSON.stringify(m); for (const o of this.on.keys()) try { o.send(text); } catch {} } }, TURN); }
   async webSocketClose(ws) { this.gone(ws, 1000, ''); }
   async webSocketError(ws) { this.gone(ws, 1011, ''); }
 }
