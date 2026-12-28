@@ -137,6 +137,9 @@ Measured, and not worth trying again without a new reason. *Four* and *duel* are
 | It helps an outpost only if enough are near | Better by itself, but worse in a duel once it counts who is on the way (`tally`), which cures the same mistake |
 | Raiding squads for every hard computer | Weaker with four players. It suits the raider alone |
 | `nerve` 0.84 on hard | 1.10 times in a duel, 0.82 times with four |
+| Night hides troops outside the light of buildings and crates | None of the 13 plans moved beyond luck in a duel (544 matched wars each), and five plans made for the dark did no better with it than without. No lasting gain in any measure, for normal or hard computers |
+| The same, and the first blow out of the dark is an ambush | No difference beyond luck either. Whoever marches is charging already, and the two do not add up |
+| A plan that creeps up at night and strikes from just outside the light | Wins 64% of its duels, but so does its temperament (`guard` 4, `nerve` 1.4) with no plan at all (62%), night or no night |
 
 ## Trying a rule that does not exist yet
 
