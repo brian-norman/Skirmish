@@ -1,7 +1,7 @@
 // The first war, with its coach. In Node: somebody who does what the coach says should usually win, and somebody who does nothing should not.
 // Then in a real browser, with mouse and touch: the basics, the prompts after them, leaving and coming back.
-// node test/first.js [screenshot dir] [part]     part: only one of botsdesk, botsphone, desk, phone. All of them take about two minutes
-const Sim = require('../public/sim.js'), AI = require('../public/ai.js'), Coach = require('../public/coach.js'), out = process.argv[2] || '.', only = process.argv[3], part = n => !only || only === n;
+// node test/first.js [screenshot dir] [part]     part: only one of botsdesk, botsphone, desk, phone. All of them take about a minute
+const Sim = require('../public/sim.js'), AI = require('../public/ai.js'), Coach = require('../public/coach.js'), warp = require('./warp.js'), out = process.argv[2] || '.', only = process.argv[3], part = n => !only || only === n;
 const ok = (tag, n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; };
 
 // Told to go for their base: does it fall within a minute if everybody is sent there, once?
@@ -32,7 +32,7 @@ function bots() {
 }
 
 async function play(b, port, tag, opts, touch) {
-  const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v), shot = n => p.screenshot({ path: `${out}/F-${tag}-${n}.png` }); p.on('pageerror', e => errs.push(e.message));
+  const ctx = await b.newContext(opts); await warp(ctx); const p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v), shot = n => p.screenshot({ path: `${out}/F-${tag}-${n}.png` }); p.on('pageerror', e => errs.push(e.message));
   try {
     await p.goto(`http://localhost:${port}/`); await p.waitForTimeout(400);
     T('the menu points a newcomer at the first war', await p.evaluate(() => document.querySelector('#firstBtn').className === 'go' && document.querySelector('#firstBtn b').textContent === 'Learn to play' && document.querySelector('#learn').hidden));
