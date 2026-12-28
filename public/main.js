@@ -109,13 +109,13 @@ function save() { if (lesson) saveLesson(); else if (net) saveRoom(); else if (!
 { const a = RULES.evening / 24 * Math.PI * 2; $('dusk').setAttribute('d', `M50 50L${50 + 41.5 * Math.sin(a)} ${50 - 41.5 * Math.cos(a)}A41.5 41.5 0 0 1 50 8.5Z`); } // the hours of night, up to the new day
 $('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`).join('');
 $('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<span>${KIT[k].name}</span><b>0</b></button>`).join('');
-let last = '';
+let last = '', hand = '';
 // Every computer in an ordinary war has a way of its own (TEMPERS in ai.js). Few enough to remember are introduced at the start; tapping a colour at the top tells you again.
 const nature = i => { const p = s.players[i]; return p.ai && !Sim.tale(s) && !s.coach && !lesson && AI.TEMPERS[p.temper] || null; };
 function meetRivals() { AI.meet(s); const all = s.players.filter(p => nature(p.id)); const say = all.map(p => `${called(p.id)} is ${nature(p.id).is}`).join('. '); if (all.length && all.length < 4) later(() => news(say)); } // worked out now: by the time it is said, somebody may have taken a seat back
 const mate = i => i !== ME && Sim.ally(s, i, ME); // on your team, but not you
 function hud(force) {
-  $('hand').setAttribute('transform', `rotate(${(s.t / RULES.daySeconds % 1) * 360} 50 50)`);
+  const turn = `rotate(${Math.round(s.t / RULES.daySeconds % 1 * 720) / 2} 50 50)`; if (turn !== hand) $('hand').setAttribute('transform', hand = turn); // finer steps cannot be seen, and each costs the page a repaint
   const n = s.players.map(() => 0); for (const t of s.troops) n[t.o]++;
   const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand, Sim.sieging(s, p.id)]), s.final !== null].join();
   if (k === last && !force) return; last = k;
