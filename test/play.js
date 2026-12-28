@@ -35,6 +35,24 @@ async function run(browser, tag, opts, touch) {
   await down(c[0] + 90, c[1] - 90); await up(); await p.waitForTimeout(150);
   T('tap sends them', await get(() => __game.s.troops.some(t => t.o === 0 && t.moving)));
   T('and lets go of them', await get(() => !__game.view.sel.size && document.querySelector('#selChip').hidden && !document.querySelector('#allBtn').hidden));
+  if (!touch) {
+    const position = () => get(() => [__game.cam.x, __game.cam.y]);
+    const [x, y] = await position();
+    await p.keyboard.down('a'); await p.keyboard.down('s');
+    await p.waitForFunction(([x, y]) => __game.cam.x < x && __game.cam.y > y, [x, y], { timeout: 3000 });
+    await p.keyboard.up('a'); await p.keyboard.up('s');
+    const [left, bottom] = await position();
+    await get(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const [stoppedX, stoppedY] = await position();
+    T('releasing A and S stops the map', left === stoppedX && bottom === stoppedY);
+    T('panning leaves selection and speed alone', await get(() => !__game.view.sel.size && document.querySelector('#pace').hidden));
+    await p.keyboard.down('w'); await p.keyboard.down('d');
+    await p.waitForFunction(([x, y]) => __game.cam.x > x && __game.cam.y < y, [left, bottom], { timeout: 3000 });
+    await p.keyboard.up('w'); await p.keyboard.up('d');
+    await p.keyboard.press('q'); await p.keyboard.press('0');
+    T('Q selects troops and 0 slows the game', await get(() => __game.view.sel.size > 0 && document.querySelector('#speed [aria-pressed=true]').dataset.v === '0.5'));
+    await p.keyboard.press('Escape'); await p.keyboard.press('1');
+  }
   // the same after Select all, but moving the map keeps them
   T('Select all takes everyone', await get(() => { document.querySelector('#allBtn').click(); return __game.view.sel.size === Sim.troopCount(__game.s, 0); })); // in one go, before another is trained
   // drag to pan

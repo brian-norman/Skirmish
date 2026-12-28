@@ -11,7 +11,7 @@ const WORDS = 450, PAGES = [
     ['Move', 'Hold beside troops or tap a bunch to pick them up, then tap where to go. They fight and capture by themselves.'],
     ['Build', 'Drag a piece from the tray onto open ground. Draw walls as a line.'],
     ['Dawn', `A day lasts ${R.daySeconds} seconds. Each morning you get ${R.dailyWalls} walls and pick one of two cards.`],
-    ['Keys', 'A selects all, Esc lets go, arrows move the map. Alone: space pauses, S, 1 and 2 set the speed.', null, 'keys'],
+    ['Keys', 'WASD or arrows move the map. Q selects all, Esc lets go. Alone: space pauses, 0, 1 and 2 set the speed.', null, 'keys'],
   ] },
   { title: 'Buildings', lines: [
     ['Base', `Trains troops, with room for ${R.base.houses}.`, 'base'],
