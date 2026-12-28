@@ -12,6 +12,7 @@ Motion that is only for show is keyed by object or id.
 - The ground is soft and shaded; pieces, troops and walls stay flat with thick ink. That contrast is what keeps them readable. Light comes from the north-west.
 - `paint` paints it a tile at a time and `ground` only moves the tiles. They are painted afresh when something in the list `of` changes, so anything new that is drawn there must be in that list, and nothing in it may move.
 - A tile draws only what lies in its `box`. Whatever sticks out of its own place (a shadow, a rock face) needs that much added where `land` and `paint` choose, or it is cut off at the edge of a tile.
+- Never let `drawImage` copy from past the edges of a picture: Chromium leaves the rest empty, but some browsers stretch what there is over the whole place.
 - **What is drawn must match the rules:** the edges of a hill's flat tops, a forest and the shore are exactly where the rules put them, since standing on the right side of one wins fights. Rock faces, banks, shadow and grass are only drawn, and must not hide those edges.
 
 ## Speed

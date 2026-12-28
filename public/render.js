@@ -244,7 +244,9 @@ function ground(g, s, { cam: { x, y, z }, W, H, dpr, now }, P, jx, jy) {
   // Where a square goes: whole pixels, or a line would show between two of them
   const at = (t, i, j) => { const r = k / t.k, X = r === 1 ? Math.round(ox) : ox, Y = r === 1 ? Math.round(oy) : oy, u = Math.round(X + i * TILE * r), v = Math.round(Y + j * TILE * r); return [u, v, Math.round(X + (i + 1) * TILE * r) - u, Math.round(Y + (j + 1) * TILE * r) - v]; };
   const lay = t => { const [a, b, c, d] = seen(t, edge); for (let i = a; i < c; i++) for (let j = b; j < d; j++) { const pic = t.tiles.get(key(i, j)); if (pic) g.drawImage(pic, ...at(t, i, j)); } };
-  const under = (x, y, w, h) => { const { c, q, far } = scene.wide, r = q / k; g.fillStyle = s.coast.length ? P.water : P.off; g.fillRect(x, y, w, h); g.drawImage(c, (x - ox) * r + far * q, (y - oy) * r + far * q, w * r, h * r, x, y, w, h); };
+  // Only what the picture holds is asked of it: past its edges some browsers stretch what there is over the whole of the place
+  const under = (x, y, w, h) => { const { c, q, far } = scene.wide, r = q / k, X = ox - far * k, Y = oy - far * k, l = Math.max(x, X), t = Math.max(y, Y), W = Math.min(x + w, X + c.width / r) - l, H = Math.min(y + h, Y + c.height / r) - t; g.fillStyle = s.coast.length ? P.water : P.off; g.fillRect(x, y, w, h);
+    if (W > 0 && H > 0) { const a = Math.max(0, (l - X) * r), b = Math.max(0, (t - Y) * r); g.drawImage(c, a, b, Math.min(c.width - a, W * r), Math.min(c.height - b, H * r), l, t, W, H); } };
   const top = scene.last || T, bare = wants(top); if (!bare.length) return lay(top); if (!rest && scene.wide.q > k * 0.7) return under(0, 0, w, h); // far enough off for the small picture to do
   // `wide` round the block of tiles there is, and in the gaps in it
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of top.tiles.keys()) { const i = Math.round(q / 4096), j = q - i * 4096; x0 = Math.min(x0, i); y0 = Math.min(y0, j); x1 = Math.max(x1, i); y1 = Math.max(y1, j); }
