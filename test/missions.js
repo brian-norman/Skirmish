@@ -5,8 +5,8 @@
 // with whatever friends have taught you by then, at the mission's own strength (f0), after a run of losses (f-3) and on a roll (f1.5), see `form` in campaign.js. To find the right `push`
 // for a mission, try some: node test/missions.js 8 masterpiece 1.4,1.8,2.2
 // A `real` mission is an ordinary war, so there the computer itself plays for you: plain is one that thinks slowly, keen one that thinks well
-const Sim = require('../public/sim.js'), AI = require('../public/ai.js'), C = require('../public/campaign.js'), cp = require('child_process');
-const N = +process.argv[2] || 8, sweep = process.argv[4], job = process.argv[3]?.includes('/') && process.argv[3], only = process.argv[3], hyp = Math.hypot, H = 1 / 30;
+const Sim = require('../public/sim.js'), AI = require('../public/ai.js'), C = require('../public/campaign.js'), farm = require('./farm.js');
+const N = +process.argv[2] || 8, sweep = process.argv[4], only = process.argv[3], hyp = Math.hypot, H = 1 / 30;
 const mine = s => s.troops.filter(t => t.o === 0), go = (s, ts, x, y) => ts.length && Sim.order(s, 0, ts.map(t => t.id), x, y);
 const near = (s, o, x, y, r) => s.troops.filter(t => t.o === o && hyp(t.x - x, t.y - y) < r);
 function put(s, k, x, y) { for (let r = 0; r < 260; r += 14) for (let a = 0; a < 6.3; a += 0.5) if (s.players[0].inv[k] > 0 && Sim.place(s, 0, k, x + Math.cos(a) * r, y + Math.sin(a) * r)) return; }
@@ -82,12 +82,12 @@ function war(id, opts, kind, seed) {
   while (s.over === null && s.day < most) { Sim.step(s, H); AI.step(s, H); C.step(s, H); bot(s, kind); s.ev.length = 0; peak = Math.max(peak, Sim.troopCount(s, 1)); if (s.troops.some(t => !(t.x > 0 && t.y > 0))) throw new Error(`bad position in ${id}`); }
   return { win: s.over === 0, day: s.t / 45, peak, stuck: s.over === null };
 }
-// A job is mission/bot/how: a push such as 1.4, or a form such as f-3
-if (job) { const [id, kind, how, from, n] = job.split('/'), opts = how[0] === 'f' ? { form: +how.slice(1) } : { push: +how }, r = []; for (let i = +from; i < +from + +n; i++) r.push(war(id, opts, kind, 11 + i * 37)); console.log(JSON.stringify(r)); }
+// A job is mission, bot, how (a push such as 1.4, or a form such as f-3) and which war of these it is
+if (farm.hand) farm.work(([id, kind, how, i]) => war(id, how[0] === 'f' ? { form: +how.slice(1) } : { push: +how }, kind, 11 + i * 37));
 else {
   const list = C.MISSIONS.filter(m => !only || m.id === only || m.foe === only), tries = sweep ? sweep.split(',').flatMap(p => ['plain/' + p, 'keen/' + p]) : ['idle/f-3', 'plain/f0', 'plain/f-3', 'keen/f0', 'keen/f1.5'];
-  const jobs = [], res = {}, PART = 4; for (const m of list) for (const t of tries) for (let i = 0; i < (t.startsWith('idle') ? Math.min(N, 4) : N); i += PART) jobs.push([`${m.id}/${t}`, i, Math.min(PART, (t.startsWith('idle') ? Math.min(N, 4) : N) - i)]);
-  let left = jobs.length; const run = () => { const j = jobs.shift(); if (!j) return; const c = cp.spawn(process.execPath, [__filename, N, j.join('/')]); let o = ''; c.stdout.on('data', d => o += d); c.stderr.pipe(process.stderr); c.on('close', () => { (res[j[0]] ||= []).push(...JSON.parse(o)); if (!--left) report(res, list, tries); run(); }); }; for (let i = 0; i < require('os').cpus().length; i++) run();
+  const jobs = [], res = {}; for (const m of [...list].sort((a, b) => !!b.real - !!a.real)) for (const t of tries) for (let i = 0; i < (t.startsWith('idle') ? Math.min(N, 4) : N); i++) jobs.push([m.id, ...t.split('/'), i]);
+  farm(__filename, jobs).then(all => { all.forEach((r, i) => (res[jobs[i].slice(0, 3).join('/')] ||= []).push(r)); report(res, list, tries); });
 }
 function report(res, list, tries) {
   const say = (ok, t) => { console.log(ok ? 'ok  ' : 'FAIL', t); if (!ok) process.exitCode = 1; }, rate = (id, t) => res[`${id}/${t}`].filter(x => x.win).length / res[`${id}/${t}`].length;

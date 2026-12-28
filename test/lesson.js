@@ -1,9 +1,9 @@
 // Plays the practice map start to finish with real input, then everything a learner can get wrong. The first war has a test of its own, first.js.
 // node test/lesson.js [screenshot dir] [part]     part: only one of fights, desk, phone, wrong
-const { chromium, devices } = require('playwright'), out = process.argv[2] || '.', only = process.argv[3], part = n => !only || only === n;
+const { chromium, devices } = require('playwright'), warp = require('./warp.js'), out = process.argv[2] || '.', only = process.argv[3], part = n => !only || only === n;
 const ok = (tag, n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; };
 async function run(b, tag, opts, touch) {
-  const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v); p.on('pageerror', e => errs.push(e.message));
+  const ctx = await b.newContext(opts); await warp(ctx); const p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v); p.on('pageerror', e => errs.push(e.message));
   await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500);
   await p.evaluate(() => { localStorage.setItem('skirmish.v1', JSON.stringify({ keep: 1, s: { day: 6 } })); localStorage.setItem('skirmish.prefs', JSON.stringify({ learnt: 1, tips: 4, wars: 0 })); }); await p.reload(); await p.waitForTimeout(500); T('the menu offers practice', await p.textContent('#learn b') === 'Practice tactics');
   T('every menu button is on screen', await p.evaluate(() => [...document.querySelectorAll('#home button:not([hidden])')].every(b => b.getBoundingClientRect().bottom <= innerHeight)));
@@ -42,10 +42,10 @@ async function run(b, tag, opts, touch) {
 }
 // Learners who do something else: each in a browser of their own.
 async function wrong(b) {
-  const go = async (tag, f, prefs) => { const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }), p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v); p.on('pageerror', e => errs.push(e.message));
+  const go = async (tag, f, prefs) => { const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); await warp(ctx); const p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v); p.on('pageerror', e => errs.push(e.message));
     await p.addInitScript(x => localStorage.getItem('skirmish.prefs') || localStorage.setItem('skirmish.prefs', JSON.stringify(x)), prefs || { learnt: 1, tips: 4, wars: 1 });
     await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500);
-    const says = async re => { const t = Date.now(); let x; while (!re.test(x = await p.textContent('#lessonText')) && Date.now() - t < 1500) await p.waitForTimeout(50); T(`is told: ${x}`, re.test(x)); };
+    const says = async re => { let x; for (let i = 0; !re.test(x = await p.textContent('#lessonText')) && i < 30; i++) await p.waitForTimeout(50); T(`is told: ${x}`, re.test(x)); };
     const mark = () => p.evaluate(() => { const [x, y] = __game.view.marks[0].at, c = __game.cam; return [(x - c.x) * c.z + innerWidth / 2, (y - c.y) * c.z + innerHeight / 2]; });
     try { await f(p, T, says, mark); } catch (e) { T(e.message.slice(0, 300), false); } T('no script errors ' + errs, !errs.length); await ctx.close(); };
   const skip = p => p.click('#lessonSkip'), open = async p => { await p.click('#learn'); await p.waitForTimeout(900); };
@@ -67,7 +67,7 @@ async function wrong(b) {
     go('explorer', async (p, T) => { await p.evaluate(() => __game.begin(Sim.create({ players: 2, seed: 42, shape: 'plains', climate: 'meadow' }), 'easy')); const told = async (k, re) => T(`meeting a ${k} explains it`, await p.waitForFunction(r => !document.querySelector('#hint').hidden && new RegExp(r).test(document.querySelector('#hintText').textContent), re, { timeout: 26000 }).then(() => true, () => false));
       await p.evaluate(() => { const s = __game.s, t = s.troops.filter(t => t.o === 0), put = (t, x, y) => { t.x = t.px = t.tx = x; t.y = t.py = t.ty = y; }; s.nextDrop = 1e9; put(t[0], ...s.woods[0]); put(t[1], ...s.hills[0]); put(t[2], ...s.bridges[0]); });
       const got = []; for (let i = 0; i < 3; i++) { await p.waitForFunction(g => { const x = document.querySelector('#hintText').textContent; return /^(Forest|Hill|River)/.test(x) && !g.includes(x); }, got, { timeout: 16000 }); got.push(await p.textContent('#hintText')); if (!i) await p.screenshot({ path: `${out}/L-note.png` }); } T('forest, hill and river are each explained when met', got.length === 3);
-      await p.evaluate(() => { __game.s.nextDrop = __game.s.t; }); await told('crate', '^A supply crate'); await p.click('#hintX'); T('and hiding tips hides them for good', await p.evaluate(() => document.querySelector('#hint').hidden && JSON.parse(localStorage.getItem('skirmish.prefs')).seen.length === 15)); }, { tips: 4, learnt: 1, wars: 1 }),
+      await p.evaluate(() => { __game.s.nextDrop = __game.s.t; }); await told('crate', '^A supply crate'); await p.click('#hintX'); T('and hiding tips hides them for good', await p.evaluate(() => document.querySelector('#hint').hidden && JSON.parse(localStorage.getItem('skirmish.prefs')).seen.length === 16)); }, { tips: 4, learnt: 1, wars: 1 }),
     go('veteran', async (p, T) => { T('keeps their menu', await p.evaluate(() => document.querySelector('#campaignBtn').className === 'go' && document.querySelector('#learn').parentNode.id === 'links')); }, { tips: 99, rivals: 5, level: 'hard', learnt: 2 }),
   ]);
 }

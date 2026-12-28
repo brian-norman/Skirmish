@@ -1,7 +1,7 @@
 // The endgame as people see it: the announcement, the siege crate, siege power and giving up. node test/endgame.js [screenshot dir]
-const { chromium, devices } = require('playwright'), out = process.argv[2] || '.'; let srv;
+const { chromium, devices } = require('playwright'), warp = require('./warp.js'), out = process.argv[2] || '.'; let srv;
 async function run(b, tag, opts, touch) {
-  const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [], T = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; }, get = (f, x) => p.evaluate(f, x), shot = n => p.screenshot({ path: `${out}/E-${tag}-${n}.png` }), press = q => touch ? p.tap(q) : p.click(q);
+  const ctx = await b.newContext(opts); await warp(ctx); const p = await ctx.newPage(), errs = [], T = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; }, get = (f, x) => p.evaluate(f, x), shot = n => p.screenshot({ path: `${out}/E-${tag}-${n}.png` }), press = q => touch ? p.tap(q) : p.click(q);
   const news = re => p.waitForFunction(r => new RegExp(r).test(document.querySelector('#news').textContent), re, { timeout: 8000 }).then(() => true, () => false);
   p.on('pageerror', e => errs.push(e.message)); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(400); await press('#soloBtn'); await press('#play'); await p.waitForTimeout(400); await p.waitForFunction(() => !__game.opening);
   await press('#moreBtn'); T('nobody can concede at the start', await p.isHidden('#concede')); await press('#moreBtn');
@@ -20,7 +20,7 @@ async function run(b, tag, opts, touch) {
 }
 // The same with everyone still standing on the last day: warned the morning before, announced, and one giving up does not end it.
 async function long(b) {
-  const p = await (await b.newContext({ ...devices['iPhone 13'], colorScheme: 'light' })).newPage(), errs = [], T = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'long', n); if (!v) process.exitCode = 1; }, shot = n => p.screenshot({ path: `${out}/E-long-${n}.png` });
+  const ctx = await b.newContext({ ...devices['iPhone 13'], colorScheme: 'light' }); await warp(ctx); const p = await ctx.newPage(), errs = [], T = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'long', n); if (!v) process.exitCode = 1; }, shot = n => p.screenshot({ path: `${out}/E-long-${n}.png` });
   p.on('pageerror', e => errs.push(e.message)); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(400); await p.tap('#soloBtn'); await p.tap('#play'); await p.waitForTimeout(400); await p.waitForFunction(() => !__game.opening);
   const dawn = async days => { await p.evaluate(k => { const s = __game.s; for (const q of s.players) { q.ai = false; q.offer = null; } s.nextDrop = 1e9; s.day = Sim.RULES.final.late - k; s.t = (s.day + 1) * 45 - 1 / 60; s.n = Math.ceil(s.n / 30) * 30 + 29; /* the morning and the start of the endgame in one step, as in a real war */ }, days); await p.waitForSelector('#dawn:not([hidden])'); return p.textContent('#gift'); };
   T('no word of it two days before', !/endgame/.test(await dawn(3))); await p.tap('#cards button >> nth=0'); T('a warning the morning before', /endgame begins tomorrow/.test(await dawn(2))); await shot('1warned');

@@ -9,15 +9,15 @@ const fs = require('fs'), os = require('os'), path = require('path'), cp = requi
 const CORES = os.availableParallelism(), LIMIT = 15 * 60e3;
 
 // cores: how much of the machine it takes; ALL runs by itself. secs: roughly how long, only so that the longest start first. args: what follows the name of the
-// script, where OUT is the folder for screenshots. parts: run side by side, each by its own name. needs: npm packages.
-const ALL = Infinity, OUT = '<out>', page = { cores: 1.3, args: [OUT] };
+// script, where OUT is the folder for screenshots. parts: run side by side, each by its own name. own: what is different for some of them. needs: npm packages.
+const ALL = Infinity, OUT = '<out>', page = { cores: 0.9, args: [OUT] }, own = { morning: { secs: 90, cores: 0.4 }, eight: { secs: 50, cores: 1.2 }, asleep: { secs: 65 }, dropout: { secs: 60 }, reload: { secs: 55 }, attack: { secs: 10, cores: 0.3 }, turns: { secs: 15, cores: 0.2 } }, read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const TESTS = {
-  exact: { secs: 9 }, clock: { secs: 1 }, pace: { secs: 1 }, fights: { secs: 17 }, cargo: { secs: 15 }, maps: { secs: 45, parts: ['shore', 'isles', 'worlds', 'land', 'ways'] }, teams: { secs: 9, cores: 3, args: ['2'] }, lab: { secs: 3, cores: 2, args: ['check'] },
-  missions: { secs: 260, cores: ALL }, cast: { secs: 60, cores: ALL }, same: { secs: 60, cores: ALL },
-  mixed: { ...page, secs: 28, args: [] }, music: { ...page, secs: 91, args: [] }, play: { ...page, secs: 37 }, feel: { ...page, secs: 20 }, endgame: { ...page, secs: 23 }, campaign: { ...page, secs: 85 },
-  first: { ...page, secs: 60, parts: ['botsdesk', 'botsphone', 'desk', 'phone'] }, lesson: { ...page, secs: 130, parts: ['fights', 'desk', 'phone', 'wrong'] },
-  net: { ...page, secs: 40, parts: [...fs.readFileSync(path.join(__dirname, 'net.js'), 'utf8').matchAll(/async (\w+)\(h\)/g)].map(m => m[1]) },
-  relay: { ...page, secs: 200, cores: 2, needs: true }, stats: { ...page, secs: 110, cores: 2, args: [], needs: true },
+  exact: { secs: 4, cores: 1.5 }, clock: { secs: 1 }, pace: { secs: 1 }, fights: { secs: 28, cores: 1.2 }, cargo: { secs: 8, cores: 1.4 }, maps: { secs: 12, cores: 1.2, parts: ['shore', 'isles', 'worlds', 'land', 'ways'] }, teams: { secs: 6, cores: 3, args: ['2'] }, lab: { secs: 3, cores: 2, args: ['check'] },
+  missions: { secs: 100, cores: ALL }, cast: { secs: 30, cores: ALL }, same: { secs: 30, cores: ALL },
+  mixed: { ...page, secs: 26, cores: 0.5, args: [] }, music: { ...page, secs: 34, cores: 2.6, args: [] }, play: { ...page, secs: 11, cores: 2.4 }, feel: { ...page, secs: 18, cores: 0.6 }, endgame: { ...page, secs: 8, cores: 2.4 }, campaign: { ...page, secs: 28, cores: 2.4 },
+  first: { ...page, secs: 16, parts: ['botsdesk', 'botsphone', 'desk', 'phone'] }, lesson: { ...page, secs: 30, parts: ['fights', 'desk', 'phone', 'wrong'] },
+  net: { ...page, secs: 45, cores: 0.55, own, parts: [...read('net.js').matchAll(/async (\w+)\(h\)/g)].map(m => m[1]) },
+  relay: { ...page, secs: 45, cores: 0.55, own, needs: true, parts: ['attack', 'turns', 'screens', ...read('relay.js').match(/CASES = \[(.*?)\]/)[1].match(/\w+/g)] }, stats: { ...page, secs: 24, cores: 1.3, args: [], needs: true },
 };
 const pages = Object.keys(TESTS).filter(t => TESTS[t].args?.[0] === OUT && !TESTS[t].needs);
 const WHEN = [ // a changed file, and the tests it needs
@@ -28,7 +28,7 @@ const WHEN = [ // a changed file, and the tests it needs
   [/^public\/render\.js$/, 'play feel endgame campaign lesson/desk'], [/^public\/guide\.js$/, 'play'], [/^public\/(music|songs)\.js$/, 'music'],
   [/^public\/(net|relay-client)\.js$/, 'pace net relay'], [/^worker\/(relay|war)\.mjs$/, 'clock pace net relay'], [/^(public\/stats\.js|worker\/(stats\.mjs|queries\.sql))$/, 'stats'],
   [/^(worker\/build\.js|public\/(index\.html|icon\.svg|favicon\.ico|apple-touch-icon\.png))$/, 'mixed'], [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
-  [/^test\/(lab|metrics|strategies)\.js$/, 'lab'], [/^test\/serve\.js$/, pages.join(' ')], [/^test\/room\.js$/, 'net'],
+  [/^test\/(lab|metrics|strategies)\.js$/, 'lab'], [/^test\/serve\.js$/, pages.join(' ')], [/^test\/room\.js$/, 'net'], [/^test\/net\.js$/, 'relay'], [/^test\/farm\.js$/, 'missions cast same'], [/^test\/warp\.js$/, 'play endgame campaign first/desk first/phone lesson'],
 ];
 // What no file name tells. Printed, not run: only whoever made the change knows whether it applies.
 const ASK = [
@@ -72,7 +72,7 @@ function run(name, dir) {
 }
 
 (async () => {
-  const { names, files, bare, vs, list, only } = choose(process.argv.slice(2)), of = n => TESTS[n.split('/')[0]], cores = n => Math.min(CORES, of(n).cores || 1);
+  const { names, files, bare, vs, list, only } = choose(process.argv.slice(2)), of = n => { const [t, part] = n.split('/'); return { ...TESTS[t], ...TESTS[t].own?.[part] }; }, cores = n => Math.min(CORES, of(n).cores || 1);
   const say = () => { if (bare.length) console.log(`\nNo test for: ${bare.join(', ')}`); const ask = ASK.filter(([re]) => files.some(f => re.test(f))); if (ask.length) console.log(`\nNot run, as only you know whether they apply:\n${ask.map(([, q, a]) => `  ${q} ${a}`).join('\n')}`); };
   if (!only) console.log(`${files.length} files differ from ${vs}`); console.log(names.length ? `Tests: ${names.join(' ')}\n` : 'Nothing here needs a test'); if (list || !names.length) return say();
   if (names.some(n => of(n).needs) && !fs.existsSync(path.join(root, 'node_modules', 'wrangler'))) quit('relay and stats need Wrangler: run npm ci first');

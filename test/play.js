@@ -4,7 +4,7 @@ const out = process.argv[2] || '.', root = path.join(__dirname, '..', 'public'),
 const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.slice(1)); if (!f.startsWith(root) || !fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': mime[f.split('.').pop()] }); fs.createReadStream(f).pipe(r); });
 const ok = (tag, name, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, name); if (!v) process.exitCode = 1; };
 async function run(browser, tag, opts, touch) {
-  const ctx = await browser.newContext(opts), p = await ctx.newPage(), T = (n, v) => ok(tag, n, v);
+  const ctx = await browser.newContext(opts); await require('./warp.js')(ctx); const p = await ctx.newPage(), T = (n, v) => ok(tag, n, v);
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_/.test(m.text()) && errs.push(m.text()));
   await p.addInitScript(() => Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })); await p.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'load' }); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${tag}-1menu.png` });
   // the rules, from the menu

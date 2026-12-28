@@ -27,4 +27,4 @@ The comments at the top of `net.js`, `relay.mjs` and `war.mjs` say how players k
 - **Trust nothing:** a state from another player must pass `sane`, because parts of it reach the page.
 - **Teams:** the lobby sends only the mode and each person's side. `Net.teams` works out everyone's team from that, the same in every browser.
 - **Changing the messages:** pages stay open for days, so old and new ones meet in a room. Raise `V` in `net.js` when they can no longer play together.
-- **Connection limit:** the relay limits new connections from one address (`JOINS` in `wrangler.jsonc`), which is why `test/relay.js` starts three relays.
+- **Connection limit:** the relay limits new connections from one address (`JOINS` in `wrangler.jsonc`), which is why every part of `test/relay.js` starts a relay of its own.
