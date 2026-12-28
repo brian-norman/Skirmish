@@ -492,23 +492,65 @@ function ghostAt(x, y, touch) { // fingers hide what is under them, so lift the 
   view.ghost = { k: tool, x: X, y: Y, sx: x, sy, why: Sim.blockedAt(s, ME, tool, X, Y) };
 }
 function drop() { const G = view.ghost; view.ghost = null; if (G && G.k !== 'wall' && !G.why && act(['put', G.k, r1(G.x), r1(G.y)])) { Music.touch('place', G.k); buzz(22); if (G.k === 'barracks') did(2); tool = null; } else if (G?.why) { slip('spot', G.why); Music.touch('no'); buzz([10, 40, 10]); } }
-function planWalls(nodes) { let left = s.players[ME].inv.wall;
-  return nodes.slice(1).map((n, i) => { const w = { x1: nodes[i][0], y1: nodes[i][1], x2: n[0], y2: n[1] }; w.why = Sim.wallBlockedAt(s, ME, w) || (left-- > 0 ? '' : 'Out of walls'); return w; }); }
-function extend(x, y) { // walls are drawn like a metro line; pull back to undo
-  const N = press.nodes, L = RULES.wall.length, X = wx(x), Y = wy(y);
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), shared = () => s.walls.filter(w => Sim.ally(s, w.o, ME)); // walls that are as good as yours
+const loose = (walls, w, x, y) => !walls.some(v => v !== w && Math.abs(v.x1 - x) < 60 && Math.abs(v.y1 - y) < 60 && Sim.segDist(x, y, v.x1, v.y1, v.x2, v.y2) < 12);
+const looseEnds = () => { const walls = shared(); return walls.flatMap(w => [[w.x1, w.y1], [w.x2, w.y2]].filter(q => loose(walls, w, ...q))); };
+// Where a line would join a wall near the pointer. Loose ends reach furthest: a second row beside a finished one must not be drawn into it. `line` is what has been drawn so far
+function joint(X, Y, touch, line = []) {
+  const walls = shared(), young = line.length < 4, reach = Math.max(28, Math.min(48, (touch ? 30 : 20) / cam.z)); let best = null, least = reach;
+  const offer = (d, x, y, w) => { if (d < least) { least = d; best = [x, y]; best.w = w; } };
+  if (!young) offer(apart(line[0], [X, Y]), ...line[0]); // round to its own beginning
+  for (const w of walls) { if (Sim.segDist(X, Y, w.x1, w.y1, w.x2, w.y2) >= reach || line.length && young && Sim.segDist(...line[0], w.x1, w.y1, w.x2, w.y2) < 12) continue; // not straight back to where it set out from
+    for (const [x, y] of [[w.x1, w.y1], [w.x2, w.y2]]) offer(apart([x, y], [X, Y]) * (loose(walls, w, x, y) ? 1 : 1.8), x, y, w);
+    const dx = w.x2 - w.x1, dy = w.y2 - w.y1, k = Math.max(0, Math.min(1, ((X - w.x1) * dx + (Y - w.y1) * dy) / (dx * dx + dy * dy || 1))), x = w.x1 + dx * k, y = w.y1 + dy * k; offer(apart([x, y], [X, Y]) * 2, x, y, w); }
+  return best;
+}
+// The rules want a little room between walls that meet at a sharp angle or halfway along, so a piece that joins one may stop just short. Nobody fits through what is left
+function fitted(w, laid, start, end) {
+  const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1), u = (w.x2 - w.x1) / l, v = (w.y2 - w.y1) / l;
+  for (let sum = 3; sum <= 24; sum += 3) for (let a = 0; a <= sum; a += 3) { const b = sum - a; if (a > 12 || b > 12 || a && !start || b && !end || l - sum < 10) continue;
+    const q = { x1: r1(w.x1 + u * a), y1: r1(w.y1 + v * a), x2: r1(w.x2 - u * b), y2: r1(w.y2 - v * b) }; if (!Sim.wallBlockedAt(s, ME, q, laid)) return q; }
+  return null;
+}
+function planWalls(nodes, start, end) { let left = s.players[ME].inv.wall; const laid = [];
+  return nodes.slice(1).map((n, i) => { let w = { x1: r1(nodes[i][0]), y1: r1(nodes[i][1]), x2: r1(n[0]), y2: r1(n[1]) }, why = Sim.wallBlockedAt(s, ME, w, laid); const first = start && !i, last = end && i === nodes.length - 2;
+    if (why && (first || last)) { const q = fitted(w, laid, first, last); if (q) { w = q; why = ''; } }
+    w.why = why || (left-- > 0 ? '' : 'Out of walls'); if (!w.why) laid.push(w); return w; }); }
+function setOut(x, y, touch) { const raw = [wx(x), wy(y)], start = joint(...raw, touch); return { nodes: [start || raw], raw, start, touch }; }
+// Takes a line on to the pointer, like a metro line; pull back to undo. The last piece swings with the pointer, and joins a wall that is near unless that puts it in the way
+function trace(nodes, start, at, touch) {
+  const N = [...nodes], L = RULES.wall.length;
   for (let i = 0; i < 40; i++) {
-    const a = N[N.length - 1], b = N[N.length - 2]; if (b && Math.hypot(b[0] - X, b[1] - Y) < L * 0.6) { N.pop(); continue; }
-    const d = Math.hypot(X - a[0], Y - a[1]); if (d < L) break; press.drew = true; N.push([a[0] + (X - a[0]) / d * L, a[1] + (Y - a[1]) / d * L]);
+    const a = N[N.length - 1], b = N[N.length - 2]; if (b && apart(b, at) < L * 0.6) { N.pop(); continue; }
+    const d = apart(a, at); if (d < L) break; N.push([a[0] + (at[0] - a[0]) / d * L, a[1] + (at[1] - a[1]) / d * L]);
   }
-  if (press.n !== N.length) { if (press.n) { Music.touch('button'); buzz(5); } press.n = N.length; }
-  const plan = planWalls(N), bad = plan.length ? plan[plan.length - 1].why : ''; view.ghost = { k: 'wall', plan, why: bad, sx: x, sy: y };
+  const end = joint(...at, touch, N), tip = N[N.length - 1], far = apart(tip, at), free = far > L / 2 ? [...N, [tip[0] + (at[0] - tip[0]) / far * L, tip[1] + (at[1] - tip[1]) / far * L]] : N;
+  if (end) { const base = N.length > 1 && apart(tip, end) < L / 2 ? N.slice(0, -1) : N, a = base[base.length - 1], d = apart(a, end), n = Math.ceil(d / (L * 1.08));
+    if (d >= L / 2 && (base.length > 1 || apart(end, at) < apart(a, at))) { const plan = planWalls([...base, ...Array.from({ length: n }, (_, i) => [a[0] + (end[0] - a[0]) * (i + 1) / n, a[1] + (end[1] - a[1]) * (i + 1) / n])], start, end);
+      if (!plan.slice(base.length - 1).some(w => w.why)) return { N, plan, end }; } }
+  return { N, plan: planWalls(free, start, null), end: null };
+}
+function extend(x, y) {
+  const at = [wx(x), wy(y)], ghost = { k: 'wall', plan: [], joins: press.start ? [press.start] : [], why: '', sx: x, sy: y };
+  if (!press.tray && !press.drew && Math.hypot(x - press.sx, y - press.sy) < 12) { view.ghost = ghost; return; } // still a tap
+  let way = trace(press.nodes, press.start, at, press.touch), start = press.start; press.nodes = way.N;
+  if (start && way.plan[0]?.why) { const own = trace([press.raw], null, at, press.touch); // along a wall rather than away from it: then it is a line of its own
+    if (own.plan.length && !own.plan[0].why) { way = own; start = null; if (own.N.length > 2) { press.nodes = own.N; press.start = null; } } }
+  const { plan, end } = way, n = plan.length * 2 + (end ? 1 : 0); if (plan.length) press.drew = true;
+  if (press.n !== n) { if (press.n) { Music.touch('button'); buzz(end ? 14 : 5); } press.n = n; }
+  view.ghost = { ...ghost, plan, joins: [start, end].filter(Boolean), why: plan.length ? plan[plan.length - 1].why : '' };
+}
+function hoverWall(x, y) { // in hand under the mouse: a loose piece, or one that carries on from the wall it would join
+  const X = wx(x), Y = wy(y), L = RULES.wall.length, J = joint(X, Y, false); let plan = [{ x1: X - L / 2, y1: Y, x2: X + L / 2, y2: Y }];
+  if (J) { const w = J.w, l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1), u = (w.x2 - w.x1) / l, v = (w.y2 - w.y1) / l, side = (X - J[0]) * -v + (Y - J[1]) * u < 0 ? -1 : 1;
+    const [a, b] = apart(J, [w.x1, w.y1]) < 1 ? [-u, -v] : apart(J, [w.x2, w.y2]) < 1 ? [u, v] : [-v * side, u * side]; plan = [{ x1: J[0], y1: J[1], x2: J[0] + a * L, y2: J[1] + b * L }]; }
+  view.ghost = { k: 'wall', plan, joins: J ? [J] : [] };
 }
 function layWalls() { // one line, and the tray lets go, as it does after a building, so that nobody draws walls who means to pick up troops
   const plan = view.ghost?.plan || [], ok = plan.filter(w => !w.why).map(w => [w.x1, w.y1, w.x2, w.y2].map(r1)); view.ghost = null;
   if (!ok.length) { if (plan.length) { slip('spot', plan[0].why); Music.touch('no'); buzz([10, 40, 10]); } return; } // refused, or pulled back to nothing: try again
   Music.touch('bricks', ok.length); buzz(18); tool = null;
   for (let i = 0; i < ok.length; i += 20) act(['wall', ok.slice(i, i + 20)]); }
-const wallStart = (x, y) => { let X = wx(x), Y = wy(y), d = 22; for (const w of s.walls) if (w.o === ME) for (const [a, b] of [[w.x1, w.y1], [w.x2, w.y2]]) { const q = Math.hypot(a - X, b - Y); if (q < d) { d = q; X = a; Y = b; } } return [X, Y]; };
 
 for (const b of $('tray').children) { // drag from the tray, or tap to arm and then use the map
   let from = null, out = false; const k = b.dataset.k;
@@ -516,7 +558,7 @@ for (const b of $('tray').children) { // drag from the tray, or tap to arm and t
   b.onpointermove = e => { if (!from) return; if (!out && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 14) { out = carried = true; tool = k; buzz(8); Music.touch('button'); }
     if (!out) return; const over = b.getBoundingClientRect().top > e.clientY;
     if (k !== 'wall') { over ? ghostAt(e.clientX, e.clientY, e.pointerType === 'touch') : view.ghost = null; return; }
-    if (over && !press) press = { wall: true, tray: true, nodes: [wallStart(e.clientX, e.clientY)] }; if (press) extend(e.clientX, e.clientY); };
+    if (over && !press) press = { wall: true, tray: true, ...setOut(e.clientX, e.clientY, e.pointerType === 'touch') }; if (press) extend(e.clientX, e.clientY); };
   b.onpointerup = () => { if (!from) return; from = null; carried = false; if (!out) { tool = tool === k ? null : k; return; } if (k === 'wall') { if (press) layWalls(); press = null; } else drop(); tool = null; };
   b.onpointercancel = () => { from = null; carried = false; press = null; view.ghost = null; tool = null; };
   b.onclick = e => { if (e.detail === 0 && !b.disabled) tool = tool === k ? null : k; };
@@ -532,12 +574,11 @@ cv.onpointerdown = e => {
   if (ptrs.size === 2) { press = null; view.gather = view.ghost = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
   if (ptrs.size > 1 || e.button === 2) return;
   press = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() / 1000, mode: e.button === 1 ? 'pan' : tool ? 'build' : 'wait', touch: e.pointerType === 'touch' };
-  if (press.mode === 'build' && s.players[ME].alive) { if (tool === 'wall') { press.nodes = [wallStart(e.clientX, e.clientY)]; extend(e.clientX, e.clientY); } else ghostAt(e.clientX, e.clientY, press.touch); }
+  if (press.mode === 'build' && s.players[ME].alive) { if (tool === 'wall') { Object.assign(press, setOut(e.clientX, e.clientY, press.touch)); extend(e.clientX, e.clientY); } else ghostAt(e.clientX, e.clientY, press.touch); }
 };
 cv.onpointermove = e => {
   const p = ptrs.get(e.pointerId);
-  if (!p) { if (!tool || e.pointerType !== 'mouse' || frozen()) return; if (tool !== 'wall') return ghostAt(e.clientX, e.clientY);
-    const X = wx(e.clientX), Y = wy(e.clientY), h = RULES.wall.length / 2; view.ghost = { k: 'wall', plan: [{ x1: X - h, y1: Y, x2: X + h, y2: Y }] }; return; } // a piece in hand shows under the mouse, walls too
+  if (!p) { if (!tool || e.pointerType !== 'mouse' || frozen()) return; return tool === 'wall' ? hoverWall(e.clientX, e.clientY) : ghostAt(e.clientX, e.clientY); } // a piece in hand shows under the mouse, walls too
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
     cam.x -= (x - pinch.x) / cam.z; cam.y -= (y - pinch.y) / cam.z; zoomAt(x, y, d / (pinch.d || 1)); pinch = { d, x, y }; return; }
@@ -596,7 +637,7 @@ addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListen
 function edge(dt) {
   const G = view.ghost; if (!G || G.sx === undefined || !ptrs.size && !carried) { edge.t = 0; return; } const M = 46, y0 = view.top + 70, v = 520 * dt / cam.z, x = G.sx, y = G.sy, H1 = H - 150; let dx = x < M ? -1 : x > W - M ? 1 : 0, dy = y < y0 ? -1 : y > H1 && G.k !== 'wall' && !carried ? 1 : 0; if (!dx && !dy) { edge.t = 0; return; }
   if (!edge.t) edge.t = view.now; if (view.now - edge.t < 0.25) return; // passing by is not asking
-  cam.x += dx * v; cam.y += dy * v; clampCam(); if (G.k !== 'wall') { const X = wx(x), Y = wy(y); view.ghost = { ...G, x: X, y: Y, why: Sim.blockedAt(s, ME, G.k, X, Y) }; }
+  cam.x += dx * v; cam.y += dy * v; clampCam(); if (G.k !== 'wall') { const X = wx(x), Y = wy(y); view.ghost = { ...G, x: X, y: Y, why: Sim.blockedAt(s, ME, G.k, X, Y) }; } else if (press?.nodes) extend(x, y);
 }
 function gather(dt) {
   if (!press || press.wall) return;
@@ -658,7 +699,7 @@ function frame() {
     if (keys.size) { glide = fling = null; looked(); }
     if (fling) { cam.x -= fling.x * dt / cam.z; cam.y -= fling.y * dt / cam.z; const k = Math.exp(-dt * 4.4); fling.x *= k; fling.y *= k; const x = cam.x, y = cam.y; clampCam(); if (cam.x !== x) fling.x = 0; if (cam.y !== y) fling.y = 0; if (Math.hypot(fling.x, fling.y) < 14) fling = null; }
     if (wheel) { const w = wheel, k = w.k * (1 - Math.exp(-dt * 16)); zoomAt(w.x, w.y, Math.exp(k)); w.k -= k; wheel = Math.abs(w.k) < 0.002 ? null : w; }
-    edge(dt); view.touch = null;
+    edge(dt); view.ends = tool === 'wall' ? looseEnds() : null; view.touch = null;
     if (view.goal && (now - view.goal.t > 45 || now - view.goal.t > 0.6 && s.troops.reduce((n, t) => n + (t.moving && view.goal.ids.has(t.id)), 0) <= view.goal.ids.size * 0.15)) view.goal = null;
     if (keys.size) {
       const v = 700 * dt / cam.z;

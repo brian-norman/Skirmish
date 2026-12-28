@@ -485,6 +485,9 @@ function draw(g, s, view) {
     g.globalAlpha = w.why ? 0.5 : 0.85; g.strokeStyle = w.why ? P.no : C(view.me); g.lineWidth = w.why ? 3 : 8;
     g.beginPath(); g.moveTo(w.x1, w.y1); g.lineTo(w.x2, w.y2); g.stroke(); g.globalAlpha = 1;
   }
+  // With walls in hand: a dot on every loose end, and a ring where the line joins
+  if (view.ends) for (const [x, y] of view.ends) if (on(x, y, 10)) { g.beginPath(); g.arc(x, y, Math.max(6, 5 / z), 0, TAU); g.fillStyle = P.land; g.fill(); g.strokeStyle = C(view.me); g.lineWidth = Math.max(2.5, 2 / z); g.stroke(); }
+  if (G && G.k === 'wall') for (const [x, y] of G.joins || []) { g.beginPath(); g.arc(x, y, Math.max(13, 11 / z), 0, TAU); g.strokeStyle = P.ink; g.lineWidth = Math.max(3, 2.5 / z); g.stroke(); }
 
   // Screen-space overlays
   g.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -14,18 +14,18 @@ const ALL = Infinity, OUT = '<out>', page = { cores: 0.9, args: [OUT] }, own = {
 const TESTS = {
   exact: { secs: 4, cores: 1.5 }, clock: { secs: 1 }, pace: { secs: 1 }, fights: { secs: 28, cores: 1.2 }, cargo: { secs: 8, cores: 1.4 }, maps: { secs: 12, cores: 1.2, parts: ['shore', 'isles', 'worlds', 'land', 'ways'] }, teams: { secs: 6, cores: 3, args: ['2'] }, lab: { secs: 3, cores: 2, args: ['check'] },
   missions: { secs: 100, cores: ALL }, cast: { secs: 30, cores: ALL }, same: { secs: 30, cores: ALL },
-  mixed: { ...page, secs: 26, cores: 0.5, args: [] }, music: { ...page, secs: 34, cores: 2.6, args: [] }, play: { ...page, secs: 11, cores: 2.4 }, feel: { ...page, secs: 18, cores: 0.6 }, endgame: { ...page, secs: 8, cores: 2.4 }, campaign: { ...page, secs: 28, cores: 2.4 },
+  mixed: { ...page, secs: 26, cores: 0.5, args: [] }, music: { ...page, secs: 34, cores: 2.6, args: [] }, play: { ...page, secs: 11, cores: 2.4 }, feel: { ...page, secs: 18, cores: 0.6 }, walls: { ...page, secs: 14, cores: 0.6 }, endgame: { ...page, secs: 8, cores: 2.4 }, campaign: { ...page, secs: 28, cores: 2.4 },
   first: { ...page, secs: 16, parts: ['botsdesk', 'botsphone', 'desk', 'phone'] }, lesson: { ...page, secs: 30, parts: ['fights', 'desk', 'phone', 'wrong'] },
   net: { ...page, secs: 45, cores: 0.55, own, parts: [...read('net.js').matchAll(/async (\w+)\(h\)/g)].map(m => m[1]) },
   relay: { ...page, secs: 45, cores: 0.55, own, needs: true, parts: ['attack', 'turns', 'screens', ...read('relay.js').match(/CASES = \[(.*?)\]/)[1].match(/\w+/g)] }, stats: { ...page, secs: 24, cores: 1.3, args: [], needs: true },
 };
 const pages = Object.keys(TESTS).filter(t => TESTS[t].args?.[0] === OUT && !TESTS[t].needs);
 const WHEN = [ // a changed file, and the tests it needs
-  [/^public\/sim\.js$/, 'exact fights cargo maps teams lab missions cast first/botsdesk first/botsphone endgame'],
+  [/^public\/sim\.js$/, 'exact fights cargo maps teams lab missions cast first/botsdesk first/botsphone endgame walls'],
   [/^public\/ai\.js$/, 'exact cargo teams lab missions cast first/botsdesk first/botsphone'],
   [/^public\/coach\.js$/, 'first'], [/^public\/tutorial\.js$/, 'lesson'], [/^public\/campaign\.js$/, 'missions campaign'], [/^public\/faces\.js$/, 'campaign'],
-  [/^public\/(main\.js|index\.html|style\.css)$/, 'play feel endgame campaign first/desk first/phone lesson/desk lesson/phone net/codes net/door net/hostBack net/reload stats'],
-  [/^public\/render\.js$/, 'play feel endgame campaign lesson/desk'], [/^public\/guide\.js$/, 'play'], [/^public\/(music|songs)\.js$/, 'music'],
+  [/^public\/(main\.js|index\.html|style\.css)$/, 'play feel walls endgame campaign first/desk first/phone lesson/desk lesson/phone net/codes net/door net/hostBack net/reload stats'],
+  [/^public\/render\.js$/, 'play feel walls endgame campaign lesson/desk'], [/^public\/guide\.js$/, 'play'], [/^public\/(music|songs)\.js$/, 'music'],
   [/^public\/(net|relay-client)\.js$/, 'pace net relay'], [/^worker\/(relay|war)\.mjs$/, 'clock pace net relay'], [/^(public\/stats\.js|worker\/(stats\.mjs|queries\.sql))$/, 'stats'],
   [/^(worker\/build\.js|public\/(index\.html|icon\.svg|favicon\.ico|apple-touch-icon\.png))$/, 'mixed'], [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
   [/^test\/(lab|metrics|strategies)\.js$/, 'lab'], [/^test\/serve\.js$/, pages.join(' ')], [/^test\/room\.js$/, 'net'], [/^test\/net\.js$/, 'relay'], [/^test\/farm\.js$/, 'missions cast same'], [/^test\/warp\.js$/, 'play endgame campaign first/desk first/phone lesson'],
