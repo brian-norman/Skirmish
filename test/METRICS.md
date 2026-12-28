@@ -130,7 +130,8 @@ Measured, and not worth trying again without a new reason. *Four* and *duel* are
 | No catching up (`behind.on=false`) | *In doubt* in a duel perhaps 47% → 40% |
 | More catching up (`behind.most=1.4`) | *In doubt* in a duel 47% → 53%, but the better player wins less than its aim |
 | Walls that never wear (`wall.wear=0`) | Nothing gained, and more people out before Day 4 |
-| No flanks, or no momentum downhill | No difference beyond luck, and less to be clever with |
+| No flanks (`flank.side=-2`) | No difference in the lab, because computers hardly use them. But in staged fights 20 against 26 from two sides fall from 80% to 25%, and 16 falling on 20 that pass their forest from 94% to 15%. Encircling and ambushes rest on this, so it stays |
+| No rule for ties (tried without flanks) | 20 charging 20 win 90%, against 65% with the rule: standing your ground is worth nothing |
 | More hands take a building faster | No difference beyond luck |
 | Outnumbered troops run away | No difference beyond luck, and 3% of wars never ended |
 | Only outposts, not bases, train nobody while being taken | The same, and harder to explain |
@@ -148,6 +149,18 @@ Measured, and not worth trying again without a new reason. *Four* and *duel* are
 | Faster wagons (`wagon.speed=26`) | Half as many are robbed (20 changed hands in 40 wars of four, 37 at 18), and *In doubt* does not move |
 | Harbours to build | On 97% of the maps without a sea or a great lake a boat saves nobody a real walk (going round costs 1.02–1.11 times the straight line), so they would be a trap in the tray |
 | Boats no faster than 1.2 times walking | The same within luck, but less to see |
+
+## Rules taken out
+
+Whether a rule is missed takes two questions: `lab.js` for whole wars, and `fights.js` for what a person could do with it and computers do not.
+
+| Gone | What came of it |
+| --- | --- |
+| An extra die for the first blow out of a forest, and no charging in one | An ambush still wins 91% (94% before), because whoever has walked past is hit from behind |
+| A shorter run-up downhill, rivers ending a charge, charging without a run-up in double time | Nobody could see them, and all were exceptions to be read about |
+| A third die, and one more against troops afloat | Fights in the open stay inside the ranges `fights.js` had before |
+
+All of it together, over 400 wars: a duel does not change (*In doubt* 50% → 50%, *Days with a twist* 55% → 54%). With four, wars are a little shorter (5.9 → 5.5 min), *In doubt* goes from 82% to 78%, inside its aim, and *Rivals apart* from 1.09 to 1.12.
 
 ## Trying a rule that does not exist yet
 
