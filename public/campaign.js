@@ -204,7 +204,7 @@ const oldWall = () => [[80, 330], [400, 720]].flatMap(([a, b]) => Array.from({ l
 function grove2(s) { s.hills = [[1230, 610, 80], [420, 640, 85]]; s.woods = [...grove(820, 860, 50), ...grove(1060, 210, 42), ...grove(1390, 420, 45), ...grove(1420, 930, 50), ...grove(560, 440, 42)]; }
 const CACHE = [[1250, 330], [1180, 830], [1330, 560], [1480, 1040], [1690, 250], [1790, 860]], FLIT = 7, LAP = [[1250, 170], [1000, 420], [1010, 740], [1060, 1200], [1590, 1200], [1820, 700], [1560, 130]];
 // How much of a column takes the north bridge. Less of it after every loss: whoever loses the parade loses it there, however small the columns are.
-const north = push => Math.max(0.1, Math.min(0.4, 0.4 - (1.4 - push) * 0.6));
+const north = push => Math.max(0.1, Math.min(0.4, 0.4 - (1.3 - push) * 0.6));
 const PASS = 40, EXIT = [20, 540], COLUMNS = [18, 32, 46, 60, 74, 88].map(h => h / 24);
 const TROLLEY = [420, 760], TEA = [[620, 590], [860, 690], [1080, 520], [1330, 350]], COLD = 4;
 const QUARRY = [[450, 480], [1120, 800], [1210, 290]], STONE = 8, MARKET = 5; // quarry-days for a bridge
