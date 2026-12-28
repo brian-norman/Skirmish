@@ -582,14 +582,15 @@ cv.onpointerup = e => lift(e); cv.onpointercancel = e => lift(e, true);
 cv.addEventListener('wheel', e => { e.preventDefault(); if (frozen()) return; const k = -e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.0016); if (view.calm || e.ctrlKey) zoomAt(e.clientX, e.clientY, Math.exp(k)); else wheel = { x: e.clientX, y: e.clientY, k: (wheel?.k || 0) + k }; }, { passive: false });
 
 const keys = new Set();
+const panKeys = new Set(['arrowup', 'arrowleft', 'arrowdown', 'arrowright', 'w', 'a', 's', 'd']);
 addEventListener('keydown', e => {
-  if (frozen() || e.metaKey || e.ctrlKey || e.target.tagName === 'INPUT') return; const k = e.key;
-  if (k.startsWith('Arrow')) { keys.add(k); e.preventDefault(); }
+  if (frozen() || e.metaKey || e.ctrlKey || e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
+  if (panKeys.has(k)) { keys.add(k); e.preventDefault(); }
   else if (k === ' ' && e.target.tagName !== 'BUTTON') { togglePause(); e.preventDefault(); }
-  else if (k === 'Escape') { tool = null; view.ghost = null; release(); } else if (k === 'a') selectAll(); else if (k === 'm') sound(!prefs.sound);
-  else if (k === 's' && !net) pace(0.5); else if (k === '1' && !net) pace(1); else if (k === '2' && !net) pace(2.5); else if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2);
+  else if (k === 'escape') { tool = null; view.ghost = null; release(); } else if (k === 'q') selectAll(); else if (k === 'm') sound(!prefs.sound);
+  else if (k === '0' && !net) pace(0.5); else if (k === '1' && !net) pace(1); else if (k === '2' && !net) pace(2.5); else if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2);
 });
-addEventListener('keyup', e => keys.delete(e.key)); addEventListener('blur', () => keys.clear());
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 
 // Carrying a building to the edge of the screen moves the map along.
 function edge(dt) {
@@ -659,8 +660,14 @@ function frame() {
     if (wheel) { const w = wheel, k = w.k * (1 - Math.exp(-dt * 16)); zoomAt(w.x, w.y, Math.exp(k)); w.k -= k; wheel = Math.abs(w.k) < 0.002 ? null : w; }
     edge(dt); view.touch = null;
     if (view.goal && (now - view.goal.t > 45 || now - view.goal.t > 0.6 && s.troops.reduce((n, t) => n + (t.moving && view.goal.ids.has(t.id)), 0) <= view.goal.ids.size * 0.15)) view.goal = null;
-    for (const k of keys) { const v = 700 * dt / cam.z; cam.x += k === 'ArrowRight' ? v : k === 'ArrowLeft' ? -v : 0; cam.y += k === 'ArrowDown' ? v : k === 'ArrowUp' ? -v : 0; }
-    if (keys.size) clampCam();
+    if (keys.size) {
+      const v = 700 * dt / cam.z;
+      if (keys.has('w') || keys.has('arrowup')) cam.y -= v;
+      if (keys.has('a') || keys.has('arrowleft')) cam.x -= v;
+      if (keys.has('s') || keys.has('arrowdown')) cam.y += v;
+      if (keys.has('d') || keys.has('arrowright')) cam.x += v;
+      clampCam();
+    }
     if (glide) { const k = view.calm ? 1 : 1 - Math.exp(-dt * 5); for (const c of ['x', 'y', 'z']) cam[c] += (glide[c] - cam[c]) * k; if (Math.abs(glide.x - cam.x) + Math.abs(glide.y - cam.y) < 1 && Math.abs(glide.z - cam.z) < 0.004) glide = null; }
     if (intro) flyHome(dt);
     if (hush && !(intro && !intro.from)) { const all = hush; hush = null; tip(); all.forEach(f => f()); }
