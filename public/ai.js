@@ -35,15 +35,15 @@ const MINDS = {
 // Who the rivals in an ordinary war are. Everyone at a table is somebody else, so no two wars have the same cast. `is` and `way` are what the player reads about
 // them, and test/cast.js checks that each really plays that way and wins its share. A number multiplies what the level says (guard frees six at most, or a warlord would run wild among easy rivals); `want` is added to it, and so is
 // `from`, days before the first raid; `early` multiplies those. likes: what they would rather attack. sly: how much a guard puts them off. mass: how full their houses must be before they march
-// on a rival. shy: only defends its base. raids: how many small squads it has out at a time after badly guarded outposts. near: how far from a rival's base its camp is. saves: pieces that `lay` places, not the usual builder. lay(s, p, L, mine) builds, act(s, p, L, k) gives orders before the usual attacks, first(s, p, L, k)
+// on a rival. shy: only defends its base. raids: how many small squads it has out at a time after badly guarded outposts. near: how far from a rival's base its camp is. haul, rob: how keen it is on a wagon nobody has, and on somebody else's. saves: pieces that `lay` places, not the usual builder. lay(s, p, L, mine) builds, act(s, p, L, k) gives orders before the usual attacks, first(s, p, L, k)
 // before the crates and guards too; k is made in command.
 const TEMPERS = {
-  raider:  { is: 'a raider', way: 'Steals land with small squads, several at once, and never stays to defend it', early: 0.4, guard: 0.3, share: 0, nerve: 0.95, sly: 2.5, likes: { grey: 0.4, barracks: 2, castle: 2, base: 0.5 }, want: { barracks: 0.4 }, shy: true, raids: 2 },
-  warlord: { is: 'a warlord', way: 'Builds its camp near your door and comes for your base early', early: 0.4, guard: 0.2, share: 1.3, likes: { base: 3.5, barracks: 1.5 }, want: { barracks: 3 }, saves: ['barracks'], near: 340, lay: camp },
-  builder: { is: 'a builder', way: 'Grabs land first and marches late, with a big army', from: 1.4, guard: 1.2, share: 1.2, mass: 0.6, likes: { grey: 2.5 }, want: { barracks: 1.5 } },
-  warden:  { is: 'a warden', way: 'Walls in what it holds, and digs in with castles', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.4, wall: 0.8 }, saves: ['wall'], lay: ring },
-  prowler: { is: 'a prowler', way: 'Hides its army in forests and strikes from there', sly: 2, guard: 0.6, lurk: 0, act: prowl },
-  engineer: { is: 'an engineer', way: 'Pushes castles forward, on hills if it can, and fights beside them', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.6, barracks: 0.3 }, saves: ['castle'], lay: advance },
+  raider:  { is: 'a raider', way: 'Steals land with small squads, several at once, and never stays to defend it', early: 0.4, guard: 0.3, share: 0, nerve: 0.95, sly: 2.5, likes: { grey: 0.4, barracks: 2, castle: 2, base: 0.5 }, want: { barracks: 0.4 }, shy: true, raids: 2, haul: 0, rob: 1.6 },
+  warlord: { is: 'a warlord', way: 'Builds its camp near your door and comes for your base early', early: 0.4, guard: 0.2, share: 1.3, likes: { base: 3.5, barracks: 1.5 }, want: { barracks: 3 }, saves: ['barracks'], near: 340, haul: 0, rob: 0, lay: camp },
+  builder: { is: 'a builder', way: 'Grabs land first and marches late, with a big army', from: 1.4, guard: 1.2, share: 1.2, mass: 0.6, likes: { grey: 2.5 }, want: { barracks: 1.5 }, haul: 1.6, rob: 0 },
+  warden:  { is: 'a warden', way: 'Walls in what it holds, and digs in with castles', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.4, wall: 0.8 }, saves: ['wall'], haul: 0, rob: 0, lay: ring },
+  prowler: { is: 'a prowler', way: 'Hides its army in forests and strikes from there', sly: 2, guard: 0.6, lurk: 0, haul: 0, rob: 1.6, act: prowl },
+  engineer: { is: 'an engineer', way: 'Pushes castles forward, on hills if it can, and fights beside them', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.6, barracks: 0.3 }, saves: ['castle'], haul: 0, rob: 0, lay: advance },
   looter:  { is: 'a looter', way: 'First at every crate, and in force', guard: 0.4, loot: 0, first: loot },
 };
 const nearestTo = (list, x, y) => { let m = null, d = 1e9; for (const b of list) { const q = hyp(b.x - x, b.y - y); if (q < d) { d = q; m = b; } } return m; };
@@ -83,13 +83,13 @@ function advance(s, p, L, mine) {
 }
 // The looter sets out as soon as a crate is announced, before it looks after anything but a building under attack
 function loot(s, p, L, k) {
-  for (const d of s.drops) { const siege = d.k === 'siege', there = s.troops.filter(t => t.o === p.id && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length, n = Math.max(siege && !there ? k.free.length >> 1 : 0, Math.ceil(k.rush(d, 200) * 1.4) + 9 - there);
+  for (const d of s.drops) { if (d.k === 'wagon') { wagon(s, p, { ...L, loot: 1, nerve: 1.4 }, d, k); continue; } const siege = d.k === 'siege', there = s.troops.filter(t => t.o === p.id && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length, n = Math.max(siege && !there ? k.free.length >> 1 : 0, Math.ceil(k.rush(d, 200) * 1.4) + 9 - there);
     if (n > 0 && k.free.length >= (siege || L.tally ? n : Math.min(n, 9))) Sim.order(s, p.id, k.closest(d.x, d.y, n), d.x, d.y); }
 }
 // Deal a temper to a computer that has none (nor a mind, but for a whole level as a mind, as the lab has), one nobody else has if there is any left.
 function cast(s, p) { if (p.mind && !MINDS[p.mind]?.temper || Object.hasOwn(TEMPERS, p.temper)) return; const all = Object.keys(TEMPERS), left = all.filter(k => !s.players.some(q => q.temper === k)), from = left.length ? left : all; p.temper = from[Math.floor(rnd(s) * from.length)]; }
 function tempered(V, T) {
-  const L = { ...V, likes: T.likes, sly: T.sly, mass: T.mass ?? V.mass, saves: T.saves, lay: T.lay, act: T.act, first: T.first, shy: T.shy, raids: T.raids, near: T.near, want: { ...V.want } }; for (const k of ['nerve', 'share', 'fronts', 'lurk', 'loot']) if (T[k] !== undefined) L[k] = (V[k] || 0) * T[k];
+  const L = { ...V, likes: T.likes, sly: T.sly, mass: T.mass ?? V.mass, saves: T.saves, lay: T.lay, act: T.act, first: T.first, shy: T.shy, raids: T.raids, near: T.near, haul: T.haul, rob: T.rob, want: { ...V.want } }; for (const k of ['nerve', 'share', 'fronts', 'lurk', 'loot']) if (T[k] !== undefined) L[k] = (V[k] || 0) * T[k];
   if (T.guard) L.guard = Math.max(V.guard - 6, Math.round(V.guard * T.guard)); L.firstRaid = V.firstRaid * (T.early ?? 1) + (T.from || 0); L.share = Math.min(0.95, L.share); for (const k in T.want) L.want[k] = (L.want[k] || 0) + T.want[k]; return L;
 }
 
@@ -161,6 +161,13 @@ function fort(s, p, mine) {
     const b = best && Sim.place(s, p.id, k, best[0], best[1]); if (!b) break; mine.push(b);
   }
 }
+// A wagon: go for one nobody has, see ours home when rivals are about, and head off a rival's where it will be by the time we get there.
+function wagon(s, p, L, d, { free, rush, closest, foe }) {
+  const held = d.capBy >= 0 && s.t >= d.at, ours = held && ally(s, d.capBy, p.id); if (rnd(s) > L.loot * (ours ? 1 : held ? L.rob ?? 1 : L.haul ?? 1) || !free.length) return; const far = q => { let m = 1e9; for (const t of free) m = Math.min(m, hyp(t.x - q.x, t.y - q.y)); return m; };
+  let q = d; if (held) for (let i = 0; i < 3; i++) q = Sim.whither(d, far(q) / RULES.troop.speed); if (far(q) > (L.reach || 900)) return;
+  const there = s.troops.filter(t => !foe(t) && (hyp(t.x - d.x, t.y - d.y) < 80 && !t.moving || t.moving && hyp(t.tx - q.x, t.ty - q.y) < 110)).length, need = Math.ceil(rush(d, 170) * Math.min(1.3, L.nerve)) + (ours ? 4 : 6) - there;
+  if (need > (ours ? 0 : 3) && free.length >= (ours ? 1 : need)) Sim.order(s, p.id, closest(q.x, q.y, need + 1), q.x, q.y);
+}
 // Aim an airstrike at the thickest crowd of rivals that is clear of our own troops.
 function strike(s, p, L) {
   const R = RULES.strike.r; let best = null, most = L.crowd - 1;
@@ -217,7 +224,7 @@ function command(s, p, L) {
     if (n && need > 0 && free.length >= L.guard + 4 && !s.troops.some(t => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 90)) Sim.order(s, p.id, closest(b.x, b.y, Math.min(need, free.length - L.guard)), b.x, b.y);
   }
   const rush = (d, r) => { let n = 0; for (const t of theirs) if (hyp(t.x - d.x, t.y - d.y) < r || L.tally && bound(t, d.x, d.y, 90)) n++; return n; }; // rivals at a crate
-  L.first?.(s, p, L, { rush, closest, get free() { return free; } });
+  L.first?.(s, p, L, { rush, closest, foe, get free() { return free; } });
   // A crate is worth a squad, if one can get there with a fair chance.
   const might = s.players.map(q => q.alive ? Sim.strength(s, q.id) : 0), top = Math.max(...might), behind = might[p.id] < 0.6 * top;
   const crates = () => { for (const d of s.drops) {
@@ -227,6 +234,7 @@ function command(s, p, L) {
       if (need > 0 && free.length >= (L.tally ? need : Math.min(need, 8)) && rnd(s) < L.loot) Sim.order(s, p.id, closest(d.x, d.y, Math.max(need, Math.ceil(free.length / 2))), d.x, d.y);
       continue;
     }
+    if (d.k === 'wagon') { wagon(s, p, L, d, { free, rush, closest, foe }); continue; }
     if (rnd(s) > L.loot || s.troops.some(t => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < 60)) continue;
     const need = Math.ceil(rush(d, 160) * Math.min(1.2, L.nerve)) + 5, squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
     if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < (L.reach || 900)) Sim.order(s, p.id, closest(d.x, d.y, need + 2), d.x, d.y);
@@ -270,7 +278,7 @@ function command(s, p, L) {
       if (free.length < need && !(full && L.share && free.length > 20 && power[p.id] > power[b.o])) continue;
       // Go for the throat once clearly stronger; otherwise nibble at outposts.
       const ahead = b.o >= 0 ? power[p.id] / (power[b.o] + 8) : 1;
-      const worth = { base: siege || ahead > 1.25 ? 5 : 1.4, barracks: 1.5, castle: 0.9 }[b.k] * (L.likes?.[b.o < 0 ? 'grey' : b.k] || 1) * (b.o >= 0 && b.o === p.grudge ? L.grudge : 1);
+      const worth = { base: siege || ahead > 1.25 ? 5 : 1.4, barracks: 1.5, castle: 0.9, harbour: 1.1 }[b.k] * (L.likes?.[b.o < 0 ? 'grey' : b.k] || 1) * (b.o >= 0 && b.o === p.grudge ? L.grudge : 1);
       const q = worth * (b.o === giant ? 1.8 : 1) * (0.7 + rnd(s) * 0.6) / (hyp(b.x - cx, b.y - cy) + 260) / (1 + def * 0.04 * (L.sly || 1));
       if (q > score) { score = q; best = { b, n: b.o < 0 ? need + 2 : Math.max(need * 1.3, free.length * L.share) }; }
     }

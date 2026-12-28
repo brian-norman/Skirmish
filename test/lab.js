@@ -7,6 +7,7 @@
 //   node test/lab.js --suite skill          one hard computer among normal ones. Also: styles, cards
 //   node test/lab.js 2,4 --suite strategies every plan in strategies.js against every other: how many are worth playing? --wars is per pair in a duel,
 //                                           tables in all with more players. --only a,b shows just these, and works with --set, --mod and --vs like the scorecard
+//   node test/lab.js --shape sea            only one shape of map (SHAPES in sim.js), with any of the above
 //   node test/lab.js --real wars.json       real wars, from the stats database, by the same measures. METRICS.md says how to get the file
 //   node test/lab.js check                  tests of the lab itself (part of npm test)
 // Also --level easy|normal|hard and --shapes (length by kind of map). Wars already played with the same rules are kept in test/.lab,
@@ -35,10 +36,10 @@ const loaded = new Map();
 function load(rules) { // a copy of the game to itself, so two sets of rules can never leak into each other
   if (loaded.has(rules.key)) return loaded.get(rules.key);
   const Sim = require(path.join(rules.dir, 'sim.js')), AI = require(path.join(rules.dir, 'ai.js')); for (const [k, v] of rules.set) { const q = k.split('.'), last = q.pop(); q.reduce((o, x) => o[x], Sim.RULES)[last] = v; }
-  Object.assign(AI.MINDS, minds(AI)); const mod = rules.mod ? require(rules.mod)(Sim, AI) : {}, g = { Sim, AI, mod, plans: Object.fromEntries(P.playable(Sim.RULES, mod.strategies).map(c => [c.id, c])) }; for (const k in g.plans) AI.MINDS['~' + k] = g.plans[k].mind || {}; loaded.set(rules.key, g); return g;
+  Object.assign(AI.MINDS, minds(AI)); const mod = rules.mod ? require(rules.mod)(Sim, AI) : {}, g = { Sim, AI, mod, plans: Object.fromEntries(P.playable(Sim.RULES, mod.strategies, rules.shape).map(c => [c.id, c])) }; for (const k in g.plans) AI.MINDS['~' + k] = g.plans[k].mind || {}; loaded.set(rules.key, g); return g;
 }
 function play({ rules, n, g, level, suite, table, key }) {
-  const { Sim, AI, mod, plans } = load(rules), seed = 500 + g * 31, s = Sim.create({ players: n, seed, human: false }), seats = table || (suite ? SUITES[suite].seats(n, g) : null), dt = 1 / 30;
+  const { Sim, AI, mod, plans } = load(rules), seed = 500 + g * 31, s = Sim.create({ players: n, seed, human: false, shape: rules.shape }), seats = table || (suite ? SUITES[suite].seats(n, g) : null), dt = 1 / 30;
   const r = { g, n, seed, place: s.place, seats, over: null, min: 0, walk: 0, samples: [], out: Array(n).fill(null), quiet: Array(n).fill(0), days: [], crates: [0, 0, 0] }, last = Array(n).fill(0), hot = new Set();
   if (seats) seats.forEach((m, i) => { if (m) s.players[i].mind = table ? '~' + m : m; });
   const crew = table ? table.map((k, i) => ({ c: plans[k], k: P.kit(Sim, s, s.players[i]), mem: {}, wait: 1 + i / n })) : [], eyes = P.watcher(Sim, s);
@@ -63,18 +64,19 @@ if (!isMainThread) { parentPort.on('message', job => parentPort.postMessage(play
 
 // ---- which rules, and the wars already played with them ---------------------------
 const hash = (...a) => crypto.createHash('sha256').update(a.join('\0')).digest('hex').slice(0, 12);
-function rulesOf({ ref = null, set = '', mod = null }) {
+function rulesOf({ ref = null, set = '', mod = null, shape = null }) {
   const [sim, ai] = ['sim.js', 'ai.js'].map(f => (ref ? cp.execFileSync('git', ['show', `${ref}:public/${f}`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 1e8 }) : fs.readFileSync(path.join(__dirname, '../public', f), 'utf8')).replace(/\nglobalThis\.build[^\n]*/, ''));
-  const pairs = set.split(',').filter(Boolean).map(kv => { const [k, v] = kv.split('='); return [k.trim(), JSON.parse(v)]; }), file = mod && path.resolve(mod), key = hash(FORM, sim, ai, JSON.stringify(pairs), file ? fs.readFileSync(file, 'utf8') : '', String(play), String(minds));
+  const pairs = set.split(',').filter(Boolean).map(kv => { const [k, v] = kv.split('='); return [k.trim(), JSON.parse(v)]; }), file = mod && path.resolve(mod), key = hash(FORM, sim, ai, JSON.stringify(pairs), file ? fs.readFileSync(file, 'utf8') : '', String(play), String(minds), shape || '');
   const dir = path.join(HOME, key); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'sim.js'), sim); fs.writeFileSync(path.join(dir, 'ai.js'), ai);
   if (!/const AI = \{[^}]*MINDS/.test(ai)) throw new Error(`${ref || 'this game'} is too old to compare with. If you meant the latest main, use origin/main`);
   const Sim = require(path.join(dir, 'sim.js')); for (const [k] of pairs) if (k.split('.').reduce((o, x) => o?.[x], Sim.RULES) === undefined) throw new Error(`no rule called ${k}`);
-  return { key, dir, set: pairs, mod: file, name: [ref || 'now', set, mod && path.basename(mod)].filter(Boolean).join(' + ') };
+  return { key, dir, shape, set: pairs, mod: file, name: [ref || 'now', set, mod && path.basename(mod), shape && 'only ' + shape].filter(Boolean).join(' + ') };
 }
 // Who meets whom. A table is known by its key, made of its players and what their scripts say, so a new or changed strategy only costs the wars it is in.
 const sign = c => hash(JSON.stringify([c.mind, c.keeps]), String(c.plan), String(c.pick), String(P.kit), String(P.watcher)).slice(0, 6), first = (list, g, k) => [...list].sort((a, b) => { const x = hash(a.id, g), y = hash(b.id, g); return x < y ? -1 : x > y ? 1 : 0; }).slice(0, k);
+const fits = (rules, n) => Object.values(load(rules).plans).filter(c => n >= (c.from || 2)); // the plans there are for so many players
 function tables(rules, n, N, only) {
-  const all = Object.values(load(rules).plans), real = all.filter(c => !c.meant), out = [], add = (g, seats, control) => out.push({ g, table: seats.map(c => c.id), control, key: [g, ...seats.map(c => c.id + sign(c))].join(' ') });
+  const all = fits(rules, n), real = all.filter(c => !c.meant), out = [], add = (g, seats, control) => out.push({ g, table: seats.map(c => c.id), control, key: [g, ...seats.map(c => c.id + sign(c))].join(' ') });
   const want = (...c) => !only || c.some(x => only.includes(x.id));
   if (n === 2) all.forEach((a, i) => { for (const b of all.slice(0, i)) if (want(a, b) && !(a.meant && b.meant)) { const control = !!(a.meant || b.meant); for (let g = 0; g < (control ? Math.ceil(N / 4) * 2 : N); g++) add(g >> 1, g % 2 ? [a, b] : [b, a], control); } }); // each map twice, with seats changed
   else { for (let g = 0; g < N; g++) add(g, first(real, g, n)); for (const c of all) if (c.meant) for (let g = 0; g < Math.ceil(N / 6); g++) { const t = first(real, g, n - 1); t.splice(g % n, 0, c); add(g, t, true); } } // drawn by lot, so that adding a strategy leaves most tables as they were
@@ -124,7 +126,7 @@ function contest(R, { n, level, suite }, name) {
   for (const [k, w] of Object.entries(fairOf(suite, n))) { const won = done.filter(r => r.seats[r.over] === k).length, v = 100 * won / done.length, ci = M.share(won, done.length), want = w.map(x => x * 100 / n); console.log(` ${verdict(v, ci, want)}${pad(k, 24)}${pad(num(v, '%'), 7)}${pad(range(ci, '%'), 13)}${range(want, '%')}`); }
 }
 // ---- strategies ------------------------------------------------------------------
-const split = (R, q) => [R.filter((_, i) => !q.jobs[i].control), R.filter((_, i) => q.jobs[i].control)], judge = (R, q) => { const ids = Object.values(load(q.rules).plans).filter(c => !c.meant).map(c => c.id), F = M.field(R, ids); return F; };
+const split = (R, q) => [R.filter((_, i) => !q.jobs[i].control), R.filter((_, i) => q.jobs[i].control)], judge = (R, q) => { const ids = fits(q.rules, q.n).filter(c => !c.meant).map(c => c.id), F = M.field(R, ids); return F; };
 // How each plan was really played, averaged over its wars.
 function played(R) { const got = {}; for (const r of R) r.seats.forEach((k, i) => (got[k] ||= []).push(r.did[i])); return Object.fromEntries(Object.entries(got).map(([k, a]) => [k, Object.fromEntries(Object.keys(P.TRAITS).map(t => [t, M.mean(a.map(d => d[t]).filter(v => v !== null)) || 0]))])); }
 function balance(all, q) {
@@ -206,7 +208,7 @@ async function check() {
   ok(ring.viable === 4 && ring.counter > 12, `rock, paper, scissors is all viable, with counterplay (${ring.counter.toFixed(0)} points)`); ok(ladder.counter < ring.counter / 2, `a plain ladder has little of it (${ladder.counter.toFixed(0)})`);
   const all = load(now).plans, used = new Set([...P.CATALOG.flatMap(c => c.uses), ...Object.keys(P.AMBIENT)]), rules = Object.keys(load(now).Sim.RULES), lost = rules.filter(k => !used.has(k)), gone = [...used].filter(k => !rules.includes(k));
   ok(!lost.length, lost.length ? `a rule no strategy uses: ${lost.join(', ')}. Add one to test/strategies.js, or say in AMBIENT why nobody can plan around it` : 'every rule has a strategy that uses it, or a reason why not'); ok(!gone.length, `the catalog names only rules that exist ${gone.join(', ')}`);
-  ok(P.CATALOG.every(c => all[c.id] && c.words && [c.shows].flat().filter(Boolean).every(t => t.replace('-', '') in P.TRAITS)) && Object.keys(all).length === P.CATALOG.length, 'every strategy can be played, and says how to recognise it');
+  const sea = P.playable(load(now).Sim.RULES, [], 'sea'); ok(P.CATALOG.every(c => (c.only ? sea.includes(c) : all[c.id]) && c.words && [c.shows].flat().filter(Boolean).every(t => t.replace('-', '') in P.TRAITS)) && sea.length === P.CATALOG.length, 'every strategy can be played, and says how to recognise it');
   const bare = rulesOf({ set: 'crown.on=false' }); ok(!load(bare).plans.kingslayer && all.kingslayer, 'a strategy is left out where its rule does not exist');
   const t1 = tables(now, 4, 40), cut = P.CATALOG.pop(), kept = P.CATALOG.splice(1, 1)[0]; loaded.delete(now.key); const t2 = new Set(tables(now, 4, 40).filter(j => !j.control).map(j => j.key)), same = t1.filter(j => !j.control && t2.has(j.key)).length; P.CATALOG.splice(1, 0, kept); P.CATALOG.push(cut); loaded.delete(now.key); ok(same >= 18 && same < 40, `a new strategy leaves most tables as they were (${same} of 40)`);
   const job = { rules: now, n: 2, level: 'normal', suite: 'strategies', ...tables(now, 2, 2)[0] }, d1 = play(job), d2 = play(job); ok(JSON.stringify(d1) === JSON.stringify(d2) && d1.did.length === 2, 'a war between two plans is the same every time');
@@ -217,10 +219,10 @@ async function check() {
 (async () => {
   const args = process.argv.slice(2), opt = { level: 'normal' }; let who = [4];
   if (args[0] === 'check') return check();
-  for (let i = 0; i < args.length; i++) { const a = args[i]; if (/^[2-8](,[2-8])*$/.test(a)) who = a.split(',').map(Number); else if (a === '--shapes') opt.shapes = true; else if (/^--(wars|level|set|mod|vs|suite|real|only)$/.test(a) && args[i + 1]) opt[a.slice(2)] = args[++i]; else { console.error(`what is ${a}? See the top of test/lab.js`); process.exit(2); } }
+  for (let i = 0; i < args.length; i++) { const a = args[i]; if (/^[2-8](,[2-8])*$/.test(a)) who = a.split(',').map(Number); else if (a === '--shapes') opt.shapes = true; else if (/^--(wars|level|set|mod|vs|suite|real|only|shape)$/.test(a) && args[i + 1]) opt[a.slice(2)] = args[++i]; else { console.error(`what is ${a}? See the top of test/lab.js`); process.exit(2); } }
   if (opt.suite && !SUITES[opt.suite] || !['easy', 'normal', 'hard'].includes(opt.level) || opt.wars && !(opt.wars >= (opt.suite === 'strategies' ? 2 : 6))) { console.error('see the top of test/lab.js'); process.exit(2); }
   if (opt.real) return real(JSON.parse(fs.readFileSync(opt.real, 'utf8')), opt);
-  const after = rulesOf(opt), two = opt.vs || opt.set || opt.mod, before = two ? rulesOf({ ref: opt.vs }) : null; if (opt.suite && SUITES[opt.suite].n) who = [SUITES[opt.suite].n];
+  const after = rulesOf(opt), two = opt.vs || opt.set || opt.mod, before = two ? rulesOf({ ref: opt.vs, shape: opt.shape }) : null; if (opt.suite && SUITES[opt.suite].n) who = [SUITES[opt.suite].n];
   if (opt.suite === 'strategies') {
     const only = opt.only?.split(','), bad = only?.find(k => !load(after).plans[k]); if (bad) { console.error(`no strategy called ${bad}. There are: ${Object.keys(load(after).plans).join(', ')}`); process.exit(2); }
     if (only && who.some(n => n > 2)) { console.error('--only is for duels: node test/lab.js 2 --suite strategies --only ...'); process.exit(2); }

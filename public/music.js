@@ -199,6 +199,8 @@ function engine(ctx, seed = 1) {
     chute(t, p, v, w) { v *= 2.2; for (let i = 0; i < 9; i++) tick(t + i * 0.085, 0.05 * v * (1 - i * 0.07), p, 900 + (i % 2) * 350, 0.06, 0.4); swell(t, 0.05 * v, 0.25, 0.7, p, 1500, 500, 0.4); },
     land(t, p, v, w) { wood(t, 150, 0.3 * v, p, 0.3); tick(t, 0.2 * v, p, 330, 0.12, 0.3); wood(t + 0.11, 210, 0.13 * v, p, 0.3); wood(t + 0.17, 180, 0.07 * v, p, 0.3); },
     crack(t, p, v, w) { for (let i = 0; i < 4; i++) tick(t + i * 0.022, 0.14 * v, p, 900 + i * 500, 0.03, w, 4); wood(t + 0.09, 240, 0.2 * v, p, 0.3); },
+    creak(t, p, v, w) { each([0, 0.16], (d, i) => { glideTo(osc('triangle', 210, t + d, 0.02, 0.05 * v, 0.13, out(p, 0.2, 0)), 190 + i * 50, 250 + i * 40, t + d, 0.12); wood(t + d + 0.1, 170 + i * 30, 0.07 * v, p, 0.2); }); }, // a wagon wheel
+    oars(t, p, v, w) { each([0, 0.24], (d, i) => { swell(t + d, 0.035 * v, 0.05, 0.14, p, 1500, 700, 0.3); wood(t + d, 300 + i * 40, 0.05 * v, p, 0.2); }); }, // boats putting out
     turn(t, p, v, w) { const o = osc('triangle', 500, t, 0.02, 0.065 * v, 0.28, out(p, 0.4, 0.2)); glideTo(o, 380, 820 + rnd() * 120, t, 0.22); },
     raised(t, p, v, w, k) { const f = k === 'castle' ? 170 : 260; for (let i = 0; i < 3; i++) wood(t + i * 0.11, f * (1 + i * 0.12), 0.15 * v, p, 0.3); }, // a rival builds
     alarm(t, p, v) { each([0, 0.2, 0.4], (d, i) => bell(t + d, now.root + 24 + (i % 2 ? 0 : 7), 0.045 * v, p, 0.9)); }, // somebody is at one of your buildings
@@ -248,7 +250,7 @@ function set(v) { on = v; if (on) wake(); else { ctx?.suspend(); try { navigator
 
 // ---- listening to the war ---------------------------------------------------------
 // Reads the state and its events, never changes them. `ear` remembers what was true a moment ago.
-let ear = null; const HUSH = { clash: 0.07, fallen: 0.09, chip: 0.06, crumble: 0.12, recruit: 0.45, turn: 0.05, raised: 0.4, alarm: 5, boom: 0.08, falling: 0.1 }; // seconds before the same noise again
+let ear = null; const HUSH = { clash: 0.07, fallen: 0.09, chip: 0.06, creak: 1.1, oars: 0.5, crumble: 0.12, recruit: 0.45, turn: 0.05, raised: 0.4, alarm: 5, boom: 0.08, falling: 0.1 }; // seconds before the same noise again
 const listen = s => ({ s, last: {}, dial: new Map(), landed: new Set(s.drops.filter(d => s.t >= d.at).map(d => d.id)), hour: hourOf(s), band: !!s.mission?.band?.length, next: 0, near: {} });
 const hourOf = s => s.t / Sim.RULES.daySeconds % 1 * 24;
 function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, speed = 1 } = {}) {
@@ -270,6 +272,7 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
     else if (e.k === 'boom') { noise('boom', e.x, e.y); play('accent', 'boom'); }
     else if (e.k === 'final') play('accent', 'final');
     else if (e.k === 'spent') play('accent', 'spent');
+    else if (e.k === 'haul') { noise('creak', e.x, e.y, { loud: 1.3 }); if (own(e.o)) play('accent', 'send', 20); else if (own(e.was)) play('accent', 'robbed', ''); }
     else if (e.k === 'drop' && e.kind === 'siege') play('accent', 'call');
     else if (e.k === 'open' && e.kind === 'siege') { noise('crack', e.x, e.y); if (Sim.ally(s, e.o, me)) play('accent', 'open', 'siege'); else play('accent', 'besieged'); }
     else if (e.k === 'drop') { play('accent', 'drop'); noise('chute', e.x, e.y, { loud: 1.3 }); }
@@ -299,6 +302,8 @@ function watch(s, me, noise) {
   const dial = (id, who, cap, parts, x, y, name) => { const was = ear.dial.get(id), k = who === me ? Math.floor(cap * parts) : -1; if (k !== was) { ear.dial.set(id, k); if (k > 0 && k > (was ?? k)) noise(name, x, y, { k }); } };
   for (const b of s.structs) { if (b.o === me && b.capBy >= 0) noise('alarm', b.x, b.y, { v: 1, far: 0 }); dial(b.id, b.capBy, b.cap, 6, b.x, b.y, 'gaining'); }
   for (const d of s.drops) { if (s.t < d.at) continue; if (!ear.landed.has(d.id)) { ear.landed.add(d.id); noise('land', d.x, d.y, { loud: d.k === 'siege' ? 2 : 1.3 }); if (d.k === 'siege') noise('boom', d.x, d.y, { loud: 0.4 }); } dial(d.id, d.mixed ? -1 : d.capBy, d.cap, 7, d.x, d.y, 'prying'); }
+  for (const d of s.drops) if (d.k === 'wagon' && d.cap >= 1 && d.capBy >= 0 && !d.mixed) noise('creak', d.x, d.y, { v: 0.6 });
+  if (s.lakes.length || s.coast.length) for (const t of s.troops) if (Sim.sailing(s, t)) { noise('oars', t.x, t.y); break; }
   const h = hourOf(s), band = !!s.mission?.band?.length; if (ear.hour < Sim.RULES.evening && h >= Sim.RULES.evening) play('accent', 'dusk'); ear.hour = h;
   if (band !== ear.band) { ear.band = band; play('accent', band ? 'muster' : 'march'); }
 }

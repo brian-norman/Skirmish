@@ -5,6 +5,7 @@ A war should be **short, dramatic and fair**, and no two alike. This page says w
     node test/improve.js                    # everything on one page, and what misses its aim
     node test/lab.js                        # scorecard for four players
     node test/lab.js 2,3,6 --shapes         # other sizes, and length by kind of map
+    node test/lab.js 2,4 --shape sea        # one kind of map only
     node test/lab.js --set crown.lead=1.1   # today's rules against a change, on the same maps
     node test/lab.js --mod idea.js          # a rule that does not exist yet
     node test/lab.js --vs origin/main              # these files against another commit
@@ -89,16 +90,17 @@ Two **controls** guard against winning this game the wrong way. The easiest way 
 
 **Add a strategy** as one entry in `CATALOG`: what it `uses`, how to recognise it (`shows`), how it leans on the ordinary computer (`mind`), and what it does by itself (`plan`). Common mixes of mechanics deserve one of their own. `lab.js check`, part of `npm test`, fails when `RULES` has an entry that no strategy uses and `AMBIENT` does not excuse. A rule tried with `--mod` can bring its own: return `strategies: [...]` beside `tick`. Changing one plan only replays the wars it is in.
 
-**Where we stand**, now that a building being taken trains nobody (normal computers, 13 plans, 8 duels a pair and 160 tables of four, plus the controls, so rough). In brackets: the same before that change. The computers' tempers play no part here.
+**Where we stand**, with wagons and boats (normal computers, 8 duels a pair and 240 tables of four, plus the controls, so rough). The two plans built on wagons (`from`: four players or more) and the one built on boats (`only`: the inland sea) are left out elsewhere. The computers' tempers play no part here.
 
-| | Duel | Four players |
-| --- | --- | --- |
-| Viable strategies | 6 (3) | 11 (9) |
-| Real choices | 9.9 (8.5) | 8.2 (7.7) |
-| Best against the rest | 1.28×: too strong (1.45×) | 1.53× (1.48×) |
-| Counterplay | 6.4 points (none found) | - |
-| On top | scavenger, warden | finisher, rusher |
-| Weak | rusher, finisher, ambusher | warden, vulture |
+| | Duel | Four players | Duel at sea | Four at sea |
+| --- | --- | --- | --- | --- |
+| Viable strategies | 6 of 13 | 12 of 15 (without wagons 9 of 13) | 13 of 14 | 13 of 16 |
+| Real choices | 9.9 | 9.7 (9.4) | 12.8 | 11.8 |
+| Best against the rest | 1.28×: too strong | 1.60× (1.34×, not settled) | 1.09× | 1.45× |
+| On top | scavenger, warden | kingslayer, allrounder | bomber, scavenger | boomer, scavenger |
+| Weak | rusher, finisher, ambusher | vulture, ambusher, bomber | rusher | seafarer, vulture, allrounder |
+
+The carter (17%) and the highwayman (18%) are viable with four players. The seafarer is viable in a duel (52%) and not with four (4%): everybody sails when it is quicker, so boats are a tool for all rather than a plan by themselves.
 
 **What to doubt:**
 
@@ -140,6 +142,12 @@ Measured, and not worth trying again without a new reason. *Four* and *duel* are
 | Night hides troops outside the light of buildings and crates | None of the 13 plans moved beyond luck in a duel (544 matched wars each), and five plans made for the dark did no better with it than without. No lasting gain in any measure, for normal or hard computers |
 | The same, and the first blow out of the dark is an ambush | No difference beyond luck either. Whoever marches is charging already, and the two do not add up |
 | A plan that creeps up at night and strikes from just outside the light | Wins 64% of its duels, but so does its temperament (`guard` 4, `nerve` 1.4) with no plan at all (62%), night or no night |
+| Wagons in a duel | *Days with a twist* 56% → 49% at the speed they have now, 52% faster, and more hopeless time |
+| Wagons with three players | Nothing gained, and *Rivals apart* 1.17 → 1.12 |
+| Two or three wagons for each round of crates | Longer duels, more alike rivals, and no more twists |
+| Faster wagons (`wagon.speed=26`) | Half as many are robbed (20 changed hands in 40 wars of four, 37 at 18), and *In doubt* does not move |
+| Harbours to build | On 97% of the maps without a sea or a great lake a boat saves nobody a real walk (going round costs 1.02–1.11 times the straight line), so they would be a trap in the tray |
+| Boats no faster than 1.2 times walking | The same within luck, but less to see |
 
 ## Trying a rule that does not exist yet
 
