@@ -1,11 +1,13 @@
 // Several real pages in one room. node test/net.js [screenshot dir] [case]
 // The room is the real one, run in this process behind bad phone networks (room.js). With RELAY=http://... the pages use a running copy of the relay instead, and the cases in FAULTS cannot run.
 const { chromium } = require('playwright'), rooms = require('./room.js'), out = process.argv[2] || '.', only = process.argv[3], relay = process.env.RELAY;
-const FAULTS = ['faults', 'restart', 'drift'];
+const FAULTS = ['faults', 'restart', 'drift'], FPS = 15;
+// Pages that draw only so many frames a second, since drawing is most of the work here and nobody is watching. The war itself keeps time by the clock, so it goes at its usual pace.
+function slowly(fps) { const f = requestAnimationFrame.bind(self); let last = 0; self.requestAnimationFrame = cb => { const go = t => t !== last && t - last < 1000 / fps - 4 ? f(go) : cb(last = t); return f(go); }; }
 const cases = { async codes(h) { // wrong code, full flow by hand, screens
     const a = await h.page('Ana', { width: 1280, height: 800 }), b = await h.page('Ben', { width: 390, height: 664 }), c = await h.page('Cy');
     await b.click('#friendsBtn'); await b.fill('#frCode', 'zzzz'); await b.waitForFunction(() => Net.status === 'ready'); await b.screenshot({ path: `${out}/N-door.png` }); await b.click('#frGo'); await b.waitForFunction(() => /No room/.test(document.querySelector('#frSay').textContent), null, { timeout: 9000 }); h.ok('unknown code is explained', true);
-    const code = await h.host(a); h.ok('code is four letters: ' + code, /^[A-Z]{4}$/.test(code)); await h.join(b, code.toLowerCase()); await h.join(c, code); await a.waitForFunction(() => document.querySelectorAll('#frSeats li').length >= 3);
+    const code = await h.host(a); h.ok('code is four letters: ' + code, /^[A-Z]{4}$/.test(code)); await h.join(b, code.toLowerCase()); await h.join(c, code); await a.waitForFunction(() => Net.view.seats.length === 3);
     const cols = await a.evaluate(() => Net.view.seats.map(x => x[1])); h.ok('everyone gets a different colour', new Set(cols).size === 3); h.ok('guest cannot start', await b.isHidden('#frStart'));
     await a.waitForTimeout(400); await a.screenshot({ path: `${out}/N-host.png` }); await b.screenshot({ path: `${out}/N-guest.png` });
     await a.check('#frBot-1'); await a.click('#frStart'); await h.started([a, b, c]); h.ok('seats differ', new Set(await h.each([a, b, c], () => __game.me)).size === 3);
@@ -92,7 +94,7 @@ async function run(name) {
   const b = await chromium.launch(), errs = [], ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', name + ':', n); if (!v) process.exitCode = 1; };
   const srv = relay ? null : await require('./serve.js')(), home = relay ? relay + '/' : `http://localhost:${srv.address().port}/`;
   const h = { ok, rooms: relay ? null : await rooms(), each: (ps, f, x) => Promise.all(ps.map(p => p.evaluate(f, x))),
-    async page(n, viewport) { const p = await (await b.newContext({ viewport: { width: 760, height: 640 } })).newPage(); if (!relay) p.net = await h.rooms.link(p); if (viewport) await p.setViewportSize(viewport); p.on('pageerror', e => errs.push(n + ' ' + e.stack.slice(0, 300))); p.on('console', m => /drifted/.test(m.text()) && !h.mayDrift && errs.push(m.text())); await p.goto(home); await p.evaluate(() => { self.__wire = Relay.stats; self.__cut = Relay.cut; }); await p.click('#friendsBtn'); await p.fill('#frName', n); await p.click('#frBack'); return p; },
+    async page(n, viewport) { const p = await (await b.newContext({ viewport: { width: 760, height: 640 } })).newPage(); await p.addInitScript(slowly, FPS); if (b.contexts().length > 1) await p.addInitScript(() => location.protocol === 'about:' || localStorage.getItem('skirmish.prefs') || localStorage.setItem('skirmish.prefs', '{"sound":false}')); /* one page with music is enough to hear */ if (!relay) p.net = await h.rooms.link(p); if (viewport) await p.setViewportSize(viewport); p.on('pageerror', e => errs.push(n + ' ' + e.stack.slice(0, 300))); p.on('console', m => /drifted/.test(m.text()) && !h.mayDrift && errs.push(m.text())); await p.goto(home); await p.evaluate(() => { self.__wire = Relay.stats; self.__cut = Relay.cut; }); await p.click('#friendsBtn'); await p.fill('#frName', n); await p.click('#frBack'); return p; },
     async host(p) { await p.click('#friendsBtn'); await p.click('#frHost:not([disabled])'); await p.waitForSelector('#frRoom:not([hidden])'); return p.textContent('#frShown'); },
     async join(p, c) { if (await p.isVisible('#friendsBtn')) await p.click('#friendsBtn'); await p.waitForFunction(() => Net.status === 'ready'); await p.fill('#frCode', c); await p.click('#frGo'); await p.waitForSelector('#frRoom:not([hidden])', { timeout: 9000 }); },
     started: ps => Promise.all(ps.map(p => p.waitForFunction(() => Net.phase === 'play' && __game.s.t > 1, null, { timeout: 12000 }))),
