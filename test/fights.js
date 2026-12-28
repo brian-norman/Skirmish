@@ -5,7 +5,7 @@ const flat = s => { s.river = []; s.bridges = []; s.woods = []; s.hills = []; s.
 function fight(name, groups, want, land = {}) {
   let won = 0, kept = 0;
   for (let g = 0; g < N; g++) {
-    const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false }), proto = s.troops[0]; s.nextDrop = 1e9; s.walls = []; s.structs = []; flat(s); Object.assign(s, land); s.troops = [];
+    const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false }), proto = s.troops[0]; s.nextDrop = 1e9; s.walls = []; s.structs = []; flat(s); Object.assign(s, land); if (land.rushing >= 0) s.players[land.rushing].rush = 1e9; s.troops = [];
     for (const [o, n, x, y, to, face = 0] of groups) { const ids = []; for (let i = 0; i < n; i++) { const a = i * 2.39996, r = Math.sqrt(i * 58), X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, t = { ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, a: face }; s.troops.push(t); ids.push(t.id); } if (to) Sim.order(s, o, ids, ...to); }
     for (let k = 0; k < 2400 && Sim.troopCount(s, 0) && Sim.troopCount(s, 1); k++) { Sim.step(s, 1 / 30); s.ev.length = 0; }
     const a = Sim.troopCount(s, 0), b = Sim.troopCount(s, 1); if (a && !b) { won++; kept += a; } else if (a && b) won += 0.5;
@@ -21,6 +21,10 @@ fight('24 charge 30 from two sides', [[0, 12, 700, 300, C], [0, 12, 700, 800, C]
 fight('20 charge 30 head on', [[0, 20, 450, 550, C], [1, 30, ...C, null, W]], [3, 30]);
 fight('two charges meet, 20 v 20', [[0, 20, 450, 550, C], [1, 20, 950, 550, C, W]], [40, 60]);
 fight('20 stand against 40 charging', [[0, 20, ...C, null, W], [1, 40, 450, 550, C]], [0, 6]);
+
+// Double time turns a short dash into a charge.
+fight('20 dash at 20 close by', [[0, 20, 550, 550, C], [1, 20, ...C, null, W]], [15, 50]);
+fight('20 dash at 20 close by, in double time', [[0, 20, 550, 550, C], [1, 20, ...C, null, W]], [55, 85], { rushing: 0 });
 
 // The lie of the land. The defender stands on a hill or in a forest, or the attacker comes out of one.
 const on = [[...C, 95]];

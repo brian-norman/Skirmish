@@ -22,7 +22,7 @@ const RULES = {
   flank:    { side: 0.2 },
   mostDice: 2,               // a second reason for an extra die brings no third one: it wins ties instead
   // Crates that parachute onto contested ground. Seconds, except r (the ring to hold) and troop counts.
-  supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5, quick: 2 }, // quick: how much faster a `quick` player opens one
+  supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5, rushRun: 0.5, quick: 2 }, // rushRun: the share of a run-up that a charge needs in double time. quick: how much faster a `quick` player opens one
   // A wagon comes down like a crate, one for each of the other four kinds, but is too heavy to open. Whoever alone stands in its ring hitches up in `hitch`
   // seconds and walks it to their nearest base at `speed`, and gets `troops` there. Drive them off and it is yours to take home. Left alone it stays `life` seconds.
   // Only in wars that began with `from` players or more.
@@ -796,7 +796,7 @@ function move(s, dt) {
 }
 // Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.js): `drill` shortens the run-up of a charge, `sails` boards at once and fights as well in the water as ashore,
 // `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
-const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? 0.6 : 1);
+const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? 0.6 : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushRun : 1);
 // Idle troops look after their own, and their teammates': whoever stands closest goes to meet rivals who are at a building,
 // a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
 // pull down rival walls within reach. Rivals wading across are met on the bank, where an extra die still counts:

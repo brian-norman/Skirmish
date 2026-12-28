@@ -34,7 +34,7 @@ const WORDS = 450, PAGES = [
   { title: 'Crates', intro: `Keep troops in the ring, and rivals out, for ${S.open} seconds.`, lines: [
     ['Reinforcements', `${S.reinforce[0]} to ${S.reinforce[1]} troops, most if you are behind.`, 'reinforce'],
     ['Airstrike', 'One for your tray.', 'strike'],
-    ['Double time', `Your troops are ${share(S.rushSpeed - 1)} faster for ${S.rush} seconds.`, 'rush'],
+    ['Double time', `Your troops are ${share(S.rushSpeed - 1)} faster for ${S.rush} seconds, and need a shorter run-up to charge.`, 'rush'],
     ['Turncoats', `Up to ${S.turncoat} troops of your strongest rival join you.`, 'turncoat'],
     ['Wagon', `Stand by it and it rolls to your base with ${R.wagon.troops} troops, unless rivals rob you. For ${R.wagon.from} players or more.`, 'wagon'],
   ] },
