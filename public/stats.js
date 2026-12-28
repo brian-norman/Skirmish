@@ -5,9 +5,11 @@
 const KEY = 'skirmish.player', make = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 let me = null;
 function player() { if (me) return me; try { me = localStorage.getItem(KEY); } catch {} if (!/^[a-z0-9]{8,32}$/.test(me || '')) { me = make(); try { localStorage.setItem(KEY, me); } catch {} } return me; }
+// Told by the main way of pointing, so a laptop with a touch screen is a desktop. The short side of the screen tells a phone from a tablet, whichever way it is held.
+const device = () => !matchMedia('(pointer: coarse)').matches ? 'desktop' : Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet';
 function send(o) { // not from a file on disk, nor from a browser driven by a script, such as the tests
   if (!/^https?:$/.test(location.protocol) || navigator.webdriver) return;
-  try { fetch('/stat', { method: 'POST', body: JSON.stringify({ ...o, player: player() }), keepalive: true }).catch(() => {}); } catch {} }
+  try { fetch('/stat', { method: 'POST', body: JSON.stringify({ ...o, player: player(), device: device() }), keepalive: true }).catch(() => {}); } catch {} }
 const LULL = 15; // seconds without anything happening to someone before it counts as dead air, as in test/lab.js
 const foes = (s, me) => new Set(s.players.filter(p => p.alive && p.team !== s.players[me].team).map(p => p.team)).size; // rival sides still standing
 function sofar(war, s) { const m = war.seen; if (!m) return; const lull = s.t - m.last;
