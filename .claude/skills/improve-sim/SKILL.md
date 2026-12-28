@@ -43,7 +43,8 @@ git worktree add --detach /tmp/try HEAD
 node test/improve.js --vs origin/main
 ```
 
-- Keep a change that raises *In doubt*, *Days with a twist* or *Rivals apart* towards or inside its aim, and pushes nothing out of its aim.
+- Keep a change that clearly raises *In doubt*, *Days with a twist* or *Rivals apart*, clearly lowers none of the three, and pushes nothing out of its aim.
+- Repeat a `WORSE` on more wars before it kills an idea: about every second report has a false `BETTER` or `WORSE`.
 - `same?` is not a win. Play more wars, or drop the idea. Do not try twenty things and keep the one that got lucky: repeat a find on more wars before believing it.
 - A stronger computer is only an improvement if the scorecard holds.
 - Dropped ideas are results. Put them in *Tried and dropped* in `test/METRICS.md`, so nobody tries them again.

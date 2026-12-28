@@ -14,9 +14,9 @@ A war should be **short, dramatic and fair**, and no two alike. This page says w
 
 ## How to decide
 
-1. **Raise the drama.** *In doubt* is the number to push up first, then *Days with a twist*. A change is worth having when it raises at least one and lowers neither.
-2. **Never pay for it with length or fairness.** These are limits, not goals: inside the aim is good enough, and a change that moves one from inside to outside is not worth it however dramatic it is.
-3. **Believe only clear differences.** `BETTER` and `WORSE` mean the 95% range of the change leaves out zero. `same?` means the wars played cannot tell, so play more (`--wars`), not that nothing changed.
+1. **Raise the drama, or the variety.** *In doubt* is the number to push up first, then *Days with a twist*, then *Rivals apart*. A change is worth having when it clearly raises at least one of the three and clearly lowers none of them, even inside its aim: small losses add up.
+2. **Push nothing else out of its aim.** Length, fairness and the other measures are limits, not goals: inside the aim is good enough, and a change that moves one from inside to outside is not worth it however dramatic it is.
+3. **Believe only clear differences.** `BETTER` and `WORSE` mean the 95% range of the change leaves out zero. `same?` means the wars played cannot tell, so play more (`--wars`), not that nothing changed. A report has so many measures that about every second one shows a false `BETTER` or `WORSE`, so repeat either on more wars before it decides anything.
 4. **Then play it.** Computers do not get bored, surprised or annoyed. The lab can show that an idea does harm; only people can say it is fun.
 
 There is no single overall score on purpose: it would let a gain in one hide a loss in another.
