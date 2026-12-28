@@ -339,7 +339,7 @@ $('cpGo').onclick = () => { const o = under(); if (o?.s.mission.id === pick) res
 // ---- friends: host a room, share its code, or type one in --------------------------------
 const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
   server: 'The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today\'s free limit.',
-  moved: 'You are playing this war in another tab.', drift: 'This device kept falling out of step with the others.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
+  moved: 'You are playing this war in another tab.', drift: 'This device kept falling out of step with the others.', version: 'That room is running another version of the game. Reload this page, and ask the host to do the same.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
 const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
 const who = () => ({ name: prefs.name || '', color: prefs.color });
 let invite = '';
@@ -354,7 +354,7 @@ function room(say) {
   if (!inside || !v) return frameDemo();
   $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
   const fair = Net.fair(v); $('frStart').disabled = !fair;
-  $('frSay').textContent = Net.host ? (!fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to start.`;
+  $('frSay').textContent = Net.host ? (v.stale ? `${v.stale} has an old copy of the game open, and has to reload the page to join.` : !fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to start.`;
   const li = ([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, Object.assign(document.createElement('span'), { textContent: name + (id === Net.me ? ' (you)' : i ? '' : ' (host)') })); return li; };
   const teams = Net.teams(v), mine = v.seats.findIndex(x => x[0] === Net.me), text = t => Object.assign(document.createElement('li'), { textContent: t }), ps = n => n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : [];
   $('frSides').hidden = !teams; $('frSeats').hidden = !!teams; $('frSeats').classList.toggle('many', v.seats.length > 4);
@@ -404,13 +404,15 @@ Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
   if (cold) { const t = away(); net = { names: seats.map(x => x.name) }; ME = seat; begin(state, lv); war = t?.war || null; save(); return news('Welcome back', ME, true); }
   s = state; view.sel = new Set(); view.trail = view.goal = view.gather = view.ghost = null; press = tool = null; Render.clear(); $('dawn').hidden = true; hud(true); // online() shows the morning again if it is still to come
 };
+// Somebody else lost touch or came back. The war goes on either way, so a line says it.
+Net.cb.seat = (i, away) => { if (net && !net.cut && s.players[i]?.alive && s.over === null) news(away ? `A computer plays for ${called(i)}` : `${called(i)} is back`, i); };
 function online() { // things only an online war needs on screen
   const lost = s.over === null && $('end').hidden ? Net.away : 0; // for a moment a line says so, after that a page
   if (lost > 5 === $('away').hidden) { $('away').hidden = lost <= 5; if (lost > 5) { rules(false); press = null; view.gather = view.ghost = null; } else if (!lost && s.players[ME].alive) news('You are back in the war', ME); }
   const p = s.players[ME], wait = s.players.some(q => !q.ai && q.alive && q.offer), left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
   if (p.offer && p.alive && $('dawn').hidden && $('end').hidden) { dawn(); acc = 0; }
   if (!$('dawn').hidden) { if (!p.offer) { $('dawn').hidden = true; hud(true); } else { if (left < 6 && left !== online.left && !$('cards').inert) Music.touch('clock'); online.left = left; } if (p.offer) $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`; }
-  const note = lost > 1.5 ? 'Reconnecting…' : Net.stalled && !lost ? 'Waiting for a player to reconnect…' : wait && !p.offer ? 'Waiting for the others to choose…' : ''; $('netNote').hidden = !note || !$('end').hidden; if ($('netNote').textContent !== note) $('netNote').textContent = note;
+  const note = lost > 1.5 ? 'Reconnecting…' : wait && !p.offer ? 'Waiting for the others to choose…' : ''; $('netNote').hidden = !note || !$('end').hidden; if ($('netNote').textContent !== note) $('netNote').textContent = note;
 }
 
 // ---- sound ---------------------------------------------------------------------------------
