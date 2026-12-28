@@ -25,6 +25,7 @@ async function rough() {
   for (let i = 0; i < 300; i++) a.send({ p: { i } }); await nap(400); const through = b.got.length - n; ok(`a flood is thinned (${through} of 300 passed)`, through > 20 && through < 130);
   const quiet = await dial('abcd'); quiet.send({ p: { name: 'ghost' } }); await nap(150); ok('nobody speaks before saying hello', !b.got.some(m => m.p?.name === 'ghost')); quiet.ws.close();
   const again = await dial('abcd', secret('a')); ok('coming back takes over the old connection', again.got[0].you === ida && a.shut === 4010);
+  const call = async (tab, n) => { const c = await dial('abcd'); c.send({ hello: secret('e'), tab, n }); await nap(200); return c; }, second = await call('t', 2), first = await call('t', 1); ok('a late call does not push out the newer one from the same page', second.shut === null && first.shut === 4011); const other = await call('u', 1); ok('but another tab does', second.shut === 4010 && other.shut === null); other.ws.close(); await nap(150);
   again.ws.close(); await nap(200); ok('leaving is announced', b.got.at(-1).left === ida);
   const crowd = []; for (let i = 0; i < 12; i++) crowd.push(await dial('abcd', 'crowd'.repeat(4) + 'abcdefghijkl'[i])); ok('a thirteenth person is turned away', crowd.slice(0, 11).every(c => c.shut === null) && crowd[11].shut === 4001);
   ok('pages on other sites cannot use it', (await dial('abcd', secret('d'), 'https://example.com')).got.length === 0); for (const c of [b, z, ...crowd]) c.ws.close();
@@ -42,5 +43,5 @@ async function guesses() { const tries = []; for (let i = 0; i < 90; i++) /* ove
 const each = async fs => { for (const r of await Promise.allSettled(fs)) if (r.reason) ok(r.reason.stack, false); };
 (async () => {
   [site, target] = await Promise.all([serve(P0), serve(P0 + 1)]);
-  await each([rough().then(guesses), screens(), play('codes'), play('blip')]); await each([play('war'), play('leaderLeaves'), play('morning')]); await each([play('dropout'), play('reload'), play('alone'), play('asleep')]); await each([play('eight')]);
+  await each([rough().then(guesses), screens(), play('codes'), play('blip')]); await each([play('war'), play('hostLeaves'), play('morning')]); await each([play('dropout'), play('reload'), play('alone'), play('asleep')]); await each([play('eight')]);
 })().catch(e => ok(e.stack, false)).finally(() => { devs.forEach(d => d.kill()); setTimeout(() => process.exit(), 1500); });
