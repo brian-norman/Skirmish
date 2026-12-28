@@ -25,6 +25,7 @@ const PAGES = [
     ['Base', `Trains a troop every ${R.base.spawnHours} hours and makes room for ${R.base.houses}. Its gate is a ring of walls.`, 'base'],
     ['Barracks', `Trains a troop every ${R.barracks.spawnHours} hours and makes room for ${R.barracks.houses} more. With no room left, nobody is trained.`, 'barracks'],
     ['Castle', 'Your troops inside its circle roll an extra die.', 'castle'],
+    ['Harbour', `Stands by inland seas and great lakes. Whoever holds it can send troops across by boat, ${share(R.harbour.speed - 1)} faster than walking. They use it by themselves when it is quicker.`, 'harbour'],
     ['Walls', `Your troops walk through, rivals must break them. They lose a third of their strength every dawn, except round your own bases. The card gives ${R.wallBundle}.`, 'wall'],
     ['Airstrike', `Lands after ${Math.round(R.strike.delay)} seconds. Everyone in the ring has an even chance to die, yours too, and walls there fall.`, 'strike'],
   ] },
@@ -45,13 +46,17 @@ const PAGES = [
     ['Forest', 'Rivals only see who is inside from close by. Nobody can charge in there.'],
     ['Hill', 'Whoever stands on a higher ring rolls an extra die. Climbing is slow. Going down is fast and needs a shorter run-up to charge.'],
     ['River', 'Wading slows troops to a third and ends a charge. Bridges do neither.'],
-    ['Lakes and sea', 'Too deep to cross. Troops walk round by themselves.'],
+    ['Lakes and sea', 'Too deep to cross without a harbour. Troops walk round by themselves. Afloat they get no extra dice, and whoever fights them gets one more.'],
   ] },
   { title: 'Supply crates', intro: `Hold the ring for ${S.open} seconds to open one. Rivals in the ring stop the count.`, lines: [
     ['Reinforcements', `${S.reinforce[0]} to ${S.reinforce[1]} troops, more if you are behind.`, 'reinforce'],
     ['Airstrike', 'One to keep in your tray.', 'strike'],
     ['Double time', `Your troops move ${share(S.rushSpeed - 1)} faster for ${S.rush} seconds, and need no run-up to charge.`, 'rush'],
     ['Turncoats', `Up to ${S.turncoat} troops of your strongest rival join you.`, 'turncoat'],
+  ] },
+  { title: 'Wagons', lines: [
+    ['Bring it home', `Falls with the crates when ${R.wagon.from} or more play. Too heavy to open where it lands. Stand by it alone for ${R.wagon.hitch} seconds, and your troops walk it to your nearest base, where ${R.wagon.troops} more climb out.`, 'wagon'],
+    ['Steal it', 'A fight in its ring stops it. Drive the others off and it goes home with you instead. The dots show where it is heading.'],
   ] },
   { title: 'Strong and weak', lines: [
     ['The crown', `Marks a clear leader while three or more sides are left, or in a war of two. Take one of their buildings and troops join you at once: ${C.base} for a base, ${C.barracks} for a barracks or castle.`],

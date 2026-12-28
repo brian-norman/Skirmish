@@ -16,6 +16,7 @@ Every file in `test/` except the helpers `room.js`, `serve.js`, `metrics.js` and
 | --- | --- |
 | Rules in `sim.js` | `fights.js` (staged fights, terrain, crates, crown, endgame, old saves), `exact.js` |
 | `sim.js` or `ai.js`, only to make it faster | `same.js [commit]` (every war must come out exactly as before), `speed.js [commit]` (is it really?) |
+| Wagons, harbours, boats | `cargo.js`, `lab.js 2,4 --shape sea --set harbour.on=false` |
 | Maps, water, ways round | `maps.js`, `bias.js`, `fair.js [players] [shape] [climate]` (does one seat keep winning the same map?) |
 | Balance or `ai.js` | `lab.js --vs origin/main` (also with `--suite skill`, `styles`, `cards`, `strategies`), `balance.js 4 normal`, `bias.js`, `idle.js` |
 | How the computer decides | `brains.js [players] --level hard` (new against old at one table), `cast.js` (is each temper balanced, and recognisable?), `same.js` with the old `sim.js` (the campaign must not notice) |
@@ -57,6 +58,8 @@ Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Coach`, `Le
 - Terrain (`s.woods`, `s.hills`, `s.bridges`) is part of the state, listed in seat order. When picking from it, take the nearest, not the first, or seat 0 gains an edge.
 - `climb` slows troops going up a hill and speeds them coming down (`RULES.hill`). Ways round (`quickest`) ignore it, because going over the top is about as quick as going round; check that again (`fights.js`) before making slopes steeper.
 - Deep water is outlines: `s.coast` (empty when land fills the map) and `s.lakes`. Replace these lists, never edit them in place: `chart` and `ways` cache what follows from them. Anything that sets a position or a target needs `ashore`, and anything that sends troops at something near needs `dryWay`.
+- Boats: a step of a troop's way (`t.wp`) with a fourth number is sailed, and `t.sail` says since when. Only then may a troop be in deep water, so anything that clears `wp`, moves a troop or changes its owner must leave those afloat alone or call `route` again, which finds them a shore.
+- Wagons (`haul`) are drops that move: read where one will be from `Sim.whither`, never from `d.x`, when sending troops to meet it. They come only in wars of `RULES.wagon.from` players or more, because the lab says so (`test/METRICS.md`).
 - Walls wear at dawn (`crumble`), except those that ring a base of their own side (`Sim.rings`), and never in the campaign. In the endgame all of them do.
 - State must survive `JSON.stringify` and go on exactly alike afterwards, AI timers included, since it is handed to returning players: solo wars are saved to `localStorage` and the tutorial clones its state.
 - New state that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.

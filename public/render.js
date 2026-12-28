@@ -55,6 +55,7 @@ const PIECES = {
   base:     { body: 'M29 0A29 29 0 1 1 -29 0A29 29 0 1 1 29 0Z', gap: 'M0 -18L5.1 -6L18.1 -4.9L8.2 3.7L11.2 16.4L0 9.6L-11.2 16.4L-8.2 3.7L-18.1 -4.9L-5.1 -6Z' }, // a star, like a capital on a map
   barracks: { body: 'M-23 15V-4L0 -17L23 -4V15Z', gap: 'M-17 12V4A4 4 0 0 1 -9 4V12ZM-4 12V4A4 4 0 0 1 4 4V12ZM9 12V4A4 4 0 0 1 17 4V12Z' }, // a long hall with three doors
   castle:   { body: 'M-19 18V-18H-14.5V-8.5H-2.2V-18H2.2V-8.5H14.5V-18H19V18Z', gap: 'M-6.5 15V7A6.5 6.5 0 0 1 6.5 7V15Z' },
+  harbour:  { body: 'M-24 4H-3V-23L20 0H1V4H24L15 19H-15Z', gap: 'M-13 9H13L11 13H-11Z' }, // a sailing boat
   wall:     { body: 'M-22 -13H22V13H-22Z', line: 'M-22 0H22M-7 -13V0M9 -13V0M-14 0V13M1 0V13M15 0V13' },
   strike:   { body: 'M0 -10L-10 -14V-24L0 -19L10 -24V-14ZM0 22C-6 22 -11 12 -11 4C-11 -4 -7 -11 0 -11C7 -11 11 -4 11 4C11 12 6 22 0 22Z', shine: 'M-5 4Q-5 -1 -2.5 -4', turn: 35 }, // a falling bomb
 };
@@ -69,6 +70,7 @@ function prize(g, k, x, y, r, c) {
   else if (k === 'aim') { g.arc(0, 0, 5, 0, TAU); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(i * 3, j * 3); g.lineTo(i * 9, j * 9); } g.stroke(); }
   else if (k === 'rush') { for (const i of [-6, 1]) { g.moveTo(i, -6); g.lineTo(i + 6, 0); g.lineTo(i, 6); } g.stroke(); }
   else if (k === 'siege') { g.lineWidth = 3.4; g.moveTo(-8, 8); g.lineTo(3, -3); g.stroke(); g.beginPath(); g.moveTo(-2, -6); g.lineTo(3, -10); g.lineTo(10, -3); g.lineTo(6, 2); g.closePath(); g.fill(); g.stroke(); } // a sledgehammer
+  else if (k === 'wagon') { g.lineWidth = 2.8; g.rect(-9, -6, 15, 8); g.moveTo(6, 0); g.lineTo(10, -4); g.stroke(); g.beginPath(); for (const i of [-5.5, 2.5]) { g.moveTo(i + 3, 5); g.arc(i, 5, 3, 0, TAU); } g.fill(); }
   else { g.moveTo(-8, -3.5); g.lineTo(7, -3.5); g.moveTo(3, -7.5); g.lineTo(7, -3.5); g.lineTo(3, 0.5); g.moveTo(8, 4); g.lineTo(-7, 4); g.moveTo(-3, 0); g.lineTo(-7, 4); g.lineTo(-3, 8); g.stroke(); }
   g.restore();
 }
@@ -80,12 +82,13 @@ function crown(g, x, y, r, P) { // gold, so it reads on every colour
   g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = P.ink; g.stroke(); g.fillStyle = GOLD; g.fill(); g.restore();
 }
 function crate(g, d, x, y, P, up) { // up: 1 high in the air, 0 on the ground
+  if (d.k === 'wagon' && !d.box) { crate(g, { k: 'reinforce', box: true }, x, y - 5, P, up); g.fillStyle = P.paper; g.strokeStyle = P.ink; g.lineWidth = 4.5; g.beginPath(); for (const i of [-13, 13]) { g.moveTo(x + i + 7, y + 13); g.arc(x + i, y + 13, 7, 0, TAU); } g.fill(); g.stroke(); return; }
   if (d.k === 'siege' && !d.grown) { g.save(); g.translate(x, y); g.scale(1.75, 1.75); crate(g, { k: d.k, grown: true }, 0, 0, P, up); g.restore(); return; }
   if (up > 0) { const h = y - 46; g.strokeStyle = P.ink; g.lineWidth = 2; g.beginPath(); for (const i of [-24, -8, 8, 24]) { g.moveTo(x + i, h); g.lineTo(x + i * 0.35, y - 12); } g.stroke();
     g.fillStyle = P.paper; g.lineWidth = 4; g.beginPath(); g.arc(x, h, 26, Math.PI, TAU); g.quadraticCurveTo(x + 17, h - 7, x + 9, h); g.quadraticCurveTo(x, h - 7, x - 9, h); g.quadraticCurveTo(x - 17, h - 7, x - 26, h); g.closePath(); g.fill(); g.stroke(); }
   g.fillStyle = d.k === 'siege' ? GOLD : P.paper; g.strokeStyle = P.ink; g.lineWidth = 4.5; g.beginPath(); g.roundRect(x - 15, y - 15, 30, 30, 5); g.fill(); g.stroke(); prize(g, d.k, x, y, 9, d.k === 'siege' ? '#1d1d1b' : P.ink);
 }
-const PRIZE = { siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
+const PRIZE = { wagon: 'Wagon home', siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
 const color = (s, o, P) => o < 0 ? P.none : LINES[s.players[o].color].c;
 
 function building(g, k, x, y, fill, P, scale = 1) {
@@ -185,7 +188,9 @@ function draw(g, s, view) {
     g.globalAlpha = landed ? 0.1 : 0.05; g.fillStyle = c; g.beginPath(); g.arc(d.x, d.y, R, 0, TAU); g.fill();
     g.globalAlpha = landed ? 0.75 : 0.4; g.strokeStyle = c; g.lineWidth = huge ? 5 : 3; g.setLineDash([3, 9]); g.beginPath(); g.arc(d.x, d.y, R, 0, TAU); g.stroke(); g.setLineDash([]);
     if (huge && !landed) { g.globalAlpha = 0.9; g.strokeStyle = GOLD; g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(d.x, d.y, R, -TAU / 4, -TAU / 4 + TAU * Math.max(0, 1 - (d.at - s.t) / RULES.final.fall)); g.stroke(); g.lineCap = 'round'; if (d.at - s.t > RULES.supply.fall) prize(g, d.k, d.x, d.y, 26, P.ink); }
-    if (d.cap > 0) { g.globalAlpha = d.mixed ? 0.3 : 0.85; g.strokeStyle = C(d.capBy); g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(d.x, d.y, R, -TAU / 4, -TAU / 4 + TAU * Math.min(1, d.cap)); g.stroke(); g.lineCap = 'round'; }
+    if (d.k === 'wagon' && d.cap >= 1 && d.capBy >= 0) { // where it is going, for whoever wants to be there first
+      g.globalAlpha = 0.6; g.strokeStyle = c; g.lineWidth = 6; g.setLineDash([1, 15]); g.lineDashOffset = view.calm ? 0 : -now * 16; g.beginPath(); g.moveTo(d.x, d.y); for (const p of d.wp || []) g.lineTo(p[0], p[1]); g.lineTo(d.tx, d.ty); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
+    } else if (d.cap > 0) { g.globalAlpha = d.mixed ? 0.3 : 0.85; g.strokeStyle = C(d.capBy); g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(d.x, d.y, R, -TAU / 4, -TAU / 4 + TAU * Math.min(1, d.cap)); g.stroke(); g.lineCap = 'round'; }
     g.globalAlpha = 1; if (landed) crate(g, d, d.x, d.y, P, 0);
   }
   // Takeover dial: fills clockwise from twelve in the attacker's colour
@@ -210,6 +215,9 @@ function draw(g, s, view) {
   const L = view.lerp, push = t => { const l = lunge.get(t.id); if (!l) return 0; const u = (now - l[0]) / 0.26; return u < 0.35 ? 6 * u / 0.35 : 6 * (1 - u) / 0.65; };
   const X = t => t.px + (t.x - t.px) * L + (lunge.size ? push(t) * (lunge.get(t.id)?.[1] || 0) : 0), Y = t => t.py + (t.y - t.py) * L + (lunge.size ? push(t) * (lunge.get(t.id)?.[2] || 0) : 0);
   const size = t => { if (view.calm) return 1; const a = age(t, now), h = now - (hops.get(t) ?? -9); return (a < 0.28 ? Math.max(0.05, back(a / 0.28)) : 1) * (h > 0 && h < 0.24 ? 1 + 0.38 * Math.sin(h / 0.24 * Math.PI) : 1); };
+  if (s.lakes.length || s.coast.length) { // a boat under everyone afloat
+    let any = false; g.beginPath(); for (const t of troops) if (Sim.sailing(s, t)) { any = true; const x = X(t), y = Y(t), c = Math.cos(t.a), q = Math.sin(t.a), at = (u, v) => [x + u * c - v * q, y + u * q + v * c]; g.moveTo(...at(17, 0)); g.quadraticCurveTo(...at(6, 10), ...at(-12, 8)); g.lineTo(...at(-12, -8)); g.quadraticCurveTo(...at(6, -10), ...at(17, 0)); g.closePath(); }
+    if (any) { g.fillStyle = P.paper; g.strokeStyle = P.ink; g.lineWidth = 3; g.fill(); g.stroke(); } }
   if (view.sel.size) {
     g.beginPath(); for (const t of troops) if (view.sel.has(t.id)) { const x = X(t), y = Y(t), r = 9 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
     g.fillStyle = P.ink; g.fill();
