@@ -223,7 +223,7 @@ const plain = (v, deep = 0) => v === null || typeof v === 'boolean' || typeof v 
 function sane(o) {
   const n = P.go.seats.length, s = o?.s, sides = teams(P.go), big = v => int(v, 0, 1e8, -1) >= 0;
   return !!s && plain(s) && !s.mission && !s.scripted && ['players', 'troops', 'structs', 'walls', 'river', 'woods', 'hills', 'bridges', 'coast', 'lakes', 'drops', 'bombs'].every(k => Array.isArray(s[k])) && ['w', 'h', 't', 'n', 'day', 'rng'].every(k => Number.isFinite(s[k])) && [s.w, s.h].every(v => v >= 100 && v <= 20000) // sim.js sets memory aside by the size of the map
-    && s.players.length === n + P.go.bots && !s.teams === !sides && s.players.every((p, i) => p?.id === i && p.team === (sides ? sides[i] : i) && int(p.color, 0, COLORS - 1, -1) >= 0 && ['kills', 'lost', 'taken'].every(k => Number.isFinite(p[k])) && ['barracks', 'castle', 'wall'].every(k => Number.isFinite(p.inv?.[k])))
+    && s.players.length === n + P.go.bots && !s.teams === !sides && s.players.every((p, i) => p?.id === i && p.team === (sides ? sides[i] : i) && int(p.color, 0, COLORS - 1, -1) >= 0 && int(p.by ?? -1, -1, n + P.go.bots - 1, -2) >= -1 && ['kills', 'lost', 'taken'].every(k => Number.isFinite(p[k])) && ['barracks', 'castle', 'wall'].every(k => Number.isFinite(p.inv?.[k])))
     && big(o.at) && big(o.recv) && o.recv >= o.at && int(o.sub, 0, STEPS - 1, -1) >= 0 && Array.isArray(o.hist) && o.hist.every(Array.isArray) && Array.isArray(o.done) && o.done.length === n && o.done.every(big) && Array.isArray(o.gone) && Array.isArray(o.eras) && o.eras.every(e => Array.isArray(e) && typeof e[0] === 'string' && big(e[1]));
 }
 function load(o) { // from here the relay can bring us up to date
