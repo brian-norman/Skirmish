@@ -4,14 +4,14 @@ const cp = require('child_process'), path = require('path'), { chromium } = requ
 const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'relay:', n); if (!v) process.exitCode = 1; }, nap = ms => new Promise(r => setTimeout(r, ms));
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' };
 const devs = [];
-async function serve(port) { // one local relay; two are used because one address may only open 40 connections a minute
+async function serve(port) { // one local relay; three are used because one address may only open 40 connections a minute
   const d = cp.spawn(process.execPath, [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', port, '--ip', '127.0.0.1', '--inspector-port', port + 1000, '--show-interactive-dev-session=false', '--persist-to', path.join(require('os').tmpdir(), 'skirmish-' + port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] }), site = `http://127.0.0.1:${port}`;
   let log = ''; d.stdout.on('data', x => log += x); d.stderr.on('data', x => log += x); devs.push(d);
   for (let i = 0; i < 60; i++) { await nap(500); if (await fetch(site + '/relay').then(r => r.ok, () => false)) return site; } console.log(log); throw new Error('the relay did not start'); }
-let site, target;
+let site, target, third;
 const secret = c => c.repeat(20);
-function dial(code, hello, origin = target) { // a bare client that keeps everything it hears
-  const ws = new WebSocket(`${target.replace('http', 'ws')}/relay/${code}`, { headers: { origin } }), c = { ws, got: [], shut: null, send: v => ws.readyState === 1 && ws.send(typeof v === 'string' ? v : JSON.stringify(v)) };
+function dial(code, hello, origin = target, at = target) { // a bare client that keeps everything it hears
+  const ws = new WebSocket(`${at.replace('http', 'ws')}/relay/${code}`, { headers: { origin } }), c = { ws, got: [], shut: null, send: v => ws.readyState === 1 && ws.send(typeof v === 'string' ? v : JSON.stringify(v)) };
   ws.onmessage = e => c.got.push(e.data === 'pong' ? 'pong' : JSON.parse(e.data)); ws.onerror = () => {}; ws.onclose = e => { c.shut = e.code; };
   return new Promise(r => { ws.onopen = () => { if (hello) c.send({ hello }); setTimeout(() => r(c), 250); }; ws.addEventListener('close', () => r(c)); }); }
 async function rough() {
@@ -30,6 +30,12 @@ async function rough() {
   const crowd = []; for (let i = 0; i < 12; i++) crowd.push(await dial('abcd', 'crowd'.repeat(4) + 'abcdefghijkl'[i])); ok('a thirteenth person is turned away', crowd.slice(0, 11).every(c => c.shut === null) && crowd[11].shut === 4001);
   ok('pages on other sites cannot use it', (await dial('abcd', secret('d'), 'https://example.com')).got.length === 0); for (const c of [b, z, ...crowd]) c.ws.close();
 }
+async function war() { // the clock, and a player whose place in the room was taken by strangers meanwhile
+  const call = hello => dial('bcde', hello, third, third), a = await call(secret('a')), b = await call(secret('b')), seats = [a, b].map(c => c.got[0].you); b.send({ hello: 'x' }); a.send({ open: { w: 'w', go: { any: 1 }, seats } }); await nap(150); ok('the war is announced to everyone', [a, b].every(c => c.got.some(m => m.war?.go?.any === 1)));
+  const at = []; a.ws.addEventListener('message', e => { if (/^{"t"/.test(e.data)) at.push(performance.now()); }); a.send({ sync: { w: 'w', era: '', at: 0, n: 2 } }); const beat = setInterval(() => a.send({ a: 0 }), 1000); b.ws.close(); await nap(12000); const gaps = at.slice(1).map((t, i) => t - at[i]), pairs = gaps.filter(g => g < 40).length;
+  ok(`turns come one by one: ${pairs} of ${gaps.length} came right behind another`, gaps.length > 100 && pairs < 6);
+  const crowd = await Promise.all(Array.from('abcdefghijk', x => call('strangers'.repeat(3) + x))), back = await call(); back.send({ hello: secret('b'), p: { name: 'B' } }); await nap(250); ok('a player gets back in however full the room is', back.shut === null && back.got[0]?.war?.go && crowd.every(c => c.shut === null)); ok('and has their name from the first moment', a.got.some(m => m.id === seats[1] && m.p.name === 'B'));
+  clearInterval(beat); for (const c of [a, back, ...crowd]) c.ws.close(); }
 async function screens() {
   const b = await chromium.launch(), pg = async url => (await (await b.newContext({ viewport: { width: 390, height: 664 } })).newPage()).goto(url).then(r => r.frame().page());
   const a = await pg(site); await a.click('#friendsBtn'); await a.fill('#frName', 'Ana'); await a.click('#frHost:not([disabled])'); await a.waitForSelector('#frRoom:not([hidden])'); const code = await a.textContent('#frShown'); ok('the button offers a link', await a.textContent('#frCopy') === 'Copy link');
@@ -42,6 +48,6 @@ const play = c => new Promise(r => cp.spawn(process.execPath, [path.join(__dirna
 async function guesses() { const tries = []; for (let i = 0; i < 90; i++) /* over 40 even if a minute ticks over halfway */ tries.push(dial('mnpq', null)); const r = await Promise.all(tries); ok('guessing codes is slowed down', r.some(c => c.shut !== null && !c.got.length)); r.forEach(c => c.ws.close()); }
 const each = async fs => { for (const r of await Promise.allSettled(fs)) if (r.reason) ok(r.reason.stack, false); };
 (async () => {
-  [site, target] = await Promise.all([serve(P0), serve(P0 + 1)]);
-  await each([rough().then(guesses), screens(), play('codes'), play('blip')]); await each([play('war'), play('hostLeaves'), play('morning')]); await each([play('dropout'), play('reload'), play('alone'), play('asleep')]); await each([play('eight')]);
+  [site, target, third] = await Promise.all([serve(P0), serve(P0 + 1), serve(P0 + 2)]);
+  await each([rough().then(guesses), war(), screens(), play('codes'), play('blip')]); await each([play('war'), play('hostLeaves'), play('morning')]); await each([play('dropout'), play('reload'), play('alone'), play('asleep')]); await each([play('eight')]);
 })().catch(e => ok(e.stack, false)).finally(() => { devs.forEach(d => d.kill()); setTimeout(() => process.exit(), 1500); });

@@ -8,7 +8,7 @@ module.exports = async ({ min = 40, max = 160, root = path.join(__dirname, '..')
   const open = code => { let r = rooms.get(code); if (r) return r; const socks = new Set(), ctx = { getWebSockets: () => [...socks], setWebSocketAutoResponse() {}, getWebSocketAutoResponseTimestamp: ws => ws.pinged }; r = { socks, room: new Room(ctx, {}) }; rooms.set(code, r); return r; };
   return {
     rooms,
-    restart() { for (const [code, r] of rooms) { rooms.delete(code); clearInterval(r.room.timer); for (const ws of [...r.socks]) ws.cut(); } }, // the server forgets everything, as when a new version goes live
+    restart() { for (const [code, r] of rooms) { rooms.delete(code); clearTimeout(r.room.timer); for (const ws of [...r.socks]) ws.cut(); } }, // the server forgets everything, as when a new version goes live
     // Puts this page behind a network of its own. freeze: nothing gets through for so many seconds, then all of it at once.
     // die: connections open now never carry anything again, and nobody is told, as when a phone changes from Wi-Fi to mobile data.
     async link(page) {

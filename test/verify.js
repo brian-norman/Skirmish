@@ -12,7 +12,7 @@ const CORES = os.availableParallelism(), LIMIT = 15 * 60e3;
 // script, where OUT is the folder for screenshots. parts: run side by side, each by its own name. needs: npm packages.
 const ALL = Infinity, OUT = '<out>', page = { cores: 1.3, args: [OUT] };
 const TESTS = {
-  exact: { secs: 9 }, clock: { secs: 1 }, fights: { secs: 17 }, cargo: { secs: 15 }, maps: { secs: 45, parts: ['shore', 'isles', 'worlds', 'land', 'ways'] }, teams: { secs: 9, cores: 3, args: ['2'] }, lab: { secs: 3, cores: 2, args: ['check'] },
+  exact: { secs: 9 }, clock: { secs: 1 }, pace: { secs: 1 }, fights: { secs: 17 }, cargo: { secs: 15 }, maps: { secs: 45, parts: ['shore', 'isles', 'worlds', 'land', 'ways'] }, teams: { secs: 9, cores: 3, args: ['2'] }, lab: { secs: 3, cores: 2, args: ['check'] },
   missions: { secs: 260, cores: ALL }, cast: { secs: 60, cores: ALL }, same: { secs: 60, cores: ALL },
   mixed: { ...page, secs: 28, args: [] }, music: { ...page, secs: 91, args: [] }, play: { ...page, secs: 37 }, feel: { ...page, secs: 20 }, endgame: { ...page, secs: 23 }, campaign: { ...page, secs: 85 },
   first: { ...page, secs: 60, parts: ['botsdesk', 'botsphone', 'desk', 'phone'] }, lesson: { ...page, secs: 130, parts: ['fights', 'desk', 'phone', 'wrong'] },
@@ -24,9 +24,9 @@ const WHEN = [ // a changed file, and the tests it needs
   [/^public\/sim\.js$/, 'exact fights cargo maps teams lab missions cast first/botsdesk first/botsphone endgame'],
   [/^public\/ai\.js$/, 'exact cargo teams lab missions cast first/botsdesk first/botsphone'],
   [/^public\/coach\.js$/, 'first'], [/^public\/tutorial\.js$/, 'lesson'], [/^public\/campaign\.js$/, 'missions campaign'], [/^public\/faces\.js$/, 'campaign'],
-  [/^public\/(main\.js|index\.html|style\.css)$/, 'play feel endgame campaign first/desk first/phone lesson/desk lesson/phone net/codes net/reload stats'],
+  [/^public\/(main\.js|index\.html|style\.css)$/, 'play feel endgame campaign first/desk first/phone lesson/desk lesson/phone net/codes net/door net/reload stats'],
   [/^public\/render\.js$/, 'play feel endgame campaign lesson/desk'], [/^public\/guide\.js$/, 'play'], [/^public\/(music|songs)\.js$/, 'music'],
-  [/^public\/(net|relay-client)\.js$/, 'net relay'], [/^worker\/(relay|war)\.mjs$/, 'clock net relay'], [/^(public\/stats\.js|worker\/(stats\.mjs|queries\.sql))$/, 'stats'],
+  [/^public\/(net|relay-client)\.js$/, 'pace net relay'], [/^worker\/(relay|war)\.mjs$/, 'clock pace net relay'], [/^(public\/stats\.js|worker\/(stats\.mjs|queries\.sql))$/, 'stats'],
   [/^(worker\/build\.js|public\/(index\.html|icon\.svg|favicon\.ico|apple-touch-icon\.png))$/, 'mixed'], [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
   [/^test\/(lab|metrics|strategies)\.js$/, 'lab'], [/^test\/serve\.js$/, pages.join(' ')], [/^test\/room\.js$/, 'net'],
 ];
