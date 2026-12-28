@@ -165,9 +165,9 @@ const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywher
               'Grey posts belong to no one. Keep troops beside one until its dial fills', 'Take a rival base the same way. Break their gate first',
               'A run-up or a hit from behind rolls an extra die. Attack from two sides'];
 // Notes explain a thing the first time you meet it, in whatever order that happens. Each is shown once ever.
-const NOTES = { wood: 'Forest: rivals cannot see your troops until they are close, and your first blow from the trees rolls an extra die. Nobody can charge in here',
-                hill: 'Hill: whoever stands on a higher ring rolls an extra die. Climbing is slow, but going down is fast and a short run is enough for a charge',
-                river: 'River: wading slows troops to a third and ends a charge. Bridges do neither, and troops use one by themselves when it is quicker',
+const NOTES = { wood: 'Forest: rivals cannot see your troops in here until they are close',
+                hill: 'Hill: whoever stands on a higher ring rolls an extra die, and climbing is slow',
+                river: 'River: wading is slow. Troops use a bridge by themselves when that is quicker',
                 lake: 'Deep water: nobody can cross a lake or the sea. Troops walk round by themselves, so narrow ground between shores is worth holding',
                 harbour: 'Hold a harbour, and your troops sail across by themselves. Land where nobody waits: they fight badly afloat',
                 wagon: 'Too heavy to open here. Stand by the wagon and your troops walk it home, unless rivals rob them on the way',

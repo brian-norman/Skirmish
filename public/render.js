@@ -300,8 +300,8 @@ function draw(g, s, view) {
   for (const p of s.players) if (Sim.sieging(s, p.id)) { // siege power: a golden edge, for everyone to see
     const R = 10.5 + (view.calm ? 0 : Math.sin(now * 5) * 0.9); g.beginPath(); for (const t of troops) if (t.o === p.id) { const x = X(t), y = Y(t), r = R * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } if (z > 0.45) { g.strokeStyle = P.ink; g.lineWidth = 2.4; g.stroke(); } g.fillStyle = GOLD; g.fill(); }
   if (s.teams) { g.beginPath(); for (const t of troops) if (mate(t.o)) { const x = X(t), y = Y(t), r = 9 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } g.fillStyle = C(view.me); g.fill(); }
-  if (z > 0.45) for (const p of s.players) { // speed lines on anyone ready to charge, or bursting out of the trees
-    g.beginPath(); for (const t of troops) if (t.o === p.id && (t.x !== t.px || t.y !== t.py) && (Sim.charging(s, t) || Sim.lurking(t))) { const c = Math.cos(t.a), q = Math.sin(t.a); g.moveTo(X(t) - c * 8, Y(t) - q * 8); g.lineTo(X(t) - c * 17, Y(t) - q * 17); }
+  if (z > 0.45) for (const p of s.players) { // speed lines on anyone ready to charge
+    g.beginPath(); for (const t of troops) if (t.o === p.id && (t.x !== t.px || t.y !== t.py) && Sim.charging(s, t)) { const c = Math.cos(t.a), q = Math.sin(t.a); g.moveTo(X(t) - c * 8, Y(t) - q * 8); g.lineTo(X(t) - c * 17, Y(t) - q * 17); }
     g.strokeStyle = C(p.id); g.lineWidth = 3; g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
   }
   for (const p of s.players) {
