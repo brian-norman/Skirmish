@@ -36,7 +36,7 @@ const WORDS = 450, PAGES = [
     ['Airstrike', 'One for your tray.', 'strike'],
     ['Double time', `Your troops are ${share(S.rushSpeed - 1)} faster for ${S.rush} seconds, and need a shorter run-up to charge.`, 'rush'],
     ['Turncoats', `Up to ${S.turncoat} troops of your strongest rival join you.`, 'turncoat'],
-    ['Wagon', `Stand by it and it rolls to your base with ${R.wagon.troops} troops, unless rivals rob you. For ${R.wagon.from} players or more.`, 'wagon'],
+    ['Wagon', `Stand by it and it rolls to your base with ${R.wagon.troops} troops, unless rivals rob you. Their walls hold it up. For ${R.wagon.from} players or more.`, 'wagon'],
   ] },
   { title: 'Strong and weak', lines: [
     ['The crown', `Marks the strongest player. Take a building from them and ${C.barracks} troops join you, or ${C.base} for a base.`],

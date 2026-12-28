@@ -24,7 +24,8 @@ const RULES = {
   // Crates that parachute onto contested ground. Seconds, except r (the ring to hold) and troop counts.
   supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5, rushRun: 0.5, quick: 2 }, // rushRun: the share of a run-up that a charge needs in double time. quick: how much faster a `quick` player opens one
   // A wagon comes down like a crate, one for each of the other four kinds, but is too heavy to open. Whoever alone stands in its ring hitches up in `hitch`
-  // seconds and walks it to their nearest base at `speed`, and gets `troops` there. Drive them off and it is yours to take home. Left alone it stays `life` seconds.
+  // seconds and walks it to their nearest base at `speed`, and gets `troops` there. Drive them off and it is yours to take home. A rival wall stops it
+  // until those walking along have pulled it down. Left alone it stays `life` seconds.
   // Only in wars that began with `from` players or more.
   wagon:    { on: true, from: 4, hitch: 3, speed: 18, troops: 20, life: 45 },
   strike:   { r: 62, delay: 1.9, wall: 80, dies: 3 }, // an airstrike hits everyone in the ring, its owner too: roll this or less and die
@@ -894,7 +895,7 @@ function rally(s) {
   for (const t of s.troops) { t.aid = null; if (!t.moving) idle[t.o].push(t); }
   const byId = wallGrid(s).byId; const posts = []; for (const b of s.structs) if (b.o >= 0) { const r = RULES[b.k].attackRadius + 40; posts.push([b.x, b.y, r * r, team(s, b.o)]); }
   for (const e of s.troops) {
-    let upset = 0; const et = s.players[e.o].team; const w = e.wall && byId.get(e.wall) || !e.moving && e.raze && byId.get(e.raze); if (w && (e.wall || segDist(e.x, e.y, w.x1, w.y1, w.x2, w.y2) < 17)) upset |= 1 << team(s, w.o);
+    let upset = 0; const et = s.players[e.o].team; const bar = barred(s, e), w = e.wall && byId.get(e.wall) || !e.moving && e.raze && byId.get(e.raze) || bar; if (w && (e.wall || w === bar || segDist(e.x, e.y, w.x1, w.y1, w.x2, w.y2) < 17)) upset |= 1 << team(s, w.o);
     for (let i = 0; i < posts.length; i++) { const b = posts[i], u = b[0] - e.x, v = b[1] - e.y; if (u * u + v * v < b[2] && b[3] !== et) upset |= 1 << b[3]; }
     const n = nearestEnemy(s, e, T.contact * 1.5); if (n) upset |= 1 << team(s, n.o);
     if (upset) for (const p of s.players) if (upset & 1 << p.team) foes[p.id].push(e);
@@ -913,6 +914,8 @@ function rally(s) {
     }
   }
 }
+// The wall in the way of the wagon this troop is walking home, if there is one
+const barred = (s, t) => { if (t.moving) return null; const d = s.drops.find(d => d.bar && d.capBy >= 0 && ally(s, d.capBy, t.o) && hyp(d.x - t.x, d.y - t.y) < ringOf(d)), w = d && wallGrid(s).byId.get(d.bar); return w && !ally(s, w.o, t.o) ? w : null; };
 const inCastle = (s, t) => s.structs.some(b => b.k === 'castle' && ally(s, b.o, t.o) && hyp(b.x - t.x, b.y - t.y) < RULES.castle.aura);
 function battle(s) {
   const seen = new Set(), wg = wallGrid(s); let broke = false, died = false;
@@ -938,7 +941,7 @@ function battle(s) {
       continue;
     }
     let w = t.wall && wg.byId.get(t.wall);
-    if (!w && !t.moving) w = wallsNear(s, t.x, t.y).find(v => !ally(s, v.o, t.o) && segDist(t.x, t.y, v.x1, v.y1, v.x2, v.y2) < 17);
+    if (!w && !t.moving) w = wallsNear(s, t.x, t.y).find(v => !ally(s, v.o, t.o) && segDist(t.x, t.y, v.x1, v.y1, v.x2, v.y2) < 17) || barred(s, t);
     if (w && w.hp > 0 && (t.moving || (Math.floor(s.n / 15) + t.id) % RULES.troop.slack === 0)) {
       w.hp -= sieging(s, t.o) ? RULES.final.raze : 1; emit(s, 'hit', { x: t.x, y: t.y, o: w.o, id: w.id, by: t.id });
       if (w.hp <= 0) { broke = true; fell(s, w); emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
@@ -1072,18 +1075,20 @@ function supply(s, dt) {
 }
 // A wagon goes home with whoever has it to themselves, and those standing by it walk along. d.wp is its way, as a troop's.
 function haul(s, d, who, dt) {
-  const W = RULES.wagon; if (who !== d.capBy) { if (who < 0 || !ally(s, who, d.capBy)) d.cap = 0; if (who < 0) d.left = s.t; d.capBy = who; d.to = null; } if (who < 0) return;
+  const W = RULES.wagon; d.bar = 0; if (who !== d.capBy) { if (who < 0 || !ally(s, who, d.capBy)) d.cap = 0; if (who < 0) d.left = s.t; d.capBy = who; d.to = null; } if (who < 0) return;
   if (d.cap < 1) { if ((d.cap += dt / W.hitch) < 1) return; d.cap = 1; if (s.players[who].hauls) d.v = 2; else if (d.v) d.v = 1; emit(s, 'haul', { id: d.id, x: d.x, y: d.y, o: who, was: d.had ?? NOBODY }); d.had = who; }
   let b = s.structs.find(b => b.id === d.to && b.o === who);
   if (!b) { let far = 1e18; for (const c of s.structs) if (c.k === 'base' && c.o === who) { const q = quickest(s, d.x, d.y, c.x, c.y).cost; if (q < far) { far = q; b = c; } } if (!b) return; d.to = b.id; d.wp = null; d.tx = b.x; d.ty = b.y; route(s, d); }
-  const [x, y] = d.wp ? d.wp[0] : [b.x, b.y], l = hyp(x - d.x, y - d.y), m = Math.min(l, W.speed * (d.v || 1) * dt * (inWater(s, d.x, d.y) ? RULES.troop.wade * 1.5 : 1)), u = (x - d.x) / (l || 1) * m, v = (y - d.y) / (l || 1) * m; d.x += u; d.y += v;
+  const [x, y] = d.wp ? d.wp[0] : [b.x, b.y], l = hyp(x - d.x, y - d.y), m = Math.min(l, W.speed * (d.v || 1) * dt * (inWater(s, d.x, d.y) ? RULES.troop.wade * 1.5 : 1)), u = (x - d.x) / (l || 1) * m, v = (y - d.y) / (l || 1) * m;
+  const gap = (w, x, y) => segDist(x, y, w.x1, w.y1, w.x2, w.y2), bar = wallsNear(s, d.x + u, d.y + v).find(w => !ally(s, w.o, who) && gap(w, d.x + u, d.y + v) < Math.min(14, gap(w, d.x, d.y))); if (bar) { d.bar = bar.id; return; } // see `barred`
+  d.x += u; d.y += v;
   if (d.wp && l < 6) { d.wp.length > 1 ? d.wp.shift() : d.wp = null; }
   for (const t of s.troops) if (t.o === who && !t.moving && hyp(t.x - d.x, t.y - d.y) < ringOf(d)) { t.tx += u; t.ty += v; if (deep(s, t.tx, t.ty)) { t.tx = d.x; t.ty = d.y; } }
   if (hyp(b.x - d.x, b.y - d.y) < RULES.gate.radius) { d.gone = true; openCrate(s, d, who); }
 }
 // Where a wagon on its way will be in so many seconds
 function whither(d, secs) {
-  if (d.k !== 'wagon' || d.capBy < 0 || !d.to) return d; let x = d.x, y = d.y, left = secs * RULES.wagon.speed * (d.v || 1);
+  if (d.k !== 'wagon' || d.capBy < 0 || !d.to || d.bar) return d; let x = d.x, y = d.y, left = secs * RULES.wagon.speed * (d.v || 1);
   for (const [u, v] of [...d.wp || [], [d.tx, d.ty]]) { const l = hyp(u - x, v - y); if (l >= left) return { x: x + (u - x) / (l || 1) * left, y: y + (v - y) / (l || 1) * left }; left -= l; x = u; y = v; } return { x, y };
 }
 // Somewhere two players can reach about equally well, leaning away from whoever is winning.

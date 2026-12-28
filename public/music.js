@@ -302,7 +302,7 @@ function watch(s, me, noise) {
   const dial = (id, who, cap, parts, x, y, name) => { const was = ear.dial.get(id), k = who === me ? Math.floor(cap * parts) : -1; if (k !== was) { ear.dial.set(id, k); if (k > 0 && k > (was ?? k)) noise(name, x, y, { k }); } };
   for (const b of s.structs) { if (b.o === me && b.capBy >= 0) noise('alarm', b.x, b.y, { v: 1, far: 0 }); dial(b.id, b.capBy, b.cap, 6, b.x, b.y, 'gaining'); }
   for (const d of s.drops) { if (s.t < d.at) continue; if (!ear.landed.has(d.id)) { ear.landed.add(d.id); noise('land', d.x, d.y, { loud: d.k === 'siege' ? 2 : 1.3 }); if (d.k === 'siege') noise('boom', d.x, d.y, { loud: 0.4 }); } dial(d.id, d.mixed ? -1 : d.capBy, d.cap, 7, d.x, d.y, 'prying'); }
-  for (const d of s.drops) if (d.k === 'wagon' && d.cap >= 1 && d.capBy >= 0 && !d.mixed) noise('creak', d.x, d.y, { v: 0.6 });
+  for (const d of s.drops) if (d.k === 'wagon' && d.cap >= 1 && d.capBy >= 0 && !d.mixed && !d.bar) noise('creak', d.x, d.y, { v: 0.6 });
   if (s.lakes.length || s.coast.length) for (const t of s.troops) if (Sim.sailing(s, t)) { noise('oars', t.x, t.y); break; }
   const h = hourOf(s), band = !!s.mission?.band?.length; if (ear.hour < Sim.RULES.evening && h >= Sim.RULES.evening) play('accent', 'dusk'); ear.hour = h;
   if (band !== ear.band) { ear.band = band; play('accent', band ? 'muster' : 'march'); }

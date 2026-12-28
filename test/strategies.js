@@ -42,9 +42,11 @@ const CATALOG = [
   { id: 'carter', words: 'Goes for every wagon in force, and sees it home', uses: ['wagon'], from: 4, shows: 'wagons',
     mind: { nerve: 1.6, guard: 4, loot: 0.8 },
     plan(k) { const hands = k.hands(3); for (const d of k.wagons()) { const ours = d.capBy >= 0 && !k.foe(d.capBy), to = k.meet(d), n = Math.ceil(k.rivals(d, 200) * 1.3) + 8 - k.friends(d, 80); if (n > 0 && !k.going(to, 110, n)) k.send(hands, to, n, !ours); } } },
-  { id: 'highwayman', words: 'Lets others load the wagon, and robs them on the road', uses: ['wagon'], from: 4, shows: 'robbed',
-    mind: { nerve: 1.5, guard: 4, loot: 0.4 },
-    plan(k) { const hands = k.hands(3); for (const d of k.wagons()) { const theirs = d.capBy >= 0 && k.foe(d.capBy), n = Math.ceil(k.rivals(d, 130) * 1.25) + (theirs ? 4 : 7) - k.friends(d, 80); if (n <= 0) continue;
+  { id: 'highwayman', words: 'Lets others load the wagon, walls off the road ahead of it, and robs them there', uses: ['wagon', 'wall'], from: 4, shows: 'robbed',
+    mind: { nerve: 1.5, guard: 4, loot: 0.4 }, keeps: ['wall'],
+    plan(k, mem) { const hands = k.hands(3); for (const d of k.wagons()) { const theirs = d.capBy >= 0 && k.foe(d.capBy);
+      if (theirs && k.me.inv.wall >= 4 && mem.at !== d.id && k.far(d) < 700 && hands.length > 9) { const q = k.Sim.whither(d, 6), l = k.dist(q, d); if (l > 60) { mem.at = d.id; const u = (q.x - d.x) / l, v = (q.y - d.y) / l; for (let i = -2; i < 2; i++) k.Sim.placeWall(k.s, k.me.id, { x1: q.x - v * i * 40, y1: q.y + u * i * 40, x2: q.x - v * (i + 1) * 40, y2: q.y + u * (i + 1) * 40 }); } }
+      const n = Math.ceil(k.rivals(d, 130) * 1.25) + (theirs ? 4 : 7) - k.friends(d, 80); if (n <= 0) continue;
       if (theirs) { const to = k.meet(d); if (!k.going(to, 110, n)) k.send(hands, to, n, true); } else if (d.capBy >= 0) k.send(hands, k.meet(d), n);
       else { const to = k.bases().sort((p, q) => k.dist(p, d) - k.dist(q, d))[0], f = to && Math.min(0.4, 150 / k.dist(to, d)), lair = to && { x: d.x + (to.x - d.x) * f, y: d.y + (to.y - d.y) * f }; if (lair && !k.going(lair, 60, 8) && k.friends(lair, 70) < 8) k.send(hands, lair, 10); } } } }, // beside the road it will most likely take
   { id: 'seafarer', words: 'Takes a harbour first, and lands small bands on whichever shore is empty', uses: ['harbour'], only: 'sea', shows: 'afloat',
