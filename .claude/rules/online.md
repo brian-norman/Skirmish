@@ -15,6 +15,7 @@ paths:
 The comments at the top of `net.js`, `relay.mjs` and `war.mjs` say how players keep in step and what the relay does.
 
 - **Nobody waits for anybody.** Phones lose their connection all the time: a lift, a change from Wi-Fi to mobile data, a look at a message. Only the phone it happens to may notice. So nothing in the war may depend on one particular player's browser, and the clock must never stop for one. `net/faults` checks it. The mornings are the one exception, and a rule of the game (`CHOOSE`).
+- **The relay does not know when a war is over.** The clock runs for as long as somebody checks in, so `follow` stops doing that soon after the end.
 - **A silent line is a dead line.** Browsers can take minutes to report a lost connection. Turns come ten times a second, so `follow` dials again as soon as they stop.
 - **Nobody is thrown out for good.** After `AWAY` without a word the computer plays (`ai`). Whoever is back, even after closing the page, asks the relay for the turns after their own copy (`sync`), runs through them, and gets their seat with `me`, the reverse of `ai`. `main.js` keeps that copy in `localStorage` (`saveRoom`), and the menu offers it as *Rejoin room*.
 - **The relay may forget the war at any time**, because it keeps it only in memory: a new version goes live, or everyone was away. Whoever has the most of it then opens it again (`need`, `open`). From there on it may differ from what others saw, which is what `eras` keep track of.

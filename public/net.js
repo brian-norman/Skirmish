@@ -93,7 +93,7 @@ const idOf = go => go.seats.map(x => x[0]).join('').slice(0, 16) + go.seed.toStr
 // recv: the last turn received, at: the last one played. hist: the commands of all turns after floor. q: my commands that have no turn yet.
 // live: turns are coming in. pad: how many turns to stay behind the clock, more on a jittery line.
 function make(go, seat) {
-  const t = now(); return { id: idOf(go), go, seat, s: null, live: false, asked: -1e9, said: -1e9, turnAt: t, back: null, cold: null, lost: 0, falls: [], fed: {}, recv: 0, at: 0, sub: 0, acc: 0, floor: 0, hist: [], eras: [], q: [], qAt: 0, seq: 0, done: Array(go.seats.length).fill(0), gone: new Set(), mark: null, run: false, pad: 2, eased: t };
+  const t = now(); return { id: idOf(go), go, seat, s: null, live: false, asked: -1e9, said: -1e9, turnAt: t, back: null, cold: null, lost: 0, ended: 0, falls: [], fed: {}, recv: 0, at: 0, sub: 0, acc: 0, floor: 0, hist: [], eras: [], q: [], qAt: 0, seq: 0, done: Array(go.seats.length).fill(0), gone: new Set(), mark: null, run: false, pad: 2, eased: t };
 }
 const seated = id => P.go.seats.findIndex(x => x[0] === id);
 function hear() { // someone came, went or changed something
@@ -139,6 +139,7 @@ function beat() { // runs on a timer, so it survives a hidden tab
   if (phase === 'play') follow(t, up);
 }
 function follow(t, up) {
+  P.ended = P.s && P.s.over !== null ? P.ended || t : 0; if (P.ended && t - P.ended > 10) { P.lost = 0; return; } // over: say no more, so that the clock stops. Not at once, as only a word from us can show that our copy was wrong about it
   if (document.hidden) { P.lost = 0; P.turnAt = t; return; } // say nothing: the computer may as well play until someone looks
   const mine = !P.gone.has(P.seat), behind = P.recv - P.at; P.lost = up && P.live && mine && behind < 50 && G.quiet() < 1.5 ? 0 : P.lost || t;
   if (!up) return; if (G.quiet() > 2.5) return G.redial(); // turns come ten times a second, so this line is dead, whatever the browser thinks
