@@ -203,6 +203,8 @@ const LODGE = [240, 930], APIARY = [1180, 440], HIVE = [[930, 230], [930, 650], 
 const oldWall = () => [[80, 330], [400, 720]].flatMap(([a, b]) => Array.from({ length: Math.round((b - a) / 40) }, (_, i) => ({ x1: 730, y1: a + i * 40, x2: 730, y2: a + 40 + i * 40 })));
 function grove2(s) { s.hills = [[1230, 610, 80], [420, 640, 85]]; s.woods = [...grove(820, 860, 50), ...grove(1060, 210, 42), ...grove(1390, 420, 45), ...grove(1420, 930, 50), ...grove(560, 440, 42)]; }
 const CACHE = [[1250, 330], [1180, 830], [1330, 560], [1480, 1040], [1690, 250], [1790, 860]], FLIT = 7, LAP = [[1250, 170], [1000, 420], [1010, 740], [1060, 1200], [1590, 1200], [1820, 700], [1560, 130]];
+// How much of a column takes the north bridge. Less of it after every loss: whoever loses the parade loses it there, however small the columns are.
+const north = push => Math.max(0.1, Math.min(0.4, 0.4 - (1.4 - push) * 0.6));
 const PASS = 40, EXIT = [20, 540], COLUMNS = [18, 32, 46, 60, 74, 88].map(h => h / 24);
 const TROLLEY = [420, 760], TEA = [[620, 590], [860, 690], [1080, 520], [1330, 350]], COLD = 4;
 const QUARRY = [[450, 480], [1120, 800], [1210, 290]], STONE = 8, MARKET = 5; // quarry-days for a bridge
@@ -500,7 +502,7 @@ const MISSIONS = [
     },
     step(s, dt, push) {
       const M = s.mission, n = COLUMNS.length; tell(s, 'hello', 'bees', 'The bees will help. Until bedtime.');
-      const ids = column(s, COLUMNS, i => [(18 + i * 7) * push, 1660, 540]); if (ids) { M.march.push(...ids); const split = M.sent > 2 ? Math.ceil(ids.length * 0.6) : ids.length; Sim.order(s, FOE, ids.slice(0, split), ...EXIT); if (split < ids.length) { Sim.order(s, FOE, ids.slice(split), 1130, 250); once(s, 'both', () => say(s, 'Now they use the north bridge too', FOE, true)); } say(s, `Column ${M.sent} of ${n} sets off`, FOE, M.sent === n); if (M.sent === n) speak(s, 'major', 'I ride with this one! Where is my horse?'); }
+      const ids = column(s, COLUMNS, i => [(18 + i * 7) * push, 1660, 540]); if (ids) { M.march.push(...ids); const split = M.sent > 2 ? Math.ceil(ids.length * (1 - north(push))) : ids.length; Sim.order(s, FOE, ids.slice(0, split), ...EXIT); if (split < ids.length) { Sim.order(s, FOE, ids.slice(split), 1130, 250); once(s, 'both', () => say(s, 'Now they use the north bridge too', FOE, true)); } say(s, `Column ${M.sent} of ${n} sets off`, FOE, M.sent === n); if (M.sent === n) speak(s, 'major', 'I ride with this one! Where is my horse?'); }
       if (M.sent) tell(s, 'left', 'major', 'Left! Left! The other left!'); if (M.sent > 2) tell(s, 'drum', 'magpie', 'I may have borrowed the drums.', 'glad');
       if (s.n % 15 === 0) { const on = s.troops.filter(t => t.o === FOE && M.march.includes(t.id)), out = on.filter(t => t.x < 60); M.march = on.filter(t => t.x >= 60).map(t => t.id); if (out.length) { M.through += out.length; s.troops = s.troops.filter(t => !out.includes(t)); }
         const idle = on.filter(t => !t.moving && t.x >= 60).map(t => t.id); if (idle.length) Sim.order(s, FOE, idle, ...EXIT); }
