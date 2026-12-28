@@ -14,8 +14,8 @@ const LINES = [
   { name: 'Orange', c: '#f07d00', on: '#1d1d1b' },
   { name: 'Turquoise', c: '#14b0bd', on: '#1d1d1b' },
 ];
-const DAY   = { land: '#f7f6f1', off: '#e6e4dc', water: '#b5d9e8', shoal: '#dcedf3', foam: '#f4fafc', bank: '#d3c29a', shore: '#a48c5f', deck: '#ecdcb6', beam: '#a98c5d', ink: '#1d1d1b', paper: '#ffffff', none: '#aeaba2', no: '#d92b26', wood: '#d5e3c3', copse: '#7d9f6a', tree: ['#a5c48e', '#7fa56d'], bark: '#8a7350', hill: ['#efe6cc', '#e8d8b0', '#e0c992'], cliff: ['#cdb789', '#c0a470', '#b3925a'], crag: '#97794a', tuft: '#b0a263', shade: 0.1 };
-const NIGHT = { land: '#1c2226', off: '#12171a', water: '#28434f', shoal: '#365866', foam: '#5b8494', bank: '#4a4230', shore: '#80755a', deck: '#5b523e', beam: '#39332a', ink: '#f2f0e8', paper: '#1c2226', none: '#78807f', no: '#ff6f61', wood: '#22362b', copse: '#4d7259', tree: ['#456b52', '#30503d'], bark: '#54503c', hill: ['#30352f', '#3f4137', '#504d3e'], cliff: ['#4a4230', '#554a34', '#615338'], crag: '#80755a', tuft: '#6d6f52', shade: 0.3 };
+const DAY   = { land: '#f7f6f1', off: '#e6e4dc', water: '#b5d9e8', shoal: '#dcedf3', foam: '#f4fafc', bank: '#d3c29a', shore: '#a48c5f', deck: '#ecdcb6', beam: '#a98c5d', ink: '#1d1d1b', paper: '#ffffff', none: '#aeaba2', no: '#d92b26', moss: '197,218,160', heath: '232,208,146', wood: '#d5e3c3', copse: '#7d9f6a', tree: ['#a5c48e', '#7fa56d'], bark: '#8a7350', hill: ['#efe6cc', '#e8d8b0', '#e0c992'], cliff: ['#cdb789', '#c0a470', '#b3925a'], crag: '#97794a', tuft: '#b0a263', shade: 0.1 };
+const NIGHT = { land: '#1c2226', off: '#12171a', water: '#28434f', shoal: '#365866', foam: '#5b8494', bank: '#4a4230', shore: '#80755a', deck: '#5b523e', beam: '#39332a', ink: '#f2f0e8', paper: '#1c2226', none: '#78807f', no: '#ff6f61', moss: '44,82,56', heath: '92,80,48', wood: '#22362b', copse: '#4d7259', tree: ['#456b52', '#30503d'], bark: '#54503c', hill: ['#30352f', '#3f4137', '#504d3e'], cliff: ['#4a4230', '#554a34', '#615338'], crag: '#80755a', tuft: '#6d6f52', shade: 0.3 };
 
 const fx = [];
 function absorb(s, view) {
@@ -150,10 +150,21 @@ function trees(woods) {
   for (const [x, y, r] of woods) for (let i = 0, d; (d = 9.5 * Math.sqrt(i + 0.3)) < r; i++) { const a = i * 2.4 + x, u = x + Math.cos(a) * d, v = y + Math.sin(a) * d, k = 0.8 + 0.45 * chance(u, v); if (inside(u, v, 5) && inside(u, v - 17 * k, 1) && !all.some(q => Math.hypot(q[0] - u, (q[1] - v) * 0.85) < 14.5)) all.push([u, v, k]); }
   return copse = { of: woods, n: woods.length, all };
 }
+// The country round about takes after what is in it: greener towards forests and ponds, drier towards hills, so that regions can be told apart from far off.
+// Soft and pale, so that the edges that matter stay the ones you see.
+let regions = null;
+function tint(g, s, P, [x0, y0, x1, y1]) {
+  if (regions?.woods !== s.woods || regions.hills !== s.hills || regions.lakes !== s.lakes || regions.n !== s.woods.length + s.hills.length * 1e3 + s.lakes.length * 1e6) {
+    const ponds = s.lakes.map(l => { const xs = l.map(p => p[0]), ys = l.map(p => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys); return [(a + b) / 2, (c + d) / 2, Math.max(b - a, d - c) / 2]; }).filter(c => c[2] < 130);
+    regions = { woods: s.woods, hills: s.hills, lakes: s.lakes, n: s.woods.length + s.hills.length * 1e3 + s.lakes.length * 1e6, all: [...s.woods.map(([x, y, r]) => [x, y, r * 1.4 + 190, 'moss']), ...ponds.map(([x, y, r]) => [x, y, r + 190, 'moss']), ...s.hills.map(([x, y, r]) => [x, y, r + 180, 'heath'])] };
+  }
+  for (const [x, y, r, k] of regions.all) { if (x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1) continue; const f = g.createRadialGradient(x, y, 0, x, y, r); for (const [at, a] of [[0, 0.11], [0.35, 0.09], [0.7, 0.035], [1, 0]]) f.addColorStop(at, `rgba(${P[k]},${a})`); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); }
+}
 // `box` is the part of the map to draw: what lies outside it is left out.
 function land(g, s, P, z, [x0, y0, x1, y1]) {
   const near = z > 0.45, by = (l, d) => l.filter(q => q[0] > x0 - d && q[0] < x1 + d && q[1] > y0 - d && q[1] < y1 + d), round = l => l.filter(([x, y, r]) => x + r > x0 - 24 && x - r < x1 + 24 && y + r > y0 - 24 && y - r < y1 + 24); // from far off the small things cannot be seen, and cost time
   const ring = (x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
+  tint(g, s, P, [x0, y0, x1, y1]);
   if (s.hills.length) { const { steps, tufts } = terraces(s.hills);
     steps.forEach((q, i) => { const rings = round(q.rings); if (!rings.length) return;
       g.globalAlpha = P.shade; g.fillStyle = '#000'; g.beginPath(); for (const [x, y, R, h] of rings) ring(x + h * 0.7, y + h * 1.5, R); g.fill(); g.globalAlpha = 1; // short enough to stay on the terrace below
@@ -168,7 +179,7 @@ function land(g, s, P, z, [x0, y0, x1, y1]) {
 }
 // An outline with its corners rounded off, for coasts and lakes.
 function outline(g, v) { const n = v.length, m = i => [(v[i % n][0] + v[(i + 1) % n][0]) / 2, (v[i % n][1] + v[(i + 1) % n][1]) / 2]; g.moveTo(...m(0)); for (let i = 1; i <= n; i++) g.quadraticCurveTo(...v[i % n], ...m(i)); g.closePath(); }
-const trace = (g, v) => { g.moveTo(...v[0]); for (let i = 1; i < v.length - 1; i++) g.quadraticCurveTo(v[i][0], v[i][1], (v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2); };
+const trace = (g, v) => { if (v[0][0] === v[v.length - 1][0] && v[0][1] === v[v.length - 1][1]) return outline(g, v.slice(1)); g.moveTo(...v[0]); for (let i = 1; i < v.length - 1; i++) g.quadraticCurveTo(v[i][0], v[i][1], (v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2); };
 function bridge(g, [x, y, ux, uy], P) { // planks on beams, a little above the water
   const { half: h, wide: w } = RULES.bridge, put = (dx, dy, f) => { g.save(); g.transform(ux, uy, -uy, ux, x + dx, y + dy); f(); g.restore(); };
   g.globalAlpha = P.shade * 1.6; g.fillStyle = '#000'; put(6, 14, () => g.fillRect(8 - h, -w, h * 2 - 16, w * 2)); g.globalAlpha = 1;
