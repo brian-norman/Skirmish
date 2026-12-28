@@ -14,8 +14,8 @@ const LINES = [
   { name: 'Orange', c: '#f07d00', on: '#1d1d1b' },
   { name: 'Turquoise', c: '#14b0bd', on: '#1d1d1b' },
 ];
-const DAY   = { land: '#f7f6f1', off: '#e6e4dc', water: '#c5e2ee', shoal: '#dcedf3', shore: '#9cc7d8', ink: '#1d1d1b', paper: '#ffffff', none: '#aeaba2', no: '#d92b26', wood: '#d3e2c4', tree: '#a3bf8e', hill: ['#eee7d3', '#e5dabd', '#dbcca5'], rim: '#c2b187' };
-const NIGHT = { land: '#1c2226', off: '#12171a', water: '#28434f', shoal: '#2f4e5b', shore: '#47707f', ink: '#f2f0e8', paper: '#1c2226', none: '#78807f', no: '#ff6f61', wood: '#22362b', tree: '#3a5a45', hill: ['#2a2f2e', '#363936', '#43443d'], rim: '#6a6857' };
+const DAY   = { land: '#f7f6f1', off: '#e6e4dc', water: '#c5e2ee', shoal: '#dcedf3', shore: '#9cc7d8', ink: '#1d1d1b', paper: '#ffffff', none: '#aeaba2', no: '#d92b26', wood: '#d5e3c3', copse: '#7d9f6a', tree: ['#a5c48e', '#7fa56d'], bark: '#8a7350', hill: ['#efe6cc', '#e8d8b0', '#e0c992'], cliff: ['#cdb789', '#c0a470', '#b3925a'], crag: '#97794a', tuft: '#b0a263', shade: 0.1 };
+const NIGHT = { land: '#1c2226', off: '#12171a', water: '#28434f', shoal: '#2f4e5b', shore: '#47707f', ink: '#f2f0e8', paper: '#1c2226', none: '#78807f', no: '#ff6f61', wood: '#22362b', copse: '#4d7259', tree: ['#456b52', '#30503d'], bark: '#54503c', hill: ['#30352f', '#3f4137', '#504d3e'], cliff: ['#4a4230', '#554a34', '#615338'], crag: '#80755a', tuft: '#6d6f52', shade: 0.3 };
 
 const fx = [];
 function absorb(s, view) {
@@ -117,13 +117,45 @@ function die(g, x, y, n, c, on) { // one little die, with pips
   g.beginPath(); for (const [i, j] of p) { g.moveTo(x + i * 3.8 + 1.5, y + j * 3.8); g.arc(x + i * 3.8, y + j * 3.8, 1.5, 0, TAU); } g.fill();
 }
 
-// Forests and hills: overlapping circles drawn as one shape. Trees stand in the same places every frame.
-const blob = (g, list, k = 1) => { g.beginPath(); for (const [x, y, r] of list) { g.moveTo(x + r * k, y); g.arc(x, y, r * k, 0, TAU); } };
-function land(g, s, P) {
-  for (const [i, k] of RULES.hill.rings.entries()) { blob(g, s.hills, k); g.strokeStyle = P.rim; g.lineWidth = i ? 3 : 5; g.stroke(); g.fillStyle = P.hill[i]; g.fill(); }
-  blob(g, s.woods); g.strokeStyle = P.tree; g.lineWidth = 5; g.stroke(); g.fillStyle = P.wood; g.fill();
-  g.beginPath(); for (const [x, y, r] of s.woods) for (let i = 0, d; (d = 11 * Math.sqrt(i + 0.4)) < r - 7; i++) { const a = i * 2.4 + x, u = x + Math.cos(a) * d, v = y + Math.sin(a) * d; g.moveTo(u, v - 6.5); g.lineTo(u + 5, v + 4); g.lineTo(u - 5, v + 4); g.closePath(); }
-  g.fillStyle = P.tree; g.fill();
+// Forests and hills: overlapping circles drawn as one shape.
+// A hill is a stack of terraces seen a little from the south, one for each ring. The edge of a flat top is exactly where the rules put the
+// ring; the rock face below it is only drawn. The shapes stay the same all war, so they are made once.
+let relief = null; const chance = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); }; // the same for the same place, every time
+function terraces(hills) {
+  if (relief?.of === hills && relief.n === hills.length) return relief; const K = RULES.hill.rings;
+  const deep = r => Math.max(6, Math.min(13, r * 0.1)), steps = K.map(k => { const top = new Path2D(), face = new Path2D(), shade = new Path2D(), cracks = new Path2D();
+    for (const [x, y, r] of hills) { const R = r * k, h = deep(r), ring = (p, u, v) => { p.moveTo(u + R, v); p.arc(u, v, R, 0, TAU); };
+      ring(top, x, y); ring(face, x, y); ring(face, x, y + h); face.rect(x - R, y, R * 2, h); ring(shade, x + h * 0.7, y + h * 1.5);
+      for (let u = -R + 5, i = 0; u < R - 3; u += 7 + 8 * chance(x + i, y + R), i++) { const v = y + Math.sqrt(R * R - u * u); cracks.moveTo(x + u, v); cracks.lineTo(x + u + (chance(i, x) - 0.5) * 3, v + h * (0.4 + 0.6 * chance(y, i))); } }
+    return { top, face, shade, cracks }; });
+  // Grass, clear of every edge and rock face
+  const tufts = new Path2D(), grown = [], free = (u, v, d) => hills.every(([x, y, r]) => K.every(k => { const h = deep(r), q = Math.max(-1, Math.min(1, (v - y) / h)) * h / 2; return Math.abs(Math.hypot(u - x, v - y) - r * k - Math.max(0, q)) > d; }));
+  for (const [x, y, r] of hills) for (let i = 0, d; (d = 15 * Math.sqrt(i + 0.5)) < r - 8; i++) { const a = i * 2.4 + x, u = x + Math.cos(a) * d, v = y + Math.sin(a) * d; if (chance(u, v) < 0.62 && free(u, v, 7) && !grown.some(q => Math.hypot(q[0] - u, q[1] - v) < 17)) { grown.push([u, v]); tufts.moveTo(u - 4, v - 3); tufts.lineTo(u - 1, v + 2); tufts.moveTo(u, v - 5); tufts.lineTo(u, v + 2); tufts.moveTo(u + 4, v - 3); tufts.lineTo(u + 1, v + 2); } }
+  return relief = { of: hills, n: hills.length, steps, tufts };
+}
+// A forest lies flat, or it would pass for a hill: its height is in the firs, lit and shaded from the same side. Its edge is where the rules put it.
+let copse = null;
+function trees(woods) {
+  if (copse?.of === woods && copse.n === woods.length) return copse; const w = { of: woods, n: woods.length, floor: new Path2D(), shade: new Path2D(), trunks: new Path2D(), lit: new Path2D(), dim: new Path2D() }, all = [];
+  const inside = (u, v, d) => woods.some(([x, y, r]) => Math.hypot(u - x, v - y) < r - d), shape = (p, u, v, list) => { p.moveTo(u + list[0][0], v + list[0][1]); for (const [a, b] of list.slice(1)) p.lineTo(u + a, v + b); p.closePath(); };
+  for (const [x, y, r] of woods) { w.floor.moveTo(x + r, y); w.floor.arc(x, y, r, 0, TAU);
+    for (let i = 0, d; (d = 9.5 * Math.sqrt(i + 0.3)) < r; i++) { const a = i * 2.4 + x, u = x + Math.cos(a) * d, v = y + Math.sin(a) * d, k = 0.8 + 0.45 * chance(u, v); if (inside(u, v, 5) && inside(u, v - 17 * k, 1) && !all.some(q => Math.hypot(q[0] - u, (q[1] - v) * 0.85) < 14.5)) all.push([u, v, k]); } }
+  for (const [u, v, k] of all.sort((a, b) => a[1] - b[1])) { const at = l => l.map(p => [p[0] * k, p[1] * k]);
+    shape(w.shade, u, v, at([[-5, 1], [6, 1], [14, 6], [3, 4]])); shape(w.trunks, u, v, at([[-1.5, -3], [1.5, -3], [1.5, 2.5], [-1.5, 2.5]]));
+    shape(w.lit, u, v, at([[0, -17], [0, -1], [-6.5, -1], [-2.6, -7.5], [-5, -7.5]])); shape(w.dim, u, v, at([[0, -17], [5, -7.5], [2.6, -7.5], [6.5, -1], [0, -1]])); }
+  return copse = w;
+}
+function land(g, s, P, z) {
+  if (s.hills.length) { const near = z > 0.45; // from far off the small things cannot be seen, and cost time
+    const { steps, tufts } = terraces(s.hills);
+    steps.forEach((q, i) => {
+      g.globalAlpha = P.shade; g.fillStyle = '#000'; g.fill(q.shade); g.globalAlpha = 1; // short enough to stay on the terrace below
+      g.fillStyle = P.cliff[i]; g.fill(q.face); g.strokeStyle = P.crag; if (near) { g.lineWidth = 1.8; g.stroke(q.cracks); }
+      g.strokeStyle = P.crag; g.lineWidth = 2.4; g.stroke(q.top); g.fillStyle = P.hill[i]; g.fill(q.top); });
+    if (near) { g.strokeStyle = P.tuft; g.lineWidth = 1.8; g.stroke(tufts); } }
+  if (s.woods.length) { const w = trees(s.woods); g.strokeStyle = P.copse; g.lineWidth = 2.4; g.stroke(w.floor); g.fillStyle = P.wood; g.fill(w.floor);
+    if (z > 0.45) { g.globalAlpha = P.shade; g.fillStyle = '#000'; g.fill(w.shade); g.globalAlpha = 1; g.fillStyle = P.bark; g.fill(w.trunks); }
+    g.fillStyle = P.tree[0]; g.fill(w.lit); g.fillStyle = P.tree[1]; g.fill(w.dim); }
 }
 // An outline with its corners rounded off, for coasts and lakes.
 function outline(g, v) { const n = v.length, m = i => [(v[i % n][0] + v[(i + 1) % n][0]) / 2, (v[i % n][1] + v[(i + 1) % n][1]) / 2]; g.moveTo(...m(0)); for (let i = 1; i <= n; i++) g.quadraticCurveTo(...v[i % n], ...m(i)); g.closePath(); }
@@ -152,7 +184,7 @@ function draw(g, s, view) {
   // Land and water
   const edge = () => { g.beginPath(); s.coast.length ? outline(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46); };
   if (s.coast.length) { edge(); g.strokeStyle = P.shoal; g.lineWidth = 74; g.stroke(); g.strokeStyle = P.shore; g.lineWidth = 7; g.stroke(); } // shallows, then the waterline
-  g.save(); edge(); g.fillStyle = P.land; g.fill(); g.clip(); land(g, s, P);
+  g.save(); edge(); g.fillStyle = P.land; g.fill(); g.clip(); land(g, s, P, z);
   if (s.river.length) {
     g.beginPath(); trace(g, s.river);
     g.strokeStyle = P.water; g.lineWidth = RULES.river.width; g.stroke();
