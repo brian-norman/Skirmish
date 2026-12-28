@@ -27,7 +27,7 @@ const WHEN = [ // a changed file, and the tests it needs
   [/^public\/(main\.js|index\.html|style\.css)$/, 'play feel endgame campaign first/desk first/phone lesson/desk lesson/phone net/codes net/reload stats'],
   [/^public\/render\.js$/, 'play feel endgame campaign lesson/desk'], [/^public\/guide\.js$/, 'play'], [/^public\/(music|songs)\.js$/, 'music'],
   [/^public\/(net|relay-client)\.js$/, 'net relay'], [/^worker\/(relay|war)\.mjs$/, 'clock net relay'], [/^(public\/stats\.js|worker\/(stats\.mjs|queries\.sql))$/, 'stats'],
-  [/^(worker\/build\.js|public\/index\.html)$/, 'mixed'], [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
+  [/^(worker\/build\.js|public\/(index\.html|icon\.svg|favicon\.ico|apple-touch-icon\.png))$/, 'mixed'], [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
   [/^test\/(lab|metrics|strategies)\.js$/, 'lab'], [/^test\/serve\.js$/, pages.join(' ')], [/^test\/room\.js$/, 'net'],
 ];
 // What no file name tells. Printed, not run: only whoever made the change knows whether it applies.
