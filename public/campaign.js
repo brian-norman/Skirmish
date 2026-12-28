@@ -488,7 +488,7 @@ const MISSIONS = [
     marks: s => [...CAMPS.filter(p => !ours(s, p)).map(([x, y]) => ({ at: [x, y], r: 46 })), ...named(s, CAMPS, 'Camp', 41)],
     won: ['mason', 'The wall can come down.” The Beekeeper nods. “Leave the bit with bees in.', 'glad'], prize: 'The Beekeeper joins you. Your troops now train faster.' },
 
-  { id: 'parade', push: 1.4, from: 'magpie', foe: 'major', pals: ['bees', 'magpie'], name: 'The parade', task: `Stop the parade: let fewer than ${PASS} through`,
+  { id: 'parade', push: 1.3, from: 'magpie', foe: 'major', pals: ['bees', 'magpie'], name: 'The parade', task: `Stop the parade: let fewer than ${PASS} through`,
     quote: 'The Major is marching the whole army to the palace. With drums.',
     how: 'They cross the bridges from east to west, and never look at the trees. Hide there and strike first.',
     tip: 'Put a crowd at each bridge, in the trees, before the drums start.',
