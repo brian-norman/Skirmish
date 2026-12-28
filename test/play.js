@@ -9,6 +9,7 @@ async function run(browser, tag, opts, touch) {
   await p.addInitScript(() => Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })); await p.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'load' }); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${tag}-1menu.png` });
   // the rules, from the menu
   await p.click('#guideBtn'); T('the menu opens the rules', await p.isVisible('#rules') && !await p.isVisible('#menu') && await p.evaluate(() => { const t = document.querySelector('#guide').textContent; return document.querySelectorAll('#guide section').length === Guide.PAGES.length && !/undefined|NaN|null/.test(t); }));
+  T('and they are short', await p.evaluate(() => document.querySelector('#guide').textContent.split(/\s+/).length <= Guide.WORDS && Guide.PAGES.every(q => (q.lines || []).every(l => l[1].split(/\s+/).length <= 34))));
   await p.screenshot({ path: `${out}/${tag}-1rules.png` }); await p.click('#rulesBack'); T('and Back returns to it', await p.isVisible('#menu') && !await p.isVisible('#rules'));
   T('one thing leads the menu', !/null|undefined/.test(await p.textContent('#menu')) && await p.locator('#menu .go:visible').count() === 1 && !await p.isVisible('#rivals'));
   await p.click('#c3'); T('the chosen colour is named', await p.textContent('#inkName') === 'Green'); await p.click('#c0');
