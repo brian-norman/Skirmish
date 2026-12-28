@@ -25,8 +25,9 @@ function absorb(s, view) {
       if (e.k === 'duel') { lunge.set(e.a[3], [now, e.ux, e.uy]); lunge.set(e.b[3], [now, -e.ux, -e.uy]); }
       else if (e.k === 'hit') rattle.set(e.id, now); else if (e.k === 'spawn') beat.set(e.id, now);
     }
-    if (e.k === 'duel') { // one pair of dice to a patch of ground, or a melee vanishes under them
-      if (fx.length < 260 && !fx.some(q => q.k === 'duel' && now - q.t < q.d * 0.8 && Math.abs(q.x - e.x) < 44 && Math.abs(q.y - e.y) < 40)) fx.push({ ...e, t: now, d: 0.48 }); }
+    if (e.k === 'duel') { // one pair of dice to a patch of ground, or a melee vanishes under them. Of those rolled at once, golden ones are shown first
+      const near = q => q.k === 'duel' && Math.abs(q.x - e.x) < 44 && Math.abs(q.y - e.y) < 40; if (e.trump) for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t === now && !fx[i].trump && near(fx[i])) fx.splice(i, 1);
+      if (fx.length < 260 && !fx.some(q => near(q) && now - q.t < q.d * 0.8)) fx.push({ ...e, t: now, d: 0.48 }); }
     else if (e.k === 'die') { if (fx.length < 360) fx.push({ ...e, t: now, d: 0.4 }); }
     else if (e.k === 'hit') { if (fx.length < 200) fx.push({ ...e, t: now, d: 0.2 }); }
     else if (e.k === 'take' || e.k === 'break' || e.k === 'build') fx.push({ ...e, t: now, d: e.k === 'take' ? 0.9 : 0.5 });
@@ -427,8 +428,8 @@ function draw(g, s, view) {
       g.globalAlpha = u > 0.7 ? (1 - u) / 0.3 : 1; const y = e.y - 25 - (view.calm ? 0 : Math.sin(Math.min(1, u * 2.4) * Math.PI) * 4);
       const A = LINES[s.players[e.a[0]].color], B = LINES[s.players[e.b[0]].color];
       for (const [n, side, L] of [[e.a[2], -1, A], [e.b[2], 1, B]]) for (let i = Math.min(2, n || 0); i > 0; i--) { g.fillStyle = L.c; g.strokeStyle = P.land; g.lineWidth = 1.5; g.beginPath(); g.roundRect(e.x + side * (8 + i * 4) - 7, y - i * 5 - 7, 14, 14, 3.4); g.fill(); g.stroke(); } // the extra dice, stacked behind
-      const fade = g.globalAlpha, win = view.calm ? 0 : Math.max(0, Math.sin(Math.min(1, u * 2.2) * Math.PI)) * 0.3; // the winning die jumps, the losing one dims
-      [[e.a, -8, A], [e.b, 8, B]].forEach(([d, dx, L], i) => { const k = e.w === i ? 1 + win : 1; g.globalAlpha = e.w >= 0 && e.w !== i ? fade * 0.55 : fade; g.save(); g.translate(e.x + dx, y); g.scale(k, k); die(g, 0, 0, d[1], L.c, L.on); g.restore(); }); g.globalAlpha = fade;
+      const fade = g.globalAlpha, win = view.calm ? 0 : Math.max(0, Math.sin(Math.min(1, u * 2.2) * Math.PI)) * 0.3; // the winning die jumps, the losing one dims, and one that wins a tie for two reasons has a golden edge
+      [[e.a, -8, A], [e.b, 8, B]].forEach(([d, dx, L], i) => { const k = e.w === i ? 1 + win : 1; g.globalAlpha = e.w >= 0 && e.w !== i ? fade * 0.55 : fade; g.save(); g.translate(e.x + dx, y); g.scale(k, k); if (e.trump && e.w === i) { g.fillStyle = GOLD; g.strokeStyle = P.ink; g.lineWidth = 1.5; g.beginPath(); g.roundRect(-10.5, -10.5, 21, 21, 6); g.fill(); g.stroke(); } die(g, 0, 0, d[1], L.c, L.on); g.restore(); }); g.globalAlpha = fade;
     } else if (e.k === 'die') { g.globalAlpha = 1 - u; g.strokeStyle = C(e.o); g.lineWidth = 3 * (1 - u) + 0.5; g.beginPath(); g.arc(e.x, e.y, 6 + u * 11, 0, TAU); g.stroke(); }
     else if (e.k === 'hit') { g.globalAlpha = 0.5 * (1 - u); g.strokeStyle = P.ink; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, 9, 0, TAU); g.stroke(); }
     else if (e.k === 'bit') { const q = 1 - (1 - u) * (1 - u); g.globalAlpha = 1 - u; g.fillStyle = C(e.o); g.beginPath(); g.arc(e.x + e.vx * q * 0.7, e.y + e.vy * q * 0.7, e.r * (1 - u * 0.6), 0, TAU); g.fill(); }
