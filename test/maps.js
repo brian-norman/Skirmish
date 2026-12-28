@@ -4,7 +4,7 @@ const ok = (good, name) => { console.log(good ? 'ok  ' : 'FAIL', name); if (!goo
 const run = (s, secs, each) => { for (let i = 0; i < secs * 30 && s.over === null; i++) { Sim.step(s, 1 / 30); each?.(s); s.ev.length = 0; } };
 const kinds = [...Object.keys(CLIMATES), 'mixed'];
 for (const shape of Object.keys(SHAPES)) {
-  let n = 0, posts = 0, cut = 0, tight = 0, wet = 0, far = 0, detour = 1, land = 0; const t0 = Date.now();
+  let n = 0, posts = 0, cut = 0, tight = 0, wet = 0, far = 0, land = 0; const t0 = Date.now();
   for (const climate of kinds) for (let players = 2; players <= 8; players++) for (let k = 0; k < N; k++) {
     const s = Sim.create({ players, seed: k * 977 + players * 31 + 5, shape, climate }), B = s.structs.filter(b => b.k === 'base'); n++;
     if (s.structs.length < players * 2 + 1) posts++; if (s.troops.some(t => Sim.deep(s, t.x, t.y))) wet++;

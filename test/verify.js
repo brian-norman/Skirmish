@@ -32,6 +32,7 @@ const WHEN = [ // a changed file, and the tests it needs
 ];
 // What no file name tells. Printed, not run: only whoever made the change knows whether it applies.
 const ASK = [
+  [/^public\/render\.js$/, 'More to draw, or meant to be faster?', 'node test/frames.js origin/main'],
   [/^public\/(sim|ai)\.js$/, 'Only meant to be faster?', 'node test/verify.js --only same, then node test/speed.js origin/main'],
   [/^public\/(sim|ai)\.js$/, 'Does it change how wars go?', 'node test/improve.js --vs origin/main, and decide by .claude/rules/measuring.md'],
   [/^public\/ai\.js$/, 'Does the computer decide differently?', 'node test/brains.js --level hard, and --only same with the old sim.js: the campaign must not notice'],
