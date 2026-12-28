@@ -303,7 +303,7 @@ function brief() {
     if (can) f.innerHTML = face(m.star || m.foe, 'calm', true); else f.textContent = i + 1; b.append(f); li.append(b); return li; }));
   const line = $('cpList'), at = line.children[Campaign.index(pick)]; line.scrollLeft = at.offsetLeft - line.offsetLeft - (line.clientWidth - at.offsetWidth) / 2; // on a phone the line slides
   $('cpNo').textContent = `Mission ${Campaign.index(pick) + 1} of ${Campaign.MISSIONS.length}`; $('cpTitle').textContent = M.name; $('cpQuote').textContent = M.quote; $('cpWho').textContent = Campaign.CAST[M.from].name; $('cpFace').innerHTML = face(M.from, 'calm');
-  $('cpBrief').replaceChildren(tag('b', M.task), tag('p', M.how), ...d ? [tag('p', `Won on day ${d.day}`)] : []);
+  const task = tag('b', M.task); if (M.piece) task.insertAdjacentHTML('afterbegin', icon(M.piece)); $('cpBrief').replaceChildren(task, tag('p', M.how), ...d ? [tag('p', `Won on day ${d.day}`)] : []);
   $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : d ? 'Play again' : 'Start'; $('cpOver').hidden = !on; folk(); preview();
 }
 // Behind the briefing lies the map of that mission as you will find it: at its start, or where you left it. It stands still: `demo` with an `s.mission` is this.
@@ -321,7 +321,7 @@ function mission(id) {
   const st = Campaign.build(id, { color: prefs.color, seed: seed(), done: won(), form: prefs.form }); begin(st, 'normal'); survey(); counted('campaign');
 }
 function goal() {
-  const q = Campaign.goal(s); $('goal').style.setProperty('--foe', LINES[s.players[1].color].c); if ($('goalText').textContent !== q.text) $('goalText').textContent = q.text; if ($('goalFoe').textContent !== q.foeText) $('goalFoe').textContent = q.foeText;
+  const q = Campaign.goal(s), M = Campaign.of(s); if ($('goalPic').dataset.k !== (M.piece || '')) { $('goalPic').dataset.k = M.piece || ''; $('goalPic').innerHTML = M.piece ? icon(M.piece) : ''; } $('goal').style.setProperty('--foe', LINES[s.players[1].color].c); if ($('goalText').textContent !== q.text) $('goalText').textContent = q.text; if ($('goalFoe').textContent !== q.foeText) $('goalFoe').textContent = q.foeText;
   $('goalBar').style.transform = `scaleX(${Math.max(0, Math.min(1, q.k))})`; $('goalFoeBar').style.transform = `scaleX(${Math.max(0, Math.min(1, q.foe))})`;
   view.marks = s.over === null ? Campaign.marks(s) : [];
 }

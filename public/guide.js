@@ -27,6 +27,7 @@ const PAGES = [
     ['Castle', 'Your troops inside its circle roll an extra die.', 'castle'],
     ['Walls', `Your troops walk through, rivals must break them. They lose a third of their strength every dawn, except round your own bases. The card gives ${R.wallBundle}.`, 'wall'],
     ['Airstrike', `Lands after ${Math.round(R.strike.delay)} seconds. Everyone in the ring has an even chance to die, yours too, and walls there fall.`, 'strike'],
+    ['Another look', 'In the campaign some barracks have a shape of their own, such as a cottage, a quarry or a hive. They still train troops.', 'hive'],
   ] },
   { title: 'Capturing', lines: [
     ['Fill the dial', `Keep a troop beside a building: ${R.barracks.captureHours} hours for a barracks or castle, ${R.base.captureHours} for a base. More troops are safer, not faster.`],

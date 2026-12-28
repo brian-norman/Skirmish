@@ -57,10 +57,20 @@ const PIECES = {
   castle:   { body: 'M-19 18V-18H-14.5V-8.5H-2.2V-18H2.2V-8.5H14.5V-18H19V18Z', gap: 'M-6.5 15V7A6.5 6.5 0 0 1 6.5 7V15Z' },
   wall:     { body: 'M-22 -13H22V13H-22Z', line: 'M-22 0H22M-7 -13V0M9 -13V0M-14 0V13M1 0V13M15 0V13' },
   strike:   { body: 'M0 -10L-10 -14V-24L0 -19L10 -24V-14ZM0 22C-6 22 -11 12 -11 4C-11 -4 -7 -11 0 -11C7 -11 11 -4 11 4C11 12 6 22 0 22Z', shine: 'M-5 4Q-5 -1 -2.5 -4', turn: 35 }, // a falling bomb
+  // Places and things of the campaign (`look` in campaign.js says what wears which). `size` is how much bigger they are on the map, `label` where the contents are drawn.
+  post:     { size: 1.3, body: 'M-15 19V1H-22L0 -21L5 -16V-22H12V-9L22 1H15V19Z', gap: 'M-6.5 16V5A6.5 6.5 0 0 1 6.5 5V16Z', line: 'M2.5 9V10' }, // a cottage that is mostly door
+  hive:     { size: 1.4, body: 'M-16 19A4.9 4.9 0 0 1 -16 9.2H-18A4.9 4.9 0 0 1 -18 -.6H-14A4.9 4.9 0 0 1 -14 -10.4H-7A4.9 4.9 0 0 1 -7 -20.2H7A4.9 4.9 0 0 1 7 -10.4H14A4.9 4.9 0 0 1 14 -.6H18A4.9 4.9 0 0 1 18 9.2H16A4.9 4.9 0 0 1 16 19Z', gap: 'M-5 16V9A5 5 0 0 1 5 9V16Z', line: 'M-16 9.2H-9M9 9.2H16M-14 -.6H14M-7 -10.4H7' }, // coils of straw
+  quarry:   { size: 1.4, body: 'M-23 19V7H-16V-5H-8V-17H8V-5H16V7H23V19Z', line: 'M-16 7H16M-8 -5H8M-8 7V19M8 7V19M0 -5V7' }, // cut stone, stacked
+  tent:     { size: 1.35, body: 'M0 -13Q8 2 25 18H-25Q-8 2 0 -13ZM0 -25L14 -20L0 -15Z', gap: 'M0 -1Q3 9 8 15.5H-8Q-3 9 0 -1Z', line: 'M0 -24V-12' },
+  palace:   { size: 1.9, body: 'M-24 19V-3Q-24 -9 -18 -14Q-12 -9 -12 -3V0H-9V-9Q-9 -17 0 -24Q9 -17 9 -9V0H12V-3Q12 -9 18 -14Q24 -9 24 -3V19Z', gap: 'M0 -14L1.9 -8.9L7.2 -8.6L3.1 -5.2L4.5 0L0 -2.9L-4.5 0L-3.1 -5.2L-7.2 -8.6L-1.9 -8.9ZM-4.5 16.5V9.5A4.5 4.5 0 0 1 4.5 9.5V16.5ZM-19.5 11V4.5A2.5 2.5 0 0 1 -14.5 4.5V11ZM14.5 11V4.5A2.5 2.5 0 0 1 19.5 4.5V11Z' }, // three domes, and the star of a base
+  tower:    { size: 1.7, body: 'M-13 20L-9.5 -10H-14V-23H-8V-18.5H-3V-23H3V-18.5H8V-23H14V-10H9.5L13 20Z', gap: 'M-4 17V11A4 4 0 0 1 4 11V17ZM-2 1V-4A2 2 0 0 1 2 -4V1Z' },
+  trolley:  { size: 1.5, body: 'M-22 4H22V10H-22ZM-17 16A4.5 4.5 0 1 1 -8 16A4.5 4.5 0 1 1 -17 16ZM8 16A4.5 4.5 0 1 1 17 16A4.5 4.5 0 1 1 8 16ZM-7 2C-15 -4 -11 -15 0 -15C5 -15 8 -12.5 9.5 -8.5L15 -15L18.5 -13L11 -1L7 2ZM-3 -18A3 3 0 1 1 3 -18A3 3 0 1 1 -3 -18Z', line: 'M-10 -10C-20 -14 -20 0 -11 -2M22 4L26 -7' }, // tea for everybody
+  jar:      { size: 1.4, body: 'M-14 -21H14V-13H-14ZM-12 -13H12Q19 -10 19 -3V13Q19 19 13 19H-13Q-19 19 -19 13V-3Q-19 -10 -12 -13Z', gap: 'M-13 -6H13V13H-13Z', label: [0, 3.5, 7.5] }, // out of the pantry, with what is in it on the label
+  cart:     { size: 1.7, body: 'M-10 -24H10V-18H-10ZM-9 -18H9Q14 -16 14 -10V5H-14V-10Q-14 -16 -9 -18ZM-23 5H23V11H-23ZM-18 16A5 5 0 1 1 -8 16A5 5 0 1 1 -18 16ZM8 16A5 5 0 1 1 18 16A5 5 0 1 1 8 16Z', gap: 'M-9.5 -13H9.5V2H-9.5Z', label: [0, -5.5, 5.8] }, // the same, on its way out
 };
-const INKED = Object.fromEntries(Object.entries(PIECES).map(([k, p]) => [k, { body: new Path2D(p.body), gap: new Path2D(p.gap || '') }]));
+const INKED = Object.fromEntries(Object.entries(PIECES).map(([k, p]) => [k, { body: new Path2D(p.body), gap: new Path2D(p.gap || ''), line: new Path2D(p.line || '') }]));
 const icon = k => { const p = PIECES[k], part = c => p[c] ? `<path class="${c}" d="${p[c]}"/>` : ''; // coloured in style.css
-  return `<svg class="piece" viewBox="-26 -26 52 52" aria-hidden="true"><g transform="rotate(${p.turn || 0})">${['body', 'gap', 'line', 'shine'].map(part).join('')}</g></svg>`; };
+  return `<svg class="piece${p.size ? ' fine' : ''}" viewBox="-26 -26 52 52" aria-hidden="true"><g transform="rotate(${p.turn || 0})">${['body', 'gap', 'line', 'shine'].map(part).join('')}</g></svg>`; };
 // What is in a crate, as a small picture. `aim` marks where an airstrike will land.
 function prize(g, k, x, y, r, c) {
   g.save(); g.translate(x, y); g.scale(r / 10, r / 10); g.fillStyle = g.strokeStyle = c; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.beginPath();
@@ -89,15 +99,16 @@ const PRIZE = { siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airs
 const color = (s, o, P) => o < 0 ? P.none : LINES[s.players[o].color].c;
 
 function building(g, k, x, y, fill, P, scale = 1) {
-  const { body, gap } = INKED[k];
-  g.save(); g.translate(x, y); g.scale(scale, scale); g.lineJoin = 'round';
-  g.fillStyle = fill; g.fill(body); g.lineWidth = 6; g.strokeStyle = P.ink; g.stroke(body);
-  g.fillStyle = P.paper; g.fill(gap); g.restore();
+  const { body, gap, line } = INKED[k], n = PIECES[k].size || 1; scale *= n; // bigger, with ink as thick as everyone's
+  g.save(); g.translate(x, y); g.scale(scale, scale); g.lineJoin = g.lineCap = 'round';
+  g.fillStyle = fill; g.fill(body); g.lineWidth = 6 / n; g.strokeStyle = P.ink; g.stroke(body);
+  g.fillStyle = P.paper; g.fill(gap); g.lineWidth = 4 / n; g.stroke(line); g.restore();
 }
-function stones(g, x, y, P) { // cut blocks piled outside: this outpost is a quarry
-  g.fillStyle = P.paper; g.strokeStyle = P.ink; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
-  for (const [i, j] of [[-34, 32], [-17, 32], [0, 32], [-25.5, 21], [-8.5, 21], [24, 32]]) g.rect(x + i, y + j, 17, 11);
-  g.fill(); g.stroke();
+// A tower going up inside its scaffolding. k: how much of it stands
+function site(g, { at: [x, y], k }, fill, P) {
+  const { size } = PIECES.tower, top = 22 - 47 * k; g.save(); g.translate(x, y); g.scale(size, size); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = P.ink;
+  g.save(); g.beginPath(); g.rect(-30, top, 60, 60); g.clip(); building(g, 'tower', 0, 0, fill, P, 1 / size); g.restore();
+  g.lineWidth = 2; g.beginPath(); if (k < 1) { g.moveTo(-12, top); g.lineTo(12, top); } for (const i of [-20, 20]) { g.moveTo(i, 21); g.lineTo(i, -26); } for (const j of [8, -7, -22]) { g.moveTo(-23, j); g.lineTo(23, j); } g.stroke(); g.restore();
 }
 function die(g, x, y, n, c, on) { // one little die, with pips
   g.fillStyle = c; g.beginPath(); g.roundRect(x - 7, y - 7, 14, 14, 3.4); g.fill(); g.fillStyle = on;
@@ -135,7 +146,8 @@ function draw(g, s, view) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = s.coast.length ? P.water : P.off; g.fillRect(0, 0, W, H);
   g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + jx), dpr * (H / 2 - cam.y * z + jy));
   g.lineCap = 'round'; g.lineJoin = 'round';
-  const C = o => color(s, o, P);
+  const C = o => color(s, o, P), look = b => s.mission && Campaign.look(s, b) || b.k;
+  const far = Math.max(1, Math.min(1.8, 0.42 / z)), big = k => PIECES[k].size ? far : 1; // on a map seen from far off, the campaign's own places stand out
 
   // Land and water
   const edge = () => { g.beginPath(); s.coast.length ? outline(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46); };
@@ -186,7 +198,8 @@ function draw(g, s, view) {
     g.globalAlpha = landed ? 0.75 : 0.4; g.strokeStyle = c; g.lineWidth = huge ? 5 : 3; g.setLineDash([3, 9]); g.beginPath(); g.arc(d.x, d.y, R, 0, TAU); g.stroke(); g.setLineDash([]);
     if (huge && !landed) { g.globalAlpha = 0.9; g.strokeStyle = GOLD; g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(d.x, d.y, R, -TAU / 4, -TAU / 4 + TAU * Math.max(0, 1 - (d.at - s.t) / RULES.final.fall)); g.stroke(); g.lineCap = 'round'; if (d.at - s.t > RULES.supply.fall) prize(g, d.k, d.x, d.y, 26, P.ink); }
     if (d.cap > 0) { g.globalAlpha = d.mixed ? 0.3 : 0.85; g.strokeStyle = C(d.capBy); g.lineWidth = 9; g.lineCap = 'butt'; g.beginPath(); g.arc(d.x, d.y, R, -TAU / 4, -TAU / 4 + TAU * Math.min(1, d.cap)); g.stroke(); g.lineCap = 'round'; }
-    g.globalAlpha = 1; if (landed) crate(g, d, d.x, d.y, P, 0);
+    g.globalAlpha = 1; const as = look(d), at = PIECES[as]?.label; if (landed && as === d.k) crate(g, d, d.x, d.y, P, 0);
+    else if (landed) { const size = PIECES[as].size * far; building(g, as, d.x, d.y, C(d.own), P, far); if (at) prize(g, d.k, d.x + at[0] * size, d.y + at[1] * size, at[2] * size, P.ink); }
   }
   // Takeover dial: fills clockwise from twelve in the attacker's colour
   for (const b of s.structs) if (b.capBy >= 0) {
@@ -195,12 +208,12 @@ function draw(g, s, view) {
     g.globalAlpha = 0.28; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, R, 0, TAU); g.fill();
     g.globalAlpha = 1; g.beginPath(); g.moveTo(b.x, b.y); g.arc(b.x, b.y, R, -TAU / 4, -TAU / 4 + TAU * b.cap); g.closePath(); g.fill();
   }
-  for (const m of view.marks || []) if (m.stone) stones(g, ...m.at, P);
+  const rising = s.mission && Campaign.site(s); if (rising) site(g, rising, C(rising.o), P);
   for (const b of s.structs) {
     const f = fx.find(e => e.id === b.id && e.k === 'take'), q = f && !view.calm ? 1 + 0.3 * Math.sin(Math.min(1, (now - f.t) / f.d) * Math.PI) : 1;
     const u = view.calm ? 1 : Math.min(1, age(b, now) / 0.38), v = beat.has(b.id) ? Math.sin((now - beat.get(b.id)) / 0.3 * Math.PI) * 0.07 : 0;
-    if (mate(b.o)) { g.save(); g.translate(b.x, b.y - (u < 1 ? 34 * (1 - u) ** 2 : 0)); const m = (q + v) * (u < 1 ? 0.6 + 0.4 * back(u) : 1); g.scale(m, m); g.strokeStyle = C(view.me); g.lineWidth = 17; g.stroke(INKED[b.k].body); g.restore(); }
-    building(g, b.k, b.x, b.y - (u < 1 ? 34 * (1 - u) ** 2 : 0), C(b.o), P, (q + v) * (u < 1 ? 0.6 + 0.4 * back(u) : 1));
+    if (mate(b.o)) { g.save(); g.translate(b.x, b.y - (u < 1 ? 34 * (1 - u) ** 2 : 0)); const m = (q + v) * (u < 1 ? 0.6 + 0.4 * back(u) : 1); g.scale(m, m); const n = (PIECES[look(b)].size || 1) * big(look(b)); g.scale(n, n); g.strokeStyle = C(view.me); g.lineWidth = 6 + 11 / n; g.stroke(INKED[look(b)].body); g.restore(); }
+    building(g, look(b), b.x, b.y - (u < 1 ? 34 * (1 - u) ** 2 : 0), C(b.o), P, (q + v) * (u < 1 ? 0.6 + 0.4 * back(u) : 1) * big(look(b)));
     if (b.o >= 0 && b.o === s.crown) crown(g, b.x, b.y - RULES[b.k].r - (b.k === 'base' ? 13 : 10), b.k === 'base' ? 15 : 9, P);
   }
 
@@ -298,8 +311,8 @@ function draw(g, s, view) {
     const n = view.sel.size, pop = view.calm ? 0 : Math.max(0, 1 - (now - (q.t || 0)) / 0.16) * 0.28, ly = Math.max(26 + (view.top || 0), Math.min(q.sy - q.r - 20, q.sy - 74)); g.save(); g.translate(q.sx, ly); g.scale(1.25 + pop, 1.25 + pop); label(g, String(n), 0, 0, P.ink, P.land, 0); g.restore();
   }
   for (const m of view.marks || []) if (m.tag) {
-    if (!m.stone) label(g, m.tag, sx(m.at[0]), sy(m.at[1] - m.r) - 34, P.ink, P.land, W);
-    else if (sx(m.at[0]) > 0 && sx(m.at[0]) < W) label(g, m.tag, sx(m.at[0]), sy(m.at[1] - 24) - 18, P.ink, P.land, W); // a name, right on the roof, and only where the place itself is in sight
+    if (!m.roof) label(g, m.tag, sx(m.at[0]), sy(m.at[1] - m.r) - 34, P.ink, P.land, W);
+    else if (sx(m.at[0]) > 0 && sx(m.at[0]) < W) { const k = Math.max(0.68, Math.min(1, z / 0.4)); g.save(); g.translate(sx(m.at[0]), sy(m.at[1] - m.roof * far) - 18 * k); g.scale(k, k); label(g, m.tag, 0, 0, P.ink, P.land, 0); g.restore(); } // a name, right on the roof, and only where the place itself is in sight
   }
   if (view.duel) { // the tutorial's slow fight: two troops, with dice big enough to read
     const d = view.duel, R = Lesson.ROLL, since = d.t - Lesson.WAIT, met = d.t >= Lesson.MEET, far = view.calm ? 0 : Math.max(0, 1 - d.t / Lesson.MEET) * 44, shown = since >= R, X = sx(d.x) + (d.up ? (d.up[d.n] ? -58 : 58) : 0), Y = sy(d.y), best = d.rounds[d.n].map(r => Math.max(...r)), win = best[0] > best[1] ? 0 : 1;
@@ -324,7 +337,7 @@ function draw(g, s, view) {
     const ex = Math.max(34, Math.min(W - 34, x)), ey = Math.max(120, Math.min(H - 130, y)), c = C(b.capBy);
     g.fillStyle = P.paper; g.beginPath(); g.arc(ex, ey, 21, 0, TAU); g.fill();
     g.fillStyle = c; g.beginPath(); g.moveTo(ex, ey); g.arc(ex, ey, 21, -TAU / 4, -TAU / 4 + TAU * b.cap); g.fill();
-    building(g, b.k, ex, ey, C(b.o), P, 0.42);
+    building(g, look(b), ex, ey, C(b.o), P, 0.42 / (PIECES[look(b)].size || 1));
   }
 }
 function label(g, text, x, y, bg, fg, W) {
