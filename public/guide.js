@@ -13,7 +13,7 @@ const PAGES = [
   { title: 'Controls', lines: [
     ['Pick up troops', 'Hold beside them until the circle covers them, or tap a bunch. Select all takes everyone.'],
     ['Send them', 'Tap the place. They fight, break walls and capture by themselves.'],
-    ['Build', 'Drag a piece from the tray onto open ground, not into water, trees or a rival gate. Draw walls as a line.'],
+    ['Build', 'Drag a piece from the tray onto open ground, not into water, trees or a rival gate. Draw walls as a line, one at a time.'],
     ['Look around', 'Drag the map, pinch or scroll to zoom. Tap a colour at the top to see its base.'],
     ['Keyboard', 'A selects all, Esc lets go, arrows move the map, M is sound. Playing alone: space pauses, S, 1 and 2 set the speed.', null, 'keys'],
   ] },
