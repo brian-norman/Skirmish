@@ -152,20 +152,26 @@ function trees(woods) {
   return copse = { of: woods, n: woods.length, all };
 }
 // The country round about takes after what is in it: greener towards forests and ponds, drier towards hills, so that regions can be told apart from far off.
-// Soft and pale, so that the edges that matter stay the ones you see.
-let regions = null;
-function tint(g, s, P, [x0, y0, x1, y1]) {
-  if (regions?.woods !== s.woods || regions.hills !== s.hills || regions.lakes !== s.lakes || regions.n !== s.woods.length + s.hills.length * 1e3 + s.lakes.length * 1e6) {
+// Soft and pale, so that the edges that matter stay the ones you see. Being so soft, it is worked out once, small, and stretched: gradients in every tile are slow,
+// and the browser's own are speckled, which shows when stretched.
+let regions = null; const SOFT = 8;
+function tint(g, s, P) {
+  const of = [P, s.woods, s.hills, s.lakes, s.woods.length, s.hills.length, s.lakes.length]; if (!regions || of.some((v, i) => v !== regions.of[i])) {
+    const c = document.createElement('canvas'), w = c.width = Math.ceil(s.w / SOFT), h = c.height = Math.ceil(s.h / SOFT), q = c.getContext('2d', { alpha: false }), pic = q.createImageData(w, h), moss = new Float32Array(w * h), heath = new Float32Array(w * h); regions = { of, c };
     const ponds = s.lakes.map(l => { const xs = l.map(p => p[0]), ys = l.map(p => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys); return [(a + b) / 2, (c + d) / 2, Math.max(b - a, d - c) / 2]; }).filter(c => c[2] < 130);
-    regions = { woods: s.woods, hills: s.hills, lakes: s.lakes, n: s.woods.length + s.hills.length * 1e3 + s.lakes.length * 1e6, all: [...s.woods.map(([x, y, r]) => [x, y, r * 1.4 + 190, 'moss']), ...ponds.map(([x, y, r]) => [x, y, r + 190, 'moss']), ...s.hills.map(([x, y, r]) => [x, y, r + 180, 'heath'])] };
+    for (const [x, y, r, on] of [...s.woods.map(([x, y, r]) => [x, y, r * 1.4 + 190, moss]), ...ponds.map(([x, y, r]) => [x, y, r + 190, moss]), ...s.hills.map(([x, y, r]) => [x, y, r + 180, heath])])
+      for (let i = Math.max(0, Math.floor((x - r) / SOFT)); i < Math.min(w, (x + r) / SOFT); i++) for (let j = Math.max(0, Math.floor((y - r) / SOFT)); j < Math.min(h, (y + r) / SOFT); j++) { const u = (i + 0.5) * SOFT - x, v = (j + 0.5) * SOFT - y, d = 1 - (u * u + v * v) / (r * r); if (d > 0) on[j * w + i] += 0.12 * d * d; }
+    const rgb = [1, 3, 5].map(i => parseInt(P.land.slice(i, i + 2), 16)), M = P.moss.split(','), H = P.heath.split(',');
+    for (let i = 0; i < w * h; i++) { const all = 1 + 1.4 * (moss[i] + heath[i]), m = moss[i] / all, n = heath[i] / all; for (let k = 0; k < 3; k++) pic.data[i * 4 + k] = Math.round(rgb[k] * (1 - m - n) + M[k] * m + H[k] * n); pic.data[i * 4 + 3] = 255; } // however much there is, never as strong as the thing itself
+    q.putImageData(pic, 0, 0);
   }
-  for (const [x, y, r, k] of regions.all) { if (x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1) continue; const f = g.createRadialGradient(x, y, 0, x, y, r); for (const [at, a] of [[0, 0.11], [0.35, 0.09], [0.7, 0.035], [1, 0]]) f.addColorStop(at, `rgba(${P[k]},${a})`); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  g.drawImage(regions.c, 0, 0, regions.c.width * SOFT, regions.c.height * SOFT);
 }
 // `box` is the part of the map to draw: what lies outside it is left out.
 function land(g, s, P, z, [x0, y0, x1, y1]) {
   const near = z > 0.45, by = (l, d) => l.filter(q => q[0] > x0 - d && q[0] < x1 + d && q[1] > y0 - d && q[1] < y1 + d), round = l => l.filter(([x, y, r]) => x + r > x0 - 24 && x - r < x1 + 24 && y + r > y0 - 24 && y - r < y1 + 24); // from far off the small things cannot be seen, and cost time
   const ring = (x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
-  tint(g, s, P, [x0, y0, x1, y1]);
+  if (s.woods.length || s.hills.length || s.lakes.length) tint(g, s, P);
   if (s.hills.length) { const { steps, tufts } = terraces(s.hills);
     steps.forEach((q, i) => { const rings = round(q.rings); if (!rings.length) return;
       g.globalAlpha = P.shade; g.fillStyle = '#000'; g.beginPath(); for (const [x, y, R, h] of rings) ring(x + h * 0.7, y + h * 1.5, R); g.fill(); g.globalAlpha = 1; // short enough to stay on the terrace below
