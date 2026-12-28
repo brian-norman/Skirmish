@@ -23,7 +23,8 @@ const WORDS = 450, PAGES = [
   ] },
   { title: 'Capturing', intro: `Stand beside a building until its dial is full: ${R.barracks.captureHours} hours, or ${R.base.captureHours} for a base. It trains nobody meanwhile. Drive everyone off to save it. Grey ones belong to nobody.` },
   { title: 'Fighting', intro: 'Two troops that meet each roll a die, and the lower one falls. A tie usually favours whoever stands still.', lines: [
-    ['Extra die', 'You roll two and keep the better in your castle\'s circle, from higher up a hill, after a long run-up, from behind, or in a last stand. Never more than two.'],
+    ['Extra die', 'You roll two and keep the better in your castle\'s circle, from higher up a hill, after a long run-up, from behind, or in a last stand.'],
+    ['Two reasons', 'Never a third die, but with two reasons for an extra one you win ties as well.'],
   ] },
   { title: 'Ground', lines: [
     ['Hill', 'Slow to climb, but good to fight from.'],

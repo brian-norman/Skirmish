@@ -178,13 +178,14 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops in here until they 
                 final: 'The endgame has begun. Takeovers are twice as fast, and even walls round a base crumble. You can concede from the menu under the clock',
                 siege: `Whoever holds the siege crate's ring gets ${RULES.final.troops} troops and a day of siege power: walls and buildings fall much faster`,
                 dice: 'Every fight is a roll of the dice, and the higher number lives. An extra die means the best of two rolls counts',
+                twice: 'A golden die: your troops had two reasons for an extra die, like a castle and a hill, so they win ties too',
                 walls: 'Your troops are breaking a rival wall. The more of them, the faster it falls',
                 team: 'Teammates share castles and what they see, walk through each other\'s walls and help each other\'s troops nearby. Those edged in your colour are on your team',
                 full: `No room for more troops. Each barracks makes room for ${RULES.barracks.houses} more` };
 prefs.seen ??= prefs.tips >= 11 ? Object.keys(NOTES) : [];
 let notes = [], lookAt = 0;
 const seen = k => { if (NOTES[k] && !prefs.seen.includes(k)) { prefs.seen.push(k); store.set(PREF, prefs); } };
-const note = k => { if (coach && (Coach.learning(s) || Coach.CUES.some(c => c.note === k && s.coach.told[c.id] === undefined))) return; if (!prefs.seen.includes(k) && !notes.includes(k)) { notes.splice(k === 'crate' || k === 'siege' || k === 'wagon' ? 1 : notes.length, 0, k); if (notes.length === 1) tip(); } }; // a crate does not wait, so its line goes next
+const note = k => { if (coach && (Coach.learning(s) || Coach.CUES.some(c => c.note === k && s.coach.told[c.id] === undefined))) return; if (!prefs.seen.includes(k) && !notes.includes(k)) { notes.splice(k === 'crate' || k === 'siege' || k === 'wagon' || k === 'twice' ? 1 : notes.length, 0, k); if (notes.length === 1) tip(); } }; // a crate does not wait, nor does a golden die, so their lines go next
 function meet() { // what are your troops standing on?
   for (const t of s.troops) if (t.o === ME) { if (t.land === Sim.WOOD) note('wood'); if (t.high) note('hill'); if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river'); if ((s.lakes.length || s.coast.length) && Sim.shoreDist(s, t.x, t.y) < 34) note(s.structs.some(b => b.k === 'harbour') ? 'harbour' : 'lake'); }
   if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full'); if (s.players[ME].spur >= RULES.behind.most) note('behind');
@@ -205,7 +206,7 @@ function news(text, o = -1, big = false, said = false, mood = null, who = null) 
 }
 function report() {
   for (const e of s.ev) {
-    if (e.k === 'crown' && e.o >= 0) note('crown'); else if (e.k === 'duel' && (e.a[0] === ME || e.b[0] === ME)) note('dice'); else if (e.k === 'hit' && e.o !== ME && s.troops.some(t => t.id === e.by && t.o === ME)) note('walls');
+    if (e.k === 'crown' && e.o >= 0) note('crown'); else if (e.k === 'duel' && (e.a[0] === ME || e.b[0] === ME)) { note('dice'); if (e.trump && (e.w ? e.b : e.a)[0] === ME) note('twice'); } else if (e.k === 'hit' && e.o !== ME && s.troops.some(t => t.id === e.by && t.o === ME)) note('walls');
     if (e.k === 'say') news(e.text, e.o, e.big, !e.big, e.mood, s.mission && e.who);
     else if (e.k === 'join') note('team');
     else if (e.k === 'mend') news(e.o === ME ? `Dawn. ${e.n} of your walls stand again` : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`, e.o);
