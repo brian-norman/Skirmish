@@ -6,6 +6,7 @@
 
 const RULES = {
   daySeconds: 45,            // one lap of the clock at normal speed
+  evening: 16,               // from this hour to the new day it is night: a picture (render.js), and bedtime for the Beekeeper (campaign.js)
   battleTick: 0.5,           // seconds between dice rolls
   startTroops: 12,
   startKit: { barracks: 1, castle: 0, wall: 6, strike: 0 },
