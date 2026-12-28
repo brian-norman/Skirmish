@@ -39,6 +39,15 @@ async function create(me) {
   }
   throw new Error('busy');
 }
+// What a host's browser keeps, so that a page that was reloaded, or closed by the phone, finds the way back to its own room: the same person to those waiting there.
+const lodge = () => phase === 'lobby' && host ? { code, key: G.key, opts, side, order, sat: [...sat] } : null;
+async function reopen(t, me) {
+  await online(); const g = await enter(t.code, t.key); mine = me; boss = self();
+  if (G.war ? !G.war.go : peers().some(p => !p.sameTab && p.presence.lead && !p.presence.bye)) { close(); throw new Error('taken'); }
+  const o = t.opts || {}; opts = { bots: int(o.bots, 0, SEATS - 1, 1), level: Object.hasOwn(root.AI.LEVELS, o.level) ? o.level : 'normal', mode: MODES.includes(o.mode) ? o.mode : 'free' };
+  side = int(t.side, 0, 1, null); order = Array.isArray(t.order) ? t.order : []; sat = new Map(Array.isArray(t.sat) ? t.sat.filter(x => Array.isArray(x) && int(x[1], 0, 1, -1) >= 0) : []); host = true; phase = 'lobby';
+  if (g.war) word({ war: g.war }); if (phase === 'lobby') lobby(); // the page may have gone just after it started the war
+}
 async function join(c, me) {
   mine = me; if (!R) throw new Error('none'); c = c.toUpperCase(); const g = await enter(c); say({ v: V, name: clean(me.name), color: me.color });
   for (let i = 0; i < 800; i++) { // two minutes. A host who is just sending the code to somebody has left the page, and phones then drop the connection
@@ -222,16 +231,18 @@ function load(o) { // from here the relay can bring us up to date
 }
 // What to keep so that this browser can come back later, even after closing the page. null when there is nothing worth it.
 const ticket = () => phase === 'play' && P.s && !P.cold ? { code, key: G.key, go: P.go, seat: P.seat, shot: shot() } : null;
+async function online() { // leave whatever we were in, and find the server
+  if (phase !== 'idle') close(); const mineNow = ++entry; open(); for (let i = 0; status === 'wait' && i < 100; i++) await nap(150); if (mineNow !== entry) throw new Error('left'); if (status !== 'ready') throw new Error('server');
+}
 async function resume(t) {
-  if (phase !== 'idle') close(); const mineNow = ++entry; if (!good(t?.go) || !t.go.seats[t.seat]) throw new Error('nobody');
-  open(); for (let i = 0; status === 'wait' && i < 100; i++) await nap(150); if (mineNow !== entry) throw new Error('left'); if (status !== 'ready') throw new Error('server');
+  if (!good(t?.go) || !t.go.seats[t.seat]) throw new Error('nobody'); await online();
   await enter(t.code, t.key); if (self() !== t.go.seats[t.seat][0]) { close(); throw new Error('nobody'); }
   P = make(t.go, t.seat); try { if (sane(t.shot)) load(t.shot); } catch { P.s = null; }
   phase = 'play'; if (!P.s) fall();
   return new Promise((ok, no) => { P.cold = { ok, no }; });
 }
 setInterval(beat, 40);
-root.Net = { open, resume, get ticket() { return ticket(); }, get away() { return P?.lost ? now() - P.lost : 0; }, // seconds since we lost touch
+root.Net = { open, resume, reopen, get ticket() { return ticket(); }, get lodge() { return lodge(); }, get away() { return P?.lost ? now() - P.lost : 0; }, // seconds since we lost touch
   create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, cb, SEATS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get hostAway() { return phase === 'lobby' && !host && R.connected() && !peers().some(p => p.peer === boss); }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get warId() { return P && P.id; }, get debug() { return P; } };
 })(self);
