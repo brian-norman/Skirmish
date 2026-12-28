@@ -2,7 +2,7 @@
 
 Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, with no bundler or linter, plus one Cloudflare Worker (`worker/relay.mjs`) that serves it and runs online rooms.
 
-`README.md` says what each file does. It is a short index for people, so put details elsewhere: the rules of the game in `docs/RULES.md`, hosting in `docs/HOSTING.md`, and how a part of the code works in the pages below.
+`README.md` says what each file does. Keep it a short index. Anything worth knowing about one part of the code goes in its page below, and only if the code does not already say it: numbers and rules that are plain from `RULES` and its comments go stale when repeated.
 
 ## Commands
 
@@ -49,12 +49,12 @@ Each page has the rules and reasons for one part. Claude Code loads it by itself
 | The first war and the practice map (`coach.js`, `tutorial.js`) | [learning](.claude/rules/learning.md) |
 | Missions and characters (`campaign.js`, `faces.js`) | [campaign](.claude/rules/campaign.md) |
 | Anonymous statistics (`stats.js`, `worker/stats.mjs`) | [stats](.claude/rules/stats.md) |
-| Build and deploy (`worker/build.js`, `wrangler.jsonc`) | [deploying](.claude/rules/deploying.md) |
+| Build, deploy and hosting (`worker/build.js`, `wrangler.jsonc`) | [deploying](.claude/rules/deploying.md) |
 | Tests, and how to judge a change (`test/`) | [testing](.claude/rules/testing.md) |
 
 ## Which tests to run
 
-`npm test` covers only some of them, so also run what matches your change. `<dir>` is an existing folder for screenshots. [testing](.claude/rules/testing.md) has the options, and [test/README.md](test/README.md) says what each test is for.
+`npm test` covers only some of them, so also run what matches your change. `<dir>` is an existing folder for screenshots. The first lines of each script say what it checks, and [testing](.claude/rules/testing.md) has the options.
 
 | Changed | Run |
 | --- | --- |
@@ -82,6 +82,6 @@ It should get all of these. `npm test` fails without the first:
 
 - a plan built on it in `strategies.js`, and one for each common mix with older ones
 - a sound, in `music.js`
-- a line on the rules page (`guide.js`) and in `docs/RULES.md`
+- a line on the rules page (`guide.js`)
 - a cue in `coach.js` if a first war is likely to meet it, otherwise a line in `NOTES` (`main.js`)
 - a campaign mission where it is met alone

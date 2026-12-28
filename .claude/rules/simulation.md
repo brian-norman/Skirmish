@@ -9,7 +9,13 @@ paths:
 
 # The simulation
 
-`CLAUDE.md` has the rules that must never break: repeatable maths, plain data, `mark` and `fit`. For how the game itself works, see `docs/RULES.md`.
+`CLAUDE.md` has the rules that must never break: repeatable maths, plain data, `mark` and `fit`. What each rule does is in the comments in `RULES`, and as players read it, in `public/guide.js`.
+
+## Trying things out
+
+- Set `river.on`, `bridge.on`, `wood.on`, `hill.on`, `supply.on`, `water.lakes`, `water.coast` or `neutrals` to `false` to leave something out.
+- `Sim.create({ shape, climate })` asks for a kind of map (`SHAPES`, `CLIMATES`), and `Sim.create({ teams: [0, 0, 1, 1] })` for teams.
+- To add a building, add it to `RULES`, and `blockedAt` handles the rest of placement. Give it an entry in `PIECES` (`render.js`) and a card in `KIT` (`main.js`).
 
 ## Ground
 
@@ -37,6 +43,7 @@ paths:
 ## Teams
 
 - They are played online, and in the campaign, where friends are on yours. Every player has a `team`, their own id in a free-for-all. `s.teams` is set when there are real ones.
+- Teammates share castles and what they see, walk through each other's walls, help each other's troops nearby and carry on each other's takeovers. The last team standing wins, including anyone who fell on the way.
 - Compare owners only for what stays personal: orders, housing, tray, last stand. For anything else ask `Sim.ally`.
 - `s.over` names one winner, so whether you won is `Sim.ally(s, s.over, ME)`.
 - Neither the first war nor the practice map has teams, so they are explained by a line in `NOTES`.

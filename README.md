@@ -19,17 +19,16 @@ The tests take a few minutes, and also need [Playwright](https://playwright.dev)
 
     npm test
 
-Every push to `main` goes live. To host a copy of your own, see [Hosting](docs/HOSTING.md).
+Every push to `main` goes live. To host a copy of your own, see [deploying](.claude/rules/deploying.md).
 
 ## Find your way
 
 | To read about | Go to |
 | --- | --- |
-| How the rules work, and the settings behind them | [docs/RULES.md](docs/RULES.md) |
-| Hosting, what the free plan covers, the anonymous statistics | [docs/HOSTING.md](docs/HOSTING.md) |
-| Every test, and what it is for | [test/README.md](test/README.md) |
+| How the code fits together, and which tests to run | [CLAUDE.md](CLAUDE.md) |
+| One part of the game: the simulation, the campaign, hosting… | [.claude/rules/](.claude/rules) |
 | What makes a good war, and how that is measured | [test/METRICS.md](test/METRICS.md) |
-| How the code fits together, and what to watch out for | [CLAUDE.md](CLAUDE.md) |
+| What is kept in the anonymous statistics | [stats](.claude/rules/stats.md#what-is-kept) |
 
 | In `public/` | |
 | --- | --- |

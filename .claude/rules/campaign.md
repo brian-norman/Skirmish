@@ -69,13 +69,15 @@ It is met alone before it is mixed with others. A new mechanic wants one too.
 - Water comes from `shore`, `strait` and `round` (the comment above them). Boats land only where the water reaches into the land.
 - An island is two lakes that overlap, which `seams` in `render.js` hides. Lakes must all run the same way round.
 
+- `s.wade` puts a river in flood. A crate with an `own` is that player's hoard: they guard it and leave it shut.
+
 ## Characters
 
 A character is five things:
 
 - **A mind** in `MINDS` (`ai.js`), under their id.
 - **A set of pieces** in `SETS` (`songs.js`), under their id.
-- **A `trait`:** `mends`, `quick`, `pace`, `sails` or `hauls`. `GIFTS` is what friends teach you.
+- **A `trait`:** `mends`, `quick`, `pace`, `sails` (boards at once, and fights as well afloat as ashore) or `hauls` (brings wagons home twice as fast). `GIFTS` is what friends teach you, including the Major's `drill`, a shorter run-up to charge.
 - **A way of moving:** `raid` for the Mason's marches at fixed hours, `flock` for the Magpie's bands, `swarm` for the Beekeeper, who sleeps at night, `column` for the Major's charges, `heist` for whoever goes after wagons.
 - **A face** in `HEADS` (`faces.js`), built from one simple shape in flat colours with a thick ink line, like the buildings on the map. `Faces.svg(id, colour, mood)` draws it, `calm`, `glad` or `cross`. It must still be recognisable at 44 px. Colours are fixed (`hue`); whoever's colour the player has taken wears `SPARE`.
 
