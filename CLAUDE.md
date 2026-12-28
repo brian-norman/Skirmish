@@ -1,113 +1,71 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, with no bundler or linter, plus one Cloudflare Worker (`worker/relay.mjs`) that serves it and runs online rooms.
 
-Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, with no bundler or linter, plus one Cloudflare Worker (`worker/relay.mjs`) that serves it and runs online rooms. See `README.md` for the rules, what each file does and how it is hosted.
+`README.md` says what each file does. Keep it a short index. Anything worth knowing about one part of the code goes in its page below, and only if the code does not already say it: numbers and rules that are plain from `RULES` and its comments go stale when repeated.
+
+Pages and comments describe the game as it is now. Never record what was tried, dropped or measured before, or use it as a reason against an idea: the owner does that remembering, and any idea may be tried again.
 
 ## Commands
 
     npm install
     npm run dev                     # game and rooms locally (wrangler dev)
-    npm test                        # mixed.js, exact.js, teams.js, maps.js, cargo.js, relay.js, stats.js, lab.js check (takes a few minutes)
+    node test/verify.js             # the tests this change needs
+    npm test                        # the everyday tests, whatever changed
+    node test/<name>.js             # any one test
 
-Every file in `test/` except the helpers `room.js`, `serve.js`, `metrics.js` and `strategies.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `lab` (except `lab.js check`), `balance`, `bias`, `fair`, `idle`, `brains`, `speed`, `tune` and `improve` only print numbers to judge, so exit code 0 from them says nothing; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
+Every push to `main` goes live; other branches get a preview. Edit `public/`, never `dist/`, which is a copy made by the build.
 
-| Changed | Run |
+To check a change, use the `verify` skill. To play the running game and take screenshots, use `run-skirmish`. To improve the engine, the rules or the computer in general, use `improve-sim`.
+
+## How it fits together
+
+- **The simulation is the centre.** `Sim.create()` returns a plain JSON state `s`, and `Sim.step(s, 1/30)` advances it. All balance numbers are in `RULES` at the top of `sim.js`.
+- **Everyone uses the same commands**, whether from a finger, the network or the AI. People's go through `Sim.apply(s, pid, cmd)`, which must treat its input as untrusted.
+- **Online play is lockstep.** Every browser runs the same simulation and only commands travel.
+- **Everything else reacts to events.** The simulation pushes them with `emit(s, kind, data)` into `s.ev`. `render.js`, `music.js` and `main.js` read them each frame, then `main.js` empties the list.
+- **Scripts are plain globals** (`Sim`, `AI`, `Render`…), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `coach.js`, `campaign.js`, `songs.js` and `faces.js` also export through `module.exports`, so tests can run them in Node.
+
+## Never break these
+
+- **Repeatable:** in `sim.js` and `ai.js`, no `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos` and `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
+- **Plain data:** the state must survive `JSON.stringify` and go on exactly alike afterwards, AI timers included. It is saved, cloned, and handed to returning players.
+- **New state** that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.
+- **Rivals:** never write `t.o !== pid` to mean a rival. Ask `Sim.ally(s, a, b)`, which is also true for the same player.
+- **Readers only read:** drawing, sound and menus never change the state. Motion that is only for show lives in `render.js`.
+- **Fair seats:** when picking from the terrain take the nearest, not the first, or seat 0 gains an edge.
+- **Reduced motion:** `view.calm` must switch off shake, slow motion, vibration and decorative movement.
+- **Privacy:** never send names, room codes or anything else about a person with the statistics.
+
+## Read before you change
+
+Each page has the rules and reasons for one part. Claude Code loads it by itself when you open a matching file, but not when you edit through the shell, so then read it first.
+
+| Part | Page |
 | --- | --- |
-| Rules in `sim.js` | `fights.js` (staged fights, terrain, crates, crown, endgame, old saves), `exact.js` |
-| `sim.js` or `ai.js`, only to make it faster | `same.js [commit]` (every war must come out exactly as before; a mission whose map, words or push changed will differ, the ordinary wars must not), `speed.js [commit]` (is it really?) |
-| Wagons, harbours, boats | `cargo.js`, `lab.js 2,4 --shape sea --set harbour.on=false` |
-| Maps, water, ways round | `maps.js`, `bias.js`, `fair.js [players] [shape] [climate]` (does one seat keep winning the same map?) |
-| Balance or `ai.js` | `lab.js --vs origin/main` (also with `--suite skill`, `styles`, `cards`, `strategies`), `balance.js 4 normal`, `bias.js`, `idle.js` |
-| How the computer decides | `brains.js [players] --level hard` (new against old at one table), `cast.js` (is each temper balanced, and recognisable?), `same.js` with the old `sim.js` (the campaign must not notice) |
-| A new mechanic | its strategy in `strategies.js`, then `lab.js 2,4 --suite strategies --vs origin/main` |
-| Input, HUD, menus | `play.js <dir>`, `feel.js <dir>` (touch) |
-| The first war, its coach, or anything it teaches | `first.js <dir> [botsdesk, botsphone, desk or phone]` (does following the coach win?) |
-| Practice map | `lesson.js <dir> [fights, desk, phone or wrong]` |
-| Endgame, siege crate, conceding | `fights.js`, `endgame.js <dir>`, `net.js <dir> concede` |
-| Campaign | `missions.js [wars] [mission or foe]` (can bots win it, and does it get harder? One mission takes seconds, all of them four minutes), `campaign.js <dir>` (screens, saving) |
-| `music.js`, `songs.js` | `music.js [dir]` (every piece and sound: clipping, loudness; `dir` gets WAV files to listen to) |
-| Teams, or who counts as a rival | `teams.js [wars]`, `net.js <dir> teams`, `net.js <dir> coop` |
-| Online play | `net.js <dir> [case]`, `relay.js <dir>` |
-| `stats.js`, `worker/stats.mjs`, `queries.sql`, starting or ending a war | `stats.js` |
+| Rules, terrain, boats, walls, teams, endgame (`sim.js`) | [simulation](.claude/rules/simulation.md) |
+| Computer players (`ai.js`) | [computer](.claude/rules/computer.md) |
+| Rooms and the relay (`net.js`, `worker/relay.mjs`) | [online](.claude/rules/online.md) |
+| The map and the pieces (`render.js`) | [drawing](.claude/rules/drawing.md) |
+| Music and sounds (`music.js`, `songs.js`) | [sound](.claude/rules/sound.md) |
+| Input, menus, the rules page (`main.js`, `guide.js`) | [interface](.claude/rules/interface.md) |
+| The first war and the practice map (`coach.js`, `tutorial.js`) | [learning](.claude/rules/learning.md) |
+| Missions and characters (`campaign.js`, `faces.js`) | [campaign](.claude/rules/campaign.md) |
+| Anonymous statistics (`stats.js`, `worker/stats.mjs`) | [stats](.claude/rules/stats.md) |
+| Build, deploy and hosting (`worker/build.js`, `wrangler.jsonc`) | [deploying](.claude/rules/deploying.md) |
+| Tests (`test/`) | [testing](.claude/rules/testing.md) |
+| How to judge a change (`test/lab.js`) | [measuring](.claude/rules/measuring.md) |
 
-- To play the running game from a script and take screenshots, use the `run-skirmish` skill.
-- `<dir>` is an existing folder for screenshots.
-- `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `dropout`, `asleep`, `reload`, `alone`, `eight`, `teams`, `concede`, `coop`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
-- `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
-- `campaign`, `endgame`, `feel`, `first`, `lesson`, `mixed`, `music`, `net`, `play`, `relay` and `stats` need Playwright, which is not in `package.json`, and so does `npm test`. The rest run in Node alone, as do the bots of `first.js` (`botsdesk`, `botsphone`).
-- To improve the engine, the rules or the computer in general, use the `improve-sim` skill. `improve.js [--vs commit]` runs all the measures and ends with a list of what misses its aim; `tune.js` looks for better numbers for a level by itself.
-- `lab.js` is how to judge a change to the rules. `test/METRICS.md` defines what the game aims for (short, dramatic, fair, varied) and how to decide: raise *In doubt* and *Days with a twist*, and keep length and fairness inside their aims. `metrics.js` holds the same definitions as code; change both together. It keeps wars in `test/.lab`, so more wars only cost the new ones. `balance.js` stops at a time limit, so do not compare rules with it.
-- `test/strategies.js` is the catalog of plans people are likely to follow, and `lab.js --suite strategies` says how many are viable and whether one beats them all. A new mechanic needs at least one plan built on it, and one for each common mix with older ones; `npm test` fails when a new entry in `RULES` is neither used by a plan nor excused in `AMBIENT`. A weak plan may only be a weak script, so improve the script before the rule.
+## Before you push
 
-## Deploying
+Use the `verify` skill. `node test/verify.js` picks the tests that the changed files need and runs them side by side; nothing on GitHub does. A new test, or a new file in `public/` or `worker/`, needs its line in the lists at the top of that script.
 
-Every push to `main` goes live through Cloudflare Workers Builds; other branches get a preview.
+## Adding a mechanic
 
-While an update spreads, a browser can be handed old and new files together. So Cloudflare serves a copy: `worker/build.js` puts `public/` in `dist/` (not in git) with one hash of it all in `index.html` and the last line of each script, and the page reloads itself if they disagree. Wrangler runs it before every deploy, preview and `wrangler dev` (`build` in `wrangler.jsonc`), so there is nothing to do after a change. Edit `public/`, never `dist/`, and keep `const mine = ''` in `index.html`, or the build fails. `mixed.js` tests all this; run it after touching `worker/build.js` or that part of the page.
+It should get all of these. `npm test` fails without the first:
 
-## Architecture
-
-Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Coach`, `Lesson`, `Guide`, `Faces`, `Campaign`, `Relay`, `Net`, `Stats`), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `coach.js`, `campaign.js`, `songs.js` and `faces.js` also export through `module.exports` so tests can run them in Node.
-
-**The simulation is the centre.** `Sim.create()` returns a plain JSON state `s`; `Sim.step(s, 1/30)` advances it. All balance numbers are in `RULES` at the top of `sim.js`. Everything a player does, whether from a finger, the network or the AI, uses the same functions in `sim.js`; people's commands go through `Sim.apply(s, pid, cmd)`, which must treat its input as untrusted.
-
-**Online play is deterministic lockstep.** Every browser runs the same simulation and only commands travel (`net.js`). One player leads and orders the commands; if they leave, the others elect a new leader. The relay knows nothing about the game. Nobody is thrown out for good: a player who has missed too much, was replaced by the computer or closed the page goes through `fall` or `resume`, asks the leader for the state (`want` in their presence), gets it as letters (`feed`, `load`) and is given their seat back by the command `me`, the reverse of `ai`. With nobody left to ask, `carry` goes on from the player's own copy, which `main.js` keeps in `localStorage`. A state from another player is checked by `sane`, because parts of it reach the page. This leads to hard rules for `sim.js` and `ai.js`:
-
-- No `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos`, `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
-- Terrain (`s.woods`, `s.hills`, `s.bridges`) is part of the state, listed in seat order. When picking from it, take the nearest, not the first, or seat 0 gains an edge.
-- A hill is drawn as terraces (`terraces` in `render.js`). The edge of each flat top is exactly a ring of `RULES.hill.rings`, since standing on a higher one wins fights; rock faces, shadow and grass are only drawn, and must not hide that edge. A forest (`trees`) keeps its edge too, and lies flat so that it cannot pass for a hill. Light comes from the north-west on both.
-- The ground (water, land, hills, forests, bridges) is painted once by `paint` in `render.js` on a canvas of its own, and `ground` only moves that picture with the camera. It is painted afresh when something in its list `of` changes, so anything new that is drawn there must be in that list, and nothing in it may move. The shore of the picture is exactly the edge of the rules, and bank, shadow and shallows are only drawn. The ground is soft and shaded; pieces, troops and walls stay flat with thick ink, and that contrast is what keeps them readable.
-- `climb` slows troops going up a hill and speeds them coming down (`RULES.hill`). Ways round (`quickest`) ignore it, because going over the top is about as quick as going round; check that again (`fights.js`) before making slopes steeper.
-- Deep water is outlines: `s.coast` (empty when land fills the map) and `s.lakes`. Replace these lists, never edit them in place: `chart` and `ways` cache what follows from them. Anything that sets a position or a target needs `ashore`, and anything that sends troops at something near needs `dryWay`.
-- Boats: a step of a troop's way (`t.wp`) with a fourth number is sailed, and `t.sail` says since when. Only then may a troop be in deep water, so anything that clears `wp`, moves a troop or changes its owner must leave those afloat alone or call `route` again, which finds them a shore.
-- Wagons (`haul`) are drops that move: read where one will be from `Sim.whither`, never from `d.x`, when sending troops to meet it. They come only in wars of `RULES.wagon.from` players or more, because the lab says so (`test/METRICS.md`), and where a campaign mission sends one.
-- Walls wear at dawn (`crumble`), except those that ring a base of their own side (`Sim.rings`), and never in the campaign's scripted missions. In the endgame all of them do.
-- State must survive `JSON.stringify` and go on exactly alike afterwards, AI timers included, since it is handed to returning players: solo wars are saved to `localStorage` and the tutorial clones its state.
-- New state that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.
-
-**Teams** are played online, and in the campaign, where friends are on yours. Every player has a `team`, their own id in a free-for-all, and `s.teams` is set when there are real ones. Never write `t.o !== pid` to mean a rival: ask `Sim.ally(s, a, b)`, which is also true for the same player. Compare owners only for what stays personal (orders, housing, tray, last stand). `s.over` names one winner, so whether you won is `Sim.ally(s, s.over, ME)`. The lobby sends only the mode and each person's side; `Net.teams` works out everyone's team from that, the same in every browser. Teammates' things are edged in your colour (`mate` in `render.js`). Neither the first war nor the practice map has teams, so they are explained by a line in `NOTES`.
-
-**Duels** (two players from the start, not teams or the campaign) get the crown as well, and `fortunes` sets `p.spur`, how much faster the weaker player trains (`RULES.behind`). It is a trade: more of it keeps a duel in doubt for longer but lets the better player win less, so judge any change with `lab.js 2` and `lab.js 2 --suite skill` together, on 1000 wars or more: without it, 300 showed nothing and 1000 a clear loss. A line in `NOTES` explains it, as there is nothing to do about it.
-
-**The computer** (`ai.js`) plays by the settings in `LEVELS`. Hard is meant to win by judgement, never by extra troops: it builds under its castles (`fort`), since an extra die turns an even fight into two to one, and leaves a few at every outpost (`keep`) while there are three sides or more. Thinking often is no advantage by itself: whatever `command` decides from who is *there*, and not from who is on the way, it orders again at every thought, and a faster thinker then wastes more. That is what `tally` is for, so a new kind of order needs the same check. Whoever feeds troops into a crowd one squad at a time can also stop a war from ending: a siege crate that everyone keeps fighting over is never opened, and no other comes. `mission` turns all that off in the campaign, which is balanced by itself. Judge a change to it with `lab.js 2,3,4 --suite skill --wars 200` or more, as 100 wars can be 10 points out either way, and check `--level hard` for length, because whoever picks hard meets only hard rivals.
-
-**Tempers** (`TEMPERS` in `ai.js`) make every ordinary war a different cast: `cast` deals each computer one nobody else at the table has, kept in `p.temper`. Each has something of its own to do (`lay` builds, `first`, `act` and `raids` give orders), because scaled numbers alone cannot be told apart; `cast.js` checks that. `is` and `way` are shown to the player at the start, when they tap a colour (`nature` in `main.js`), and in the rules. Whoever has a `mind` (campaign, strategies) has no temper, unless that mind is a whole level, as the hard player in `--suite skill` is. All the habits in `PLAIN` are off in the campaign's scripted missions and the first war, which were balanced without them. Attacks under way are plain data in `p.plans`; `p.grudge` is who last took something from them.
-
-**Being taken** stops a building training (`spawn`), in every kind of war. It rewards small raids and keeps the middle of a war moving.
-
-**The endgame** (`RULES.final`) starts in `fortunes` when two sides are left and `from` days have passed, or after `late` days however many are left, so never assume two sides in it. `s.final` is when it began, or null. The siege crate is what ends a war against somebody who walls themselves in and never comes out, which wars between computers do not show. It never starts in a scripted campaign mission or on the practice map; the practice map and the mission `hammer` set `s.final` themselves. `sieges` schedules the siege crate, an ordinary drop of kind `siege` with its own ring (`Sim.ringOf`) and dial, and `fairSpot` places it by walking time, not distance. `p.siege` is when a player's siege power runs out. Conceding is the command `yield`, refused outside the endgame; it goes through `knockOut` and marks the player `gave`.
-
-**Everything else reacts to events.** The simulation pushes events with `emit(s, kind, data)` into `s.ev`; `render.js` (effects, shake), `music.js` (`feed`) and `main.js` (messages, vibration, tips) read them each frame, then `main.js` empties the list. Kinds in the `BIG` set are never dropped when the list is full. These readers must never change the state, so visual-only motion lives in `render.js`, keyed by object or id.
-
-**The look of a piece** is one entry in `PIECES` (`render.js`), used by the map, the tray and the morning cards. It must read at 20 px, in every player colour and at night, and not look like a troop (a dot) or a tree (a small triangle). Whatever a campaign mission calls by a name of its own (a hive, a quarry, a stash) needs a piece of its own too, or nobody can tell which building is meant: give it an entry with a `size`, let the mission's `look` say who wears it, name the mission's `piece` (the picture beside the task and the goal) and write its name on the roof with `named` in `marks`. It is only a look: underneath it stays a barracks, base or crate, in its owner's colour, and nothing of it is in the state. `site` draws a tower going up.
-
-**Sound** is all synthesised. `songs.js` holds the pieces as data; `SETS` says which take turns in an ordinary war, against each campaign foe, with two players left, and in a last stand. A piece changes at the end of a phrase, usually after a new day. In `music.js`, a sound is an `accent` (played by the score, in tune and on the beat), an `fx` (a noise from a place on the map, panned and faded by the camera) or a `touch` (the player's own hand). `feed` turns events into these, and `watch` covers what has no event, such as dials filling. A new event should get a sound there. Limit frequent ones in `HUSH`. `Music.counts` in the console shows what has been heard.
-
-**`main.js`** holds input, camera, HUD, saving and the frame loop. Solo wars are stepped there; online ones by `Net.drive`. A player's action goes through `act(cmd)`, which picks `Sim.apply` or `Net.send`. `__game` in the browser console exposes the current state, camera and view, and the tests rely on it. The tray lets go of a piece once it is placed, and of walls after one line (`layWalls`), so that nobody builds when they meant to pick up troops; Select all, or a tap on troops, puts walls away too. A new war (`survey`; not a resumed one, the first war or the practice map) opens on the whole map and `flyHome` then zooms in on your base; until `__game.opening` is false the camera moves by itself, so a script must wait for that before it aims at the map.
-
-**The menu** leads with one thing (`home` in `main.js`): whatever was left behind (a room, a war, a lesson), else the first war for a newcomer, else the campaign, and a single war once that is won. Everything else is a smaller button or a link. Rivals and difficulty are asked on a second screen (`setup`), so a script must press `#soloBtn` before `#play`. Do not add settings to the first screen; only the player's colour is there, because it counts everywhere.
-
-**Stats** are anonymous and optional. `counted(mode, …)` in `main.js` reports a war when it starts and `finish` reports how it ended; `war` is saved with the war so a resumed one is not counted twice. `worker/stats.mjs` checks each report and writes one row per person per war to D1 (binding `STATS`, left out of `previews` on purpose; without it reports are dropped). The table is created on first use; add a new column to `MORE`, and an older table gets it with the first report that needs it. `Stats.watch` runs every frame and keeps count in `war.seen`; `away` reports how far somebody got when they leave the page, so an unfinished row says where they gave up. `lab.js --real` judges these rows by the same measures as simulated wars, so keep the meaning of dead air and the format of `story` alike in both. Never send names, room codes or anything else about a person, and keep the list in `README.md` true. `stats.js` sends nothing when `navigator.webdriver` is set, so tests do not count.
-
-**The first war** (`coach.js`) is how people learn to play. An earlier tutorial of twenty-five steps was too long and boring for people to sit through, so keep this a real war with little talk. It is an ordinary easy duel on a hand-made map (turned upright on a phone) with `s.coach` set, saved in its own slot (`slot` in `main.js`) and counted as mode `first`. Five `BASICS` come first, while the rival sleeps and the first morning waits (`Coach.step`); do not add a sixth. Then the war is real and `CUES` come up one at a time, only when there is something to use them on, each a single thing to do now, with seconds of quiet between them. A new mechanic gets a cue if a first war is likely to meet it, and otherwise a line in `NOTES`; `note` on a cue names the line it replaces, so nobody is told twice. Prompts stay within three lines on a phone. Progress must be plain data in `s.coach`; `advise` in `main.js` shows the card, and what it only needs for showing is in `coach`. The rival has the mind `novice`: it never sets out by itself, and pays one visit a day that `Coach.step` sends, a little bigger each time, and trains at a `pace` of 0.85. **Following the coach must win**: `first.js` plays a bot that does just what it is told, which should win most wars, while doing nothing loses. `attack` waits until `strong` says that sending everyone would take the base, not just until you have more troops: `first.js` tries it each time and three in four must fall. Until then `rob`, `grey` and `siege` give something to do. Advice that is right by itself can still lose the war by leaving the base empty, so run it after every change to a cue. `prefs.learnt` is 1 once the basics are over, 2 after the practice map.
-
-**The practice map** (`tutorial.js`) is optional: twelve tactics on a small scripted map, one step each, for whoever wants them. `s.scripted` stops the crown and last stand from triggering by themselves and `nextDrop` is pushed out of reach, so steps hand these out in `enter(s)`. `lesson.js` plays the steps by id. Any step can be skipped: give one that changes the map a `skip(s)` that leaves it as if done. `care` stops the lesson reaching a dead end (no troops, a base taken early, a raider standing idle), and `Coach.slip` answers common mistakes, here and in the first war. Keep an instruction to three lines on a phone, and teach by doing on the map, never with a page of text: `pace` slows a step down, and `s.duel` stages a slow dice roll that `render.js` draws. It plays by itself (`still`): never ask for a tap there, or learners think every battle needs one. A lesson left for the menu or a reload is saved in its own slot by step id, with the map as it stood, and `relearn` returns to it without calling `enter` again; so whatever a step needs must live in `s`, as plain data. A rule met on the map also gets a line in `NOTES` (`main.js`), shown once, the first time it comes up in a real war; the step that teaches it names it in `note`, so finishers are not told twice.
-
-**The rules page** (`guide.js`) is for looking things up: `PAGES` holds what a player can act on, in short lines, with numbers taken from `RULES`. It once ran to eight screens on a phone, so it has a limit (`WORDS`, checked by `play.js`): a new mechanic needs its line there, and something else has to get shorter or go. Leave out what players see for themselves, cannot act on, or are told when it happens. **Each thing does one thing**: a forest hides, a hill gives a die, a river slows. Do not add exceptions ("no charging in a forest", "a shorter run-up downhill"): those were measured, made no difference, and were most of the page. `rules(on)` in `main.js` opens it over the menu or a war; a solo war waits meanwhile (`frozen`), an online one goes on, so whatever needs an answer (a morning, the end, a lost connection) closes it.
-
-**The campaign** (`campaign.js`) is solo only: twenty-two missions in one line, `MISSIONS`, each opened by the one before, in five chapters (`CHAPTERS`). It tells one story, so keep the order. People arrive one at a time and are given time before anything dramatic happens to them: the Duchess and the Magpie at the start, the Mason in `hill`, the Captain in `ferry`, the Beekeeper in `honey`, the Postmaster in `parcels`, the Major in `bridge`. You serve tea with the Duchess (`tea`), build a bridge with the Mason (`stones`) and meet everybody at the fair (`king`); then she takes the bridge and turns on you, and they become friends one by one (`siege`, `tower`, `orchard`, `lights`, `mail`, `medal`), up to her palace (`masterpiece`) and a last war of all against all (`friday`). Why she did it is a mystery with clues: the crates come from her (`pantry`), her invitations went out without stamps (`mail`), and the Magpie has the stamps (`masterpiece`). **Every element of the game has a mission built on it**, met alone before it is mixed with others: crates `crates`, woods and guards `posts`, hills `hill`, boats `ferry` and `lights`, wagons `parcels` and `mail`, the crown `king` and `crowning`, last stands `siege`, siege crates and crumbling walls `hammer`. A new mechanic wants one too. Never bring in two new people at once. `BANTER` has what any two of them say when they share a map, drawn by chance once a mission (`chat`): a new character needs lines with everyone. `CAST` holds who they are, what they know of each other (the comment above it) and `lore`, one line each that changes as the story goes on. **Keep reading low**: a mission has one `quote`, one `task`, one or two rules in `how` and one line at the end (`won`), and nobody says more than about eight words on the map. `campaign.js` (test) fails a briefing over 50 words, or one whose `how` is hidden until you scroll; on a phone the line of missions slides sideways to leave room for it. Hint at the past in jokes and in the drawings, never in paragraphs.
-
-A mission is an ordinary war with `s.mission = { id, … }`, saved in its own slot; `Campaign.step` runs after `AI.step`, scripts everyone but you, and ends the war by setting `s.over`. Player 0 is you, 1 is the foe (`foe`), 2 and up are friends (`pals`) on your team, or `rivals` out for themselves in `king` and `friday`; the Magpie changes sides during `siege`, so ask `ally`. It is lost when your base falls, whoever else still stands. Progress must be plain data on `s.mission`, because functions are looked up again by id after a load; what a script keeps for a friend goes in `own(s, o)`. A saved mission whose id no longer exists is ignored (`under` in `main.js`), so give a mission a new id when its map or meaning changes. A character is four things: a mind in `MINDS` (`ai.js`) and a set of pieces in `SETS` (`songs.js`), both under their id, a `trait` (`mends`, `quick`, `pace`, `sails`, `hauls`), and a way of moving (`raid` for the Mason's marches at fixed hours, `flock` for the Magpie's bands, `swarm` for the Beekeeper, who sleeps at night, `column` for the Major's charges, `heist` for whoever goes after wagons). `GIFTS` is what friends teach you. `speak` makes anyone talk, on the map or not, and `say` is a plain notice. Four maps come back later in the story (`valley`, `grove2`, `flood`, `ridge`): changing one changes both missions.
-
-The map behind the briefing is the chosen mission's own (`preview` in `main.js`), standing still at its start or where the player left it: `demo` with an `s.mission` means this, not the live battle behind the other menus.
-
-Each character also needs a face in `HEADS` (`faces.js`): built from one simple shape in flat colours with a thick ink line, like the buildings on the map. `Faces.svg(id, colour, mood)` draws it, with `calm`, `glad` and `cross` moods. It must still be recognisable at 44 px. Colours are fixed (`hue`); whoever's colour the player has taken wears `SPARE`. Several steps can run before `s.ev` is emptied, so never count events in a mission; keep counts in the state (`p.opened`). **Two missions are `real`** (`king`, `friday`): `s.mission.real` means that all the rules of an ordinary war hold and everyone plays by the temper in their `CAST` entry, one each of the seven, so that whoever knows the characters knows the tempers. Ask `Sim.tale(s)`, not `s.mission`, whether the rules of a story apply. Others switch on one rule by themselves: `s.scripted = false` lets last stands and the crown happen, `s.crown = FOE` with `s.scripted` keeps the crown on one head, `s.final` and `s.siegeAt` bring siege crates. **Water** on these maps comes from `shore`, `strait` and `round` (the comment above them): boats land only where the water reaches into the land, and an island is two lakes that overlap, which `seams` in `render.js` hides. Lakes must all run the same way round.
-
-**Difficulty** is never chosen. A mission's `push` scales the foe's numbers, training and wits (`sharp`, see `honed` in `ai.js`; friends always think like `normal`). The numbers do not rise in order, because the same push is harsher on some maps: set one so that the bots in `missions.js` win a little less often than in the mission before (`missions.js 8 masterpiece 1.4,1.8,2.2` tries values; the bots have the gifts a player would have by then). `form` (`prefs.form`) follows the player: a loss takes a step off the next try, a win adds half of one, and going back to a mission already won does not count. Push is fixed when a mission is built and kept in `s.mission.push`. Every mission needs a way to be lost, or push only makes it longer. A loss shows the mission's `tip`, one or two sentences on how to play it better. Check any balance change with `missions.js`: every mission is a gate, so plain play must get through each one after a few losses.
-
-## Things to keep working
-
-- `view.calm` (reduced motion) must switch off shake, slow motion, vibration and decorative movement.
-- `wrangler.jsonc` needs its own bindings under `previews`, or branch builds fail.
-- The relay allows about 40 new connections a minute from one address, which is why `relay.js` starts two relays.
+- a plan built on it in `strategies.js`, and one for each common mix with older ones
+- a sound, in `music.js`
+- a line on the rules page (`guide.js`)
+- a cue in `coach.js` if a first war is likely to meet it, otherwise a line in `NOTES` (`main.js`)
+- a campaign mission where it is met alone

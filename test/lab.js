@@ -1,4 +1,4 @@
-// Is it short, dramatic and fair? Plays computer wars and judges them by the measures in metrics.js (in words: METRICS.md).
+// Is it short, dramatic and fair? Plays computer wars and judges them by the measures in metrics.js (how to decide: .claude/rules/measuring.md).
 //   node test/lab.js                        scorecard for four players
 //   node test/lab.js 2,3,6 --wars 60        other numbers of players, and how many wars of each
 //   node test/lab.js --set crown.lead=1.1   today's game against the same wars with another rule value
@@ -8,7 +8,7 @@
 //   node test/lab.js 2,4 --suite strategies every plan in strategies.js against every other: how many are worth playing? --wars is per pair in a duel,
 //                                           tables in all with more players. --only a,b shows just these, and works with --set, --mod and --vs like the scorecard
 //   node test/lab.js --shape sea            only one shape of map (SHAPES in sim.js), with any of the above
-//   node test/lab.js --real wars.json       real wars, from the stats database, by the same measures. METRICS.md says how to get the file
+//   node test/lab.js --real wars.json       real wars, from the stats database, by the same measures. The end of worker/queries.sql says how to get the file
 //   node test/lab.js check                  tests of the lab itself (part of npm test)
 // Also --level easy|normal|hard and --shapes (length by kind of map). Wars already played with the same rules are kept in test/.lab,
 // so asking again is free, and asking for more wars only plays the new ones.
@@ -119,6 +119,7 @@ function versus(A, B, { n, level }, names) {
   console.log('  same?: the wars played cannot tell a change from luck. With this many measures, expect one false BETTER or WORSE in every two reports.');
 }
 // Suites that pit ways of playing against each other. 1.0 is an even share of the wins.
+// Better play should win more, not always. Sitting still must be the worst style, but not a hopeless one, and every card a real choice.
 const FAIR = { skill: { hard: [1.3, 2.5] }, styles: { rusher: [0.6, 1.5], turtle: [0.2, 0.9], builder: [0.6, 1.5], scavenger: [0.6, 1.5] }, cards: { barracks: [0.6, 1.5], castle: [0.6, 1.5], wall: [0.6, 1.5], strike: [0.6, 1.5] } };
 const fairOf = (suite, n) => suite === 'skill' && n < 4 ? { hard: n < 3 ? [1.2, 1.6] : [1.25, 2.1] } : FAIR[suite];
 function contest(R, { n, level, suite }, name) {

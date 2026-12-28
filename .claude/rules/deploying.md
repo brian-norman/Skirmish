@@ -1,0 +1,21 @@
+---
+paths:
+  - "worker/build.js"
+  - "wrangler.jsonc"
+  - "test/mixed.js"
+---
+
+# Build and deploy
+
+The comments in `worker/build.js` and `wrangler.jsonc` say how the build works and why there is a copy. The build fails without `const mine = ''` in `index.html`, and branch builds fail without bindings of their own under `previews`.
+
+## Hosting your own copy
+
+One Cloudflare Worker serves the game and runs the rooms, within the Workers Free plan.
+
+1. **Statistics:** to leave them out, remove the `d1_databases` line from `wrangler.jsonc`. Otherwise create a database called `skirmish-stats` in the Cloudflare dashboard, under **Storage & databases**, then **D1**, and put its ID in that line. The table makes itself when the first report arrives.
+2. In the dashboard open **Workers & Pages**, choose **Create application**, then **GitHub**, and pick the repository.
+3. Keep the project name `skirmish` (it must match `name` in `wrangler.jsonc`), leave the build command empty and the deploy command as `npx wrangler deploy`.
+4. **Save and Deploy**. The game is then at `https://skirmish.<your subdomain>.workers.dev`.
+
+**What free covers:** 100,000 room requests a day, where 20 messages count as one, and 13,000 GB-seconds of room time. A war with four people sends about 38 messages a second, so that is roughly 14 hours of four-player war a day. Past the limit, rooms stop until midnight UTC and nothing is charged. Solo play is not counted.

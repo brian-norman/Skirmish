@@ -96,7 +96,7 @@ console.log('day', s.day + 1, 'troops', s.players.map(p => Sim.troopCount(s, p.i
 
 ## Test
 
-`CLAUDE.md` lists which test fits which change. After editing `sim.js` or `ai.js`, always run the quick check that the simulation still repeats exactly:
+The `verify` skill runs the tests a change needs. After editing `sim.js` or `ai.js`, always run the quick check that the simulation still repeats exactly:
 
 ```bash
 node test/exact.js

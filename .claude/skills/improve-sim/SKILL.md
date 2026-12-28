@@ -3,7 +3,7 @@ name: improve-sim
 description: Improve Skirmish's simulation or computer players, one measured change at a time. Use when asked to make the engine faster, the rules more realistic, simpler or more fun, the AI cleverer, or wars more varied, or to tune or balance anything in sim.js or ai.js.
 ---
 
-The loop: **measure, pick one weakness, try something, compare, keep or drop, check, write it down.** Ideas that sound right are often wrong here, so nothing stays without a number. Work in the repository root.
+The loop: **measure, pick one weakness, try something, compare, keep or drop, check, write it down.** Nothing stays without a number. Work in the repository root.
 
 ## 1. Measure
 
@@ -11,7 +11,7 @@ The loop: **measure, pick one weakness, try something, compare, keep or drop, ch
 node test/improve.js
 ```
 
-It takes a few minutes and prints one page: speed, the scorecard for two and four players, whether hard beats normal, and whether each temper is balanced and recognisable. `MISS` lines are the to-do list. What each measure means, and how to decide, is in `test/METRICS.md`.
+It takes a few minutes and prints one page: speed, the scorecard for two and four players, whether hard beats normal, and whether each temper is balanced and recognisable. `MISS` lines are the to-do list. What each measure means is in `test/metrics.js`. Read `.claude/rules/measuring.md` before going on: it says how to decide.
 
 ## 2. Pick one weakness
 
@@ -30,7 +30,7 @@ git worktree add --detach /tmp/try HEAD
 | Idea | Try it with |
 | --- | --- |
 | Another value for a rule | `node test/lab.js 2,4 --set crown.lead=1.4` |
-| A rule that does not exist | `node test/lab.js 2,4 --mod idea.js` (see METRICS.md), or edit the worktree and use `--vs HEAD` |
+| A rule that does not exist | `node test/lab.js 2,4 --mod idea.js` (see the first lines of `lab.js`), or edit the worktree and use `--vs HEAD` |
 | No longer having a rule | `--set stand.on=false`: if nothing gets worse, the game is better without it |
 | A habit of the computer | a setting in `LEVELS`, then `node test/brains.js 2,4 --vs now --level hard --set hard.wing=0` to see what it is worth |
 | Better numbers for the computer | `node test/tune.js hard --minutes 15`, which searches by itself and prints what to keep |
@@ -43,31 +43,27 @@ git worktree add --detach /tmp/try HEAD
 node test/improve.js --vs origin/main
 ```
 
-- Keep a change that raises *In doubt*, *Days with a twist* or *Rivals apart* towards or inside its aim, and pushes nothing out of its aim.
-- `same?` is not a win. Play more wars, or drop the idea. Do not try twenty things and keep the one that got lucky: repeat a find on more wars before believing it.
+- Decide by *How to decide* in `.claude/rules/measuring.md`.
+- `same?` is not a win. Play more wars, or drop the idea. Do not try twenty things and keep the one that got lucky.
 - A stronger computer is only an improvement if the scorecard holds.
-- Dropped ideas are results. Put them in *Tried and dropped* in `test/METRICS.md`, so nobody tries them again.
+- Tell the user about a dropped idea and its numbers. Do not write it down in the repository.
 
 ## 5. Check
 
-- Only faster: `node test/same.js` must say every war came out the same. If it cannot be exact, `improve.js --vs` must say `same?` throughout.
-- Always: `npm test`, `node test/fights.js`, and the table in `CLAUDE.md` for what else the change touches.
-- Any change to `sim.js`: `node test/missions.js` (every mission can still be won, and lost) and `node test/first.js <dir>` (following the coach still wins). `same.js` tells whether the campaign was touched at all.
+- Only faster: `node test/verify.js same` must say every war came out the same. If it cannot be exact, `improve.js --vs` must say `same?` throughout.
+- Always: the `verify` skill.
 - New state must survive JSON, be in `mark(s)` if it affects play, and use only `Sim.rnd`, `Sim.sin` and friends. `exact.js` catches most mistakes.
 
 ## 6. Write it down
 
-A changed rule needs its line in `guide.js`, `README.md` and, if a first war meets it, `coach.js` or `NOTES` in `main.js`. A new one also needs a strategy (`test/strategies.js`). Then look at it in the real game with the `run-skirmish` skill: the lab can show that a change does harm, but only playing shows that it is fun.
+A changed rule needs its line corrected wherever it is told: `guide.js`, `coach.js`, `NOTES` in `main.js` and its page in `.claude/rules/`. A new one needs everything under *Adding a mechanic* in `CLAUDE.md`. Then look at it in the real game with the `run-skirmish` skill: the lab can show that a change does harm, but only playing shows that it is fun.
 
 Commit one idea at a time, with its numbers in the message.
 
-## Traps met before
+## Habits that help
 
-- **An obvious speed-up can be slower.** Marking which teams are near each square cost more than it saved. Time the same wars, with the same AI, before and after.
-- **An obviously cleverer habit can lose.** Gathering before an attack, and defending against marches seen from afar, both lost clearly: tempo matters more here.
-- **A comparison must tie with itself.** Check that `brains.js --vs now` without `--set` says exactly 1.00×.
-- **More orders are not better play.** The hard computer thought three times as often as normal and won no more, because it sent help again and again to the same place. Look at what it does in one staged scene (`fights.js`) before tuning numbers.
-- **The first explanation may be wrong.** Wars that never ended looked like the fault of endless raids. Mostly it was one siege crate everybody kept fighting over. Look at a war that shows the problem.
-- **Two cures for one illness can hurt each other.** When something new works, switch the older habits off one at a time.
-- **Test what people really meet.** `--suite skill` once gave the hard player no temper and its rivals one, which no real war does.
-- **Different numbers are not different characters.** The first tempers only scaled settings, and `cast.js` could not tell them apart. Each needs something of its own to do.
+- **Time a speed-up** on the same wars, with the same AI, before and after.
+- **Check that a comparison ties with itself:** `brains.js --vs now` without `--set` must say exactly 1.00×.
+- **Look before tuning.** Watch what the computer does in one staged scene (`fights.js`), or in a war that shows the problem.
+- **When something new works,** switch the older habits off one at a time: two cures for one illness can hurt each other.
+- **Test what people really meet:** the same levels, tempers and numbers of players as in a real war.
