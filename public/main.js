@@ -1,7 +1,7 @@
 'use strict';
 {
 const $ = id => document.getElementById(id), { RULES } = Sim, { LINES } = Render;
-const cv = $('map'), g = cv.getContext('2d'), STEP = 1 / 30, SAVE = 'skirmish.v1', PREF = 'skirmish.prefs', MSAVE = 'skirmish.mission', WON = 'skirmish.campaign', LSAVE = 'skirmish.lesson', FSAVE = 'skirmish.first', RSAVE = 'skirmish.room';
+const cv = $('map'), g = cv.getContext('2d'), STEP = 1 / 30, SAVE = 'skirmish.v1', PREF = 'skirmish.prefs', MSAVE = 'skirmish.mission', WON = 'skirmish.campaign', LSAVE = 'skirmish.lesson', FSAVE = 'skirmish.first', RSAVE = 'skirmish.room', HSAVE = 'skirmish.host';
 // the game used to be called Terminus: bring along wars and settings saved under that name
 try { for (const k of ['v1', 'prefs']) { const was = localStorage.getItem('terminus.' + k); if (was === null) continue; if (localStorage.getItem('skirmish.' + k) === null) localStorage.setItem('skirmish.' + k, was); localStorage.removeItem('terminus.' + k); } } catch {}
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -77,10 +77,10 @@ function toMenu() {
 }
 // The menu leads with one thing: whatever was left behind, else the first war, else the campaign. The rest is smaller, and what a war needs to know is asked only once you want one.
 function home() {
-  const room = away(), old = store.get(SAVE), begun = store.get(FSAVE), left = halfway(), done = won(), on = under(), next = Campaign.MISSIONS.find(m => !done[m.id]), tried = !!on || !!done[Campaign.MISSIONS[0].id];
+  const mine = hosted(), room = mine || away(), old = store.get(SAVE), begun = store.get(FSAVE), left = halfway(), done = won(), on = under(), next = Campaign.MISSIONS.find(m => !done[m.id]), tried = !!on || !!done[Campaign.MISSIONS[0].id];
   const novice = !prefs.learnt && prefs.wars <= 3 && !tried, lead = room ? 'rejoin' : old ? 'resume' : begun ? 'firstBtn' : left ? 'learn' : novice ? 'firstBtn' : on || next ? 'campaignBtn' : 'soloBtn';
   const all = { // what it says, a line below it when it leads, and whether it is a choice at all or only a link at the foot
-    rejoin: [`Rejoin room ${room?.code}`, 'Take your colour back', room], resume: ['Resume war', `You left on day ${old?.s.day + 1}`, old],
+    rejoin: [`${mine ? 'Back to' : 'Rejoin'} room ${room?.code}`, mine ? 'You are the host' : 'Take your colour back', room], resume: ['Resume war', `You left on day ${old?.s.day + 1}`, old],
     firstBtn: [begun ? 'Resume first war' : 'Learn to play', begun ? `You left on day ${begun.s.day + 1}` : 'A real war, with a little help', begun || novice],
     learn: [left ? 'Resume practice' : 'Practice tactics', left ? 'Pick up where you left off' : 'Forests, hills, crates and more', left || prefs.learnt === 1],
     campaignBtn: ['Campaign', on ? `Continue “${Campaign.of(on.s).name}”` : tried && next ? `Next: “${next.name}”` : `A story in ${Campaign.MISSIONS.length} missions`, true],
@@ -101,6 +101,8 @@ const packed = () => ({ s: { ...s, ev: [] }, level, war });
 function counted(mode, people = 1, id) { war = Stats.start({ mode, people, rivals: s.players.length - 1, level: people < s.players.length && !s.mission ? level : null, mission: s.mission?.id ?? null, ...id && { war: id } }); save(); } // saved at once, so a war resumed after a crash is still the same one
 // An online war is kept too: the way back into the room, and the war itself in case nobody is left there.
 const away = () => { const o = store.get(RSAVE); return o?.go && o.code && Date.now() - o.saved < 6 * 36e5 ? o : null; };
+// And so is a room whose war has not begun, for its host.
+const hosted = () => { const o = store.get(HSAVE); return o?.code && o.key && Date.now() - o.saved < 3 * 36e5 ? o : null; };
 function saveRoom() { if (net.cut) return; if (s.over !== null || !s.players[ME].alive && !s.teams) return store.set(RSAVE, null); const t = Net.ticket; if (t) store.set(RSAVE, { ...t, war, saved: Date.now() }); }
 const slot = () => lesson ? LSAVE : s.mission ? MSAVE : s.coach ? FSAVE : SAVE;
 function save() { if (lesson) saveLesson(); else if (net) saveRoom(); else if (!demo) store.set(slot(), s.over === null && s.players[ME].alive ? packed() : null); }
@@ -341,7 +343,7 @@ $('cpGo').onclick = () => { const o = under(); if (o?.s.mission.id === pick) res
 // ---- friends: host a room, share its code, or type one in --------------------------------
 const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', wait: 'No room has that code right now. Check it, or wait here: you join as soon as the host is back.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
   server: 'The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today\'s free limit.',
-  moved: 'You are playing this war in another tab.', drift: 'This device kept falling out of step with the others.', version: 'That room is running another version of the game. Reload this page, and ask the host to do the same.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
+  moved: 'You are in this room in another tab.', taken: 'Somebody else has that room now. Host a new one.', drift: 'This device kept falling out of step with the others.', version: 'That room is running another version of the game. Reload this page, and ask the host to do the same.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
 const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
 const who = () => ({ name: prefs.name || '', color: prefs.color });
 let invite = '';
@@ -370,14 +372,15 @@ function room(say) {
   for (const r of $('frLevels').querySelectorAll('input')) r.checked = r.value === v.level; for (const r of $('frModes').querySelectorAll('input')) r.checked = r.value === v.mode; frameDemo();
 }
 const REJOIN = 'Getting you back into the war…';
-function rejoin() { const t = away(); friends(); if (!t) return room(WHY.over); $('frCode').value = t.code; tryRoom(() => Net.resume(t), REJOIN); }
-$('rejoin').onclick = rejoin;
-async function tryRoom(f, label) { if (waiting) { Net.close(); doing = ''; } if (doing) return; waiting = false; doing = label; room(label); try { await f(); doing = ''; waiting = false; room(''); } catch (e) { if (e.message === 'left') return; doing = ''; waiting = false; let why = e.message; if (why === 'nobody' && label === REJOIN) { store.set(RSAVE, null); why = 'over'; } Net.close(); room(WHY[why] || 'That did not work. Try again in a moment.'); } }
-$('friendsBtn').onclick = () => friends(); $('frBack').onclick = () => { if (Net.phase === 'lobby' || doing) { Net.close(); doing = ''; waiting = false; room(''); } else toMenu(); };
+const REOPEN = 'Getting you back into your room…';
+function rejoin(t) { friends(); if (!t) return room(WHY.over); $('frCode').value = t.code; if (t.go) tryRoom(() => Net.resume(t), REJOIN); else tryRoom(() => Net.reopen(t, who()), REOPEN); }
+$('rejoin').onclick = () => rejoin(hosted() || away());
+async function tryRoom(f, label) { if (waiting) { Net.close(); doing = ''; } if (doing) return; waiting = false; doing = label; room(label); try { await f(); doing = ''; waiting = false; room(''); } catch (e) { if (e.message === 'left') return; doing = ''; waiting = false; let why = e.message; if (why === 'nobody' && label === REJOIN) { store.set(RSAVE, null); why = 'over'; } if (why === 'taken') store.set(HSAVE, null); Net.close(); room(WHY[why] || 'That did not work. Try again in a moment.'); } }
+$('friendsBtn').onclick = () => friends(); $('frBack').onclick = () => { if (Net.phase === 'lobby' || doing) { if (Net.host) store.set(HSAVE, null); Net.close(); doing = ''; waiting = false; room(''); } else toMenu(); };
 $('frName').oninput = () => { prefs.name = $('frName').value; store.set(PREF, prefs); Net.profile(who()); };
 $('frHost').onclick = () => tryRoom(() => Net.create(who()), 'Opening a room…');
 $('frCode').oninput = () => { $('frCode').value = $('frCode').value.toUpperCase().replace(/[^A-Z]/g, ''); };
-$('frJoin').onsubmit = e => { e.preventDefault(); const c = $('frCode').value; if (c.length !== 4) return room('Codes are four letters.'); $('frCode').blur(); if (away()?.code === c) return rejoin(); tryRoom(() => Net.join(c, who()), 'Looking for the room…'); };
+$('frJoin').onsubmit = e => { e.preventDefault(); const c = $('frCode').value; if (c.length !== 4) return room('Codes are four letters.'); $('frCode').blur(); const back = [hosted(), away()].find(t => t?.code === c); if (back) return rejoin(back); tryRoom(() => Net.join(c, who()), 'Looking for the room…'); };
 let copied = 0;
 $('frCopy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(link()); } catch { ok = false; } $('frCopy').textContent = ok ? 'Copied' : 'Select it'; clearTimeout(copied); copied = setTimeout(() => { copied = 0; room(); }, 1500); };
 $('frStart').onclick = () => Net.start();
@@ -388,11 +391,11 @@ $('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, pre
 frStops('frModes', 'frMode', [['free', 'Free for all'], ['sides', 'Two teams'], ['coop', 'Us against computers']]);
 $('frModes').onchange = e => Net.setup({ mode: e.target.value }); for (const k of [0, 1]) $('frSide' + k).querySelector('button').onclick = () => Net.pick(k);
 $('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
-Net.cb.change = () => room(); Net.cb.wait = () => { waiting = true; room(WHY.wait); };
+Net.cb.change = () => { const t = Net.lodge; if (t) store.set(HSAVE, { ...t, saved: Date.now() }); room(); }; Net.cb.wait = () => { waiting = true; room(WHY.wait); };
 Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
   const st = Sim.create({ players: colors.length, seed, colors, human: false, teams }); seats.forEach((_, i) => { st.players[i].ai = false; });
-  net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); survey(); news(Sim.country(s)); meetRivals(); counted(teams ? 'teams' : 'online', seats.length, Net.warId);
+  store.set(HSAVE, null); net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); survey(); news(Sim.country(s)); meetRivals(); counted(teams ? 'teams' : 'online', seats.length, Net.warId);
   if (teams) { note('team'); const all = s.players.filter(p => Sim.ally(s, p.id, ME)).length; if (all > 1) later(() => news(`${sideOf(ME)} against ${sideOf(s.players.find(p => !Sim.ally(s, p.id, ME)).id)}`, -1, true)); }
 };
 Net.cb.lost = (why, was) => {
@@ -464,7 +467,7 @@ const showPrefs = () => { for (const k of ['rivals', 'level']) $('menu').element
 const fresh = first => { // someone who has only had the basics meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; showPrefs(); }
   prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); meetRivals(); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
-$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut) rejoin(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
+$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut) rejoin(away()); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
 
 // ---- menu ----------------------------------------------------------------------------
 $('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${l.c};--t:${l.on}" aria-label="${l.name}">`).join('');
