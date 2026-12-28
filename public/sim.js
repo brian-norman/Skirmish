@@ -349,7 +349,6 @@ const SHAPES = {
   headlands: { name: 'The headlands', odds: 3, coast: 0.6, size: 1.1, bays: 9, ratio: 0.8 },
   mere:      { name: 'The great lake', odds: 3, size: 1.05, mere: true, ratio: 0.82 },
   sea:       { name: 'The inland sea', odds: 3, size: 1.05, mere: true, sea: true, ratio: 0.82 },
-  atoll:     { name: 'The atoll', odds: 2, coast: 0.5, size: 1.08, mere: true, sea: true, ratio: 0.82 },
   // Built of parts, in LANDS below
   continents: { name: 'The continents', odds: 5, size: 1.14, ratio: 0.8, land: 'continents' },
   isles:     { name: 'The archipelago', odds: 3, size: 1.12, ratio: 0.82, land: 'isles' },
@@ -404,7 +403,7 @@ function create({ players = 4, seed = 1, colors = null, human = true, shape = nu
     if (F.mere) for (const i of [0, Math.floor(n / 2)]) { // one on either shore, each halfway between two bases, or the only one would be somebody's gift
       const a = a0 + (i + 0.5) * TAU / n; let r = 0; while (r < 0.4 && (deep(s, cx + cos(a) * w * r, cy + sin(a) * h * r) || shoreDist(s, cx + cos(a) * w * r, cy + sin(a) * h * r) < 64)) r += 0.01;
       scatter(s, 'castle', cx + cos(a) * w * r, cy + sin(a) * h * r, 200);
-    } else if (parts.castles) for (const a of parts.castles) { let r = 0.2, p; // inland from the middle, as far as a castle needs
+    } else if (parts.castles) for (const a of parts.castles) { let r = 0.3, p; // inland from the middle, as far as a castle needs
       do p = spot(s)(a, r += 0.01); while (r < 0.7 && (deep(s, ...p) || shoreDist(s, ...p) < 105 || s.structs.some(b => b.k === 'castle' && hyp(b.x - p[0], b.y - p[1]) < 330))); scatter(s, 'castle', ...p, 200); }
     else scatter(s, 'castle', cx, cy, 260);
     for (let i = 0; i < n; i++) {
@@ -486,12 +485,13 @@ function bumps(s, cell) {
 // Each gives the field, and where the grey castles and posts go. posts: one for each gap between two bases, or the usual place. group: which region a seat belongs to.
 const LANDS = {
   // Two to four of them, each with a castle at its heart, and a land bridge with a post on it between neighbours. Teams of the same size get one each.
+  // They also meet in the middle, or there would be no place as far from everyone for the siege crate.
   continents(s, a0) {
     const n = s.players.length, k = n < 4 ? n : n < 6 ? 2 : n < 7 ? (rnd(s) < 0.5 ? 2 : 3) : n < 8 ? 3 : rnd(s) < 0.5 ? 2 : 4, first = g => Math.ceil(g * n / k), group = i => { let g = 0; while (g < k - 1 && i >= first(g + 1)) g++; return g; };
-    const at = spot(s), mid = [s.w / 2, s.h / 2], A = bumps(s, 230), B = bumps(s, 95), wide = 66 + rnd(s) * 24, open = Math.min(0.34, 1.15 / n), sea = 135 + rnd(s) * 50, land = [], sounds = [], posts = [], castles = []; // open: how fast a sound widens towards the ocean
-    for (let g = 0; g < k; g++) { const gap = (first(g) + n - 1) % n, a = a0 + (gap + 0.5) * TAU / n, end = at(a, 1), p = at(a, 0.5 + rnd(s) * 0.12), dx = end[0] - mid[0], dy = end[1] - mid[1], l = hyp(dx, dy), far = hyp(p[0] - mid[0], p[1] - mid[1]), half = (wide + far * open + 90) / l, u = -dy * half, v = dx * half;
-      sounds.push([dx / l, dy / l]); land.push([[p[0] - u, p[1] - v], [p[0] + u, p[1] + v], 92]); posts[gap] = p; castles.push(a0 + (first(g) + first(g + 1) - 1) / 2 * TAU / n); }
-    return { group, posts, castles, field(x, y) { const z = 46 * A(x, y) + 20 * B(x, y), dx = x - mid[0], dy = y - mid[1]; let f = island(s, x, y, 0.55) - 24 + z; for (const [u, v] of sounds) { const l = dx * u + dy * v; f = cut(f, (l > 0 ? Math.abs(dx * v - dy * u) - l * open : hyp(dx, dy)) - wide + z); } f = cut(f, hyp(dx, dy) - sea + z); for (const [p, q, r] of land) f = join(f, bar(x, y, p, q, r + z * 0.3), 120); return f; } };
+    const at = spot(s), mid = [s.w / 2, s.h / 2], A = bumps(s, 230), B = bumps(s, 95), wide = 92 + rnd(s) * 26, open = Math.min(0.42, 1.5 / n), land = [[mid, mid, 150]], sounds = [], posts = [], castles = []; // open: how fast a sound widens towards the ocean
+    for (let g = 0; g < k; g++) { const gap = (first(g) + n - 1) % n, a = a0 + (gap + 0.5) * TAU / n, end = at(a, 1), p = at(a, 0.53 + rnd(s) * 0.07), dx = end[0] - mid[0], dy = end[1] - mid[1], l = hyp(dx, dy), far = hyp(p[0] - mid[0], p[1] - mid[1]), half = (wide + far * open + 80) / l, u = -dy * half, v = dx * half;
+      sounds.push([dx / l, dy / l]); land.push([[p[0] - u, p[1] - v], [p[0] + u, p[1] + v], 86]); posts[gap] = p; const c = a0 + (first(g) + first(g + 1) - 1) / 2 * TAU / n; castles.push(c); land.push([mid, at(c, 0.3), 80]); }
+    return { group, posts, castles, field(x, y) { const z = 46 * A(x, y) + 20 * B(x, y), dx = x - mid[0], dy = y - mid[1]; let f = island(s, x, y, 0.55) - 24 + z; for (const [u, v] of sounds) { const l = dx * u + dy * v; f = cut(f, (l > 0 ? Math.abs(dx * v - dy * u) - l * open : hyp(dx, dy)) - wide + z); } for (const [p, q, r] of land) f = join(f, bar(x, y, p, q, r + z * 0.3), 80); return f; } };
   },
   // An island for everyone, a small one between each two neighbours with a post on it, and one in the middle with the castle, all joined by strips of land.
   isles(s, a0) {
@@ -1013,11 +1013,11 @@ function sieges(s) {
 function fairSpot(s) {
   const F = RULES.final, homes = [...new Set(s.players.filter(p => p.alive).map(p => p.team))].map(t => s.structs.filter(b => b.k === 'base' && b.o >= 0 && team(s, b.o) === t));
   const edge = F.r + 20, lead = f => Math.min(...homes[0].map(f)) - Math.min(...homes[1].map(f)); // how much further the first side has to go
-  const wet = (x, y) => s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + 30 ? 60 : 0, lake = deep(s, s.w / 2, s.h / 2), middle = (x, y) => lake ? 0 : 0.1 * hyp(x - s.w / 2, y - s.h / 2); // with water in the middle little ground is left, so look harder
+  const wet = (x, y) => s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + 30 ? 60 : 0, lake = deep(s, s.w / 2, s.h / 2), middle = (x, y) => lake ? 0 : 0.1 * hyp(x - s.w / 2, y - s.h / 2), tries = lake ? 640 : shores(s).length ? 480 : 160; // with water about, little ground is fair, so look harder
   const apart = f => { const d = homes.map(h => Math.min(...h.map(f))); return Math.max(...d) - Math.min(...d); }; // with more than two sides: how much further the last has to go than the first
   for (const strict of [true, false]) {
     const all = [];
-    for (let i = 0; i < (lake ? 640 : 160); i++) {
+    for (let i = 0; i < tries; i++) {
       const x = Math.round(edge + rnd(s) * (s.w - 2 * edge)), y = Math.round(edge + rnd(s) * (s.h - 2 * edge));
       if (within(s.woods, x, y, 30) || deep(s, x, y) || shores(s).length && shoreDist(s, x, y) < (lake ? 45 : 70)) continue;
       if (s.structs.some(b => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + F.r : 80)) || s.drops.some(d => hyp(d.x - x, d.y - y) < F.r + 80)) continue;
