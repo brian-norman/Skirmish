@@ -12,7 +12,7 @@ The comments in `coach.js` and `tutorial.js` say how each works. In both, keep a
 
 ## The first war (`coach.js`)
 
-This is how people learn. An earlier tutorial of twenty-five steps was too long and boring to sit through, so keep this a real war with little talk.
+This is how people learn. Keep it a real war with little talk.
 
 - **Basics:** do not add a sixth to `BASICS`.
 - **Cues:** each is a single thing to do now, when there is something to use it on. `note` on a cue names the line in `NOTES` it replaces, so nobody is told twice.

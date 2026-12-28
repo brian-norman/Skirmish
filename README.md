@@ -27,7 +27,7 @@ Every push to `main` goes live. To host a copy of your own, see [deploying](.cla
 | --- | --- |
 | How the code fits together, and which tests to run | [CLAUDE.md](CLAUDE.md) |
 | One part of the game: the simulation, the campaign, hosting… | [.claude/rules/](.claude/rules) |
-| What makes a good war, and what was tried | [measuring](.claude/rules/measuring.md) |
+| What makes a good war | [measuring](.claude/rules/measuring.md) |
 | What is kept in the anonymous statistics | [stats](.claude/rules/stats.md#what-is-kept) |
 
 | In `public/` | |

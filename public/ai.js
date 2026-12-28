@@ -12,7 +12,7 @@ const { RULES, ally, rnd, sin, cos, atan2 } = Sim, hyp = (x, y) => Math.sqrt(x *
 // on the way, not only who has arrived: its own people running to a building in trouble, and rivals making for a crate. Without it, thinking often means sending too many
 // again and again. It also goes for a siege crate only with enough to take it: when everyone feeds in whoever they have, nobody ever opens it and the war never ends.
 // alarm: how many it sends for each attacker. reach: how far it goes for a crate. temper: is somebody, see TEMPERS.
-// mission: laid over the level in the campaign and the first war, whose characters have their own ways and were balanced without all this.
+// mission: laid over the level in the campaign and the first war, whose characters have their own ways.
 const PLAIN = { wing: 0, flee: 0, fronts: 1, grudge: 1, tally: false, alarm: 1.4, reach: 900, temper: false };
 const LEVELS = {
   easy:   { think: 6,   nerve: 3,   guard: 14, firstRaid: 2.5, share: 0, posts: 3, loot: 0.3, aim: 0.25, crowd: 14, ...PLAIN, grudge: 1.3, temper: true, mission: PLAIN },  // cautious, and never builds much

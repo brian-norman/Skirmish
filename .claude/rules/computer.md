@@ -23,5 +23,5 @@ The comments above `PLAIN`, `MINDS` and `TEMPERS` say what each setting does.
 
 ## Tempers
 
-- **Each needs something of its own to do:** `lay` builds; `first`, `act` and `raids` give orders. Scaled numbers alone cannot be told apart, and `cast.js` checks that.
+- **Each needs something of its own to do:** `lay` builds; `first`, `act` and `raids` give orders. `cast.js` checks that a person could tell it from the others.
 - `is` and `way` are shown to the player: at the start, when they tap a colour (`nature` in `main.js`), and in the rules.

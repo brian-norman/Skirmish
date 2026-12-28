@@ -4,16 +4,19 @@ Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, w
 
 `README.md` says what each file does. Keep it a short index. Anything worth knowing about one part of the code goes in its page below, and only if the code does not already say it: numbers and rules that are plain from `RULES` and its comments go stale when repeated.
 
+Pages and comments describe the game as it is now. Never record what was tried, dropped or measured before, or use it as a reason against an idea: the owner does that remembering, and any idea may be tried again.
+
 ## Commands
 
     npm install
     npm run dev                     # game and rooms locally (wrangler dev)
-    npm test                        # the everyday tests (takes a few minutes)
+    node test/verify.js             # the tests this change needs
+    npm test                        # the everyday tests, whatever changed
     node test/<name>.js             # any one test
 
 Every push to `main` goes live; other branches get a preview. Edit `public/`, never `dist/`, which is a copy made by the build.
 
-To play the running game and take screenshots, use the `run-skirmish` skill. To improve the engine, the rules or the computer in general, use `improve-sim`.
+To check a change, use the `verify` skill. To play the running game and take screenshots, use `run-skirmish`. To improve the engine, the rules or the computer in general, use `improve-sim`.
 
 ## How it fits together
 
@@ -51,34 +54,11 @@ Each page has the rules and reasons for one part. Claude Code loads it by itself
 | Anonymous statistics (`stats.js`, `worker/stats.mjs`) | [stats](.claude/rules/stats.md) |
 | Build, deploy and hosting (`worker/build.js`, `wrangler.jsonc`) | [deploying](.claude/rules/deploying.md) |
 | Tests (`test/`) | [testing](.claude/rules/testing.md) |
-| How to judge a change, and what was tried before (`test/lab.js`) | [measuring](.claude/rules/measuring.md) |
+| How to judge a change (`test/lab.js`) | [measuring](.claude/rules/measuring.md) |
 
-## Which tests to run
+## Before you push
 
-`npm test` covers only some of them, so also run what matches your change. `<dir>` is an existing folder for screenshots. The first lines of each script say what it checks and what it takes.
-
-- Some scripts only print numbers to judge, so exit code 0 from them says nothing. [testing](.claude/rules/testing.md) lists them.
-- A change to the rules or the computer is worth keeping only by *How to decide* in [measuring](.claude/rules/measuring.md).
-
-| Changed | Run |
-| --- | --- |
-| Rules in `sim.js` | `fights.js`, `exact.js` |
-| `sim.js` or `ai.js`, only to make it faster | `same.js [commit]`, `speed.js [commit]` |
-| Wagons, harbours, boats | `cargo.js`, `lab.js 2,4 --shape sea --set harbour.on=false` |
-| Maps, water, ways round | `maps.js`, `bias.js`, `fair.js` |
-| Balance or `ai.js` | `lab.js --vs origin/main`, also with `--suite skill`, `styles`, `cards` and `strategies`; `balance.js 4 normal`, `bias.js`, `idle.js` |
-| How the computer decides | `brains.js --level hard`, `cast.js`, `same.js` with the old `sim.js` (the campaign must not notice) |
-| A new mechanic | its strategy in `strategies.js`, then `lab.js 2,4 --suite strategies --vs origin/main` |
-| Input, HUD, menus | `play.js <dir>`, `feel.js <dir>` |
-| The first war, its coach, or anything it teaches | `first.js <dir>` |
-| Practice map | `lesson.js <dir>` |
-| Endgame, siege crate, conceding | `fights.js`, `endgame.js <dir>`, `net.js <dir> concede` |
-| Campaign | `missions.js`, `campaign.js <dir>` |
-| `music.js`, `songs.js` | `music.js` |
-| Teams, or who counts as a rival | `teams.js`, `net.js <dir> teams`, `net.js <dir> coop` |
-| Online play | `net.js <dir>`, `relay.js <dir>` |
-| Statistics, or how a war starts or ends | `stats.js` |
-| `worker/build.js`, or the build code in `index.html` | `mixed.js` |
+Use the `verify` skill. `node test/verify.js` picks the tests that the changed files need and runs them side by side; nothing on GitHub does. A new test, or a new file in `public/` or `worker/`, needs its line in the lists at the top of that script.
 
 ## Adding a mechanic
 

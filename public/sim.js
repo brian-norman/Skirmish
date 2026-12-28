@@ -25,14 +25,14 @@ const RULES = {
   supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5, quick: 2 }, // quick: how much faster a `quick` player opens one
   // A wagon comes down like a crate, one for each of the other four kinds, but is too heavy to open. Whoever alone stands in its ring hitches up in `hitch`
   // seconds and walks it to their nearest base at `speed`, and gets `troops` there. Drive them off and it is yours to take home. Left alone it stays `life` seconds.
-  // Only in wars that began with `from` players: with fewer they gain nothing, and cost a duel some of its twists.
+  // Only in wars that began with `from` players or more.
   wagon:    { on: true, from: 4, hitch: 3, speed: 18, troops: 20, life: 45 },
   strike:   { r: 62, delay: 1.9, wall: 80, dies: 3 }, // an airstrike hits everyone in the ring, its owner too: roll this or less and die
   // The leader wears a crown once `lead` times as strong as the next player, until below `keep` times, from `from`
   // seconds on and with three or more sides left, or in a duel: a war of two from the start. Taking one of their buildings brings this many troops on the spot.
   crown:    { on: true, lead: 1.25, keep: 1.1, from: 40, base: 30, barracks: 14, castle: 14 },
   // In a duel, the weaker player's buildings train faster by as much as the other is stronger, but `most` times
-  // at most: much more and the better player no longer wins. Not in the campaign.
+  // at most, so that the better player still wins. Not in the campaign.
   behind:   { on: true, most: 1.15 },
   // Down to one base and under `under` of the strongest player: an extra die near that base, and its gate is
   // mended every morning. It lasts `days`, or until back to `until` of the strongest, which also earns another.

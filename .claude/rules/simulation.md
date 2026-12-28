@@ -21,7 +21,7 @@ What each rule does is in the comments in `RULES`, and as players read it, in `p
 
 - Terrain (`s.woods`, `s.hills`, `s.bridges`) is part of the state, listed in seat order.
 - Ways round (`quickest`) ignore hills, because going over the top is about as quick as going round. Check that again (`fights.js`) before making slopes steeper.
-- **Each thing does one thing:** a forest hides, a hill gives a die, a river slows. Do not add exceptions ("no charging in a forest", "a shorter run-up downhill"). Those were measured and made no difference, and they were most of the rules page.
+- **Each thing does one thing:** a forest hides, a hill gives a die, a river slows. Every exception is one more line on the rules page.
 
 ## Water and boats
 
@@ -46,7 +46,7 @@ What each rule does is in the comments in `RULES`, and as players read it, in `p
 ## Duels
 
 - A duel is a war of two from the start, not teams or the campaign. `fortunes` sets `p.spur`, how much faster the weaker player trains (`RULES.behind`).
-- That is a trade: more of it keeps a duel in doubt for longer, but lets the better player win less. Judge any change with `lab.js 2` and `lab.js 2 --suite skill` together, on 1000 wars or more, because 300 were too few to show what it does.
+- That is a trade: more of it keeps a duel in doubt for longer, but lets the better player win less. Judge any change with `lab.js 2` and `lab.js 2 --suite skill` together, on 1000 wars or more, because the effect is small.
 
 ## The endgame
 

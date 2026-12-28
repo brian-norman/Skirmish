@@ -36,7 +36,7 @@ paths:
 ## The rules page
 
 - `guide.js` is for looking things up. `PAGES` holds what a player can act on, in short lines, with numbers taken from `RULES`.
-- **It has a limit** (`WORDS`, checked by `play.js`), because it once ran to eight screens on a phone. For a new line, something else has to get shorter or go.
+- **It has a limit** (`WORDS`, checked by `play.js`), so that it stays quick to read on a phone. For a new line, something else has to get shorter or go.
 - Leave out what players see for themselves, cannot act on, or are told when it happens.
 - A solo war waits while it is open (`frozen`) and an online one goes on, so whatever needs an answer (a morning, the end, a lost connection) closes it.
 

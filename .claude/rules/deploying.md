@@ -18,4 +18,4 @@ One Cloudflare Worker serves the game and runs the rooms, within the Workers Fre
 3. Keep the project name `skirmish` (it must match `name` in `wrangler.jsonc`), leave the build command empty and the deploy command as `npx wrangler deploy`.
 4. **Save and Deploy**. The game is then at `https://skirmish.<your subdomain>.workers.dev`.
 
-**What free covers:** 100,000 room requests a day, where 20 messages count as one, and 13,000 GB-seconds of room time. A war with four people was measured at about 38 messages a second, so that is roughly 14 hours of four-player war a day. Past the limit, rooms stop until midnight UTC and nothing is charged. Solo play is not counted.
+**What free covers:** 100,000 room requests a day, where 20 messages count as one, and 13,000 GB-seconds of room time. A war with four people sends about 38 messages a second, so that is roughly 14 hours of four-player war a day. Past the limit, rooms stop until midnight UTC and nothing is charged. Solo play is not counted.

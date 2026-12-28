@@ -496,7 +496,7 @@ function extend(x, y) { // walls are drawn like a metro line; pull back to undo
   if (press.n !== N.length) { if (press.n) { Music.touch('button'); buzz(5); } press.n = N.length; }
   const plan = planWalls(N), bad = plan.length ? plan[plan.length - 1].why : ''; view.ghost = { k: 'wall', plan, why: bad, sx: x, sy: y };
 }
-function layWalls() { // one line, and the tray lets go, as it does after a building: left in hand, walls got drawn by people who meant to pick up troops
+function layWalls() { // one line, and the tray lets go, as it does after a building, so that nobody draws walls who means to pick up troops
   const plan = view.ghost?.plan || [], ok = plan.filter(w => !w.why).map(w => [w.x1, w.y1, w.x2, w.y2].map(r1)); view.ghost = null;
   if (!ok.length) { if (plan.length) { slip('spot', plan[0].why); Music.touch('no'); buzz([10, 40, 10]); } return; } // refused, or pulled back to nothing: try again
   Music.touch('bricks', ok.length); buzz(18); tool = null;
