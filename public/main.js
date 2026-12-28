@@ -168,7 +168,7 @@ const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywher
 // Notes explain a thing the first time you meet it, in whatever order that happens. Each is shown once ever.
 const NOTES = { wood: 'Forest: rivals cannot see your troops in here until they are close',
                 hill: 'Hill: whoever stands on a higher ring rolls an extra die, and climbing is slow',
-                river: 'River: wading is slow. Troops use a bridge by themselves when that is quicker',
+                river: 'River: slow to wade, and no extra die in the water. Troops use a bridge when that is quicker',
                 lake: 'Deep water: nobody can cross a lake or the sea. Troops walk round by themselves, so narrow ground between shores is worth holding',
                 harbour: 'Hold a harbour, and your troops sail across by themselves. Land where nobody waits: they fight badly afloat',
                 wagon: 'Too heavy to open here. Stand by the wagon and your troops walk it home, unless rivals rob them on the way',
