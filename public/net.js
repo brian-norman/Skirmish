@@ -13,38 +13,36 @@ const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 
 let R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal', mode: 'free' }, mine = { name: '', color: 0 }, P = null, begun = 0, seenBoss = 0; // V: pages with another number cannot play together
 let side = null, sat = new Map(); // the side I asked for, and as host, the side everyone is on
-const cb = { change() {}, start() {}, lost() {}, back() {}, seat() {} };
+const cb = { change() {}, start() {}, wait() {}, lost() {}, back() {}, seat() {} };
 const peers = () => G ? G.peers() : [], self = () => peers().find(p => p.sameTab)?.peer;
 const say = o => G?.presence(o).catch(() => {});
 
 async function open() {
-  if (status === 'ready' || status === 'wait') return; status = 'wait'; cb.change();
-  const slow = setTimeout(() => { if (status === 'wait') { status = 'none'; cb.change(); } }, 12000);
-  let r = null; try { r = await root.Relay.find(); } catch {}
-  if (!r) { clearTimeout(slow); status = 'none'; return cb.change(); }
-  R = r; const dead = () => { clearTimeout(slow); status = 'none'; if (phase !== 'idle') quit('gone'); cb.change(); };
-  R.onConnection(up => { if (up) { clearTimeout(slow); status = 'ready'; cb.change(); } }, dead);
+  if (status === 'ready' || status === 'wait') return; clearTimeout(retry); status = 'wait'; cb.change();
+  try { R = await root.Relay.find(); status = R ? 'ready' : 'none'; tries = 0; } catch { status = 'down'; retry = setTimeout(open, Math.min(60, 4 * 2 ** tries++) * 1000); } // no network, perhaps. It may be back soon
+  cb.change();
 }
-function quit(why) { const was = phase, cold = P?.cold; if (cold) P.cold = null; close(); if (cold) cold.no(new Error(why)); else if (was === 'play' || was === 'lobby') cb.lost(why, was); }
+let retry = 0, tries = 0;
+function quit(why) { if (G) G.why = why; const was = phase, cold = P?.cold; if (cold) P.cold = null; close(); if (cold) cold.no(new Error(why)); else if (was === 'play' || was === 'lobby') cb.lost(why, was); }
 let entry = 0;
 function close() { entry++; post.length = 0; const g = G, cold = P?.cold; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; side = null; sat = new Map(); if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } cold?.no(new Error('left')); }
-async function enter(c, key) { const mineNow = ++entry, g = await R.join('skirmish-' + c.toLowerCase(), key); if (mineNow !== entry) { g.leave(); throw new Error(key ? 'left' : 'gone'); } G = g; code = c; seenBoss = now(); G.onWords(m => { if (G === g) word(m); }); G.onPost((from, m) => { if (G === g) mail(from, m); }); G.onPeers(hear, why => { if (G === g) quit(why === 'moved' ? why : 'gone'); }); }
-const nap = ms => new Promise(r => setTimeout(r, ms));
+async function enter(c, key) { const mineNow = ++entry, g = await R.join('skirmish-' + c.toLowerCase(), key).catch(e => { throw mineNow === entry ? e : new Error('left'); }); if (mineNow !== entry) { g.leave(); throw new Error('left'); } G = g; code = c; seenBoss = now(); G.onWords(m => { if (G === g) word(m); }); G.onPost((from, m) => { if (G === g) mail(from, m); }); G.onPeers(hear, why => { if (G === g) quit(why === 'moved' ? why : 'gone'); }); return g; }
+const nap = ms => new Promise(r => setTimeout(r, ms)), same = g => { if (G !== g) throw new Error(g.why || 'left'); }; // whoever gave up on a room may be on the way into another one already
 
 async function create(me) {
   mine = me; if (!R) throw new Error('none');
   for (let i = 0; i < 6; i++) {
     const c = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => LETTERS[n % LETTERS.length]).join('');
-    await enter(c); await nap(900); if (!G) throw new Error('gone');
-    if (G.war || peers().some(p => !p.sameTab && !p.presence.bye)) { const g = G; G = null; g.leave().catch(() => {}); continue; } // somebody has this code
+    const g = await enter(c); await nap(900); same(g);
+    if (G.war || peers().some(p => !p.sameTab && !p.presence.bye)) { G = null; g.leave().catch(() => {}); continue; } // somebody has this code
     host = true; boss = self(); phase = 'lobby'; lobby(); return code;
   }
   throw new Error('busy');
 }
 async function join(c, me) {
-  mine = me; if (!R) throw new Error('none'); c = c.toUpperCase(); await enter(c); say({ v: V, name: clean(me.name), color: me.color });
-  for (let i = 0; i < 30; i++) {
-    await nap(150); if (!G) throw new Error('gone');
+  mine = me; if (!R) throw new Error('none'); c = c.toUpperCase(); const g = await enter(c); say({ v: V, name: clean(me.name), color: me.color });
+  for (let i = 0; i < 800; i++) { // two minutes. A host who is just sending the code to somebody has left the page, and phones then drop the connection
+    await nap(150); same(g); if (i === 30) cb.wait();
     const b = peers().find(p => p.presence.lead && !p.presence.bye); if (!b && !G.war) continue;
     const why = G.war || b.presence.set?.closed ? 'started' : b.presence.v !== V ? 'version' : (b.presence.set?.seats?.length >= SEATS && !b.presence.set.seats.some(x => x[0] === self())) ? 'full' : b.presence.set ? '' : 'started';
     if (why) { close(); throw new Error(why); }
@@ -78,27 +76,27 @@ function profile(me) { mine = me; if (phase !== 'lobby') return; host ? lobby() 
 function take(k) { side = k; if (phase !== 'lobby') return; host ? lobby() : say({ side: k }); }
 function setup(o) { Object.assign(opts, o); if (host && phase === 'lobby') lobby(); }
 function start() { // the war begins for everyone, this page too, when the relay says so
-  if (!host || phase !== 'lobby' || now() - begun < 3) return; lobby(); if (!fair(view)) return; begun = now(); const { seats, bots, level, mode } = view, go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, seats, bots, level, mode };
-  G.order({ open: { w: idOf(go), go, seats: seats.map(x => x[0]) } });
+  if (!host || phase !== 'lobby' || now() - begun < 3) return; lobby(); if (!fair(view)) return; const { seats, bots, level, mode } = view, go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, seats, bots, level, mode };
+  if (G.order({ open: { w: idOf(go), go, seats: seats.map(x => x[0]) } })) begun = now();
 }
 function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.seats) && go.seats.length <= SEATS && int(go.bots, 0, SEATS - 1, -1) >= 0 && go.seats.length + go.bots >= 2 && go.seats.length + go.bots <= SEATS && Object.hasOwn(root.AI.LEVELS, go.level) && go.seats.every(x => Array.isArray(x) && int(x[1], 0, COLORS - 1, -1) >= 0 && int(x[3], 0, 1, -1) >= 0) && MODES.includes(go.mode) && fair(go); }
 
 // ---- the war --------------------------------------------------------------------------
 function play(go) {
-  const seat = go.seats.findIndex(x => x[0] === self()); if (seat < 0) return quit('gone'); if (host) say({ set: { closed: 1 } });
+  const seat = go.seats.findIndex(x => x[0] === self()); if (seat < 0) return quit('started'); if (host) say({ set: { closed: 1 } });
   P = make(go, seat); phase = 'play'; cb.start({ seat, seed: go.seed, level: go.level, bots: go.bots, teams: teams(go), seats: people(go) });
 }
 const people = go => go.seats.map(x => ({ color: x[1], name: clean(x[2]) }));
 const idOf = go => go.seats.map(x => x[0]).join('').slice(0, 16) + go.seed.toString(36).padStart(6, '0'); // the same for everyone in the war
 // recv: the last turn received, at: the last one played. hist: the commands of all turns after floor. q: my commands that have no turn yet.
-// live: turns are coming in. pad: how many turns to stay behind the clock, more on a jittery line.
+// live: turns are coming in. pad: how many turns to stay behind the clock, more on a jittery line. low: the fewest that were in hand lately, wait: for how long before pad may shrink.
 function make(go, seat) {
-  const t = now(); return { id: idOf(go), go, seat, s: null, live: false, asked: -1e9, said: -1e9, turnAt: t, back: null, cold: null, lost: 0, ended: 0, falls: [], fed: {}, recv: 0, at: 0, sub: 0, acc: 0, floor: 0, hist: [], eras: [], q: [], qAt: 0, seq: 0, done: Array(go.seats.length).fill(0), gone: new Set(), mark: null, run: false, pad: 2, eased: t };
+  const t = now(); return { id: idOf(go), go, seat, s: null, live: false, asked: -1e9, said: -1e9, turnAt: t, back: null, cold: null, lost: 0, ended: 0, falls: [], fed: {}, recv: 0, at: 0, sub: 0, acc: 0, floor: 0, hist: [], eras: [], q: [], qAt: 0, seq: 0, done: Array(go.seats.length).fill(0), gone: new Set(), mark: null, run: false, pad: 2, eased: t, low: 9, wait: 15, trust: 2.5 };
 }
 const seated = id => P.go.seats.findIndex(x => x[0] === id);
 function hear() { // someone came, went or changed something
   if (!G || phase !== 'lobby') return; if (host) return lobby();
-  const b = peers().find(p => p.peer === boss)?.presence; if (!b) return; seenBoss = now(); if (b.bye) return quit('host');
+  const b = peers().find(p => p.peer === boss)?.presence; if (!b) return cb.change(); seenBoss = now(); if (b.bye) return quit('host'); if (b.set?.closed) return quit('started'); // without us: we were out of touch just then
   if (b.set?.seats) { view = { seats: b.set.seats.filter(x => Array.isArray(x)).slice(0, SEATS).map(x => [x[0], int(x[1], 0, COLORS - 1, 0), clean(x[2]), int(x[3], 0, 1, 0)]), mode: MODES.includes(b.set.mode) ? b.set.mode : 'free', bots: int(b.set.bots, 0, SEATS - 1, 0), level: String(b.set.level) }; cb.change(); }
 }
 function word(m) { // from the relay
@@ -113,7 +111,7 @@ function word(m) { // from the relay
   else if (m.no) quit(P.cold ? 'nobody' : 'over');
 }
 function turn(m) {
-  if (!P.live) return; if (m.t !== P.recv + 1) { P.live = false; return; } P.recv = m.t; P.turnAt = now();
+  if (!P.live) return; if (m.t !== P.recv + 1) { P.live = false; return; } P.recv = m.t; P.turnAt = now(); P.trust = 2.5;
   for (const [i, c] of m.l || []) { P.hist.push([m.t, i, c]);
     if (c[0] === 'ai') { P.gone.add(i); if (i === P.seat) { P.q = []; P.seq = P.done[i]; } else cb.seat(i, true); } else if (c[0] === 'me') { P.gone.delete(i); if (i !== P.seat) cb.seat(i, false); }
     else { P.done[i]++; if (i === P.seat) P.q = P.q.filter(x => x[0] > P.done[i]); } }
@@ -121,13 +119,13 @@ function turn(m) {
 }
 function synced(o) { // everything we missed, and from now on every turn as it comes
   if (P.back && !P.back.open || o.w !== P.id || seated(o.by) < 0 || o.from > P.recv || o.turn < P.recv) return;
-  P.hist.push(...o.log.filter(h => h[0] > P.recv)); P.recv = o.turn; P.done = o.done; P.gone = seatsIn(o.gone); P.eras = o.eras; P.live = true; P.back = null; P.turnAt = now();
+  P.hist = P.hist.concat(o.log.filter(h => h[0] > P.recv)); P.recv = o.turn; P.done = o.done; P.gone = seatsIn(o.gone); P.eras = o.eras; P.live = true; P.back = null; P.turnAt = now();
   const mine = P.done[P.seat]; P.q = P.gone.has(P.seat) ? [] : P.q.filter(c => c[0] > mine).map((c, k) => [mine + 1 + k, c[1]]); P.seq = mine + P.q.length; press();
   if (P.cold) landed();
 }
 const seatsIn = l => new Set(l.filter(i => int(i, 0, P.go.seats.length - 1, -1) >= 0));
 function send(cmd) {
-  if (!P || P.back || P.gone.has(P.seat)) return false; const c = JSON.parse(JSON.stringify(cmd)); if (size(c) > 2600 || P.q.length > 40) return false;
+  if (!P || P.back || P.gone.has(P.seat)) return false; const c = JSON.parse(JSON.stringify(cmd)); if (size(c) > 3800 || P.q.length > 40) return false;
   P.q.push([++P.seq, c]); if (P.live) { if (P.q.length === 1) P.qAt = now(); G.order({ c: P.q.at(-1) }); } return true; // without a connection it waits in q for the next one
 }
 function press() { P.qAt = now(); if (P.live) for (const c of P.q.slice(0, 20)) G.order({ c }); }
@@ -135,14 +133,14 @@ let beaten = 0;
 function beat() { // runs on a timer, so it survives a hidden tab
   if (!G) return; const t = now(), up = R.connected(); if (t - beaten > 3) { seenBoss = t; if (P) P.turnAt = t; } // this phone was asleep: that others were quiet meanwhile says nothing about them
   credit = Math.min(20, credit + (t - beaten) * 20); beaten = t; while (up && post.length && credit >= 1) { credit--; G.post(...post.shift()); }
-  if (phase === 'lobby') { if (!host && up) { if (!peers().some(p => p.peer === boss)) { if (t - seenBoss > 45) quit('host'); } else seenBoss = t; } return; } // a host may well leave the page for a moment, to send the code to someone
+  if (phase === 'lobby') { if (!host && up) { if (!peers().some(p => p.peer === boss)) { if (t - seenBoss > 120) quit('host'); } else seenBoss = t; } return; } // a host may well leave the page for a moment, to send the code to someone
   if (phase === 'play') follow(t, up);
 }
 function follow(t, up) {
   P.ended = P.s && P.s.over !== null ? P.ended || t : 0; if (P.ended && t - P.ended > 10) { P.lost = 0; return; } // over: say no more, so that the clock stops. Not at once, as only a word from us can show that our copy was wrong about it
   if (document.hidden) { P.lost = 0; P.turnAt = t; return; } // say nothing: the computer may as well play until someone looks
   const mine = !P.gone.has(P.seat), behind = P.recv - P.at; P.lost = up && P.live && mine && behind < 50 && G.quiet() < 1.5 ? 0 : P.lost || t;
-  if (!up) return; if (G.quiet() > 2.5) return G.redial(); // turns come ten times a second, so this line is dead, whatever the browser thinks
+  if (!up) return; if (G.quiet() > P.trust) { P.trust = Math.min(10, P.trust * 1.5); return G.redial(); } // turns come ten times a second, so this line is dead, whatever the browser thinks. Or so slow that no answer can be back yet: trust the next one a little longer
   const ready = P.live && !mine && behind < 15; // caught up: please give me my colour back
   if (t - P.said >= (ready ? 0.3 : 1)) { P.said = t; if (P.live) { G.order({ a: P.at, ...P.mark && { k: P.mark }, ...ready && { me: 1 } }); P.mark = null; } else G.ping(); }
   if (P.back) return seek(t);
@@ -152,14 +150,14 @@ function follow(t, up) {
 }
 // Called every frame. Plays received turns at an even pace, a little behind the clock to hide jitter.
 function drive(s, dt, each) {
-  if (!P) return 1; P.s = s; if (P.back) return 1; const t = now(), have = P.recv - P.at;
-  if (!P.run) { if (have < P.pad) return 1; P.run = true; }
-  if (have < 1 && !P.sub) { P.run = false; P.pad = Math.min(5, P.pad + 1); P.eased = t; return 1; } // ran dry: keep a little more in hand
-  if (t - P.eased > 15) { P.pad = Math.max(2, P.pad - 1); P.eased = t; }
-  const rush = have > 25, until = performance.now() + 12; P.acc += dt * (have > P.pad + 8 ? 2 : have > P.pad + 3 ? 1.4 : have > P.pad + 1 ? 1.08 : 1); // rush: run through what we missed as fast as this phone can while still drawing
+  if (!P) return 1; P.s = s; if (P.back) return 1; const t = now(), have = P.recv - P.at, rest = () => { P.acc = Math.min(1 / 30, P.acc + dt); return P.acc * 30; }; // rest: finish the last step, and stand still there
+  if (!P.run) { if (have < P.pad) return rest(); P.run = true; }
+  if (have < 1 && !P.sub) { P.run = false; P.pad = Math.min(5, P.pad + 1); P.eased = t; P.low = 9; P.wait = Math.min(60, P.wait * 2); return rest(); } // ran dry: keep a little more in hand
+  if (t - P.eased > P.wait) { if (P.low > 1) P.pad = Math.max(1, P.pad - 1); P.eased = t; P.low = 9; P.wait = Math.max(15, P.wait / 2); } // always one to spare: an order may as well take less long
+  const rush = have > 25, until = performance.now() + (have > 100 ? 30 : 12); P.acc += dt * (have > P.pad + 8 ? 2 : have > P.pad + 3 ? 1.4 : have > P.pad + 1 ? 1.08 : have < P.pad - 1 ? 0.92 : 1); // rush: run through what we missed as fast as this phone can while still drawing
   while (rush ? P.recv - P.at > P.pad && performance.now() < until : P.acc >= 1 / 30) {
     if (!P.sub) {
-      if (P.at >= P.recv) { P.acc = 0; break; }
+      if (P.at >= P.recv) { P.acc = 1 / 30; break; } P.low = Math.min(P.low, P.recv - P.at);
       if (P.at && P.at % 40 === 0) P.mark = [P.at, root.Sim.mark(s)];
       P.at++; for (const h of P.hist) if (h[0] === P.at) h[2]?.[0] === 'ai' || h[2]?.[0] === 'me' ? s.players[h[1]] && (s.players[h[1]].ai = h[2][0] === 'ai') : root.Sim.apply(s, h[1], h[2]);
     }
@@ -234,6 +232,6 @@ async function resume(t) {
 }
 setInterval(beat, 40);
 root.Net = { open, resume, get ticket() { return ticket(); }, get away() { return P?.lost ? now() - P.lost : 0; }, // seconds since we lost touch
-  create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, cb, SEATS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
+  create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, cb, SEATS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get hostAway() { return phase === 'lobby' && !host && R.connected() && !peers().some(p => p.peer === boss); }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get warId() { return P && P.id; }, get debug() { return P; } };
 })(self);

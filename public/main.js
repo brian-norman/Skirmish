@@ -339,24 +339,24 @@ $('cpCast').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 $('cpGo').onclick = () => { const o = under(); if (o?.s.mission.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
 
 // ---- friends: host a room, share its code, or type one in --------------------------------
-const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
+const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', wait: 'No room has that code right now. Check it, or wait here: you join as soon as the host is back.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
   server: 'The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today\'s free limit.',
   moved: 'You are playing this war in another tab.', drift: 'This device kept falling out of step with the others.', version: 'That room is running another version of the game. Reload this page, and ask the host to do the same.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
 const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
 const who = () => ({ name: prefs.name || '', color: prefs.color });
 let invite = '';
 function friends(say = '') { toMenu(); $('menu').hidden = true; $('friends').hidden = false; $('friends').scrollTop = 0; Net.open(); room(say); }
-let doing = '', seated = 0;
+let doing = '', waiting = false, seated = 0; // waiting: at the door of a room without a host, so another code may be tried as well
 function room(say) {
   const here = Net.phase === 'lobby' && Net.view?.seats.length || 0; if (here !== seated) { if (!$('friends').hidden && (here || seated)) Music.touch(here > seated ? 'join' : 'leave'); seated = here; }
   if ($('friends').hidden) return; const live = Net.status === 'ready', inside = Net.phase === 'lobby', v = Net.view;
   if (say !== undefined) $('frSay').textContent = say;
-  if (!live && !inside) $('frSay').textContent = Net.status === 'none' ? WHY.nowhere : 'Connecting…'; else if ($('frSay').textContent === 'Connecting…') { $('frSay').textContent = invite || doing; invite = ''; }
-  $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = $('frGo').disabled = !live || !!doing; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
+  if (!live && !inside) $('frSay').textContent = Net.status === 'none' ? WHY.nowhere : Net.status === 'down' ? WHY.server : 'Connecting…'; else if ($('frSay').textContent === 'Connecting…') { $('frSay').textContent = invite || doing; invite = ''; }
+  $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = !live || !!doing; $('frGo').disabled = !live || !!doing && !waiting; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
   if (!inside || !v) return frameDemo();
   $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
   const fair = Net.fair(v); $('frStart').disabled = !fair;
-  $('frSay').textContent = Net.host ? (v.stale ? `${v.stale} has an old copy of the game open, and has to reload the page to join.` : !fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to start.`;
+  $('frSay').textContent = Net.host ? (v.stale ? `${v.stale} has an old copy of the game open, and has to reload the page to join.` : !fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to ${Net.hostAway ? 'come back' : 'start'}.`;
   const li = ([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, Object.assign(document.createElement('span'), { textContent: name + (id === Net.me ? ' (you)' : i ? '' : ' (host)') })); return li; };
   const teams = Net.teams(v), mine = v.seats.findIndex(x => x[0] === Net.me), text = t => Object.assign(document.createElement('li'), { textContent: t }), ps = n => n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : [];
   $('frSides').hidden = !teams; $('frSeats').hidden = !!teams; $('frSeats').classList.toggle('many', v.seats.length > 4);
@@ -372,8 +372,8 @@ function room(say) {
 const REJOIN = 'Getting you back into the war…';
 function rejoin() { const t = away(); friends(); if (!t) return room(WHY.over); $('frCode').value = t.code; tryRoom(() => Net.resume(t), REJOIN); }
 $('rejoin').onclick = rejoin;
-async function tryRoom(f, label) { if (doing) return; doing = label; room(label); try { await f(); doing = ''; room(''); } catch (e) { if (e.message === 'left') return; doing = ''; let why = e.message; if (why === 'nobody' && label === REJOIN) { store.set(RSAVE, null); why = 'over'; } Net.close(); room(WHY[why] || 'That did not work. Try again in a moment.'); } }
-$('friendsBtn').onclick = () => friends(); $('frBack').onclick = () => { if (Net.phase === 'lobby' || doing) { Net.close(); doing = ''; room(''); } else toMenu(); };
+async function tryRoom(f, label) { if (waiting) { Net.close(); doing = ''; } if (doing) return; waiting = false; doing = label; room(label); try { await f(); doing = ''; waiting = false; room(''); } catch (e) { if (e.message === 'left') return; doing = ''; waiting = false; let why = e.message; if (why === 'nobody' && label === REJOIN) { store.set(RSAVE, null); why = 'over'; } Net.close(); room(WHY[why] || 'That did not work. Try again in a moment.'); } }
+$('friendsBtn').onclick = () => friends(); $('frBack').onclick = () => { if (Net.phase === 'lobby' || doing) { Net.close(); doing = ''; waiting = false; room(''); } else toMenu(); };
 $('frName').oninput = () => { prefs.name = $('frName').value; store.set(PREF, prefs); Net.profile(who()); };
 $('frHost').onclick = () => tryRoom(() => Net.create(who()), 'Opening a room…');
 $('frCode').oninput = () => { $('frCode').value = $('frCode').value.toUpperCase().replace(/[^A-Z]/g, ''); };
@@ -388,7 +388,7 @@ $('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, pre
 frStops('frModes', 'frMode', [['free', 'Free for all'], ['sides', 'Two teams'], ['coop', 'Us against computers']]);
 $('frModes').onchange = e => Net.setup({ mode: e.target.value }); for (const k of [0, 1]) $('frSide' + k).querySelector('button').onclick = () => Net.pick(k);
 $('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
-Net.cb.change = () => room();
+Net.cb.change = () => room(); Net.cb.wait = () => { waiting = true; room(WHY.wait); };
 Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
   const st = Sim.create({ players: colors.length, seed, colors, human: false, teams }); seats.forEach((_, i) => { st.players[i].ai = false; });

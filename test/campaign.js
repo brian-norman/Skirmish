@@ -1,6 +1,6 @@
 // The campaign in a real browser: the story from the first mission to the last, saving, winning, losing. node test/campaign.js [screenshot dir]
 // Whether the missions can be won by playing is test/missions.js.
-const { chromium, devices } = require('playwright'), out = process.argv[2];
+const { chromium, devices } = require('playwright'), warp = require('./warp.js'), out = process.argv[2];
 let srv; const ok = (tag, n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; };
 // Everybody of yours beside player 1's base, which is about to fall
 const last = () => { const s = __game.s, q = s.structs.find(b => b.o === 1 && b.k === 'base'); s.troops = s.troops.filter(t => t.o === 0); s.troops.forEach((t, i) => { t.x = t.px = t.tx = q.x + 40 + i % 4 * 9; t.y = t.py = t.ty = q.y + (i >> 2) * 9; t.moving = false; }); q.capBy = 0; q.cap = 0.98; };
@@ -31,7 +31,7 @@ const WIN = {
   friday: `(() => { const s = __game.s; for (const p of s.players.slice(2)) p.alive = false; s.structs = s.structs.filter(b => b.o < 2); s.drops = []; (${last})(); })()`,
 };
 async function run(b, tag, opts) {
-  const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v), get = (f, x) => p.evaluate(f, x), shot = n => out && p.screenshot({ path: `${out}/C-${tag}-${n}.png` }); p.on('pageerror', e => errs.push(e.message));
+  const ctx = await b.newContext(opts); await warp(ctx); const p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v), get = (f, x) => p.evaluate(f, x), shot = n => out && p.screenshot({ path: `${out}/C-${tag}-${n}.png` }); p.on('pageerror', e => errs.push(e.message));
   const hit = q => get(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return y < innerHeight && e.contains(document.elementFromPoint(x, y)); }, q), ended = () => p.waitForSelector('#end:not([hidden])', { timeout: 8000 }).then(() => p.waitForTimeout(150));
   const near = (f, x) => p.waitForFunction(f, x, { timeout: 8000 }).then(() => true, () => false), clean = f => !!f && !/NaN|undefined/.test(f);
   await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(300);
