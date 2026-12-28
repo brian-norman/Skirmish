@@ -31,18 +31,18 @@ const dist = (a, b) => hyp(a.x - b.x, a.y - b.y), closest = (list, to) => list.r
 const pick = e => e.sel ? 'Tap' : 'Select all your troops, then tap';
 const name = b => b.k === 'base' ? 'base' : b.k;
 
-// e: {s, sel, busy, looked, touch, foe, wait}. view: what the camera should show. tray, all: which button to point at.
+// e: {s, sel, busy, looked, touch, foe, wait, unread}. unread: the card explains something, and there was no time to read it yet. view: what the camera should show. tray, all: which button to point at.
 const BASICS = [
   { id: 'gather', say: e => (e.touch ? 'The dots around the star are your troops. Hold a finger down beside them until the circle covers them, then let go.' : 'The dots around the star are your troops. Hold the mouse button down beside them until the circle covers them, then let go.'),
     view: s => [...near(at(home(s, ME)), 130), ...near(s.coach.post, 50)], mark: e => [{ at: at(home(e.s, ME)), r: 92, tag: 'Your base' }], done: e => e.sel > 0 && !e.busy || heading(e.s, e.s.coach.post, 95) },
   { id: 'send', say: e => e.sel ? `Got them! Now ${e.touch ? 'tap' : 'click'} the grey barracks to take it.` : 'Pick up your troops again, or press Select all. Then tap the grey barracks.',
     all: true, mark: e => [{ at: e.s.coach.post, r: 44, tag: 'Barracks' }], done: e => post(e.s).o === ME || heading(e.s, e.s.coach.post, RULES.barracks.attackRadius + 20) },
   { id: 'hold', say: e => post(e.s).capBy === ME ? 'You are taking it. Stay close until the dial is full.' : heading(e.s, e.s.coach.post, 95) ? 'On their way! A barracks trains more troops for whoever holds it.' : 'Send your troops back to the grey barracks.',
-    mark: e => post(e.s).capBy === ME ? [] : [{ at: e.s.coach.post, r: 44 }], done: e => post(e.s).o === ME },
+    mark: e => post(e.s).capBy === ME || heading(e.s, e.s.coach.post, 95) ? [] : [{ at: e.s.coach.post, r: 44 }], done: e => post(e.s).o === ME },
   { id: 'build', say: () => 'It is yours! Now build one of your own: drag it from below onto open ground.', tray: 'barracks',
     view: s => [...near(at(home(s, ME)), 130), ...near(s.coach.spot, 60)], mark: e => [{ at: e.s.coach.spot, r: 34, tag: 'Here' }], done: e => e.s.players[ME].inv.barracks < 1 },
   { id: 'look', say: e => `Now find ${e.foe}'s base: drag the map to move, ${e.touch ? 'pinch' : 'scroll'} to zoom. Take that base to win, once your army is big enough.`,
-    mark: e => [{ at: at(home(e.s, FOE)), r: 56, tag: `${e.foe}'s base` }], done: e => e.looked && e.wait > 5 || e.wait > 25 },
+    mark: e => [{ at: at(home(e.s, FOE)), r: 56, tag: `${e.foe}'s base` }], done: e => e.looked && e.wait > 10 || e.wait > 25 },
 ];
 
 // A band of rivals on its way to something of yours, and still some way off
@@ -105,10 +105,10 @@ const CUES = [
 const learning = s => !!s.coach && s.coach.i < BASICS.length;
 // What to say now, if anything. Called every frame, and moves on when you have done it.
 function next(s, e) {
-  const q = s.coach; if (learning(s)) { if (BASICS[q.i].done(e)) q.i++; return BASICS[q.i] || null; }
+  const q = s.coach; if (learning(s)) { if (!e.unread && BASICS[q.i].done(e)) q.i++; return BASICS[q.i] || null; }
   if (!home(s, ME) || !home(s, FOE)) return null;
   const cue = CUES.find(c => c.id === q.now), end = () => { q.told[q.now] = s.t; q.now = null; q.rest = s.t + REST; }, fresh = c => q.told[c.id] === undefined || c.again && s.t > q.told[c.id] + AGAIN;
-  if (cue && (cue.done(e) || s.t - q.from > (cue.most || 20))) { end(); return null; }
+  if (cue && !e.unread && (cue.done(e) || s.t - q.from > (cue.most || 20))) { end(); return null; }
   const c = !cue?.now && CUES.find(c => (c.now || !cue && s.t >= q.rest) && fresh(c) && c.when(s));
   if (c) { q.now = c.id; q.from = s.t; q.n = { ...s.players[ME].inv }; q.at = c.find ? c.find(s) : null; return c; } // one that is cut short may come back
   return cue || null;
@@ -134,7 +134,7 @@ function slip(k, e, st, why) {
   if (k === 'spot') return `${why}. ${st.tray === 'barracks' || st.tray === 'castle' ? 'Try the dotted ring.' : 'Try another place.'}`;
   if (k === 'off') return 'That is off the map. Tap somewhere on it.';
   if (e.sel || !(st.all || st.id === 'gather')) return '';
-  if (k === 'free') return 'A right-click lets your troops go. Pick them up again, then left-click where they should go.';
+  if (k === 'free') return 'You let your troops go. Pick them up again, then click where they should go.';
   if (k === 'tap') return `Nearly! ${e.touch ? 'Keep your finger down' : 'Keep the button down'} beside your troops. A circle grows and picks up everyone inside it.`;
   if (k === 'drag' && st.id === 'gather') return 'Dragging moves the map. To pick up troops, hold still beside them until the circle covers them.';
   return '';

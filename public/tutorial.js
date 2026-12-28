@@ -38,7 +38,6 @@ const camp = s => s.structs.find(b => b.x === P.camp[0] && b.y === P.camp[1] - 3
 const red = s => s.structs.find(b => b.x === P.foe[0] && b.y === P.foe[1]);
 const near = ([x, y], r) => [[x - r, y - r], [x + r, y + r]];
 const heading = (s, [x, y], r) => s.troops.some(t => t.o === ME && hyp(t.tx - x, t.ty - y) < r);
-const marching = (s, [x, y], r) => s.troops.some(t => t.o === ME && t.moving && hyp(t.tx - x, t.ty - y) < r); // and not there yet
 // Put troops on the map: a rival squad, or enough of our own that nobody gets stuck.
 function squad(s, o, n, [x, y], face) {
   const proto = s.troops.find(t => t.o === ME), out = [];
@@ -59,20 +58,20 @@ const clear = s => { const gone = new Set(strays(s)); s.troops = s.troops.filter
 // Two troops walk up to each other on the map and roll, slowly and by themselves: a learner who had to tap here would think every battle needs it.
 // Nothing here touches the war: render.js draws s.duel, and `t` is the seconds into this round. Rounds are fixed, [our dice, their dice], so that each
 // shows what it is meant to. On a hill, `up` says who stands at the top in each round.
-const MEET = 1.4, WAIT = 4.2, ROLL = 0.9, SHOW = 5.5; // they have met, they roll, how long that takes, and time to read what came of it
+const MEET = 1.4, WAIT = 8.2, ROLL = 0.9, SHOW = 9; // they have met, they roll, how long that takes, and how long the outcome stays: both waits leave time to read the card (toRead in main.js)
 const face = (s, at, rounds, up) => { s.duel = { x: at[0], y: at[1], rounds, up, n: 0, t: 0, last: 0, over: false }; };
 const fight = (s, e) => { const d = s.duel, was = d.t; if (d.last && !e.paused) d.t += Math.min(0.1, e.now - d.last); d.last = e.now;
   if (d.t > WAIT + ROLL + SHOW) { if (d.n + 1 < d.rounds.length) { d.n++; d.t = 0; } else d.over = true; } return was < WAIT && d.t >= WAIT ? 'roll' : false; };
 const atop = s => { const up = s.troops.filter(t => t.o === ME && hyp(t.tx - P.hill[0], t.ty - P.hill[1]) < 78), n = up.filter(t => !t.moving && t.high).length; return n >= 12 || n >= 5 && up.every(t => !t.moving); }; // settled on the hill, however many were sent
 const phase = e => e.s.duel.t < WAIT + ROLL ? 'wait' : 'shown';
 // e: {s, sel, busy, touch, foe, wait, now, paused}. enter(s) sets the scene, tick(s, e) keeps it going ('roll': dice are thrown),
-// still: taps on the map do nothing, pace slows the war down, and
+// still: taps on the map do nothing, pace slows the war down, halt: it waits until the first card is read, and
 // skip(s) leaves the map as if the step had been done, so that any step can be passed over.
 const STEPS = [
-  { id: 'charge', say: e => reds(e.s) && e.s.troops.some(t => t.o === ME && t.moving) ? 'See the tails? That is a charge. Hitting someone from behind earns an extra die too.' : `Troops that run a good way before they hit roll an extra die. ${e.sel ? 'Tap' : pick} this camp to charge it.`,
-    all: true, enter: s => { muster(s, 12); squad(s, RED, 6, P.camp, -Math.PI / 2); s.structs.push({ id: s.next++, k: 'barracks', o: RED, x: P.camp[0], y: P.camp[1] - 34, spawn: -1e6, capBy: -1, cap: 0 }); s.crown = RED; }, view: () => [...near(P.post, 90), ...near(P.camp, 70)], mark: e => e.s.troops.some(t => t.o === ME && t.moving) ? [] : [{ at: P.camp, r: 40 }], done: e => !reds(e.s), skip: clear },
-  { id: 'crown', note: 'crown', say: e => camp(e.s).capBy === ME ? 'Stay close until the dial is full. Fresh troops will join you on the spot.' : marching(e.s, [camp(e.s).x, camp(e.s).y], 95) ? 'On their way. Robbing the strongest player pays.' : `The crown marks the strongest player, and robbing them pays. ${e.sel ? 'Tap' : pick} this barracks to take it.`,
-    all: true, view: () => [...near(P.post, 80), ...near(P.camp, 100)], mark: e => camp(e.s).capBy === ME ? [] : [{ at: [camp(e.s).x, camp(e.s).y], r: 44 }], done: e => camp(e.s).o === ME, skip: s => { const b = camp(s); b.o = ME; b.capBy = -1; b.cap = 0; } },
+  { id: 'charge', say: e => heading(e.s, P.camp, 70) ? 'See the tails? That is a charge. Hitting someone from behind earns an extra die too.' : `Troops that run a good way before they hit roll an extra die. ${e.sel ? 'Tap' : pick} this camp to charge it.`,
+    all: true, enter: s => { muster(s, 12); squad(s, RED, 6, P.camp, -Math.PI / 2); s.structs.push({ id: s.next++, k: 'barracks', o: RED, x: P.camp[0], y: P.camp[1] - 34, spawn: -1e6, capBy: -1, cap: 0 }); s.crown = RED; }, view: () => [...near(P.post, 90), ...near(P.camp, 70)], mark: e => heading(e.s, P.camp, 70) ? [] : [{ at: P.camp, r: 40 }], done: e => !reds(e.s), skip: clear },
+  { id: 'crown', note: 'crown', say: e => camp(e.s).capBy === ME ? 'Stay close until the dial is full. Fresh troops will join you on the spot.' : heading(e.s, [camp(e.s).x, camp(e.s).y], 95) ? 'On their way. Robbing the strongest player pays.' : `The crown marks the strongest player, and robbing them pays. ${e.sel ? 'Tap' : pick} this barracks to take it.`,
+    all: true, view: () => [...near(P.post, 80), ...near(P.camp, 100)], mark: e => camp(e.s).capBy === ME || heading(e.s, [camp(e.s).x, camp(e.s).y], 95) ? [] : [{ at: [camp(e.s).x, camp(e.s).y], r: 44 }], done: e => camp(e.s).o === ME, skip: s => { const b = camp(s); b.o = ME; b.capBy = -1; b.cap = 0; } },
   { id: 'crate', note: 'crate', say: e => e.s.drops[0]?.capBy === ME ? 'Opening. Crates bring troops, an airstrike, a burst of speed, or rivals who switch sides.' : heading(e.s, P.crate, 60) ? 'Stay in the ring when it lands. In a real war, rivals will want it too.' : `A supply crate is falling! ${e.sel ? 'Tap' : pick} the ring.`,
     all: true, enter: s => { s.crown = -1; muster(s, 10); s.players[ME].inv.strike = 0; crate(s); }, tick: s => { if (!s.drops.length && !s.players[ME].inv.strike) crate(s); },
     view: () => [...near(P.post, 80), ...near(P.crate, 80)], mark: e => e.s.drops[0]?.capBy === ME || heading(e.s, P.crate, 60) ? [] : [{ at: P.crate, r: 66 }], done: e => e.s.players[ME].inv.strike > 0, skip: s => { s.drops = []; s.players[ME].inv.strike = 1; } },
@@ -86,7 +85,7 @@ const STEPS = [
     enter: s => face(s, P.hill, [[[2, 5], [4]], [[4], [1, 6]]], [0, 1]), view: () => near(P.hill, 110), still: true, tick: fight, done: e => e.s.duel.over },
   { id: 'hill', say: e => heading(e.s, P.hill, 80) ? 'Climbing is slow, so be there before your rival. Wait for them to come.' : `So take the high ground first. ${e.sel ? 'Tap' : pick} the top of the hill.`,
     all: true, enter: s => muster(s, 12), view: () => [...near(P.hill, 110), ...near(P.me, 100)], mark: e => heading(e.s, P.hill, 80) ? [] : [{ at: P.hill, r: 31, tag: 'The top' }], done: e => atop(e.s), skip: s => { muster(s, 12); squad(s, ME, 8, P.hill); } },
-  { id: 'uphill', pace: 0.45, say: e => e.s.troops.some(t => t.o === RED && t.high) ? `${e.foe} is fighting uphill: one die against your two. Watch who falls.` : `Here comes ${e.foe}! Climbing slows them down. Stay on top.`,
+  { id: 'uphill', pace: 0.45, halt: true, say: e => e.s.troops.some(t => t.o === RED && hyp(t.x - P.hill[0], t.y - P.hill[1]) < 100) ? `${e.foe} is fighting uphill: one die against your two. Watch who falls.` : `Here comes ${e.foe}! Climbing slows them down. Stay on top.`,
     enter: s => Sim.order(s, RED, squad(s, RED, 12, P.climb), ...P.hill), view: () => [...near(P.hill, 100), ...near(P.climb, 20)], done: e => !reds(e.s), skip: clear },
   { id: 'bridge', note: 'river', say: e => heading(e.s, P.over, 70) ? 'They find the bridge by themselves when it is quicker.' : `Rivers are slow, and bad to fight in. Bridges are neither. ${e.sel ? 'Tap' : pick} across the river.`,
     all: true, enter: s => muster(s, 16), view: () => [...near(P.post, 80), ...near(P.over, 70)], mark: e => heading(e.s, P.over, 70) ? [] : [{ at: P.over, r: 50 }], done: e => mine(e.s, P.over, 90) >= 5 },
@@ -96,7 +95,7 @@ const STEPS = [
     all: true, enter: s => { s.final = s.t; muster(s, 12, P.shore); bring(s); }, tick: s => { if (!s.drops.length && !s.players[ME].siege) bring(s); },
     view: () => [...near(P.shore, 60), ...near(P.over, 110)], mark: e => e.s.drops[0]?.capBy === ME || heading(e.s, P.over, 80) ? [] : [{ at: P.over, r: RULES.final.r }], done: e => e.s.players[ME].siege > 0, skip: s => { s.drops = []; besiege(s); } },
   { id: 'take', say: e => red(e.s).capBy === ME ? 'Stay until the dial is full. Whoever loses their last base is out.' : heading(e.s, P.foe, 150) ? `${e.foe} makes a last stand: cornered at their last base, their troops roll an extra die.` : `Now win the war! ${e.sel ? 'Tap' : pick} ${e.foe}'s base.`,
-    all: true, enter: s => { s.players[RED].stand = true; besiege(s); }, view: () => [...near(P.post, 60), ...near(P.foe, 150)], mark: e => red(e.s).capBy === ME ? [] : [{ at: P.foe, r: 56 }], done: () => false }, // ends when the base falls
+    all: true, enter: s => { s.players[RED].stand = true; besiege(s); }, view: () => [...near(P.post, 60), ...near(P.foe, 150)], mark: e => red(e.s).capBy === ME || heading(e.s, P.foe, 150) ? [] : [{ at: P.foe, r: 56 }], done: () => false }, // ends when the base falls
 ];
 
 // Keeps the lesson from coming to a dead end, whatever the learner does.
@@ -113,5 +112,5 @@ function care(s, i) {
     if (n) Sim.order(s, RED, idle.map(t => t.id), n.x, n.y);
   }
 }
-root.Lesson = { build, lay, STEPS, MEET, WAIT, ROLL, care };
+root.Lesson = { build, lay, STEPS, MEET, WAIT, ROLL, SHOW, care };
 })(self);

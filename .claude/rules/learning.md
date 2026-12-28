@@ -10,6 +10,10 @@ paths:
 
 The comments in `coach.js` and `tutorial.js` say how each works. In both, keep an instruction to three lines on a phone.
 
+**Time to read:** an instruction goes as soon as it is followed, but a card with nothing to tap (no `mark`) stays until there was time to read it (`toRead` in `main.js`), and holds back the next step or prompt. So give a line that explains no `mark`, and an instruction one.
+
+**Waiting:** while a card asks for something (a `mark`, or a `tray` in the first war) the war stands still until the player gives an order or waves it away (`waits` in `main.js`). Never let a step or cue with a `mark` depend on time passing before the learner acts.
+
 ## The first war (`coach.js`)
 
 This is how people learn. Keep it a real war with little talk.
