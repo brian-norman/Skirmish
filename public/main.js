@@ -237,19 +237,26 @@ function nudge(...on) { for (const el of [...$('tray').children, $('allBtn')]) e
 function first(again = false) { // after a loss, straight to the war: they know how to move troops by now
   begin(Coach.build({ portrait: H > W, colors: palette(prefs.color, 2), seed: seed(), again }), 'easy'); counted('first'); advise(true);
 }
+// The card of the first war and the practice map (l: coach or lesson). An instruction goes as soon as it is followed, but words that only explain (plain) stay until there was time to read them.
+const PAUSED = 'Paused. Open the menu under the clock and press play to carry on.', toRead = say => 2 + 0.35 * say.split(' ').length; // seconds, with a moment to look at the map as well
+const unread = l => !!l.plain && l.had < toRead(l.said);
+const reading = l => { if (speed) l.had = (l.had || 0) + Math.min(0.1, view.now - (l.clock ?? view.now)); l.clock = view.now; };
+// While a card asks for something the war stands still (waits), from when it is asked until the player gives an order, right or wrong. asks: undefined leaves it as it is.
+const tell = (l, say, plain, asks) => { if (asks !== undefined) { l.waits = asks && (l.waits || !l.asked); l.asked = asks; } if (say !== l.said) { $('lessonText').textContent = l.said = say; l.plain = plain; l.had = 0; } };
 const touchy = () => matchMedia('(pointer: coarse)').matches;
 const out = q => { const pts = q.at ? [q.at] : q.line, foot = $('lesson').getBoundingClientRect().top - 12; return pts.some(([x, y]) => { const X = (x - cam.x) * cam.z + W / 2, Y = (y - cam.y) * cam.z + H / 2; return X < 20 || X > W - 20 || Y < 90 || Y > foot; }); }; // is this mark off the screen, or behind the card and the buttons?
 function advise(jump) {
   if (!$('dawn').hidden || !$('rules').hidden || endShown) return;
-  const foe = LINES[s.players[1].color].name, e = { s, sel: view.sel.size, busy: !!press || !!view.ghost, looked: coach.looked, touch: touchy(), foe, wait: view.now - coach.since }, was = Coach.learning(s), st = Coach.next(s, e), basic = Coach.learning(s);
+  reading(coach); const foe = LINES[s.players[1].color].name, e = { s, sel: view.sel.size, unread: unread(coach), busy: !!press || !!view.ghost, looked: coach.looked, touch: touchy(), foe, wait: view.now - coach.since }, was = Coach.learning(s), st = Coach.next(s, e), basic = Coach.learning(s);
   if (was && !basic) ready(); if (st?.id !== coach.on) { // something new to say, or nothing any more
-    coach.on = st?.id; coach.since = view.now; coach.looked = false; coach.way = 0; coach.slip = coach.shown = null; $('lesson').hidden = !st; $('route').dataset.step = st?.id || '';
+    coach.on = st?.id; coach.said = ''; coach.plain = coach.asked = coach.waits = false; coach.since = view.now; coach.looked = false; coach.way = 0; coach.slip = coach.shown = null; $('lesson').hidden = !st; $('route').dataset.step = st?.id || '';
     if (st) { if (!jump) Music.accent('learn'); if (st.note) seen(st.note); $('route').innerHTML = basic ? Coach.BASICS.map((_, i) => `<i class="${i < s.coach.i ? 'on' : i === s.coach.i ? 'now' : ''}"></i>`).join('') : ''; $('route').hidden = !basic; if (basic) { $('route').setAttribute('role', 'img'); $('route').setAttribute('aria-label', `Basics, step ${s.coach.i + 1} of ${Coach.BASICS.length}`); }
       if (st.view) { frameOn(st.view(s)); if (jump) { Object.assign(cam, glide); glide = null; } } }
     tip(); }
   if (!st) { view.marks = []; nudge(); return; }
-  view.marks = st.mark ? st.mark(e) : []; coach.pace = st.pace;
-  const oops = coach.slip && view.now < coach.slip.till && Coach.slip(coach.slip.k, e, st, coach.slip.why), say = speed ? oops || st.say(e) : 'Paused. Open the menu under the clock and press play to carry on.'; if ($('lessonText').textContent !== say) $('lessonText').textContent = say;
+  coach.pace = st.pace;
+  const oops = coach.slip && view.now < coach.slip.till && Coach.slip(coach.slip.k, e, st, coach.slip.why);
+  if (!speed || oops || !unread(coach)) { view.marks = st.mark ? st.mark(e) : []; const asks = view.marks.length > 0 || !!st.tray; tell(coach, speed ? oops || st.say(e) : PAUSED, speed && !oops && !asks && !st.now, speed && !oops ? asks : undefined); }
   coach.far = !basic && view.marks.length > 0 && out(view.marks[0]); if (coach.far && st.look && !coach.shown && !press && !view.sel.size) { coach.shown = true; show(); } const b = basic ? 'Skip the basics' : coach.far ? 'Show me' : 'Got it'; if ($('lessonSkip').textContent !== b) $('lessonSkip').textContent = b;
   nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'));
 }
@@ -258,7 +265,7 @@ function ready() { // enough to play with: from here on it is a war like any oth
   prefs.learnt = Math.max(prefs.learnt, 1); prefs.tips = Math.max(prefs.tips, 4); store.set(PREF, prefs); news(`Build an army, then take ${LINES[s.players[1].color].name}'s base to win`, -1, true); Music.accent('win');
 }
 $('firstBtn').onclick = () => { const o = store.get(FSAVE); if (o) { resume(o); advise(true); } else first(); };
-$('lessonSkip').onclick = () => { if (lesson) { Lesson.STEPS[lesson.i].skip?.(s); nextStep(); teach(); } else if (coach.far) show(); else { const was = Coach.learning(s); Coach.skip(s); if (was) ready(); } };
+$('lessonSkip').onclick = () => { if (lesson) { if (!lesson.done) Lesson.STEPS[lesson.i].skip?.(s); nextStep(); teach(); } else if (coach.far) show(); else { const was = Coach.learning(s); Coach.skip(s); if (was) ready(); } };
 
 // ---- practice: its own little map, one tactic at a time ---------------------------------
 // A lesson left halfway is kept, map and all, until it is finished or started over.
@@ -272,9 +279,9 @@ function learn() {
   begin(Lesson.build(H > W, palette(prefs.color, 2)), 'easy');
   lesson = { i: -1 }; $('hint').hidden = true; $('lesson').hidden = false; nextStep(true);
 }
-const slip = (k, why) => { const l = lesson || coach; if (l) l.slip = { k, why, till: view.now + 6 }; };
+const slip = (k, why) => { const l = lesson || coach; if (l) l.slip = { k, why, till: view.now + 9 }; };
 function nextStep(jump, back) { // back: this step had already begun, so leave the map as it is
-  const st = Lesson.STEPS[++lesson.i], at = lesson.i, of = Lesson.STEPS.length; lesson.slip = null; lesson.since = view.now; if (!back) s.duel = null; view.duel = null; $('route').dataset.step = st.id; if (!jump) Music.accent('learn'); tool = null; press = null; view.gather = view.ghost = null; lesson.said = ''; if (st.all) view.sel = new Set();
+  const st = Lesson.STEPS[++lesson.i], at = lesson.i, of = Lesson.STEPS.length; lesson.slip = null; lesson.since = view.now; lesson.done = lesson.plain = lesson.asked = lesson.waits = false; lesson.halt = !!st.halt; if (!back) s.duel = null; view.duel = null; $('route').dataset.step = st.id; if (!jump) Music.accent('learn'); tool = null; press = null; view.gather = view.ghost = null; lesson.said = ''; if (st.all) view.sel = new Set();
   $('route').innerHTML = Array.from({ length: of }, (_, i) => `<i class="${i < at ? 'on' : i === at ? 'now' : ''}"></i>`).join(''); $('route').hidden = false; $('lessonSkip').textContent = 'Skip step'; $('lessonSkip').hidden = at === of - 1;
   $('route').setAttribute('aria-label', `Tactics, step ${at + 1} of ${of}`); $('route').setAttribute('role', 'img');
   if (!back) st.enter?.(s);
@@ -289,9 +296,14 @@ function frameOn(pts) { // fit these points into the space between the clock and
 function teach() {
   if (!$('rules').hidden) return;
   const st = Lesson.STEPS[lesson.i], e = { s, sel: view.sel.size, busy: !!press, touch: touchy(), foe: LINES[s.players[1].color].name, wait: view.now - lesson.since, now: view.now, paused: !speed };
-  if (st.done(e)) { [st.note].flat().forEach(seen); nextStep(); return teach(); } if (st.tick?.(s, e) === 'roll') Music.touch('dice'); view.duel = s.duel; Lesson.care(s, lesson.i);
-  const oops = lesson.slip && view.now < lesson.slip.till && Coach.slip(lesson.slip.k, e, st, lesson.slip.why), say = speed ? oops || st.say(e) : 'Paused. Open the menu under the clock and press play to carry on.'; if (say !== lesson.said) $('lessonText').textContent = lesson.said = say;
-  view.marks = st.mark ? st.mark(e) : [];
+  reading(lesson); if (!lesson.done && st.done(e)) { lesson.done = true; [st.note].flat().forEach(seen); }
+  if (lesson.done) { // the next step waits until this one's last words are read, or for the button
+    if (!unread(lesson)) { nextStep(); return teach(); }
+    if ($('lessonSkip').textContent !== 'Next') $('lessonSkip').textContent = 'Next'; view.marks = []; nudge(); Lesson.care(s, lesson.i); return; }
+  if (st.tick?.(s, e) === 'roll') Music.touch('dice'); view.duel = s.duel; Lesson.care(s, lesson.i);
+  const oops = lesson.slip && view.now < lesson.slip.till && Coach.slip(lesson.slip.k, e, st, lesson.slip.why);
+  if (!speed || oops || !unread(lesson)) { view.marks = st.mark ? st.mark(e) : []; const asks = view.marks.length > 0; tell(lesson, speed ? oops || st.say(e) : PAUSED, speed && !oops && !asks, speed && !oops ? asks : undefined); }
+  if (speed) lesson.halt &&= unread(lesson);
   nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'));
 }
 $('learn').onclick = () => { const o = halfway(); if (o) relearn(o); else learn(); }; $('relearn').onclick = learn;
@@ -484,7 +496,7 @@ $('resume').onclick = () => { const o = store.get(SAVE); if (o) resume(o); };
 
 // Every command goes through here: straight into the game, or out to the room first.
 const r1 = v => Math.round(v * 10) / 10;
-const act = cmd => net ? Net.send(cmd) : Sim.apply(s, ME, cmd);
+const act = cmd => { const l = lesson || coach, done = net ? Net.send(cmd) : Sim.apply(s, ME, cmd); if (l && done) l.waits = false; return done; };
 // ---- building --------------------------------------------------------------------------
 let tool = null, press = null, carried = false; // carried: a piece is being dragged out of the tray
 function ghostAt(x, y, touch) { // fingers hide what is under them, so lift the piece above the touch
@@ -640,7 +652,7 @@ function frame() {
   view.night = dark.matches;
   if (net) { if (!net.cut) { view.lerp = Net.drive(s, dt, () => { if (s.ev.some(e => e.k === 'take' && e.o === ME)) did(3); }); if (net && !net.cut) online(); } }
   else if (!frozen() || demo && !s.mission || $('end').hidden === false && s.over === null) {
-    acc += dt * (demo || endShown && !speed ? 1 : speed) * (now < slowTill ? 0.22 : 1) * (lesson ? Lesson.STEPS[lesson.i].pace || 1 : coach?.on && coach.pace || 1);
+    acc += dt * (demo || endShown && !speed ? 1 : speed) * (now < slowTill ? 0.22 : 1) * ((lesson || coach)?.waits || lesson?.halt ? 0 : lesson ? Lesson.STEPS[lesson.i].pace || 1 : coach?.on && coach.pace || 1);
     while (acc >= STEP) {
       acc -= STEP;
       if (lesson) s.players[ME].offer = null; // no mornings here
