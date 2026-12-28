@@ -127,7 +127,14 @@ Measured, and not worth trying again without a new reason. *Four* and *duel* are
 | Idea | What came of it |
 | --- | --- |
 | No last stand (`stand.on=false`) | More people out before Day 4 (2% → 5%), nothing better |
-| No catching up (`behind.on=false`) | *In doubt* in a duel perhaps 47% → 40% |
+| No catching up (`behind.on=false`) | Over 300 duels no difference, over 1000 a clear one: *In doubt* 50% → 46%, on hard 51% → 47%, with fewer comebacks and more dead air |
+| No crown (`crown.on=false`) | *In doubt* in a duel 49% → 42%, with four 78% → 75% |
+| No siege crate | Computers do not miss it. But against somebody who walls themselves in and never comes out, 30 of 40 wars on easy never end, against 5. Without its powers, 10 |
+| No faster takeovers in the endgame (`final.capture=1`) | *In doubt* 78% → 76%, fewer twists and more hopeless time |
+| No turncoats | *Days with a twist* in a duel 53% → 49% |
+| No double time | No difference beyond luck, but it is one line in the rules, and missions use it |
+| No boats on the inland sea (`harbour.on=false`) | *Dead air* in a duel 6% → 12%, *In doubt* with four 79% → 69% |
+| No wagons (`wagon.on=false`) | No difference beyond luck in 300 wars of four. As many plans are viable (12), but the two built on wagons are gone |
 | More catching up (`behind.most=1.4`) | *In doubt* in a duel 47% → 53%, but the better player wins less than its aim |
 | Walls that never wear (`wall.wear=0`) | Nothing gained, and more people out before Day 4 |
 | No flanks (`flank.side=-2`) | No difference in the lab, because computers hardly use them. But in staged fights 20 against 26 from two sides fall from 80% to 25%, and 16 falling on 20 that pass their forest from 94% to 15%. Encircling and ambushes rest on this, so it stays |
@@ -158,6 +165,7 @@ Whether a rule is missed takes two questions: `lab.js` for whole wars, and `figh
 | --- | --- |
 | An extra die for the first blow out of a forest, and no charging in one | An ambush still wins 91% (94% before), because whoever has walked past is hit from behind |
 | A shorter run-up downhill, rivers ending a charge, charging without a run-up in double time | Nobody could see them, and all were exceptions to be read about |
+| No barracks or walls among the endgame's cards | No difference with two to six players or on hard, and somebody walled in is beaten as often (6 of 40 on easy never end, 5 before) |
 | A third die, and one more against troops afloat | Fights in the open stay inside the ranges `fights.js` had before |
 
 All of it together, over 400 wars: a duel does not change (*In doubt* 50% → 50%, *Days with a twist* 55% → 54%). With four, wars are a little shorter (5.9 → 5.5 min), *In doubt* goes from 82% to 78%, inside its aim, and *Rivals apart* from 1.09 to 1.12.
