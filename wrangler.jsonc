@@ -12,7 +12,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // Stops one address from hammering through room codes.
   "ratelimits": [{ "name": "JOINS", "namespace_id": "4101", "simple": { "limit": 40, "period": 60 } }],
-  // Anonymous numbers about wars (worker/stats.mjs). To run your own copy, put your own D1 database id here, or remove the line to turn them off: see .claude/rules/stats.md.
+  // Anonymous numbers about wars (worker/stats.mjs). To run your own copy, put your own D1 database id here, or remove the line to turn them off: see .claude/rules/deploying.md.
   // Leave it out of "previews", so test games are not counted.
   "d1_databases": [{ "binding": "STATS", "database_name": "skirmish-stats", "database_id": "42b56a35-7ef7-4893-ad72-4b3ec6393eb8" }],
   // Cloudflare builds a preview of each branch. Previews need their own bindings, and get their own separate rooms.

@@ -5,16 +5,13 @@ paths:
 
 # Drawing
 
-Motion that is only for show lives here, keyed by object or id, and never in the state.
+Motion that is only for show is keyed by object or id.
 
 ## Ground
 
 - The ground is soft and shaded; pieces, troops and walls stay flat with thick ink. That contrast is what keeps them readable. Light comes from the north-west.
-- `paint` paints it once (water, land, hills, forests, bridges) on a canvas of its own, and `ground` only moves that picture with the camera. It is painted afresh when something in its list `of` changes, so anything new that is drawn there must be in that list, and nothing in it may move.
-- **What is drawn must match the rules:**
-  - The edge of each flat top of a hill (`terraces`) is exactly a ring of `RULES.hill.rings`, since standing on a higher one wins fights. Rock faces, shadow and grass are only drawn, and must not hide that edge.
-  - A forest (`trees`) keeps its edge too, and lies flat so that it cannot pass for a hill.
-  - The shore is exactly the edge of the rules. Bank, shadow and shallows are only drawn.
+- `paint` paints it once and `ground` only moves that picture. It is painted afresh when something in its list `of` changes, so anything new that is drawn there must be in that list, and nothing in it may move.
+- **What is drawn must match the rules:** the edges of a hill's flat tops, a forest and the shore are exactly where the rules put them, since standing on the right side of one wins fights. Rock faces, banks, shadow and grass are only drawn, and must not hide those edges.
 
 ## Pieces
 

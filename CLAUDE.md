@@ -54,7 +54,10 @@ Each page has the rules and reasons for one part. Claude Code loads it by itself
 
 ## Which tests to run
 
-`npm test` covers only some of them, so also run what matches your change. `<dir>` is an existing folder for screenshots. The first lines of each script say what it checks, and [testing](.claude/rules/testing.md) has the options.
+`npm test` covers only some of them, so also run what matches your change. `<dir>` is an existing folder for screenshots. The first lines of each script say what it checks and what it takes.
+
+- Some scripts only print numbers to judge, so exit code 0 from them says nothing. [testing](.claude/rules/testing.md) lists them.
+- A change to the rules or the computer is worth keeping only by *How to decide* in [METRICS.md](test/METRICS.md).
 
 | Changed | Run |
 | --- | --- |
