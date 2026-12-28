@@ -15,7 +15,7 @@ if (process.argv[2] === 'play') {
   const ref = process.argv[2] || 'origin/main', N = +process.argv[3] || 2, here = path.join(__dirname, '../public'), there = fs.mkdtempSync(path.join(os.tmpdir(), 'same-')), levels = ['normal', 'hard', 'easy'], jobs = [];
   for (const f of FILES) fs.writeFileSync(path.join(there, f), cp.execFileSync('git', ['show', `${ref}:public/${f}`], { cwd: __dirname, maxBuffer: 1e8 }));
   for (let g = 0; g < N; g++) { for (const n of [8, 6, 4, 3, 2]) jobs.push({ n, seed: 900 + 77 * g + n, level: levels[(g + n) % 3] }); jobs.push({ n: 6, seed: 40 + g, level: 'normal', teams: [0, 0, 1, 1, 2, 2] }, { n: 4, seed: 60 + g, level: 'hard', teams: [0, 1, 0, 1] }); }
-  for (const m of require('../public/campaign.js').MISSIONS) jobs.push({ id: m.id, seed: 7, level: 'normal' });
+  for (const m of require('../public/campaign.js').MISSIONS) if (require(path.join(there, 'campaign.js')).find(m.id)) jobs.push({ id: m.id, seed: 7, level: 'normal' }); // one that is new has nothing to be compared with
   const play = (dir, o) => new Promise(done => cp.execFile(process.execPath, [__filename, 'play', dir, JSON.stringify(o)], (e, out) => done(e ? 'broke: ' + e.message.split('\n')[1] : out.trim())));
   const run = async () => { for (let o; o = jobs.shift();) { const a = await play(there, o), b = await play(here, o), ok = a === b && !a.startsWith('broke'); console.log(ok ? 'ok  ' : 'FAIL', `same: ${o.id || `${o.n} players${o.teams ? ' in teams' : ''}, seed ${o.seed}`}, ${o.level}: ${b.split(' ')[0]} steps`); if (!ok) process.exitCode = 1; } };
   Promise.all(Array.from({ length: Math.max(1, os.availableParallelism() >> 1) }, run)).then(() => fs.rmSync(there, { recursive: true }));
