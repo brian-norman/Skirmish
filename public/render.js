@@ -492,6 +492,11 @@ function draw(g, s, view) {
   // Screen-space overlays
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sx = x => (x - cam.x) * z + W / 2, sy = y => (y - cam.y) * z + H / 2;
+  // Online, people's names in their colours: on their bases, or on their troops when no base of theirs is in sight. Computers have none.
+  if (view.names) for (const p of s.players) { const name = view.names[p.id]; if (!name || p.id === view.me || !p.alive) continue;
+    const homes = s.structs.filter(b => b.k === 'base' && b.o === p.id && on(b.x, b.y, 0)), k = Math.max(0.72, Math.min(1, z / 0.7)), at = (x, y) => { g.save(); g.translate(x, y); g.scale(k, k); label(g, name, 0, 0, LINES[p.color].c, LINES[p.color].on, 0); g.restore(); };
+    for (const b of homes) at(sx(b.x), sy(b.y + RULES.base.r + 8) + 16 * k);
+    const q = homes.length ? null : bearer(p.id, sides[p.id].filter(q => on(q.x, q.y, 0))); if (q) at(sx(q.x), sy(q.y - 12) - 16 * k); }
   if (G && G.why && G.sx !== undefined) label(g, G.why, G.sx, G.sy - 48, P.no, '#fff', W);
   const h = view.touch; // something under the finger from the first moment
   if (h && !view.gather) { const u = Math.min(1, (now - h.t) / 0.17); g.globalAlpha = 0.35 * u; g.strokeStyle = C(view.me); g.lineWidth = 4; g.beginPath(); g.arc(h.x, h.y, 44 - 28 * u, 0, TAU); g.stroke(); g.globalAlpha = 1; }
@@ -530,10 +535,17 @@ function draw(g, s, view) {
     building(g, look(b), ex, ey, C(b.o), P, 0.42 / (PIECES[look(b)].size || 1));
   }
 }
+// Which of a rival's troops carries their name: one with many others round it, and the same one for as long as it is in sight, so that the name does not jump about
+const flags = new Map();
+function bearer(o, list) {
+  const old = list.find(q => q.t.id === flags.get(o)); if (old) return old; let best = null, most = -1;
+  for (let i = 0, step = Math.ceil(list.length / 24); i < list.length; i += step) { const a = list[i]; let n = 0; for (const b of list) if (Math.abs(a.x - b.x) < 60 && Math.abs(a.y - b.y) < 60) n++; if (n > most) { most = n; best = a; } }
+  if (best) flags.set(o, best.t.id); else flags.delete(o); return best;
+}
 function label(g, text, x, y, bg, fg, W) {
   g.font = '700 16px Overpass, system-ui, sans-serif'; const w = g.measureText(text).width + 22; if (W) x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
   g.fillStyle = bg; g.beginPath(); g.roundRect(x - w / 2, y - 14, w, 28, 14); g.fill();
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 1.5);
 }
-root.Render = { draw, icon, contents, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); } };
+root.Render = { draw, icon, contents, LINES, hop, clear: () => { fx.length = 0; quake = 0; born = new WeakMap(); hops = new WeakMap(); lunge.clear(); rattle.clear(); beat.clear(); flags.clear(); } };
 })(self);
