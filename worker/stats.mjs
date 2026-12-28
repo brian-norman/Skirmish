@@ -4,8 +4,9 @@
 // Columns added since the first version. A table from before gets them by itself, the first time a report needs one.
 //   gave: conceded. seconds: how long the war had run, in the game's own time. played: real seconds spent on it. quiet: seconds in lulls of 15 or more
 //   foes: rival sides still standing. map: shape,climate. picks: morning cards in pairs of letters, taken then left (b, c, w, s)
+//   device: phone, tablet or desktop, as the browser sees itself (public/stats.js)
 //   story: at every dawn, everyone's troops.bases.barracks.castles in base 36, this person first; players split by "," and dawns by ";"
-const MORE = { gave: 'INTEGER', seconds: 'INTEGER', played: 'INTEGER', quiet: 'INTEGER', foes: 'INTEGER', map: 'TEXT', picks: 'TEXT', story: 'TEXT' };
+const MORE = { gave: 'INTEGER', seconds: 'INTEGER', played: 'INTEGER', quiet: 'INTEGER', foes: 'INTEGER', map: 'TEXT', picks: 'TEXT', story: 'TEXT', device: 'TEXT' };
 const TABLE = `CREATE TABLE IF NOT EXISTS wars (
   war TEXT NOT NULL, player TEXT NOT NULL, mode TEXT NOT NULL, people INTEGER NOT NULL, rivals INTEGER NOT NULL, level TEXT, mission TEXT,
   started INTEGER NOT NULL, ended INTEGER, won INTEGER, days INTEGER, kills INTEGER, taken INTEGER, ${Object.entries(MORE).map(c => c.join(' ')).join(', ')},
@@ -15,7 +16,7 @@ const TABLE = `CREATE TABLE IF NOT EXISTS wars (
 const WRITE = `INSERT INTO wars (war, player, mode, people, rivals, level, mission, started, ended, won, days, kills, taken, ${Object.keys(MORE).join(', ')}) VALUES (${Array.from({ length: 13 + Object.keys(MORE).length }, (_, i) => '?' + (i + 1)).join(', ')})
   ON CONFLICT (war, player) DO UPDATE SET ended = excluded.ended, won = excluded.won, days = excluded.days, kills = excluded.kills, taken = excluded.taken, ${Object.keys(MORE).map(k => `${k} = coalesce(excluded.${k}, wars.${k})`).join(', ')}
   WHERE wars.ended IS NULL AND (excluded.ended IS NOT NULL OR excluded.seconds > ifnull(wars.seconds, -1))`;
-const MODES = ['first', 'solo', 'campaign', 'online', 'teams'], LEVELS = ['easy', 'normal', 'hard'], BYTES = 4000;
+const MODES = ['first', 'solo', 'campaign', 'online', 'teams'], LEVELS = ['easy', 'normal', 'hard'], DEVICES = ['phone', 'tablet', 'desktop'], BYTES = 4000;
 const id = v => typeof v === 'string' && /^[a-z0-9]{8,32}$/.test(v), int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 function sofar(q) { // the part about how it went, or null if it makes no sense
@@ -26,11 +27,12 @@ function sofar(q) { // the part about how it went, or null if it makes no sense
 function row(m, t) { // what a browser sent, as values to store, or null if it makes no sense
   if (!m || typeof m !== 'object' || !id(m.war) || !id(m.player) || !MODES.includes(m.mode) || !int(m.people, 1, 8) || !int(m.rivals, 1, 7) || m.people > m.rivals + 1) return null;
   if (m.level != null && !LEVELS.includes(m.level) || m.mission != null && !(typeof m.mission === 'string' && /^[a-z]{1,20}$/.test(m.mission))) return null;
+  if (m.device != null && !DEVICES.includes(m.device)) return null; // a page from before this was sent has none
   const so = m.so == null ? Array(7).fill(null) : sofar(m.so); if (!so) return null;
   const what = [m.war, m.player, m.mode, m.people, m.rivals, m.level ?? null, m.mission ?? null, t];
-  if (m.end == null) return [...what, null, null, null, null, null, null, ...so];
+  if (m.end == null) return [...what, null, null, null, null, null, null, ...so, m.device ?? null];
   const e = m.end; if (typeof e.won !== 'boolean' || !int(e.days, 1, 9999) || !int(e.kills, 0, 1e6) || !int(e.taken, 0, 1e6) || e.gave != null && typeof e.gave !== 'boolean') return null;
-  return [...what, t, +e.won, e.days, e.kills, e.taken, e.gave == null ? null : +e.gave, ...so];
+  return [...what, t, +e.won, e.days, e.kills, e.taken, e.gave == null ? null : +e.gave, ...so, m.device ?? null];
 }
 
 export async function stat(req, env, url) {

@@ -22,6 +22,7 @@ They are anonymous and optional.
 This is what players are promised, so keep it true. For each person in each war:
 
 - a random number standing for their browser, and one for the war
+- whether it was played on a phone, a tablet or a desktop
 - the kind of war (first war, solo, campaign, online or online in teams), how many people and rivals, the difficulty, the mission
 - when it started and ended, and the result: won, lost or conceded, with their team if they had one, days, duels won, captures
 - the kind of map, how long it ran, how long they played it, and how long nothing happened to them

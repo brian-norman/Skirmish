@@ -64,6 +64,17 @@ WHERE mode = 'solo' AND ended IS NULL AND seconds IS NOT NULL AND started < unix
 SELECT rivals, level, won, count(*) AS finished, round(100.0 * avg(EXISTS (SELECT 1 FROM wars n WHERE n.player = w.player AND n.war <> w.war AND n.started BETWEEN w.ended AND w.ended + 600)), 1) AS played_again_percent
 FROM wars w WHERE mode = 'solo' AND ended IS NOT NULL GROUP BY rivals, level, won ORDER BY rivals, level, won;
 
+-- Phones against desktops, for the same kind of war. Compare only rows with the same mode, rivals and level, as people on phones may pick other wars.
+-- "given_up_percent" leaves out wars from the last day, which may still be going on. Wars from before devices were counted are left out.
+SELECT mode, rivals, level, device, count(DISTINCT player) AS players, count(*) AS started, round(1.0 * count(*) / count(DISTINCT player), 1) AS wars_each,
+  round(100.0 * avg(CASE WHEN started < unixepoch() - 86400 THEN ended IS NULL END), 1) AS given_up_percent, round(100.0 * avg(won), 1) AS win_percent,
+  round(avg(CASE WHEN ended IS NOT NULL THEN seconds END) / 60, 1) AS minutes
+FROM wars WHERE device IS NOT NULL AND mode <> 'campaign' GROUP BY mode, rivals, level, device ORDER BY mode, rivals, level, device;
+
+-- The same for the campaign, by mission
+SELECT mission, device, count(DISTINCT player) AS players, count(won) AS finished, round(100.0 * avg(won), 1) AS win_percent, round(1.0 * count(won) / nullif(sum(won), 0), 1) AS tries_per_win
+FROM wars WHERE mode = 'campaign' AND device IS NOT NULL GROUP BY mission, device ORDER BY mission, device;
+
 -- Real wars for "node test/lab.js --real", which judges them by the measures in test/metrics.js. To save them as a file:
 --   npx wrangler d1 execute skirmish-stats --remote --json --command "<this question>" > wars.json
 SELECT mode, rivals, level, ended, won, gave, seconds, played, quiet, foes, map, picks, story FROM wars WHERE mode = 'solo' AND seconds IS NOT NULL ORDER BY started DESC LIMIT 2000;

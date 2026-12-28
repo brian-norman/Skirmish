@@ -1,7 +1,7 @@
 // Runs the real Worker with a throwaway D1 database: sends it good and bad reports, plays real wars in a browser,
 // then asks every question in worker/queries.sql.
 // node test/stats.js
-const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), { chromium } = require('playwright'), root = path.join(__dirname, '..'), wrangler = path.join(root, 'node_modules/wrangler/bin/wrangler.js');
+const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), { chromium, devices } = require('playwright'), root = path.join(__dirname, '..'), wrangler = path.join(root, 'node_modules/wrangler/bin/wrangler.js');
 const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'stats:', n); if (!v) process.exitCode = 1; }, nap = ms => new Promise(r => setTimeout(r, ms));
 const port = 9000 + Math.random() * 500 | 0, site = `http://127.0.0.1:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-stats-')), env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' };
 function config(name, more) { // the real settings, from a folder of their own
@@ -20,24 +20,24 @@ async function reports() {
   let r = ask('SELECT * FROM wars'); ok('start and end share a row, and the first end stands', r.length === 1 && r[0].won === 1 && r[0].days === 4 && r[0].ended >= r[0].started);
   await post({ ...w, war: 'bbbbbbbb', end: { ...end, won: false } }); ok('an end without a start still counts', ask("SELECT won FROM wars WHERE war = 'bbbbbbbb'")[0]?.won === 0);
   const bad = [];
-  for (const b of ['not json', 'null', '[]', { ...w, war: 'x' }, { ...w, player: "a' OR 1=1" }, { ...w, mode: 'odd' }, { ...w, rivals: 99 }, { ...w, people: 5 }, { ...w, level: 'toString' }, { ...w, mission: '<b>' }, { ...w, end: 5 }, { ...w, end: { ...end, days: 1.5 } }, { ...w, so: { ...so, story: '<b>' } }, { ...w, so: { ...so, picks: 'xx' } }, { ...w, so: { ...so, seconds: -1 } }]) bad.push(await post(b));
+  for (const b of ['not json', 'null', '[]', { ...w, war: 'x' }, { ...w, player: "a' OR 1=1" }, { ...w, mode: 'odd' }, { ...w, rivals: 99 }, { ...w, people: 5 }, { ...w, level: 'toString' }, { ...w, mission: '<b>' }, { ...w, device: 'fridge' }, { ...w, end: 5 }, { ...w, end: { ...end, days: 1.5 } }, { ...w, so: { ...so, story: '<b>' } }, { ...w, so: { ...so, picks: 'xx' } }, { ...w, so: { ...so, seconds: -1 } }]) bad.push(await post(b));
   ok('nonsense is refused', bad.every(x => x === 400)); ok('so is anything long', await post('x'.repeat(5000)) === 413); ok('and other sites', await post(w, 'https://example.com') === 403); ok('and reading', (await fetch(site + '/stat')).status === 405);
   ok('none of it was stored', ask('SELECT * FROM wars').length === 2);
   // A database from before the newer columns gets them by itself
-  for (const c of ['gave', 'seconds', 'played', 'quiet', 'foes', 'map', 'picks', 'story']) ask(`ALTER TABLE wars DROP COLUMN ${c}`);
-  const e = { ...w, war: 'eeeeeeee' }, row = () => ask("SELECT * FROM wars WHERE war = 'eeeeeeee'")[0]; ok('an older table grows the newer columns', await post({ ...e, so }) === 204 && row()?.story === so.story && row().ended === null && ask('SELECT * FROM wars').length === 3);
+  for (const c of ['gave', 'seconds', 'played', 'quiet', 'foes', 'map', 'picks', 'story', 'device']) ask(`ALTER TABLE wars DROP COLUMN ${c}`);
+  const e = { ...w, war: 'eeeeeeee' }, row = () => ask("SELECT * FROM wars WHERE war = 'eeeeeeee'")[0]; ok('an older table grows the newer columns', await post({ ...e, so, device: 'phone' }) === 204 && row()?.story === so.story && row().device === 'phone' && row().ended === null && ask('SELECT * FROM wars').length === 3);
   await post({ ...e, so: { ...so, seconds: 20 } }); ok('a late report does not turn the clock back', row().seconds === 50);
-  await post({ ...e, end: { ...end, gave: true }, so: { ...so, seconds: 190, foes: 1 } }); await post({ ...e, so: { ...so, seconds: 900 } }); const q = row(); ok('the end settles how it went', q.seconds === 190 && q.foes === 1 && q.gave === 1 && q.won === 1); await nap(20000); // the relay takes 40 reports a minute from one address
+  await post({ ...e, end: { ...end, gave: true }, so: { ...so, seconds: 190, foes: 1 } }); await post({ ...e, so: { ...so, seconds: 900 } }); const q = row(); ok('the end settles how it went', q.seconds === 190 && q.foes === 1 && q.gave === 1 && q.won === 1 && q.device === 'phone'); await nap(20000); // the relay takes 40 reports a minute from one address
   ok('the first war is a kind of its own', await post({ ...w, war: 'ffffffff', mode: 'first', rivals: 1, level: 'easy', end }) === 204 && ask("SELECT won FROM wars WHERE mode = 'first'")[0]?.won === 1);
   ok('a war in teams is a kind of its own', await post({ ...w, war: 'dddddddd', mode: 'teams', people: 2, end }) === 204 && ask("SELECT won FROM wars WHERE mode = 'teams'")[0]?.won === 1);
 }
 async function wars() {
-  const b = await chromium.launch(), errs = [], pg = async (person = true) => { const c = await b.newContext({ viewport: { width: 760, height: 640 } }); if (person) await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(site); return p; };
+  const b = await chromium.launch(), errs = [], pg = async (person = true, like = { viewport: { width: 760, height: 640 } }) => { const c = await b.newContext(like); if (person) await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(site); return p; };
   const mine = async (p, more = '') => ask(`SELECT * FROM wars WHERE player = '${await p.evaluate(() => localStorage.getItem('skirmish.player'))}' ${more} ORDER BY started`), over = (p, who) => p.evaluate(w => { __game.s.over = w === 'me' ? __game.me : w; }, who);
   const robot = await pg(false); await robot.click('#soloBtn'); await robot.click('#play'); await nap(500); ok('a browser driven by a script is not counted', await robot.evaluate(() => localStorage.getItem('skirmish.player')) === null); await robot.close();
 
   const a = await pg(); await nap(300); ok('the menu alone reports nothing', await a.evaluate(() => localStorage.getItem('skirmish.player')) === null);
-  await a.click('#soloBtn'); await a.click('#play'); await nap(500); let r = await mine(a); ok('a solo war is counted when it starts', r.length === 1 && r[0].mode === 'solo' && r[0].people === 1 && r[0].rivals === await a.evaluate(() => __game.s.players.length - 1) && r[0].level !== null && r[0].ended === null);
+  await a.click('#soloBtn'); await a.click('#play'); await nap(500); let r = await mine(a); ok('a solo war is counted when it starts', r.length === 1 && r[0].mode === 'solo' && r[0].people === 1 && r[0].rivals === await a.evaluate(() => __game.s.players.length - 1) && r[0].level !== null && r[0].ended === null); ok('played with a mouse, it says desktop', r[0].device === 'desktop');
   await a.reload(); await a.click('#resume'); await over(a, 'me'); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a); ok('resumed after a reload and won, it is the same war', r.length === 1 && r[0].won === 1 && r[0].days === 1);
   await a.click('#again'); await over(a, 1); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a, 'AND won = 0'); ok('playing again is another war, and a loss is a loss', r.length === 1);
   // A war with two dawns in it: what was picked, how everyone stood, and how far somebody got who looked away
@@ -47,6 +47,7 @@ async function wars() {
   await a.click('#unpause'); await over(a, 'me'); await a.waitForSelector('#end:not([hidden])'); await nap(500); r = await mine(a, 'AND length(picks) > 0 AND ended IS NOT NULL'); ok('and the end replaces it', r.length === 1 && r[0].won === 1 && r[0].gave === 0 && r[0].story.split(';').length === 2);
   await a.click('#toMenu'); await a.click('#campaignBtn'); await a.click('#cpGo'); await nap(500); r = await mine(a, "AND mode = 'campaign'"); ok('a mission is counted by name', r.length === 1 && r[0].mission === await a.evaluate(() => __game.s.mission.id));
   await a.close();
+  for (const [name, kind] of [['iPhone 13', 'phone'], ['iPhone 13 landscape', 'phone'], ['iPad Mini', 'tablet']]) { const { defaultBrowserType, ...like } = devices[name], p = await pg(true, like); await p.click('#soloBtn'); await p.click('#play'); await nap(500); const got = (await mine(p))[0]?.device; ok(`${name} says ${kind} (${got})`, got === kind); await p.close(); }
 
   const h = await pg(), j = await pg(); await h.click('#friendsBtn'); await h.fill('#frName', 'Ana'); await h.click('#frHost:not([disabled])'); await h.waitForSelector('#frRoom:not([hidden])'); const code = await h.textContent('#frShown');
   await j.goto(`${site}/#${code}`); await j.reload(); await j.waitForFunction(() => Net.status === 'ready'); await j.fill('#frName', 'Ben'); await j.click('#frGo'); await j.waitForSelector('#frRoom:not([hidden])'); await h.waitForFunction(() => document.querySelector('#frSeats').textContent.includes('Ben')); await h.click('#frStart');
