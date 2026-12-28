@@ -5,7 +5,7 @@ const flat = s => { s.river = []; s.bridges = []; s.woods = []; s.hills = []; s.
 function fight(name, groups, want, land = {}) {
   let won = 0, kept = 0;
   for (let g = 0; g < N; g++) {
-    const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false }), proto = s.troops[0]; s.nextDrop = 1e9; s.walls = []; s.structs = []; flat(s); Object.assign(s, land); s.troops = [];
+    const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false }), proto = s.troops[0]; s.nextDrop = 1e9; s.walls = []; s.structs = []; flat(s); Object.assign(s, land); if (land.rushing >= 0) s.players[land.rushing].rush = 1e9; s.troops = [];
     for (const [o, n, x, y, to, face = 0] of groups) { const ids = []; for (let i = 0; i < n; i++) { const a = i * 2.39996, r = Math.sqrt(i * 58), X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, t = { ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, a: face }; s.troops.push(t); ids.push(t.id); } if (to) Sim.order(s, o, ids, ...to); }
     for (let k = 0; k < 2400 && Sim.troopCount(s, 0) && Sim.troopCount(s, 1); k++) { Sim.step(s, 1 / 30); s.ev.length = 0; }
     const a = Sim.troopCount(s, 0), b = Sim.troopCount(s, 1); if (a && !b) { won++; kept += a; } else if (a && b) won += 0.5;
@@ -21,6 +21,10 @@ fight('24 charge 30 from two sides', [[0, 12, 700, 300, C], [0, 12, 700, 800, C]
 fight('20 charge 30 head on', [[0, 20, 450, 550, C], [1, 30, ...C, null, W]], [3, 30]);
 fight('two charges meet, 20 v 20', [[0, 20, 450, 550, C], [1, 20, 950, 550, C, W]], [40, 60]);
 fight('20 stand against 40 charging', [[0, 20, ...C, null, W], [1, 40, 450, 550, C]], [0, 6]);
+
+// Double time turns a short dash into a charge.
+fight('20 dash at 20 close by', [[0, 20, 550, 550, C], [1, 20, ...C, null, W]], [15, 50]);
+fight('20 dash at 20 close by, in double time', [[0, 20, 550, 550, C], [1, 20, ...C, null, W]], [55, 85], { rushing: 0 });
 
 // The lie of the land. The defender stands on a hill or in a forest, or the attacker comes out of one.
 const on = [[...C, 95]];
@@ -55,7 +59,7 @@ fight('26 cross a bridge to 20 on the bank', [[0, 26, 380, 550, bank], [1, 20, .
   check(near(walk(x - 20, y, x + 20, y, hill).secs, walk(x - 20, y, x + 20, y, []).secs), 'the top is level');
   const over = walk(x - R, y, x + R, y, hill).secs / walk(x - R, y, x + R, y, []).secs; check(over < 1.15, `going over the top takes ${over.toFixed(2)} times as long as flat ground, so nobody needs to go round`); }
 
-// An ambush needs no rule of its own: whoever lets a column pass a forest and then falls on it hits it from behind. And however many reasons there are for an extra die, it is one.
+// An ambush needs no rule of its own: whoever lets a column pass a forest and then falls on it hits it from behind. And however many reasons there are for an extra die, it is one: a second reason wins ties.
 { const say = (good, name) => { console.log(good ? 'ok  ' : 'FAIL', name); if (!good) process.exitCode = 1; }, crowd = (s, proto, o, n, x, y) => Array.from({ length: n }, (_, i) => { const a = i * 2.39996, r = Math.sqrt(i * 58), X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, id = s.next++; s.troops.push({ ...proto, id, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, a: W / 2 }); return id; });
   let won = 0, most = 0; for (let g = 0; g < N; g++) {
     const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false }), proto = s.troops[0]; flat(s); Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [], woods: [[...C, 80]] });
@@ -64,6 +68,11 @@ fight('26 cross a bridge to 20 on the bank', [[0, 26, 380, 550, bank], [1, 20, .
       if (out && k % 20 === 0) Sim.order(s, 0, us, f.some(t => t.moving) ? x + 25 : x, y); Sim.step(s, 1 / 30); for (const e of s.ev) if (e.k === 'duel') most = Math.max(most, e.a[2], e.b[2]); s.ev.length = 0; }
     won += Sim.troopCount(s, 0) && !Sim.troopCount(s, 1) ? 1 : 0; }
   say(won / N > 0.75, `16 in a forest fall on 20 walking past, and win ${Math.round(100 * won / N)}%`); say(most === 1, 'extra dice do not add up'); }
+{ const say = (good, name) => { console.log(good ? 'ok  ' : 'FAIL', name); if (!good) process.exitCode = 1; }, all = { a: [0, 0], b: [0, 0], c: [0, 0] }; // ties: how many, and how many went to whoever stands on the hill
+  for (const [k, castles] of [['a', [1]], ['b', []], ['c', [0, 1]]]) for (let g = 0; g < 300; g++) { const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false }), proto = s.troops[0]; flat(s); Object.assign(s, { nextDrop: 1e9, walls: [], hills: [[...C, 95]] });
+    s.structs = castles.map(o => ({ id: s.next++, k: 'castle', o, x: C[0], y: C[1] + (o ? 60 : -60), spawn: 0, capBy: -1, cap: 0 })); s.troops = [[0, C[0] - 48, 0, 100], [1, C[0] - 30, W, 0]].map(([o, x, a, run]) => ({ ...proto, id: s.next++, o, x, y: C[1], px: x, py: C[1], tx: o ? x : C[0], ty: C[1], a, run, moving: !o })); // one ring apart
+    while (!s.ev.some(e => e.k === 'duel') && s.t < 3) Sim.step(s, 1 / 30); const e = s.ev.find(e => e.k === 'duel'); if (!e || e.a[1] !== e.b[1]) continue; all[k][0]++; all[k][1] += e.trump && e.w >= 0 && (e.w ? e.b : e.a)[0] === 1; }
+  say(all.a[0] > 20 && all.a[1] === all.a[0], `a castle on a hill wins ties against a charge (${all.a.join(', ')})`); say(all.b[0] > 20 && all.b[1] === 0, 'a hill alone does not'); say(all.c[0] > 20 && all.c[1] === 0, 'and two reasons against two are even'); }
 
 // Idle troops help nearby, go home afterwards, and do not wander off to things far away.
 function idle(name, foes, at, check) {

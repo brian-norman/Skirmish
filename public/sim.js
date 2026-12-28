@@ -20,9 +20,9 @@ const RULES = {
   // A flank is hitting someone who is facing elsewhere (cosine of the angle below `side`). It is what makes surrounding people, and waiting for them in a forest, worth it.
   charge:   { run: 90, clashes: 1 },
   flank:    { side: 0.2 },
-  mostDice: 2,               // so having two reasons for an extra die is no better than one
+  mostDice: 2,               // a second reason for an extra die brings no third one: it wins ties instead
   // Crates that parachute onto contested ground. Seconds, except r (the ring to hold) and troop counts.
-  supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5, quick: 2 }, // quick: how much faster a `quick` player opens one
+  supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5, rushRun: 0.5, quick: 2 }, // rushRun: the share of a run-up that a charge needs in double time. quick: how much faster a `quick` player opens one
   // A wagon comes down like a crate, one for each of the other four kinds, but is too heavy to open. Whoever alone stands in its ring hitches up in `hitch`
   // seconds and walks it to their nearest base at `speed`, and gets `troops` there. Drive them off and it is yours to take home. Left alone it stays `life` seconds.
   // Only in wars that began with `from` players or more.
@@ -883,7 +883,7 @@ function move(s, dt) {
 }
 // Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.js): `drill` shortens the run-up of a charge, `sails` boards at once and fights as well in the water as ashore,
 // `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
-const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? 0.6 : 1);
+const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? 0.6 : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushRun : 1);
 // Idle troops look after their own, and their teammates': whoever stands closest goes to meet rivals who are at a building,
 // a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
 // pull down rival walls within reach. Rivals wading across are met on the bank, where an extra die still counts:
@@ -922,14 +922,15 @@ function battle(s) {
     if (e) {
       const k = Math.min(t.id, e.id) * 1e7 + Math.max(t.id, e.id); if (seen.has(k)) continue; seen.add(k);
       // Risk dice: high roll wins. A castle, higher ground, a charge, a flank and a last stand each earn a second die, and the best one counts. In the water nothing does.
-      // On a tie a flank wins; failing that, the side holding its ground, unless it is being charged; if both or neither are, nothing happens.
+      // On a tie whoever has two or more of those wins, if the other has fewer; failing that, a flank; failing that, the side holding its ground, unless it is being charged; if both or neither are, nothing happens.
       const d = hyp(e.x - t.x, e.y - t.y) || 1, ux = (e.x - t.x) / d, uy = (e.y - t.y) / d;
       const back = (v, side) => (cos(v.a) * ux + sin(v.a) * uy) * side < RULES.flank.side, ct = charging(s, t), ce = charging(s, e), ft = back(e, -1), fe = back(t, 1);
-      const extra = (u, v, edge) => (sailing(s, u) || inWater(s, u.x, u.y)) && !s.players[u.o].sails ? 0 : Math.min(RULES.mostDice - 1, edge + ((u.high || 0) > (v.high || 0)) + inCastle(s, u) + atBay(s, u));
+      const why = (u, v, edge) => (sailing(s, u) || inWater(s, u.x, u.y)) && !s.players[u.o].sails ? 0 : edge + ((u.high || 0) > (v.high || 0)) + inCastle(s, u) + atBay(s, u); // how many reasons for an extra die
       const roll = n => { let r = d6(s); for (; n > 0; n--) r = Math.max(r, d6(s)); return r; };
-      const ta = extra(t, e, ct + ft), eb = extra(e, t, ce + fe), a = roll(ta), b = roll(eb); for (const u of [t, e]) u.run = Math.max(0, u.run - RULES.charge.run);
-      const dead = a > b ? e : b > a ? t : ft !== fe ? (ft ? e : t) : ct || ce || t.moving === e.moving ? null : t.moving ? t : e;
-      emit(s, 'duel', { x: (t.x + e.x) / 2, y: (t.y + e.y) / 2, a: [t.o, a, ta, t.id], b: [e.o, b, eb, e.id], ux, uy, w: dead ? (dead === t ? 1 : 0) : -1 });
+      const wt = why(t, e, ct + ft), we = why(e, t, ce + fe), ta = Math.min(RULES.mostDice - 1, wt), eb = Math.min(RULES.mostDice - 1, we), a = roll(ta), b = roll(eb); for (const u of [t, e]) u.run = Math.max(0, u.run - RULES.charge.run);
+      const trump = a === b && wt !== we && Math.max(wt, we) > 1;
+      const dead = a > b ? e : b > a ? t : trump ? (wt > we ? e : t) : ft !== fe ? (ft ? e : t) : ct || ce || t.moving === e.moving ? null : t.moving ? t : e;
+      emit(s, 'duel', { x: (t.x + e.x) / 2, y: (t.y + e.y) / 2, a: [t.o, a, ta, t.id], b: [e.o, b, eb, e.id], ux, uy, w: dead ? (dead === t ? 1 : 0) : -1, trump });
       if (dead) {
         const win = dead === t ? e : t; dead.dead = died = true; s.players[win.o].kills++; s.players[dead.o].lost++;
         emit(s, 'die', { x: dead.x, y: dead.y, o: dead.o });
