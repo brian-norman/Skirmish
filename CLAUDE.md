@@ -8,9 +8,9 @@ Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, w
 
     npm install
     npm run dev                     # game and rooms locally (wrangler dev)
-    npm test                        # mixed.js, exact.js, teams.js, maps.js, relay.js, stats.js, lab.js check (takes a few minutes)
+    npm test                        # mixed.js, exact.js, teams.js, maps.js, cargo.js, relay.js, stats.js, lab.js check (takes a few minutes)
 
-Every file in `test/` except the helpers `room.js`, `serve.js`, `metrics.js` and `strategies.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `lab`, `balance`, `bias`, `fair` and `idle` only print numbers to judge; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
+Every file in `test/` except the helpers `room.js`, `serve.js`, `metrics.js` and `strategies.js` is a standalone script. The checks print `ok` / `FAIL` lines and exit non-zero on failure, while `lab` (except `lab.js check`), `balance`, `bias`, `fair`, `idle`, `brains`, `speed`, `tune` and `improve` only print numbers to judge, so exit code 0 from them says nothing; run one directly with `node test/<name>.js`. `npm test` covers only some of them, so also run the ones that match your change:
 
 | Changed | Run |
 | --- | --- |
@@ -35,7 +35,7 @@ Every file in `test/` except the helpers `room.js`, `serve.js`, `metrics.js` and
 - `<dir>` is an existing folder for screenshots.
 - `net.js` cases: `codes`, `morning`, `leaderLeaves`, `blip`, `dropout`, `asleep`, `reload`, `alone`, `eight`, `teams`, `concede`, `coop`, `war`. By default they use `room.js`, a deliberately slow and lossy stand-in for the relay. Set `RELAY=https://…` to run them against a real one, including the live site.
 - `fights.js` can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.
-- Browser tests need Playwright, which is not in `package.json`. `exact`, `teams`, `fights`, `bias`, `idle`, `balance`, `maps`, `fair` and `lab` run in Node alone.
+- `campaign`, `endgame`, `feel`, `first`, `lesson`, `mixed`, `music`, `net`, `play`, `relay` and `stats` need Playwright, which is not in `package.json`, and so does `npm test`. The rest run in Node alone, as do the bots of `first.js` (`botsdesk`, `botsphone`).
 - To improve the engine, the rules or the computer in general, use the `improve-sim` skill. `improve.js [--vs commit]` runs all the measures and ends with a list of what misses its aim; `tune.js` looks for better numbers for a level by itself.
 - `lab.js` is how to judge a change to the rules. `test/METRICS.md` defines what the game aims for (short, dramatic, fair, varied) and how to decide: raise *In doubt* and *Days with a twist*, and keep length and fairness inside their aims. `metrics.js` holds the same definitions as code; change both together. It keeps wars in `test/.lab`, so more wars only cost the new ones. `balance.js` stops at a time limit, so do not compare rules with it.
 - `test/strategies.js` is the catalog of plans people are likely to follow, and `lab.js --suite strategies` says how many are viable and whether one beats them all. A new mechanic needs at least one plan built on it, and one for each common mix with older ones; `npm test` fails when a new entry in `RULES` is neither used by a plan nor excused in `AMBIENT`. A weak plan may only be a weak script, so improve the script before the rule.
@@ -44,11 +44,11 @@ Every file in `test/` except the helpers `room.js`, `serve.js`, `metrics.js` and
 
 Every push to `main` goes live through Cloudflare Workers Builds; other branches get a preview.
 
-While an update spreads, a browser can be handed old and new files together. So Cloudflare serves a copy: `worker/build.js` puts `public/` in `dist/` (not in git) with one hash of it all in `index.html` and the last line of each script, and the page reloads itself if they disagree. Wrangler runs it before every deploy, preview and `wrangler dev` (`build` in `wrangler.jsonc`), so there is nothing to do after a change. Edit `public/`, never `dist/`, and keep `const mine = ''` in `index.html`, or the build fails. `mixed.js` tests all this; run it after touching `worker/build.js` or that part of the page. If an old branch still has lines saying `globalThis.build?.(…)` at the end of its scripts, drop them when merging.
+While an update spreads, a browser can be handed old and new files together. So Cloudflare serves a copy: `worker/build.js` puts `public/` in `dist/` (not in git) with one hash of it all in `index.html` and the last line of each script, and the page reloads itself if they disagree. Wrangler runs it before every deploy, preview and `wrangler dev` (`build` in `wrangler.jsonc`), so there is nothing to do after a change. Edit `public/`, never `dist/`, and keep `const mine = ''` in `index.html`, or the build fails. `mixed.js` tests all this; run it after touching `worker/build.js` or that part of the page.
 
 ## Architecture
 
-Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Coach`, `Lesson`, `Guide`, `Faces`, `Campaign`, `Relay`, `Net`, `Stats`), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `coach.js`, `campaign.js` and `songs.js` also export through `module.exports` so tests can run them in Node.
+Scripts are plain globals (`Sim`, `AI`, `Render`, `Songs`, `Music`, `Coach`, `Lesson`, `Guide`, `Faces`, `Campaign`, `Relay`, `Net`, `Stats`), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `coach.js`, `campaign.js`, `songs.js` and `faces.js` also export through `module.exports` so tests can run them in Node.
 
 **The simulation is the centre.** `Sim.create()` returns a plain JSON state `s`; `Sim.step(s, 1/30)` advances it. All balance numbers are in `RULES` at the top of `sim.js`. Everything a player does, whether from a finger, the network or the AI, uses the same functions in `sim.js`; people's commands go through `Sim.apply(s, pid, cmd)`, which must treat its input as untrusted.
 
