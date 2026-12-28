@@ -28,7 +28,7 @@ const PAGES = [
     ['Harbour', `Stands by inland seas and great lakes. Whoever holds it can send troops across by boat, ${share(R.harbour.speed - 1)} faster than walking. They use it by themselves when it is quicker.`, 'harbour'],
     ['Walls', `Your troops walk through, rivals must break them. They lose a third of their strength every dawn, except round your own bases. The card gives ${R.wallBundle}.`, 'wall'],
     ['Airstrike', `Lands after ${Math.round(R.strike.delay)} seconds. Everyone in the ring has an even chance to die, yours too, and walls there fall.`, 'strike'],
-    ['Another look', 'In the campaign some barracks have a shape of their own, such as a cottage, a quarry or a hive. They still train troops.', 'hive'],
+    ['Another look', 'In the campaign some barracks have a shape of their own, such as a quarry, a hive or a lighthouse. They still train troops.', 'hive'],
   ] },
   { title: 'Capturing', lines: [
     ['Fill the dial', `Keep a troop beside a building: ${R.barracks.captureHours} hours for a barracks or castle, ${R.base.captureHours} for a base. More troops are safer, not faster.`],
@@ -77,7 +77,7 @@ const PAGES = [
     ['Your own', 'Troops, buildings and the morning card. Teammates\' things are edged in your colour.'],
   ] },
   { title: 'Campaign', lines: [
-    ['Different here', 'Each mission has its own goal. There is no endgame, and walls do not wear down at dawn.'],
+    ['Different here', 'Each mission has its own goal. Most have no endgame, and there walls do not wear down at dawn. In “King of the fair” and “Fridays at four” all the usual rules hold.'],
     ['Difficulty', 'Every mission is a little harder than the last. Lose one, and the next try is a bit easier. Win, and the next is a bit harder.'],
     ['Friends', 'They fight on your side in some missions, and some teach you a trick that lasts for the rest of the story.'],
   ] },

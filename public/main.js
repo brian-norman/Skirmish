@@ -110,7 +110,7 @@ $('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" 
 $('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<span>${KIT[k].name}</span><b>0</b></button>`).join('');
 let last = '';
 // Every computer in an ordinary war has a way of its own (TEMPERS in ai.js). Few enough to remember are introduced at the start; tapping a colour at the top tells you again.
-const nature = i => { const p = s.players[i]; return p.ai && !s.mission && !s.coach && !lesson && AI.TEMPERS[p.temper] || null; };
+const nature = i => { const p = s.players[i]; return p.ai && !Sim.tale(s) && !s.coach && !lesson && AI.TEMPERS[p.temper] || null; };
 function meetRivals() { AI.meet(s); const all = s.players.filter(p => nature(p.id)); const say = all.map(p => `${called(p.id)} is ${nature(p.id).is}`).join('. '); if (all.length && all.length < 4) later(() => news(say)); } // worked out now: by the time it is said, somebody may have taken a seat back
 const mate = i => i !== ME && Sim.ally(s, i, ME); // on your team, but not you
 function hud(force) {
@@ -307,7 +307,7 @@ function brief() {
     b.className = done[m.id] ? 'done' : ''; b.setAttribute('aria-pressed', m.id === pick); b.setAttribute('aria-label', `Mission ${i + 1}${can ? `, ${m.name}${done[m.id] ? ', won' : ''}` : ', locked'}`); b.style.setProperty('--c', LINES[Campaign.hue(m.star || m.foe, prefs.color)].c);
     if (can) f.innerHTML = face(m.star || m.foe, 'calm', true); else f.textContent = i + 1; b.append(f); li.append(b); return li; }));
   const line = $('cpList'), at = line.children[Campaign.index(pick)]; line.scrollLeft = at.offsetLeft - line.offsetLeft - (line.clientWidth - at.offsetWidth) / 2; // on a phone the line slides
-  $('cpNo').textContent = `Mission ${Campaign.index(pick) + 1} of ${Campaign.MISSIONS.length}`; $('cpTitle').textContent = M.name; $('cpQuote').textContent = M.quote; $('cpWho').textContent = Campaign.CAST[M.from].name; $('cpFace').innerHTML = face(M.from, 'calm');
+  $('cpNo').textContent = `${Campaign.chapter(pick)}, ${Campaign.index(pick) + 1} of ${Campaign.MISSIONS.length}`; $('cpTitle').textContent = M.name; $('cpQuote').textContent = M.quote; $('cpWho').textContent = Campaign.CAST[M.from].name; $('cpFace').innerHTML = face(M.from, 'calm');
   const task = tag('b', M.task); if (M.piece) task.insertAdjacentHTML('afterbegin', icon(M.piece)); $('cpBrief').replaceChildren(task, tag('p', M.how), ...d ? [tag('p', `Won on day ${d.day}`)] : []);
   $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : d ? 'Play again' : 'Start'; $('cpOver').hidden = !on; folk(); preview();
 }
@@ -422,8 +422,8 @@ function dawn() {
   rules(false);
   const p = s.players[ME]; Music.accent('dawn'); tool = null; view.gather = view.ghost = null; press = null;
   $('dawnTitle').textContent = Sim.DAYS[s.day % 7]; const now = s.final !== null && s.final >= s.day * RULES.daySeconds; // it began with this very morning, after the walls were handed out
-  const wait = s.mission || !RULES.final.on ? -1 : now ? 0 : RULES.final.late - s.day; // the endgame comes on this day at the latest
-  $('gift').textContent = s.final !== null && !now ? 'The endgame: no free walls, and those standing crumble.' : wait === 0 || wait === 1 ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}` : `You receive ${RULES.dailyWalls} walls.${!s.mission && s.walls.some(w => w.o === ME && !Sim.rings(s, w)) ? ' Walls away from a base lose a third of their strength.' : ''}`;
+  const wait = Sim.tale(s) || !RULES.final.on ? -1 : now ? 0 : RULES.final.late - s.day; // the endgame comes on this day at the latest
+  $('gift').textContent = s.final !== null && !now ? 'The endgame: no free walls, and those standing crumble.' : wait === 0 || wait === 1 ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}` : `You receive ${RULES.dailyWalls} walls.${!Sim.tale(s) && s.walls.some(w => w.o === ME && !Sim.rings(s, w)) ? ' Walls away from a base lose a third of their strength.' : ''}`;
   $('cards').innerHTML = p.offer.map((k, i) => `<button type="button" data-i="${i}"><span>${icon(k)}</span><b>${k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name}</b><small>${KIT[k].about}</small></button>`).join('');
   $('morrow').hidden = !s.morrow;
   if (s.morrow) $('morrow').innerHTML = 'Tomorrow' + s.morrow.map(k => `<span role="img" aria-label="${KIT[k].name}" title="${KIT[k].name}">${icon(k)}</span>`).join('');

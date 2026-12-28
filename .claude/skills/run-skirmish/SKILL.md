@@ -41,7 +41,7 @@ Flags: `--phone` (iPhone 13, touch), `--dark`, `--calm` (reduced motion), `--roo
 | Command | What it does |
 | --- | --- |
 | `play [rivals] [easy\|normal\|hard] [seed]` | Starts a war from the menu. With a seed the map is the same every time |
-| `mission [crates\|posts\|tea\|hill\|stones\|honey\|fair\|bridge\|siege\|pantry\|tower\|orchard\|parade\|medal\|palace] [level] [seed]` | Starts a campaign mission directly, locked or not |
+| `mission [crates\|posts\|tea\|hill\|stones\|ferry\|honey\|parcels\|king\|bridge\|siege\|pantry\|tower\|orchard\|lights\|mail\|parade\|medal\|crowning\|hammer\|masterpiece\|friday] [level] [seed]` | Starts a campaign mission directly, locked or not |
 | `hold SPOT [seconds]` | Press and hold to gather troops; prints how many |
 | `tap SPOT` | Sends the selected troops, or picks up a bunch if none are selected |
 | `drag SPOT SPOT` | Pans the map, or draws one line of walls after `click #t-wall` (click it again for the next) |
