@@ -25,7 +25,7 @@ const RULES = {
   supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5, quick: 2 }, // quick: how much faster a `quick` player opens one
   // A wagon comes down like a crate, one for each of the other four kinds, but is too heavy to open. Whoever alone stands in its ring hitches up in `hitch`
   // seconds and walks it to their nearest base at `speed`, and gets `troops` there. Drive them off and it is yours to take home. Left alone it stays `life` seconds.
-  // Only in wars that began with `from` players: with fewer they gain nothing, and cost a duel some of its twists (METRICS.md).
+  // Only in wars that began with `from` players: with fewer they gain nothing, and cost a duel some of its twists.
   wagon:    { on: true, from: 4, hitch: 3, speed: 18, troops: 20, life: 45 },
   strike:   { r: 62, delay: 1.9, wall: 80, dies: 3 }, // an airstrike hits everyone in the ring, its owner too: roll this or less and die
   // The leader wears a crown once `lead` times as strong as the next player, until below `keep` times, from `from`

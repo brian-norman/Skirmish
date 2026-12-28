@@ -11,7 +11,7 @@ The loop: **measure, pick one weakness, try something, compare, keep or drop, ch
 node test/improve.js
 ```
 
-It takes a few minutes and prints one page: speed, the scorecard for two and four players, whether hard beats normal, and whether each temper is balanced and recognisable. `MISS` lines are the to-do list. What each measure means, and how to decide, is in `test/METRICS.md`.
+It takes a few minutes and prints one page: speed, the scorecard for two and four players, whether hard beats normal, and whether each temper is balanced and recognisable. `MISS` lines are the to-do list. What each measure means is in `test/metrics.js`. Read `.claude/rules/measuring.md` before going on: how to decide, and what was tried before.
 
 ## 2. Pick one weakness
 
@@ -30,7 +30,7 @@ git worktree add --detach /tmp/try HEAD
 | Idea | Try it with |
 | --- | --- |
 | Another value for a rule | `node test/lab.js 2,4 --set crown.lead=1.4` |
-| A rule that does not exist | `node test/lab.js 2,4 --mod idea.js` (see METRICS.md), or edit the worktree and use `--vs HEAD` |
+| A rule that does not exist | `node test/lab.js 2,4 --mod idea.js` (see the first lines of `lab.js`), or edit the worktree and use `--vs HEAD` |
 | No longer having a rule | `--set stand.on=false`: if nothing gets worse, the game is better without it |
 | A habit of the computer | a setting in `LEVELS`, then `node test/brains.js 2,4 --vs now --level hard --set hard.wing=0` to see what it is worth |
 | Better numbers for the computer | `node test/tune.js hard --minutes 15`, which searches by itself and prints what to keep |
@@ -43,10 +43,10 @@ git worktree add --detach /tmp/try HEAD
 node test/improve.js --vs origin/main
 ```
 
-- Decide by *How to decide* in `test/METRICS.md`.
+- Decide by *How to decide* in `.claude/rules/measuring.md`.
 - `same?` is not a win. Play more wars, or drop the idea. Do not try twenty things and keep the one that got lucky.
 - A stronger computer is only an improvement if the scorecard holds.
-- Dropped ideas are results. Put them in *Tried and dropped* in `test/METRICS.md`, so nobody tries them again.
+- Dropped ideas are results. Put them in *Tried and dropped* in `.claude/rules/measuring.md`, so nobody tries them again.
 
 ## 5. Check
 

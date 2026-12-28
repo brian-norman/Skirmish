@@ -13,7 +13,7 @@ const foes = (s, me) => new Set(s.players.filter(p => p.alive && p.team !== s.pl
 function sofar(war, s) { const m = war.seen; if (!m) return; const lull = s.t - m.last;
   return { seconds: m.seconds, played: Math.round(m.played), quiet: Math.round(m.quiet + (lull >= LULL ? lull : 0)), foes: m.foes, map: s.place ? s.place.join() : null, picks: m.picks, story: m.story.join(';').slice(0, 3000) }; }
 const Stats = {
-  // Called every frame of a war. Keeps count, in the war itself, of what test/METRICS.md needs to judge real wars as it does simulated ones.
+  // Called every frame of a war. Keeps count, in the war itself, of what test/metrics.js needs to judge real wars as it does simulated ones.
   // played: real seconds spent on it, dt being 0 while it is paused.
   watch(war, s, me, dt) {
     if (!war || war.done) return; const m = war.seen ||= { played: 0, quiet: 0, last: s.t, story: [], picks: '' }; m.played += dt; m.seconds = Math.floor(s.t); m.foes = foes(s, me);

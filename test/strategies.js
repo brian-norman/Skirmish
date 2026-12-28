@@ -1,5 +1,5 @@
 // The catalog of strategies: plans people are likely to follow, each as a script a computer can play. `lab.js --suite strategies` plays them
-// against each other and counts how many are worth playing. METRICS.md says how to read it, and how to add one.
+// against each other and counts how many are worth playing. .claude/rules/measuring.md says how to read it.
 //
 // { id, words,       what a person would say they are doing
 //   uses,            the entries of RULES this plan leans on. It is left out of any game that lacks one of them or has it switched off

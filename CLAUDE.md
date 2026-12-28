@@ -50,14 +50,15 @@ Each page has the rules and reasons for one part. Claude Code loads it by itself
 | Missions and characters (`campaign.js`, `faces.js`) | [campaign](.claude/rules/campaign.md) |
 | Anonymous statistics (`stats.js`, `worker/stats.mjs`) | [stats](.claude/rules/stats.md) |
 | Build, deploy and hosting (`worker/build.js`, `wrangler.jsonc`) | [deploying](.claude/rules/deploying.md) |
-| Tests, and how to judge a change (`test/`) | [testing](.claude/rules/testing.md) |
+| Tests (`test/`) | [testing](.claude/rules/testing.md) |
+| How to judge a change, and what was tried before (`test/lab.js`) | [measuring](.claude/rules/measuring.md) |
 
 ## Which tests to run
 
 `npm test` covers only some of them, so also run what matches your change. `<dir>` is an existing folder for screenshots. The first lines of each script say what it checks and what it takes.
 
 - Some scripts only print numbers to judge, so exit code 0 from them says nothing. [testing](.claude/rules/testing.md) lists them.
-- A change to the rules or the computer is worth keeping only by *How to decide* in [METRICS.md](test/METRICS.md).
+- A change to the rules or the computer is worth keeping only by *How to decide* in [measuring](.claude/rules/measuring.md).
 
 | Changed | Run |
 | --- | --- |

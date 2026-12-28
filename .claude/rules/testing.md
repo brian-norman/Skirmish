@@ -21,5 +21,4 @@ The first lines of each script say what it checks and what it takes. Those that 
 
 ## Judging a change to the rules
 
-- Use `lab.js`, and decide by *How to decide* in `test/METRICS.md`. Do not compare rules with `balance.js`, which stops at a time limit.
-- *Many ways to win* there says how to add a plan to `strategies.js`, and what to doubt about its result.
+Use `lab.js`, and decide by [measuring](measuring.md). Do not compare rules with `balance.js`, which stops at a time limit.

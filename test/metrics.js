@@ -1,4 +1,4 @@
-// What "short, dramatic and fair" means, as numbers. METRICS.md explains each one in words; keep the two alike.
+// What "short, dramatic and fair" means, as numbers. How to decide with them is in .claude/rules/measuring.md.
 // Everything here works on the plain records lab.js keeps of each war, so a definition can change without playing again.
 const DAY = 45, SURE = 0.8, STEP = 5; // seconds in a day, the chance at which a war counts as decided, seconds between samples
 
@@ -36,6 +36,14 @@ function story(r, W) {
 const sum = a => a.reduce((x, y) => x + y, 0), mean = a => a.length ? sum(a) / a.length : NaN, at = (a, q) => { a = [...a].sort((x, y) => x - y); const i = (a.length - 1) * q, j = Math.floor(i); return a.length ? a[j] + (a[Math.min(a.length - 1, j + 1)] - a[j]) * (i - j) : NaN; };
 
 // ---- the measures ----------------------------------------------------------
+// Length: minutes at normal speed, on maps that grow with the players. Never drop a war for being slow, or every answer looks shorter than it is.
+// In doubt: how far into the war the winner's chance was last below SURE. After that everyone is going through the motions.
+// Days with a twist: full days in which somebody's chance moved by `twist` or more from dawn to dawn. A flat middle shows up here.
+// Changes of favourite: how often somebody new becomes the likeliest winner, by 10 points or more. The story has turns.
+// Comebacks: wars whose winner once had, after the first day, less than half an even chance. Too few: falling behind is the end. Too many: the opening does not matter.
+// Dead air: share of players' time in stretches of 15 seconds or more with no fight, loss, takeover or crate. Boredom.
+// Hopeless: seconds a loser plays on after their chance fell for good below a fifth of an even one. Losing is fine, waiting to lose is not.
+// Rivals apart: how differently two players at one table play (see `gap`). 1 is the gap that luck makes between equal computers. Every war should have its own cast.
 // each: { id, name, unit, goal: which way is better (1 more, -1 less, 0 stay inside), want(n): [least, most], of(wars, stories) }
 const twist = n => Math.min(0.15, 0.6 / n); // how far a win chance must move in a day to count: 15 points, less in big wars, where an even chance is smaller to begin with
 const wide = n => ({ 2: [2.5, 5], 3: [3.5, 6.5], 4: [4.5, 8], 5: [5.5, 9], 6: [6.5, 10], 7: [7, 11], 8: [7.5, 12] })[n];
@@ -97,6 +105,8 @@ function field(R, ids) {
     v.spread = 1e4 * off / Math.max(1, pairs); v.counter = Math.sqrt(Math.max(0, v.spread)); } // spread, its square, may fall below nothing: that is luck, and the ranges need it
   return { n, ids, share, sat, won, met, beat, mix, worth, rest, lo, hi, v };
 }
+// Viable: plans that still win about an even share in the settled field. Real choices: how many equally popular plans that field is worth (the exponential of its
+// entropy), as a count alone hides that everybody plays the same thing. Counterplay: how far match-ups stray from general strength. With none there is one ladder, and only its top matters.
 const BALANCE = [ // want(n, K): K is how many strategies there are to choose from
   { id: 'viable', name: 'Viable strategies', unit: '', goal: 1, want: (n, K) => [Math.ceil(K * 0.75), 99] },
   { id: 'real', name: 'Real choices', unit: '', goal: 1, want: (n, K) => [K * 0.6, 99] },
