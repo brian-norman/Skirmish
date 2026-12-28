@@ -653,7 +653,7 @@ function blockedAt(s, pid, k, x, y) {
   for (const t of s.troops) if (!ally(s, t.o, pid) && hyp(t.x - x, t.y - y) < r + 4) return 'Troops are here';
   return '';
 }
-function wallBlockedAt(s, pid, seg) {
+function wallBlockedAt(s, pid, seg, also = []) { // `also`: walls about to be laid before this one
   const mx = (seg.x1 + seg.x2) / 2, my = (seg.y1 + seg.y2) / 2;
   if (Math.min(seg.x1, seg.x2, seg.y1, seg.y2) < 6 || Math.max(seg.x1, seg.x2) > s.w - 6 || Math.max(seg.y1, seg.y2) > s.h - 6) return 'Off the map';
   if (s.river.length && Math.min(riverDist(s, mx, my), riverDist(s, seg.x1, seg.y1), riverDist(s, seg.x2, seg.y2)) < RULES.river.width / 2) return 'Water';
@@ -664,7 +664,7 @@ function wallBlockedAt(s, pid, seg) {
     if (b.k === 'base' && !ally(s, b.o, pid) && d < RULES.gate.radius + 14) return 'Inside a rival gate';
   }
   const mine = shrink(seg, 7);
-  for (const w of s.walls) if (hyp((w.x1 + w.x2) / 2 - mx, (w.y1 + w.y2) / 2 - my) < 60 && segSeg(mine, shrink(w, 7)) < 9) return 'A wall is here';
+  for (const l of [s.walls, also]) for (const w of l) if (hyp((w.x1 + w.x2) / 2 - mx, (w.y1 + w.y2) / 2 - my) < 60 && segSeg(mine, shrink(w, 7)) < 9) return 'A wall is here';
   return '';
 }
 function place(s, pid, k, x, y) {

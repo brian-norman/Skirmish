@@ -23,6 +23,7 @@ paths:
 
 - A player's action goes through `act(cmd)`, which picks `Sim.apply` or `Net.send`. Solo wars are stepped in `main.js`, online ones by `Net.drive`.
 - The tray lets go of a piece once it is placed, and of walls after one line (`layWalls`). Select all, or a tap on troops, puts walls away too.
+- A line of walls joins what is near its beginning and its end (`joint`), measured on the screen so that it works zoomed out. The plan the player sees must be exactly what the rules will build, so check each piece against those before it (`wallBlockedAt`'s `also`).
 - A new war opens on the whole map (`survey`), and `flyHome` then zooms in on your base. A resumed one, the first war and the practice map do not.
 - The tests rely on `__game`, which exposes the current state, camera and view.
 - Solo wars are saved to `localStorage`, with a slot for each kind (`slot`).
