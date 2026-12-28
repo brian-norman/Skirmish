@@ -304,13 +304,13 @@ function watch(s, me, noise) {
   for (const d of s.drops) { if (s.t < d.at) continue; if (!ear.landed.has(d.id)) { ear.landed.add(d.id); noise('land', d.x, d.y, { loud: d.k === 'siege' ? 2 : 1.3 }); if (d.k === 'siege') noise('boom', d.x, d.y, { loud: 0.4 }); } dial(d.id, d.mixed ? -1 : d.capBy, d.cap, 7, d.x, d.y, 'prying'); }
   for (const d of s.drops) if (d.k === 'wagon' && d.cap >= 1 && d.capBy >= 0 && !d.mixed) noise('creak', d.x, d.y, { v: 0.6 });
   if (s.lakes.length || s.coast.length) for (const t of s.troops) if (Sim.sailing(s, t)) { noise('oars', t.x, t.y); break; }
-  const h = hourOf(s), band = !!s.mission?.band?.length; if (ear.hour < 19 && h >= 19) play('accent', 'dusk'); ear.hour = h;
+  const h = hourOf(s), band = !!s.mission?.band?.length; if (ear.hour < Sim.RULES.evening && h >= Sim.RULES.evening) play('accent', 'dusk'); ear.hour = h;
   if (band !== ear.band) { ear.band = band; play('accent', band ? 'muster' : 'march'); }
 }
 // Where the camera is, what is on the march there, and which set of pieces suits the war
 function survey(s, me, cam, W, H) {
   const h = hourOf(s), alive = s.players.reduce((n, p) => n + p.alive, 0), p = s.players[me];
-  mood.night = Math.max(0, Math.min(1, h < 12 ? (6.5 - h) / 1.5 : (h - 19) / 1.5)); mood.air = me === null ? 0.5 : 1;
+  mood.night = Math.max(0, Math.min(1, h < 12 ? 1 - h / 1.5 : (h - Sim.RULES.evening) / 1.5)); mood.air = me === null ? 0.5 : 1;
   mood.set = p?.stand && p.alive ? 'stand' : s.mission ? (Campaign.tune(s) in SETS ? Campaign.tune(s) : 'war') : me !== null && s.players.length > 2 && alive === 2 && p.alive ? 'last' : 'war';
   mood.march = mood.water = mood.wood = 0; if (!cam || me === null) return;
   const rx = W / 2 / cam.z, ry = H / 2 / cam.z, zoom = Math.min(1, cam.z), reach = Math.min(rx, ry); let feet = 0;

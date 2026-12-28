@@ -6,6 +6,7 @@
 
 const RULES = {
   daySeconds: 45,            // one lap of the clock at normal speed
+  evening: 16,               // from this hour to the new day it is night: a picture (render.js), and bedtime for the Beekeeper (campaign.js)
   battleTick: 0.5,           // seconds between dice rolls
   startTroops: 12,
   startKit: { barracks: 1, castle: 0, wall: 6, strike: 0 },
@@ -15,12 +16,11 @@ const RULES = {
            help: 270, helpers: 2,    // idle troops go to trouble this close to their post, this many to each attacker
            raze: 90, slack: 2 },     // with no trouble about, they pull down rival walls this close to their post,
                                      // hitting once every `slack` ticks: an ordered attack is quicker
-  // Extra dice, best one counts. A charge needs `run` units of clear running and
-  // lasts for a few clashes.
-  // A flank is hitting someone who is facing elsewhere (cosine of the angle below `side`).
+  // Extra dice, best one counts. A charge needs `run` units of clear running, anywhere on land, and lasts for a few clashes.
+  // A flank is hitting someone who is facing elsewhere (cosine of the angle below `side`). It is what makes surrounding people, and waiting for them in a forest, worth it.
   charge:   { run: 90, clashes: 1 },
   flank:    { side: 0.2 },
-  mostDice: 3,
+  mostDice: 2,               // so having two reasons for an extra die is no better than one
   // Crates that parachute onto contested ground. Seconds, except r (the ring to hold) and troop counts.
   supply:   { on: true, first: 16, every: 22, fall: 8, open: 7, life: 45, r: 66, reinforce: [10, 24], turncoat: 8, rush: 14, rushSpeed: 1.5, quick: 2 }, // quick: how much faster a `quick` player opens one
   // A wagon comes down like a crate, one for each of the other four kinds, but is too heavy to open. Whoever alone stands in its ring hitches up in `hitch`
@@ -54,13 +54,11 @@ const RULES = {
   gate:     { radius: 132, segments: 20 },
   river:    { on: true, width: 64 },
   bridge:   { on: true, half: 46, wide: 24 },   // dry ground over the river: half its length, half its width
-  // Forest: no charging in it, rivals only see who is inside from `spot` away, and the first blow struck within `lurk`
-  // seconds of the trees, at someone outside them, is an ambush: an extra die. Then `again` seconds until the next.
-  wood:     { on: true, spot: 48, lurk: 3, again: 4 },
+  // Forest: rivals only see who is inside from `spot` away.
+  wood:     { on: true, spot: 48 },
   // Each contour is a step up: an extra die against anyone on a lower one. Climbing goes at `up` of the usual speed and coming
-  // down at `down`, in full when heading straight for or from the top, not at all along the slope or on the level top. A step
-  // downhill counts `momentum` times towards a charge, so whoever pours off a hill needs a shorter run-up.
-  hill:     { on: true, rings: [1, 0.7, 0.4], up: 0.65, down: 1.35, momentum: 2 },
+  // down at `down`, in full when heading straight for or from the top, not at all along the slope or on the level top.
+  hill:     { on: true, rings: [1, 0.7, 0.4], up: 0.65, down: 1.35 },
   // Lakes and the sea are too deep to enter: troops walk round. The rest of the country is chosen in `survey`.
   water:    { lakes: true, coast: true, margin: 26 },   // margin: how far from the shore a detour keeps
   neutrals: true,            // unowned posts in the middle of the map
@@ -540,7 +538,7 @@ function addWall(s, o, x1, y1, x2, y2) {
 }
 function addTroop(s, o, x, y) {
   [x, y] = ashore(s, x, y);
-  const t = { id: s.next++, o, x, y, px: x, py: y, tx: x, ty: y, a: rnd(s) * TAU, moving: false, wp: null, wall: 0, wait: 0, best: 1e9, stuck: 0, run: 0, land: 0, high: 0, lurk: 0, alert: 0, aid: null, raze: 0, dead: false };
+  const t = { id: s.next++, o, x, y, px: x, py: y, tx: x, ty: y, a: rnd(s) * TAU, moving: false, wp: null, wall: 0, wait: 0, best: 1e9, stuck: 0, run: 0, land: 0, high: 0, alert: 0, aid: null, raze: 0, dead: false };
   s.troops.push(t); return t;
 }
 
@@ -626,7 +624,7 @@ const pack = ids => { let p = 0; return [...ids].sort((a, b) => a - b).map(i => 
 const unpack = t => { let p = 0; return typeof t === 'string' ? t.slice(0, 4000).split('.').map(x => p += parseInt(x, 36) || 0) : []; };
 // A short fingerprint of a state, to notice if two players ever drift apart.
 const KINDS = ['barracks', 'castle', 'wall', 'strike'];
-function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.lurk || 0); f(t.sail || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); f(p.spur); f(p.temper ? p.temper.charCodeAt(0) * 16 + p.temper.length : 0); f(p.grudge ?? -1); f(p.plans?.length || 0); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
+function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); f(t.sail || 0); } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); f(p.spur); f(p.temper ? p.temper.charCodeAt(0) * 16 + p.temper.length : 0); f(p.grudge ?? -1); f(p.plans?.length || 0); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
 
 const housing = (s, pid) => s.structs.reduce((n, b) => n + (b.o === pid ? RULES[b.k].houses || 0 : 0), 0);
 const troopCount = (s, pid) => s.troops.reduce((n, t) => n + (t.o === pid), 0);
@@ -738,12 +736,11 @@ function move(s, dt) {
   // Whatever makes troops faster belongs in here, or now and then one is overlooked, too rarely for test/same.js to notice.
   g.reach = 12.1 + (T.speed * Math.max(1, T.wade, s.wade || 0) * Math.max(1, RULES.supply.rushSpeed) * Math.max(1, RULES.hill.up, RULES.hill.down, RULES.harbour.on ? RULES.harbour.speed : 1) + 34) * dt * 1.01; let jumped = false; // except out of deep water: then look wider
   for (let me = 0; me < count; me++) { const t = s.troops[me];
-    if (!t.moving && (s.n + t.id) % REST && t.x === t.px && t.y === t.py && !t.alert && !t.aid && !t.raze && !(t.wait > 0) && !t.lurk && !terrain(s, t.x, t.y)) continue; // standing about on plain ground in peace: a look round ten times a second is plenty
+    if (!t.moving && (s.n + t.id) % REST && t.x === t.px && t.y === t.py && !t.alert && !t.aid && !t.raze && !(t.wait > 0) && !terrain(s, t.x, t.y)) continue; // standing about on plain ground in peace: a look round ten times a second is plenty
     if (t.sail && !t.wp) deep(s, t.x, t.y) ? route(s, t) : t.sail = 0;
     if (t.moving && !t.wp && !t.wall && !(t.wait > 0) && (s.n + t.id) % 45 === 0 && !inWater(s, t.x, t.y)) route(s, t); // put off their way by a wall or a fight
     t.px = t.x; t.py = t.y; t.wall = 0; if (t.wait > 0) t.wait -= dt;
     const lie = terrain(s, t.x, t.y), slope = lie & 2 ? reaching(s, s.hills, 'onHills', Math.max(...RULES.hill.rings)) : NONE; t.land = lie & 1 && within(reaching(s, s.woods, 'inWoods', 1), t.x, t.y) ? WOOD : 0; t.high = lie & 2 ? height(s, t.x, t.y, slope) : 0;
-    t.lurk = t.lurk < 0 ? Math.min(0, t.lurk + dt) : t.land === WOOD ? RULES.wood.lurk : Math.max(0, (t.lurk || 0) - dt);
     // Idle troops look further afield, but only a few times a second.
     const foe = nearestEnemy(s, t, t.moving || (!t.alert && (s.n + t.id) % 6) ? T.contact : T.sight);
     if (!t.moving) t.alert = foe ? 1 : 0;
@@ -769,7 +766,7 @@ function move(s, dt) {
       if (t.moving && !t.wp && d < 4) { t.moving = false; }
       else if (d > 0.01) {
         const sea = t.sail > 0, wet = !sea && inWater(s, t.x, t.y), H = RULES.hill, up = t.high && !sea ? climb(s, t.x, t.y, (gx - t.x) / d, (gy - t.y) / d, slope) : 0, v = T.speed * (up > 0 ? 1 + up * (H.up - 1) : 1 - up * (H.down - 1)) * (sea ? RULES.harbour.speed : wet ? s.wade || T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
-        t.run = wet || sea || t.land === WOOD ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + (up < 0 ? m * (1 - up * (H.momentum - 1)) : m));
+        t.run = sea ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + m);
         vx = (gx - t.x) / d * m; vy = (gy - t.y) / d * m;
         let da = bearing(vy, vx) - t.a; da -= TAU * Math.round(da / TAU); const q = (t.moving ? 9 : T.turn) * dt; t.a += Math.max(-q, Math.min(q, da));
       }
@@ -798,8 +795,7 @@ function move(s, dt) {
 }
 // Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.js): `drill` shortens the run-up of a charge, `sails` boards at once and fights as well afloat as ashore,
 // `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
-const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? 0.6 : 1) || s.players[t.o].rush > s.t && t.run > 0;
-const lurking = t => t.lurk > 0 && t.land !== WOOD; // out of the trees, and about to surprise someone
+const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? 0.6 : 1);
 // Idle troops look after their own, and their teammates': whoever stands closest goes to meet rivals who are at a building,
 // a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
 // pull down rival walls within reach. Orders always come first.
@@ -836,13 +832,13 @@ function battle(s) {
     const e = nearestEnemy(s, t, RULES.troop.contact);
     if (e) {
       const k = Math.min(t.id, e.id) * 1e7 + Math.max(t.id, e.id); if (seen.has(k)) continue; seen.add(k);
-      // Risk dice: high roll wins. A castle, high ground, a charge or ambush, a flank and a last stand each add a die, and the best one counts.
+      // Risk dice: high roll wins. A castle, higher ground, a charge, a flank and a last stand each earn a second die, and the best one counts.
       // On a tie a flank wins; failing that, the side holding its ground, unless it is being charged; if both or neither are, nothing happens.
       const d = hyp(e.x - t.x, e.y - t.y) || 1, ux = (e.x - t.x) / d, uy = (e.y - t.y) / d;
-      const ran = (u, v) => charging(s, u) || u.lurk > 0 && v.land !== WOOD, up = (u, v) => (u.high || 0) > (v.high || 0), back = (v, side) => (cos(v.a) * ux + sin(v.a) * uy) * side < RULES.flank.side;
-      const ct = ran(t, e), ce = ran(e, t), ft = back(e, -1), fe = back(t, 1), at = sailing(s, t) && !s.players[t.o].sails, ae = sailing(s, e) && !s.players[e.o].sails, ta = at ? 0 : ct + ft + up(t, e) + (ae ? 1 : 0), eb = ae ? 0 : ce + fe + up(e, t) + (at ? 1 : 0);
-      const roll = (u, extra) => { let r = d6(s); for (let i = Math.min(RULES.mostDice, 1 + extra + (sailing(s, u) ? 0 : inCastle(s, u) + atBay(s, u))); i > 1; i--) r = Math.max(r, d6(s)); return r; };
-      const a = roll(t, ta), b = roll(e, eb); for (const u of [t, e]) { u.run = Math.max(0, u.run - RULES.charge.run); if (u.lurk > 0) u.lurk = -RULES.wood.again; }
+      const back = (v, side) => (cos(v.a) * ux + sin(v.a) * uy) * side < RULES.flank.side, ct = charging(s, t), ce = charging(s, e), ft = back(e, -1), fe = back(t, 1);
+      const extra = (u, v, edge) => sailing(s, u) && !s.players[u.o].sails ? 0 : Math.min(RULES.mostDice - 1, edge + ((u.high || 0) > (v.high || 0)) + inCastle(s, u) + atBay(s, u));
+      const roll = n => { let r = d6(s); for (; n > 0; n--) r = Math.max(r, d6(s)); return r; };
+      const ta = extra(t, e, ct + ft), eb = extra(e, t, ce + fe), a = roll(ta), b = roll(eb); for (const u of [t, e]) u.run = Math.max(0, u.run - RULES.charge.run);
       const dead = a > b ? e : b > a ? t : ft !== fe ? (ft ? e : t) : ct || ce || t.moving === e.moving ? null : t.moving ? t : e;
       emit(s, 'duel', { x: (t.x + e.x) / 2, y: (t.y + e.y) / 2, a: [t.o, a, ta, t.id], b: [e.o, b, eb, e.id], ux, uy, w: dead ? (dead === t ? 1 : 0) : -1 });
       if (dead) {
@@ -1056,7 +1052,7 @@ function knockOut(s, who, by, at) {
 // Wars saved before drops, forests and hills, or lakes and coasts, existed
 function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.rubble ||= []; p.spur ??= 1; } return s; }
 
-const Sim = { tale, inside, whither, sailing, ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, lurking, charging, mendGate, sieging, ringOf, rings, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
+const Sim = { tale, inside, whither, sailing, ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, charging, mendGate, sieging, ringOf, rings, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);

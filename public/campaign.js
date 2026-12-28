@@ -150,7 +150,7 @@ function chat(s) {
   const list = BANTER[all[Math.floor(Sim.rnd(s) * all.length)]], [a, b] = list[Math.floor(Sim.rnd(s) * list.length)]; speak(s, ...a); M.reply = { at: s.t + 3, line: b };
 }
 // The Beekeeper's troops come out by day, all at once, to whatever needs them most, and go home to bed at night.
-const awake = s => hour(s) >= 6 && hour(s) < 19;
+const awake = s => hour(s) < RULES.evening; // asleep for as long as the map is dark
 function swarm(s, o, spots, keep) {
   if (s.n % 30) return; const M = own(s, o), hive = home(s, o); if (!hive) return;
   const foes = p => s.troops.some(t => !ally(s, t.o, o) && hyp(t.x - p[0], t.y - p[1]) < 200 && !Sim.hidden(s, t, o)), lost = p => s.structs.some(b => b.x === p[0] && b.y === p[1] && !ally(s, b.o, o));
@@ -250,6 +250,8 @@ const LODGE = [240, 930], APIARY = [1180, 440], HIVE = [[930, 230], [930, 650], 
 const oldWall = () => [[80, 330], [400, 720]].flatMap(([a, b]) => Array.from({ length: Math.round((b - a) / 40) }, (_, i) => ({ x1: 730, y1: a + i * 40, x2: 730, y2: a + 40 + i * 40 })));
 function grove2(s) { s.hills = [[1230, 610, 80], [420, 640, 85]]; s.woods = [...grove(820, 860, 50), ...grove(1060, 210, 42), ...grove(1390, 420, 45), ...grove(1420, 930, 50), ...grove(560, 440, 42)]; }
 const CACHE = [[1250, 330], [1180, 830], [1330, 560], [1480, 1040], [1690, 250], [1790, 860]], FLIT = 7, LAP = [[1250, 170], [1000, 420], [1010, 740], [1060, 1200], [1590, 1200], [1820, 700], [1560, 130]];
+// How much of a column takes the north bridge. Less of it after every loss: whoever loses the parade loses it there, however small the columns are.
+const north = push => Math.max(0.1, Math.min(0.4, 0.4 - (1.3 - push) * 0.6));
 const PASS = 40, EXIT = [20, 540], COLUMNS = [18, 32, 46, 60, 74, 88].map(h => h / 24);
 const TROLLEY = [420, 760], TEA = [[620, 590], [860, 690], [1080, 520], [1330, 350]], COLD = 4;
 const QUARRY = [[450, 480], [1120, 800], [1210, 290]], STONE = 8, MARKET = 5; // quarry-days for a bridge
@@ -380,7 +382,7 @@ const MISSIONS = [
     marks: s => [...QUARRY.filter(p => !ours(s, p)).map(p => ({ at: p, r: 46 })), ...named(s, QUARRY, 'Quarry')],
     won: ['mason', 'That will stand a hundred years. Good hands, you have.', 'glad'] },
 
-  { id: 'ferry', push: 0.8, from: 'duchess', foe: 'captain', name: 'The last ferry', task: 'Take the lighthouse before Friday', piece: 'lighthouse', look: looks(['lighthouse', [LIGHT]]),
+  { id: 'ferry', push: 0.7, from: 'duchess', foe: 'captain', name: 'The last ferry', task: 'Take the lighthouse before Friday', piece: 'lighthouse', look: looks(['lighthouse', [LIGHT]]),
     quote: 'Somebody is sawing at my new bridge, dear. From a rowing boat.',
     how: 'Take the harbour, and your troops sail across by themselves. They fight badly afloat, so land where nobody waits.',
     tip: 'Send everyone to an empty beach first. Gather there, then walk to the lighthouse together.',
@@ -426,7 +428,7 @@ const MISSIONS = [
     marks: s => [...s.t < 8 ? HIVE.map(p => ({ at: p, r: 46 })) : [], ...named(s, HIVE, 'Hive', 35)],
     won: ['bees', 'Take a jar. Ask my twin how they are. Don\'t say I asked.'] },
 
-  { id: 'parcels', push: 1.1, star: 'post', from: 'post', foe: 'magpie', tune: 'post', name: 'Sign here', task: `Get ${PARCELS} wagons home before the Magpie does`, piece: 'wagon',
+  { id: 'parcels', push: 1, star: 'post', from: 'post', foe: 'magpie', tune: 'post', name: 'Sign here', task: `Get ${PARCELS} wagons home before the Magpie does`, piece: 'wagon',
     quote: 'Parcels for you. No sender, no stamp. They fell out of the sky, but I still need a signature.',
     how: 'Too heavy to open. Stand by a wagon and your troops walk it home. Chase off a crew, and it is yours.',
     tip: 'Let the Magpie do the work: wait by the dots, and rob them near your side.',
@@ -542,7 +544,7 @@ const MISSIONS = [
     marks: s => s.t < 8 ? [...CACHE.map(p => ({ at: p, r: 66 })), ...named(s, CACHE, 'Stash', 37, () => false)] : s.drops.filter(d => d.id === s.mission.run).map(d => ({ at: [d.x, d.y], r: 66 })),
     won: ['magpie', 'Crates! So she drops them. To keep us all fighting.', 'cross'] },
 
-  { id: 'tower', push: 2.2, star: 'mason', from: 'magpie', foe: 'major', pals: ['mason', 'magpie'], name: 'The high ground, again', task: 'Hold the hilltop while the Mason builds', piece: 'tower', look: (s, b) => b.o === PAL && b.x === HILL[0] && b.y === HILL[1] && 'tower',
+  { id: 'tower', push: 1.9, star: 'mason', from: 'magpie', foe: 'major', pals: ['mason', 'magpie'], name: 'The high ground, again', task: 'Hold the hilltop while the Mason builds', piece: 'tower', look: (s, b) => b.o === PAL && b.x === HILL[0] && b.y === HILL[1] && 'tower',
     site: ({ mission: M }) => ({ at: HILL, o: PAL, k: Math.max(0.12, 0.4 + 0.6 * M.held / SPIRE - 0.4 * M.built / RAZE) }),
     quote: 'The Mason is not speaking to you. I say we help them finish that tower.',
     how: `It takes ${SPIRE} days with nobody else up there. The Major charges the top at eight and at four.`,
@@ -591,7 +593,7 @@ const MISSIONS = [
   { id: 'lights', push: 1.25, star: 'captain', from: 'captain', foe: 'major', pals: ['captain'], name: 'Lights out', task: 'Relight all 3 lighthouses before Sunday', piece: 'lighthouse', look: looks(['lighthouse', LAMPS]),
     quote: 'The Major put out my lights. Something about sleep. Bring boots, and a bucket.',
     how: 'Hold all three until the night is over. The Major sails at eight and at four: meet the boats on the beach.',
-    tip: 'Take one island at a time, and leave a crowd on each. Troops in boats lose most fights.',
+    tip: 'Take one island at a time, and leave a crowd on each. Troops in boats never roll an extra die.',
     build(color, seed, push) {
       const s = start('lights', 1900, 1200, color, seed, push); strait(s, [[470, -60], [470, 60], [420, 200], [475, 350], [418, 520], [470, 680], [420, 850], [475, 1010], [440, 1260]], [[1400, -60], [1400, 60], [1450, 210], [1392, 350], [1450, 500], [1395, 620], [1452, 760], [1395, 890], [1450, 1040], [1410, 1260]], [[...LAMPS[0], 130, [195, 345]], [...LAMPS[1], 142, [180, 0]], [...LAMPS[2], 130, [165, 15]]]);
       s.hills = [[1640, 380, 85]]; s.woods = [...grove(330, 640, 45), ...grove(1600, 880, 45), ...grove(1580, 130, 45)];
@@ -614,7 +616,7 @@ const MISSIONS = [
   { id: 'mail', push: 1.95, star: 'post', from: 'post', foe: 'duchess', pals: ['post'], tune: 'post', name: 'Return to sender', task: `Rob ${ROBBED} mail coaches before ${SAFE} reach the Duchess`, piece: 'coach', look: (s, d) => d.k === 'wagon' && 'coach',
     quote: 'The Duchess is opening other people\'s letters. Nobody opens a letter. Stop those coaches.',
     how: 'The dots show where a coach is going. Beat its guard, stand by it, and it comes home with you instead.',
-    tip: 'Hide in the trees beside the road. The first blow from there rolls an extra die.',
+    tip: 'Hide in the trees beside the road, let them walk past, and hit them from behind.',
     build(color, seed, push) {
       const s = start('mail', 1900, 1300, color, seed, push); s.hills = [[1180, 640, 95], [430, 620, 80]]; s.woods = [...grove(620, 250, 55), ...grove(1000, 400, 55), ...grove(1180, 130, 48), ...grove(1430, 930, 55), ...grove(1250, 820, 45), ...grove(820, 640, 45)];
       base(s, ME, 270, 1010, 26); base(s, PAL, 860, 1090, 16); base(s, FOE, 1640, 330, 24 * push); posts(s, -1, [[560, 800], [250, 640], [930, 800], [860, 200]]); posts(s, FOE, [[1420, 560], [1760, 700]], 7 * push);
@@ -632,7 +634,7 @@ const MISSIONS = [
     marks: s => s.drops.filter(d => d.capBy === FOE).map(d => ({ at: [d.x, d.y], r: 66 })),
     won: ['post', 'Six years of invitations! I sent them all back. They had no stamps.', 'cross'], prize: 'The Postmaster joins you. Wagons now come home twice as fast.' },
 
-  { id: 'parade', push: 1.55, from: 'magpie', foe: 'major', pals: ['bees', 'magpie'], name: 'The parade', task: `Stop the parade: let fewer than ${PASS} through`,
+  { id: 'parade', push: 1.4, from: 'magpie', foe: 'major', pals: ['bees', 'magpie'], name: 'The parade', task: `Stop the parade: let fewer than ${PASS} through`,
     quote: 'The Major is marching the whole army to the palace. With drums.',
     how: 'They cross the bridges from east to west, and never look at the trees. Hide there and strike first.',
     tip: 'Put a crowd at each bridge, in the trees, before the drums start.',
@@ -644,7 +646,7 @@ const MISSIONS = [
     },
     step(s, dt, push) {
       const M = s.mission, n = COLUMNS.length; tell(s, 'hello', 'bees', 'The bees will help. Until bedtime.');
-      const ids = column(s, COLUMNS, i => [(18 + i * 7) * push, 1660, 540]); if (ids) { M.march.push(...ids); const split = M.sent > 2 ? Math.ceil(ids.length * 0.6) : ids.length; Sim.order(s, FOE, ids.slice(0, split), ...EXIT); if (split < ids.length) { Sim.order(s, FOE, ids.slice(split), 1130, 250); once(s, 'both', () => say(s, 'Now they use the north bridge too', FOE, true)); } say(s, `Column ${M.sent} of ${n} sets off`, FOE, M.sent === n); if (M.sent === n) speak(s, 'major', 'I ride with this one! Where is my horse?'); }
+      const ids = column(s, COLUMNS, i => [(18 + i * 7) * push, 1660, 540]); if (ids) { M.march.push(...ids); const split = M.sent > 2 ? Math.ceil(ids.length * (1 - north(push))) : ids.length; Sim.order(s, FOE, ids.slice(0, split), ...EXIT); if (split < ids.length) { Sim.order(s, FOE, ids.slice(split), 1130, 250); once(s, 'both', () => say(s, 'Now they use the north bridge too', FOE, true)); } say(s, `Column ${M.sent} of ${n} sets off`, FOE, M.sent === n); if (M.sent === n) speak(s, 'major', 'I ride with this one! Where is my horse?'); }
       if (M.sent) tell(s, 'left', 'major', 'Left! Left! The other left!'); if (M.sent > 2) tell(s, 'drum', 'magpie', 'I may have borrowed the drums.', 'glad');
       if (s.n % 15 === 0) { const on = s.troops.filter(t => t.o === FOE && M.march.includes(t.id)), out = on.filter(t => t.x < 60); M.march = on.filter(t => t.x >= 60).map(t => t.id); if (out.length) { M.through += out.length; s.troops = s.troops.filter(t => !out.includes(t)); }
         const idle = on.filter(t => !t.moving && t.x >= 60).map(t => t.id); if (idle.length) Sim.order(s, FOE, idle, ...EXIT); }

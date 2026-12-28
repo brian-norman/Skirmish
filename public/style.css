@@ -30,6 +30,7 @@ h1,h2,p{margin:0}
 .dial circle{fill:var(--paper);stroke:var(--ink);stroke-width:7}
 .dial line{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
 .dial .tick{stroke-width:3}
+.dial path{fill:light-dark(#8f9cc4,#0b1020)}
 /* the menu, speeds and sound fold away behind one button, up here where no thumb is busy; it shows the speed when that is not the usual one */
 .time{z-index:1}.extra{display:grid;justify-items:end;gap:8px;position:absolute;top:100%;right:0;margin-top:8px}
 .pill.more{min-width:44px;padding:0 11px;display:flex;align-items:center;justify-content:center;gap:8px}.more svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
@@ -203,9 +204,8 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 .brief{display:grid;gap:6px}.brief .piece .body{fill:#fff}.brief b:has(.piece){display:flex;align-items:center;gap:10px}.brief .piece{--ink:#1d1d1b;--paper:#1d1d1b;flex:none;width:36px;height:36px;overflow:visible}.brief b{font-size:19px;font-weight:800;line-height:1.25}
 /* the rules: a page to look things up in, so the way back stays in sight */
 #rules{gap:0;padding-top:0;outline:0}#rules .top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:clamp(16px,3vh,28px) 0 12px;background:var(--me)}#rules .back{align-self:center}
-.guide{display:grid;gap:28px;padding-top:6px}.guide h3{margin:0 0 8px;font-size:23px;font-weight:800;line-height:1.1}.guide section>p{margin-bottom:12px}
+.guide{display:grid;gap:28px;padding-top:6px}.guide h3{margin:0 0 8px;font-size:23px;font-weight:800;line-height:1.1}.guide section>p:not(:last-child){margin-bottom:12px}
 .guide dl{margin:0;display:grid;gap:12px}.guide dt{font-weight:800;line-height:1.25}.guide dd{margin:0;line-height:1.35}
-.guide ul{margin:4px 0 0;padding-left:20px}
 .guide .pic{position:relative;min-height:48px;padding-left:62px}.guide i{--paper:#fff;--ink:#1d1d1b;position:absolute;left:0;top:0;width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center}
 .guide i svg{width:30px;height:30px;overflow:visible}.guide i canvas{position:static;width:34px;height:34px;cursor:inherit}
 @media(hover:none){.guide .keys{display:none}}

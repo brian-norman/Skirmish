@@ -106,6 +106,7 @@ const slot = () => lesson ? LSAVE : s.mission ? MSAVE : s.coach ? FSAVE : SAVE;
 function save() { if (lesson) saveLesson(); else if (net) saveRoom(); else if (!demo) store.set(slot(), s.over === null && s.players[ME].alive ? packed() : null); }
 
 // ---- heads-up display ------------------------------------------------------------
+{ const a = RULES.evening / 24 * Math.PI * 2; $('dusk').setAttribute('d', `M50 50L${50 + 41.5 * Math.sin(a)} ${50 - 41.5 * Math.cos(a)}A41.5 41.5 0 0 1 50 8.5Z`); } // the hours of night, up to the new day
 $('ticks').innerHTML = Array.from({ length: 12 }, (_, i) => `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`).join('');
 $('tray').innerHTML = Object.keys(KIT).map(k => `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<span>${KIT[k].name}</span><b>0</b></button>`).join('');
 let last = '';
@@ -165,9 +166,9 @@ const TIPS = ['Press and hold near your troops to gather them', 'Now tap anywher
               'Grey posts belong to no one. Keep troops beside one until its dial fills', 'Take a rival base the same way. Break their gate first',
               'A run-up or a hit from behind rolls an extra die. Attack from two sides'];
 // Notes explain a thing the first time you meet it, in whatever order that happens. Each is shown once ever.
-const NOTES = { wood: 'Forest: rivals cannot see your troops until they are close, and your first blow from the trees rolls an extra die. Nobody can charge in here',
-                hill: 'Hill: whoever stands on a higher ring rolls an extra die. Climbing is slow, but going down is fast and a short run is enough for a charge',
-                river: 'River: wading slows troops to a third and ends a charge. Bridges do neither, and troops use one by themselves when it is quicker',
+const NOTES = { wood: 'Forest: rivals cannot see your troops in here until they are close',
+                hill: 'Hill: whoever stands on a higher ring rolls an extra die, and climbing is slow',
+                river: 'River: wading is slow. Troops use a bridge by themselves when that is quicker',
                 lake: 'Deep water: nobody can cross a lake or the sea. Troops walk round by themselves, so narrow ground between shores is worth holding',
                 harbour: 'Hold a harbour, and your troops sail across by themselves. Land where nobody waits: they fight badly afloat',
                 wagon: 'Too heavy to open here. Stand by the wagon and your troops walk it home, unless rivals rob them on the way',

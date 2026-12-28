@@ -28,19 +28,26 @@ fight('20 charge 20 up a hill', [[0, 20, 450, 550, C], [1, 20, ...C, null, W]], 
 fight('30 charge 20 up a hill', [[0, 30, 450, 550, C], [1, 20, ...C, null, W]], [55, 97], { hills: on });
 fight('20 walk at 20 on a hill', [[0, 20, 625, 550, C], [1, 20, ...C, null, W]], [0, 12], { hills: on });
 fight('20 stand on a hill, 26 climb it', [[0, 20, ...C], [1, 26, 950, 550, C, W]], [35, 65], { hills: on });
-fight('20 pour off a hill at 20', [[0, 20, ...C, [860, 550]], [1, 20, 830, 550, null, W]], [58, 85], { hills: on });
-fight('20 charge 20 in a forest', [[0, 20, 450, 550, C], [1, 20, ...C, null, W]], [5, 40], { woods: on });
-fight('20 burst out of a forest at 20', [[0, 20, 575, 550, C], [1, 20, ...C, null, W]], [50, 85], { woods: [[575, 550, 70]] });
+fight('20 charge 20 in a forest, as anywhere else', [[0, 20, 450, 550, C], [1, 20, ...C, null, W]], [50, 80], { woods: on });
 fight('20 walk at 20 on open ground', [[0, 20, 625, 550, C], [1, 20, ...C, null, W]], [5, 40]);
 
-// Climbing is slow and coming down is fast, but only up and down the slope, and a short run downhill is enough for a charge.
+// Climbing is slow and coming down is fast, but only up and down the slope.
 { const H = Sim.RULES.hill, R = 95, walk = (x1, y1, x2, y2, hills) => { const s = Sim.create({ players: 2, seed: 7, human: false }), t = { ...s.troops[0], x: x1, y: y1, px: x1, py: y1, tx: x1, ty: y1, run: 0 }; flat(s); Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [t], hills }); Sim.order(s, 0, [t.id], x2, y2);
-    let n = 0, ran = null; while (t.moving && n < 900) { Sim.step(s, 1 / 30); n++; if (ran === null && Sim.charging(s, t)) ran = Math.hypot(t.x - x1, t.y - y1); } return { secs: n / 30, ran }; };
+    let n = 0; while (t.moving && n < 900) { Sim.step(s, 1 / 30); n++; } return { secs: n / 30 }; };
   const check = (good, name) => { console.log(good ? 'ok  ' : 'FAIL', name); if (!good) process.exitCode = 1; }, [x, y] = C, hill = [[x, y, R]], none = walk(x - R, y, x - R * 0.4, y, []).secs, up = walk(x - R, y, x - R * 0.4, y, hill).secs, down = walk(x - R * 0.4, y, x - R, y, hill).secs, near = (a, b) => Math.abs(a - b) < 0.1;
   check(near(up, none / H.up) && near(down, none / H.down), `climbing takes ${up.toFixed(1)} s, coming down ${down.toFixed(1)}, the same way on the flat ${none.toFixed(1)}`);
   check(near(walk(x - 20, y, x + 20, y, hill).secs, walk(x - 20, y, x + 20, y, []).secs), 'the top is level');
-  const over = walk(x - R, y, x + R, y, hill).secs / walk(x - R, y, x + R, y, []).secs; check(over < 1.15, `going over the top takes ${over.toFixed(2)} times as long as flat ground, so nobody needs to go round`);
-  const a = walk(x, y, x + 300, y, hill).ran, b = walk(x, y, x + 300, y, []).ran; check(a < b - 20, `from the top a charge is ready after ${a.toFixed(0)} steps instead of ${b.toFixed(0)}`); }
+  const over = walk(x - R, y, x + R, y, hill).secs / walk(x - R, y, x + R, y, []).secs; check(over < 1.15, `going over the top takes ${over.toFixed(2)} times as long as flat ground, so nobody needs to go round`); }
+
+// An ambush needs no rule of its own: whoever lets a column pass a forest and then falls on it hits it from behind. And however many reasons there are for an extra die, it is one.
+{ const say = (good, name) => { console.log(good ? 'ok  ' : 'FAIL', name); if (!good) process.exitCode = 1; }, crowd = (s, proto, o, n, x, y) => Array.from({ length: n }, (_, i) => { const a = i * 2.39996, r = Math.sqrt(i * 58), X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, id = s.next++; s.troops.push({ ...proto, id, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, a: W / 2 }); return id; });
+  let won = 0, most = 0; for (let g = 0; g < N; g++) {
+    const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false }), proto = s.troops[0]; flat(s); Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [], woods: [[...C, 80]] });
+    const us = crowd(s, proto, 0, 16, ...C), them = crowd(s, proto, 1, 20, 350, 680); Sim.order(s, 1, them, 1050, 680); let out = false;
+    for (let k = 0; k < 2400 && Sim.troopCount(s, 0) && Sim.troopCount(s, 1); k++) { const f = s.troops.filter(t => t.o === 1), x = f.reduce((n, t) => n + t.x, 0) / f.length, y = f.reduce((n, t) => n + t.y, 0) / f.length; out ||= x > C[0];
+      if (out && k % 20 === 0) Sim.order(s, 0, us, f.some(t => t.moving) ? x + 25 : x, y); Sim.step(s, 1 / 30); for (const e of s.ev) if (e.k === 'duel') most = Math.max(most, e.a[2], e.b[2]); s.ev.length = 0; }
+    won += Sim.troopCount(s, 0) && !Sim.troopCount(s, 1) ? 1 : 0; }
+  say(won / N > 0.75, `16 in a forest fall on 20 walking past, and win ${Math.round(100 * won / N)}%`); say(most === 1, 'extra dice do not add up'); }
 
 // Idle troops help nearby, go home afterwards, and do not wander off to things far away.
 function idle(name, foes, at, check) {

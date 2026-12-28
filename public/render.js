@@ -223,6 +223,28 @@ function ground(g, s, { cam: { x, y, z }, W, H, dpr, now }, P, jx, jy) {
   const q = scene, r = k / q.k, still = r === 1 ? Math.round : v => v; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(q.c, still(w / 2 + (q.x - x) * k + jx * dpr - q.c.width / 2 * r), still(h / 2 + (q.y - y) * k + jy * dpr - q.c.height / 2 * r), q.c.width * r, q.c.height * r);
 }
 
+// The light: how deep the night is and how red the sky, 0 to 1. It is dark from hour RULES.evening until the new day.
+const sky = s => { const F = RULES.evening, h = s.t / RULES.daySeconds % 1 * 24, up = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a))); if (s.scripted && !s.mission) return { night: 0, red: 0 };
+  const first = s.t < RULES.daySeconds, night = h < 2 ? first ? 0 : 0.55 * (1 - up(0, 2)) : h < 23 ? up(F - 2, F) : 1 - 0.45 * up(23, 24); return { night, red: h < 4 ? first ? 0 : 1 - up(0, 4) : h < 23 ? up(F - 4, F - 1) * (1 - up(F - 1, F + 1)) : up(23, 24) }; };
+const spot = (stops, c = document.createElement('canvas')) => { c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [k, v] of stops) r.addColorStop(k, v); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return c; };
+const HOLE = spot([[0, '#000'], [0.72, 'rgba(0,0,0,.92)'], [1, 'rgba(0,0,0,0)']]), LAMP = spot([[0, 'rgba(255,196,84,.5)'], [0.7, 'rgba(255,196,84,.2)'], [1, 'rgba(255,196,84,0)']]), shade = document.createElement('canvas');
+// Night lies over the ground only, so troops and buildings keep their colours. Buildings somebody owns, crates and explosions give light.
+function dusk(g, s, view, { night, red }) {
+  const { cam, W, H, dpr } = view, z = cam.z, lamps = [];
+  for (const b of s.structs) if (b.o >= 0) lamps.push([b.x, b.y, RULES[b.k].attackRadius + 50]);
+  for (const d of s.drops) if (s.t >= d.at) lamps.push([d.x, d.y, Sim.ringOf(d) * 1.15]);
+  for (const e of fx) if (e.k === 'boom') lamps.push([e.x, e.y, RULES.strike.r * 4 * Math.max(0, 1 - (view.now - e.t) / e.d)]);
+  const put = (c, pic, k) => { for (const [x, y, r] of lamps) c.drawImage(pic, ((x - r - cam.x) * z + W / 2) * k, ((y - r - cam.y) * z + H / 2) * k, r * 2 * z * k, r * 2 * z * k); };
+  g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (red > 0) { g.globalCompositeOperation = view.night ? 'source-over' : 'multiply'; g.globalAlpha = red * (view.night ? 0.13 : 0.55); g.fillStyle = '#ffb98a'; g.fillRect(0, 0, W, H); }
+  if (night > 0) {
+    const k = 0.25, w = Math.ceil(W * k), h = Math.ceil(H * k), c = shade.getContext('2d'); if (shade.width !== w || shade.height !== h) { shade.width = w; shade.height = h; } // soft edges need few pixels
+    c.globalCompositeOperation = 'copy'; c.fillStyle = view.night ? '#05080f' : '#94a3cf'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-out'; put(c, HOLE, k);
+    g.globalCompositeOperation = view.night ? 'source-over' : 'multiply'; g.globalAlpha = night * (view.night ? 0.62 : 0.92); g.drawImage(shade, 0, 0, w / k, h / k);
+    g.globalCompositeOperation = view.night ? 'lighter' : 'source-over'; g.globalAlpha = night * (view.night ? 0.4 : 0.9); put(g, LAMP, 1);
+  }
+  g.restore();
+}
 // view: {cam:{x,y,z}, W,H,dpr, now, lerp, night, me, sel:Set, gather, ghost, pings, calm}
 function draw(g, s, view) {
   const P = view.night ? NIGHT : DAY, { cam, W, H, dpr, now } = view, z = cam.z;
@@ -240,7 +262,7 @@ function draw(g, s, view) {
   for (const b of s.structs) if (b.k === 'castle') {
     g.beginPath(); g.arc(b.x, b.y, RULES.castle.aura, 0, TAU); g.globalAlpha = view.night ? 0.16 : 0.1; g.fillStyle = C(b.o); g.fill(); g.globalAlpha = 1;
   }
-  g.restore();
+  g.restore(); const now24 = sky(s); if (now24.night || now24.red) dusk(g, s, view, now24);
 
   // A last stand: the ground where its troops roll an extra die
   for (const p of s.players) if (p.stand) for (const b of s.structs) if (b.k === 'base' && b.o === p.id) {
@@ -313,8 +335,8 @@ function draw(g, s, view) {
   for (const p of s.players) if (Sim.sieging(s, p.id)) { // siege power: a golden edge, for everyone to see
     const R = 10.5 + (view.calm ? 0 : Math.sin(now * 5) * 0.9); g.beginPath(); for (const t of troops) if (t.o === p.id) { const x = X(t), y = Y(t), r = R * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } if (z > 0.45) { g.strokeStyle = P.ink; g.lineWidth = 2.4; g.stroke(); } g.fillStyle = GOLD; g.fill(); }
   if (s.teams) { g.beginPath(); for (const t of troops) if (mate(t.o)) { const x = X(t), y = Y(t), r = 9 * size(t); g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } g.fillStyle = C(view.me); g.fill(); }
-  if (z > 0.45) for (const p of s.players) { // speed lines on anyone ready to charge, or bursting out of the trees
-    g.beginPath(); for (const t of troops) if (t.o === p.id && (t.x !== t.px || t.y !== t.py) && (Sim.charging(s, t) || Sim.lurking(t))) { const c = Math.cos(t.a), q = Math.sin(t.a); g.moveTo(X(t) - c * 8, Y(t) - q * 8); g.lineTo(X(t) - c * 17, Y(t) - q * 17); }
+  if (z > 0.45) for (const p of s.players) { // speed lines on anyone ready to charge
+    g.beginPath(); for (const t of troops) if (t.o === p.id && (t.x !== t.px || t.y !== t.py) && Sim.charging(s, t)) { const c = Math.cos(t.a), q = Math.sin(t.a); g.moveTo(X(t) - c * 8, Y(t) - q * 8); g.lineTo(X(t) - c * 17, Y(t) - q * 17); }
     g.strokeStyle = C(p.id); g.lineWidth = 3; g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
   }
   for (const p of s.players) {
