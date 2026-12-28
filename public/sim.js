@@ -131,13 +131,13 @@ const height = (s, x, y, hills = s.hills) => { let n = 0; const K = RULES.hill.r
 // are not on plain ground. New ones must be a new list, or added to it. Afterwards AT is the square asked about, or -1 off the map.
 let AT = -1; const reaching = (s, list, name, far) => { if (AT < 0) return list; const g = cache(s).ground, a = g[name][AT]; if (a) return a;
   const x = (Math.floor(AT / g.rows) + 0.5) * SC, y = (AT % g.rows + 0.5) * SC; return g[name][AT] = list.filter(c => hyp(c[0] - x, c[1] - y) < c[2] * far + SC); };
-function terrain(s, x, y) {
+function lay(s) {
   const c = cache(s); let g = c.ground;
   if (!g || g.woods !== s.woods || g.hills !== s.hills || g.nw !== s.woods.length || g.nh !== s.hills.length) {
     g = c.ground = { woods: s.woods, hills: s.hills, nw: s.woods.length, nh: s.hills.length, cols: Math.ceil(s.w / SC), rows: Math.ceil(s.h / SC), cells: null, inWoods: [], onHills: [] }; g.cells = new Uint8Array(g.cols * g.rows); const most = Math.max(...RULES.hill.rings);
     for (let i = 0; i < g.cols; i++) for (let j = 0; j < g.rows; j++) g.cells[i * g.rows + j] = (within(s.woods, (i + 0.5) * SC, (j + 0.5) * SC, SC) ? 1 : 0) + (s.hills.some(h => hyp(h[0] - (i + 0.5) * SC, h[1] - (j + 0.5) * SC) < h[2] * most + SC) ? 2 : 0);
   }
-  const i = Math.floor(x / SC), j = Math.floor(y / SC); if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) { AT = -1; return 3; } return g.cells[AT = i * g.rows + j];
+  return g;
 }
 // How steeply a step in the direction (ux, uy) climbs: 1 straight up a hill, -1 straight down, 0 along it, on the flat or on the level top.
 function climb(s, x, y, ux, uy, hills = s.hills) {
@@ -151,10 +151,13 @@ function onBridge(s, x, y) {
   return false;
 }
 // Whether a square is all river, all dry or both is worked out once, outside the state, like `deep`. A new river must be a new list.
-function inRiver(s, x, y) {
+function banks(s) {
   const c = cache(s), half = RULES.river.width / 2; let g = c.wet;
-  if (!g || g.river !== s.river || g.half !== half) g = c.wet = { river: s.river, half, cols: Math.ceil(s.w / RC), rows: Math.ceil(s.h / RC), cells: null };
-  g.cells ||= new Uint8Array(g.cols * g.rows); const i = Math.floor(x / RC), j = Math.floor(y / RC); if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) return riverDist(s, x, y) < half;
+  if (!g || g.river !== s.river || g.half !== half) { const cols = Math.ceil(s.w / RC), rows = Math.ceil(s.h / RC); g = c.wet = { river: s.river, half, cols, rows, cells: new Uint8Array(cols * rows) }; }
+  return g;
+}
+function inRiver(s, x, y) {
+  const g = banks(s), half = g.half, i = Math.floor(x / RC), j = Math.floor(y / RC); if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) return riverDist(s, x, y) < half;
   const k = i * g.rows + j; let v = g.cells[k]; if (!v) { const d = riverDist(s, (i + 0.5) * RC, (j + 0.5) * RC); v = g.cells[k] = d < half - RC * 0.75 ? 2 : d > half + RC * 0.75 ? 1 : 3; } // 1 dry, 2 wet, 3: look closely
   return v === 3 ? riverDist(s, x, y) < half : v === 2;
 }
@@ -226,7 +229,7 @@ function ways(s) {
 // The quickest way between two places, by bridges and round lakes. a and b are its first and last turns, or -1 when straight is best.
 function quickest(s, x1, y1, x2, y2) {
   let cost = leg(s, x1, y1, x2, y2), a = -1, b = -1; const { P, far } = ways(s), ends = [];
-  P.forEach((p, i) => { const c = leg(s, p[0], p[1], x2, y2); if (c < 1e9) ends.push([i, c]); });
+  P.forEach((p, i) => { if (hyp(p[0] - x2, p[1] - y2) >= cost) return; const c = leg(s, p[0], p[1], x2, y2); if (c < cost) ends.push([i, c]); });
   P.forEach((p, i) => { const c = hyp(p[0] - x1, p[1] - y1); if (c >= cost || !ends.length) return; const q = leg(s, x1, y1, p[0], p[1]); if (q >= cost) return;
     for (const [j, e] of ends) { const all = q + far[i][j] + e; if (all < cost) { cost = all; a = i; b = j; } } });
   return { cost, a, b };
@@ -626,7 +629,7 @@ function addWall(s, o, x1, y1, x2, y2) {
 }
 function addTroop(s, o, x, y) {
   [x, y] = ashore(s, x, y);
-  const t = { id: s.next++, o, x, y, px: x, py: y, tx: x, ty: y, a: rnd(s) * TAU, moving: false, wp: null, wall: 0, wait: 0, best: 1e9, stuck: 0, run: 0, land: 0, high: 0, alert: 0, aid: null, raze: 0, dead: false };
+  const t = { id: s.next++, o, x, y, px: x, py: y, tx: x, ty: y, a: rnd(s) * TAU, moving: false, wp: null, wall: 0, wait: 0, best: 1e9, stuck: 0, run: 0, land: 0, high: 0, alert: 0, aid: null, raze: 0, dead: false, sail: 0 };
   s.troops.push(t); return t;
 }
 
@@ -761,9 +764,11 @@ function mend(s, p) {
     if (!wallBlockedAt(s, p.id, { x1, y1, x2, y2 })) { addWall(s, p.id, x1, y1, x2, y2); n++; } return false; });
   if (n) emit(s, 'mend', { o: p.id, n });
 }
+const COUNT = new Int32Array(32), ROOM = new Int32Array(32); // by player, filled anew each time
 function spawn(s, dt) {
-  const count = s.players.map(() => 0); for (const t of s.troops) count[t.o]++;
-  const room = s.players.map(() => 0); for (const b of s.structs) if (b.o >= 0) room[b.o] += RULES[b.k].houses || 0;
+  const n = s.players.length, T = s.troops, count = COUNT, room = ROOM; for (let i = 0; i < n; i++) count[i] = room[i] = 0;
+  for (let i = 0; i < T.length; i++) count[T[i].o]++;
+  for (const b of s.structs) if (b.o >= 0) room[b.o] += RULES[b.k].houses || 0;
   for (const b of s.structs) {
     const R = RULES[b.k]; if (b.o < 0 || !R.spawnHours || count[b.o] >= room[b.o] || b.capBy >= 0) continue; // with rivals at the door nobody gets in to join
     b.spawn += dt / (R.spawnHours * HOUR) * (s.players[b.o].pace || 1) * s.players[b.o].spur; // campaign rivals train to a pace, and whoever is behind in a duel is spurred on
@@ -817,32 +822,36 @@ function jostle(g, me, t, jumped) {
   for (let k = 0; k < m; k++) { const r = NEAR[k], dx = x - X[r], dy = y - Y[r], q = dx * dx + dy * dy, d = Math.sqrt(q) || 0.1, f = (12 - d) / 12; sx += (q ? dx / d : cos(t.id)) * f; sy += (q ? dy / d : sin(t.id)) * f; }
   PUSH[0] = sx; PUSH[1] = sy; return true;
 }
+const dry = (g, size, x, y) => { const i = Math.floor(x / size), j = Math.floor(y / size); return i >= 0 && j >= 0 && i < g.cols && j < g.rows && g.cells[i * g.rows + j] === 1; }; // surely: a square that has been looked at, with no water in it
 function move(s, dt) {
-  const T = RULES.troop, g = cache(s).troops, { x: X, y: Y } = g, count = s.troops.length; gridClose(g);
+  const T = RULES.troop, g = cache(s).troops, { x: X, y: Y } = g, all = s.troops, count = all.length; gridClose(g);
+  // Asked for everyone in every step, and nearly always answered by the square they stand in, so look there before calling anything.
+  const land = lay(s), lies = land.cells, lx = land.cols, ly = land.rows, river = s.river.length > 0 ? banks(s) : null, water = s.coast.length || s.lakes.length ? chart(s) : null, fence = wallGrid(s);
   // How far apart two can have been when the squares were filled and still be within 12 now: nobody goes further in a step than this.
   // Whatever makes troops faster belongs in here, or now and then one is overlooked, too rarely for test/same.js to notice.
-  g.reach = 12.1 + (T.speed * Math.max(1, T.wade, s.wade || 0) * Math.max(1, RULES.supply.rushSpeed) * Math.max(1, RULES.hill.up, RULES.hill.down, RULES.harbour.on ? RULES.harbour.speed : 1) + 34) * dt * 1.01; let jumped = false; // except out of deep water: then look wider
-  for (let me = 0; me < count; me++) { const t = s.troops[me];
-    if (!t.moving && (s.n + t.id) % REST && t.x === t.px && t.y === t.py && !t.alert && !t.aid && !t.raze && !(t.wait > 0) && !terrain(s, t.x, t.y)) continue; // standing about on plain ground in peace: a look round ten times a second is plenty
+  g.reach = 12.1 + (T.speed * Math.max(1, T.wade, s.wade || 0) * Math.max(1, RULES.supply.rushSpeed) * Math.max(1, RULES.hill.up, RULES.hill.down, RULES.harbour.on ? RULES.harbour.speed : 1) + 34) * dt * 1.01; const widest = Math.max(...RULES.hill.rings); let jumped = false; // jumped: somebody was put back ashore, which is further, so look wider from then on
+  for (let me = 0; me < count; me++) { const t = all[me], li = Math.floor(t.x / SC), lj = Math.floor(t.y / SC), at = li < 0 || lj < 0 || li >= lx || lj >= ly ? -1 : li * ly + lj;
+    if (!t.moving && (s.n + t.id) % REST && t.x === t.px && t.y === t.py && !t.alert && !t.aid && !t.raze && !(t.wait > 0) && at >= 0 && !lies[at]) continue; // standing about on plain ground in peace: a look round ten times a second is plenty
     if (t.sail && !t.wp) deep(s, t.x, t.y) ? route(s, t) : t.sail = 0;
-    if (t.moving && !t.wp && !t.wall && !(t.wait > 0) && (s.n + t.id) % 45 === 0 && !inWater(s, t.x, t.y)) route(s, t); // put off their way by a wall or a fight
+    if (t.moving && !t.wp && !t.wall && !(t.wait > 0) && (s.n + t.id) % 45 === 0 && !(river && inWater(s, t.x, t.y))) route(s, t); // put off their way by a wall or a fight
     t.px = t.x; t.py = t.y; t.wall = 0; if (t.wait > 0) t.wait -= dt;
-    const lie = terrain(s, t.x, t.y), slope = lie & 2 ? reaching(s, s.hills, 'onHills', Math.max(...RULES.hill.rings)) : NONE; t.land = lie & 1 && within(reaching(s, s.woods, 'inWoods', 1), t.x, t.y) ? WOOD : 0; t.high = lie & 2 ? height(s, t.x, t.y, slope) : 0;
+    AT = at; const lie = at < 0 ? 3 : lies[at], slope = lie & 2 ? reaching(s, s.hills, 'onHills', widest) : NONE; t.land = lie & 1 && within(reaching(s, s.woods, 'inWoods', 1), t.x, t.y) ? WOOD : 0; t.high = lie & 2 ? height(s, t.x, t.y, slope) : 0;
     // Idle troops look further afield, but only a few times a second.
     const foe = nearestEnemy(s, t, t.moving || (!t.alert && (s.n + t.id) % 6) ? T.contact : T.sight);
     if (!t.moving) t.alert = foe ? 1 : 0;
     const ex = foe ? foe.x - t.x : 0, ey = foe ? foe.y - t.y : 0, fd = foe ? Math.sqrt(ex * ex + ey * ey) : 1e9;
     let gx = t.tx, gy = t.ty, go = t.moving; const bank = !go && (t.aid ? t.aid[2] > 0 : !!foe); // bank: stay out of the river, even if pushed
+    let swing = 0, fx = 0, fy = 0; // how far they may turn in this step, and to face what
     if (fd < T.contact) { // turn to face them, which takes a moment
-      go = false; let da = bearing(ey, ex) - t.a; da -= TAU * Math.round(da / TAU); const q = T.turn * dt; t.a += Math.max(-q, Math.min(q, da)); }
+      go = false; swing = T.turn * dt; fx = ex; fy = ey; }
     else if (!t.moving) {
       if (foe && hyp(foe.x - t.tx, foe.y - t.ty) < (t.aid ? T.help : T.leash) && dryWay(s, t.x, t.y, foe.x, foe.y)) { gx = foe.x; gy = foe.y; go = true; }
-      else if (t.aid) { [gx, gy] = t.aid; go = true; }
+      else if (t.aid) { gx = t.aid[0]; gy = t.aid[1]; go = true; }
       else if (t.raze && wallGrid(s).byId.has(t.raze)) { const w = wallGrid(s).byId.get(t.raze); [gx, gy] = nearestOn(w, t.x, t.y); go = hyp(gx - t.x, gy - t.y) > 13; }
       else { const u = gx - t.x, v = gy - t.y; go = Math.sqrt(u * u + v * v) > 14; }
     } else if (t.wp) {
       if (hyp(t.wp[0][0] - t.x, t.wp[0][1] - t.y) < (t.wp[0][2] || 5)) { t.wp.length > 1 ? t.wp.shift() : t.wp = null; t.best = 1e9; t.stuck = 0; }
-      if (t.wp) [gx, gy] = t.wp[0];
+      if (t.wp) { gx = t.wp[0][0]; gy = t.wp[0][1]; }
       if (t.wp?.[0][3]) { t.stuck = 0; if (!t.sail) { if (s.structs.some(b => b.k === 'harbour' && ally(s, b.o, t.o) && hyp(b.x - t.x, b.y - t.y) < 80)) t.sail = s.t + (s.players[t.o].sails ? 0 : RULES.harbour.board); else { t.wp = null; go = false; } } // lost the harbour on the way: think again
         else if (s.t < t.sail) go = false; } else t.sail = 0;
     }
@@ -852,10 +861,10 @@ function move(s, dt) {
       const u = gx - t.x, w = gy - t.y, d = Math.sqrt(u * u + w * w);
       if (t.moving && !t.wp && d < 4) { t.moving = false; }
       else if (d > 0.01) {
-        const sea = t.sail > 0, wet = !sea && inWater(s, t.x, t.y), H = RULES.hill, up = t.high && !sea ? climb(s, t.x, t.y, (gx - t.x) / d, (gy - t.y) / d, slope) : 0, v = T.speed * (up > 0 ? 1 + up * (H.up - 1) : 1 - up * (H.down - 1)) * (sea ? RULES.harbour.speed : wet ? s.wade || T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
+        const sea = t.sail > 0, wet = !sea && river !== null && !dry(river, RC, t.x, t.y) && inWater(s, t.x, t.y), H = RULES.hill, up = t.high && !sea ? climb(s, t.x, t.y, (gx - t.x) / d, (gy - t.y) / d, slope) : 0, v = T.speed * (up > 0 ? 1 + up * (H.up - 1) : 1 - up * (H.down - 1)) * (sea ? RULES.harbour.speed : wet ? s.wade || T.wade : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushSpeed : 1), m = Math.min(v * dt, d);
         t.run = sea ? 0 : Math.min(RULES.charge.run * RULES.charge.clashes, (t.run || 0) + m);
         vx = (gx - t.x) / d * m; vy = (gy - t.y) / d * m;
-        let da = bearing(vy, vx) - t.a; da -= TAU * Math.round(da / TAU); const q = (t.moving ? 9 : T.turn) * dt; t.a += Math.max(-q, Math.min(q, da));
+        swing = (t.moving ? 9 : T.turn) * dt; fx = vx; fy = vy;
       }
       if (t.moving) {
         if (d < t.best - 0.5) { t.best = d; t.stuck = 0; } else t.stuck += dt;
@@ -863,18 +872,19 @@ function move(s, dt) {
         if (t.stuck > 3 && t.wp) { t.wp = null; t.stuck = 0; t.best = 1e9; }
       }
     }
+    if (swing) { let da = bearing(fy, fx) - t.a; da -= TAU * Math.round(da / TAU); t.a += Math.max(-swing, Math.min(swing, da)); }
     // Personal space.
     let sx = 0, sy = 0; if (jostle(g, me, t, jumped)) { sx = PUSH[0]; sy = PUSH[1]; }
     const sl = Math.sqrt(sx * sx + sy * sy); if (sl > 1) { sx /= sl; sy /= sl; }
     if (sl > 0.12) { vx += sx * 34 * dt; vy += sy * 34 * dt; }
     if (!vx && !vy) continue;
     let nx = Math.max(6, Math.min(s.w - 6, t.x + vx)), ny = Math.max(6, Math.min(s.h - 6, t.y + vy));
-    if (deep(s, nx, ny) && !sailing(s, t)) { // slide along the shore
+    if (water && !dry(water, SC, nx, ny) && deep(s, nx, ny) && !sailing(s, t)) { // slide along the shore
       let ok = false; for (const [c, q] of SLIDE) { const x = t.x + vx * c - vy * q, y = t.y + vx * q + vy * c; if (x > 6 && y > 6 && x < s.w - 6 && y < s.h - 6 && !deep(s, x, y)) { nx = x; ny = y; ok = true; break; } }
       if (!ok) { if (deep(s, t.x, t.y)) { [t.x, t.y] = ashore(s, t.x, t.y); X[me] = t.x; Y[me] = t.y; jumped = true; g.reach = 1e9; } continue; }
     }
-    if (bank && inWater(s, nx, ny) && !inWater(s, t.x, t.y)) { t.run = 0; continue; }
-    const w = wallInWay(s, t, nx, ny);
+    if (bank && river && inWater(s, nx, ny) && !inWater(s, t.x, t.y)) { t.run = 0; continue; }
+    const wi = Math.floor(nx / WC), wj = Math.floor(ny / WC), w = wi >= 0 && wj >= 0 && wi < fence.cols && wj < fence.rows && !fence.cells[wi * fence.rows + wj].length ? null : wallInWay(s, t, nx, ny);
     if (!w) { t.x = X[me] = nx; t.y = Y[me] = ny; continue; }
     if (!go) continue;
     if (t.moving && t.wait <= 0) { t.wait = 1.6; t.wp = findGap(s, t, w, t.tx, t.ty); }
@@ -889,29 +899,41 @@ const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? 0
 // pull down rival walls within reach. Rivals wading across are met on the bank, where an extra die still counts:
 // nobody goes in after them unless they have stopped there. Orders always come first.
 function rally(s) {
-  const T = RULES.troop, busy = t => s.structs.some(b => b.capBy === t.o && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) || s.drops.some(d => d.capBy === t.o && hyp(d.x - t.x, d.y - t.y) < ringOf(d));
-  const idle = s.players.map(() => []), foes = s.players.map(() => []);
-  for (const t of s.troops) { t.aid = null; if (!t.moving) idle[t.o].push(t); }
-  const byId = wallGrid(s).byId; const posts = []; for (const b of s.structs) if (b.o >= 0) { const r = RULES[b.k].attackRadius + 40; posts.push([b.x, b.y, r * r, team(s, b.o)]); }
-  for (const e of s.troops) {
-    let upset = 0; const et = s.players[e.o].team; const w = e.wall && byId.get(e.wall) || !e.moving && e.raze && byId.get(e.raze); if (w && (e.wall || segDist(e.x, e.y, w.x1, w.y1, w.x2, w.y2) < 17)) upset |= 1 << team(s, w.o);
-    for (let i = 0; i < posts.length; i++) { const b = posts[i], u = b[0] - e.x, v = b[1] - e.y; if (u * u + v * v < b[2] && b[3] !== et) upset |= 1 << b[3]; }
-    const n = nearestEnemy(s, e, T.contact * 1.5); if (n) upset |= 1 << team(s, n.o);
-    if (upset) for (const p of s.players) if (upset & 1 << p.team) foes[p.id].push(e);
+  const T = RULES.troop, all = s.troops, P = s.players, spots = P.map(() => null); // spots: where a player is busy taking a building or opening a crate
+  const spot = (o, x, y, r) => { if (o >= 0) (spots[o] ||= []).push(x, y, r); }; for (const b of s.structs) spot(b.capBy, b.x, b.y, RULES[b.k].attackRadius); for (const d of s.drops) spot(d.capBy, d.x, d.y, ringOf(d));
+  const idle = P.map(() => []), foes = P.map(() => []);
+  for (let i = 0; i < all.length; i++) { const t = all[i]; t.aid = null; if (!t.moving) idle[t.o].push(t); }
+  const byId = wallGrid(s).byId; const posts = []; for (const b of s.structs) if (b.o >= 0) { const r = RULES[b.k].attackRadius + 40; posts.push(b.x, b.y, r * r, team(s, b.o)); }
+  for (let j = 0; j < all.length; j++) { const e = all[j], ex = e.x, ey = e.y;
+    let upset = 0; const et = P[e.o].team; const w = e.wall && byId.get(e.wall) || !e.moving && e.raze && byId.get(e.raze); if (w && (e.wall || segDist(ex, ey, w.x1, w.y1, w.x2, w.y2) < 17)) upset |= 1 << team(s, w.o);
+    for (let i = 0; i < posts.length; i += 4) { const u = posts[i] - ex, v = posts[i + 1] - ey; if (u * u + v * v < posts[i + 2] && posts[i + 3] !== et) upset |= 1 << posts[i + 3]; }
+    const n = nearestEnemy(s, e, T.contact * 1.5); if (n) upset |= 1 << P[n.o].team;
+    if (upset) for (const p of P) if (upset & 1 << p.team) foes[p.id].push(e);
   }
-  for (const p of s.players) {
-    const walls = s.walls.filter(w => !ally(s, w.o, p.id)); if (!foes[p.id].length && !walls.length) { for (const t of idle[p.id]) t.raze = 0; continue; }
-    const free = idle[p.id].filter(t => busy(t) ? t.raze = 0 : true);
-    const spare = free.slice(), H = T.help * T.help; // in this order, so that of two as near the first goes
-    for (const e of foes[p.id]) { const ex = e.x, ey = e.y; if (!spare.length) break; const crossing = +(inWater(s, ex, ey) && (e.moving || hyp(e.tx - ex, e.ty - ey) > 14)); for (let k = 0; k < T.helpers; k++) {
-      let best = -1, bd = 1e18; for (let i = 0; i < spare.length; i++) { const t = spare[i], u = t.x - ex, v = t.y - ey, d = u * u + v * v; if (d >= bd) continue; const a = t.tx - ex, b = t.ty - ey; if (a * a + b * b < H && dryWay(s, t.x, t.y, ex, ey)) { bd = d; best = i; } }
-      if (best < 0) break; spare[best].aid = [ex, ey, crossing]; spare.splice(best, 1);
-    } }
-    for (const t of free) if (t.aid) t.raze = 0; else if (!(t.raze && wallGrid(s).byId.has(t.raze))) {
-      let d = T.raze; t.raze = 0; // the wall nearest to where they stand, as long as it is near their post
-      for (const w of walls) if (Math.abs(w.x1 - t.tx) < T.raze + 45 && Math.abs(w.y1 - t.ty) < T.raze + 45 && segDist(t.tx, t.ty, w.x1, w.y1, w.x2, w.y2) < T.raze) { const q = segDist(t.x, t.y, w.x1, w.y1, w.x2, w.y2); if (q < d && dryWay(s, t.x, t.y, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2)) { d = q; t.raze = w.id; } }
-    }
+  for (const p of P) {
+    const walls = s.walls.filter(w => !ally(s, w.o, p.id)), mine = idle[p.id], F = foes[p.id]; if (!F.length && !walls.length) { for (const t of mine) t.raze = 0; continue; }
+    const at = spots[p.id], free = !at ? mine : mine.filter(t => { for (let i = 0; i < at.length; i += 3) if (hyp(at[i] - t.x, at[i + 1] - t.y) < at[i + 2]) { t.raze = 0; return false; } return true; });
+    if (F.length && free.length) help(s, free, F);
+    if (walls.length) { let W = FLAT; if (W.length < walls.length * 2) W = FLAT = new Float64Array(walls.length * 4); for (let i = 0; i < walls.length; i++) { W[i * 2] = walls[i].x1; W[i * 2 + 1] = walls[i].y1; } }
+    for (const t of free) if (t.aid) t.raze = 0; else if (!(t.raze && byId.has(t.raze))) t.raze = walls.length ? razing(s, t, walls) : 0;
   }
+}
+let FLAT = new Float64Array(1024), SPARE = new Float64Array(1024); // one end of every rival wall, and where the idle are and belong: as plain numbers, which are quicker to go through
+// Send the idle troops nearest to each rival in `foes`, `helpers` at most
+function help(s, spare, foes) { // in this order, so that of two as near the first goes
+  const T = RULES.troop, H = T.help * T.help, n = spare.length; let left = n; if (SPARE.length < n * 4) SPARE = new Float64Array(n * 8); const S = SPARE;
+  for (let i = 0; i < n; i++) { const t = spare[i], k = i * 4; S[k] = t.x; S[k + 1] = t.y; S[k + 2] = t.tx; S[k + 3] = t.ty; }
+  for (const e of foes) { if (!left) return; const ex = e.x, ey = e.y, crossing = +(inWater(s, ex, ey) && (e.moving || hyp(e.tx - ex, e.ty - ey) > 14)); for (let k = 0; k < T.helpers; k++) {
+    let best = -1, bd = 1e18; for (let i = 0; i < n * 4; i += 4) { const u = S[i] - ex, v = S[i + 1] - ey, d = u * u + v * v; if (!(d < bd)) continue; const a = S[i + 2] - ex, b = S[i + 3] - ey; if (a * a + b * b < H && dryWay(s, S[i], S[i + 1], ex, ey)) { bd = d; best = i; } }
+    if (best < 0) break; spare[best >> 2].aid = [ex, ey, crossing]; S[best] = 1e12; left--; // out of anyone's reach
+  } }
+}
+// The wall nearest to where somebody stands, as long as it is near their post. 0 when there is none
+function razing(s, t, walls) {
+  const T = RULES.troop, W = FLAT, tx = t.tx, ty = t.ty, far = T.raze + 45; let d = T.raze, id = 0;
+  for (let i = 0; i < walls.length; i++) { const u = W[i * 2] - tx, v = W[i * 2 + 1] - ty; if (u >= far || u <= -far || v >= far || v <= -far) continue; const w = walls[i]; if (segDist(tx, ty, w.x1, w.y1, w.x2, w.y2) >= T.raze) continue;
+    const q = segDist(t.x, t.y, w.x1, w.y1, w.x2, w.y2); if (q < d && dryWay(s, t.x, t.y, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2)) { d = q; id = w.id; } }
+  return id;
 }
 const inCastle = (s, t) => s.structs.some(b => b.k === 'castle' && ally(s, b.o, t.o) && hyp(b.x - t.x, b.y - t.y) < RULES.castle.aura);
 function battle(s) {
@@ -1060,7 +1082,7 @@ function supply(s, dt) {
   for (const d of s.drops) {
     if (s.t < d.at) continue; if (d.k !== 'siege' && s.t > (d.left || d.at) + (d.k === 'wagon' ? RULES.wagon.life : R.life) && d.capBy < 0 && !(d.own >= 0)) { d.gone = true; continue; }
     let who = NOBODY, mixed = false, still = false;
-    const ring = ringOf(d); for (const t of s.troops) if (Math.abs(t.x - d.x) < ring && hyp(t.x - d.x, t.y - d.y) < ring) { if (who < 0) who = t.o; else if (!ally(s, who, t.o)) { mixed = true; break; } if (t.o === d.capBy) still = true; }
+    const ring = ringOf(d), T = s.troops, dx = d.x, dy = d.y; for (let i = 0; i < T.length; i++) { const t = T[i], u = t.x - dx, v = t.y - dy; if (!(u < ring && u > -ring && hyp(u, v) < ring)) continue; if (who < 0) who = t.o; else if (!ally(s, who, t.o)) { mixed = true; break; } if (t.o === d.capBy) still = true; }
     d.mixed = mixed; if (mixed) continue; // a fight stops the clock
     if (still) who = d.capBy; // teammates share a ring: whoever began opens it, and the other carries on if they go
     if (who === d.own) who = NOBODY; // somebody's hoard: they guard it, and leave it shut
