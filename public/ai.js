@@ -11,13 +11,15 @@ const { RULES, ally, rnd, sin, cos, atan2 } = Sim, hyp = (x, y) => Math.sqrt(x *
 // it may start at a time. mass: how full its houses must be before it marches on a rival, with three sides or more. grudge: how much more it fancies whoever last took something from it. tally: counts who is
 // on the way, not only who has arrived: its own people running to a building in trouble, and rivals making for a crate. Without it, thinking often means sending too many
 // again and again. It also goes for a siege crate only with enough to take it: when everyone feeds in whoever they have, nobody ever opens it and the war never ends.
+// posts: builds no more barracks once it has this many, so that whoever swallows a neighbour does not also outgrow everyone left.
 // alarm: how many it sends for each attacker. reach: how far it goes for a crate. temper: is somebody, see TEMPERS.
-// mission: laid over the level in the campaign and the first war, whose characters have their own ways.
+// mission: laid over the level in the campaign and the first war, whose characters have their own ways. real: the same for missions in which everyone plays by their temper.
 const PLAIN = { wing: 0, flee: 0, fronts: 1, grudge: 1, tally: false, alarm: 1.4, reach: 900, temper: false };
+const FOES = { think: 2.6, nerve: 1.5, guard: 7, firstRaid: 0.6, share: 0.75, posts: undefined }; // the campaign sets its difficulty with `push`, against rivals this sharp
 const LEVELS = {
   easy:   { think: 6,   nerve: 3,   guard: 14, firstRaid: 2.5, share: 0, posts: 3, loot: 0.3, aim: 0.25, crowd: 14, ...PLAIN, grudge: 1.3, temper: true, mission: PLAIN },  // cautious, and never builds much
-  normal: { think: 2.6, nerve: 1.5, guard: 7,  firstRaid: 0.6, share: 0.75, loot: 0.8, aim: 0.5, crowd: 9, lurk: 0.12,
-            wing: 0, flee: 2.2, fronts: 1, grudge: 1.5, temper: true, mission: PLAIN },
+  normal: { think: 3.6, nerve: 1.8, guard: 9,  firstRaid: 1, share: 0.6, posts: 3, loot: 0.8, aim: 0.5, crowd: 9, lurk: 0.12,
+            wing: 0, flee: 2.2, fronts: 1, grudge: 1.5, temper: true, mission: { ...PLAIN, ...FOES }, real: FOES }, // halfway between the other two, for a person
   hard:   { think: 1.2, nerve: 1.2, guard: 4,  firstRaid: 0, share: 0.75, loot: 1, aim: 0.9, crowd: 8, lurk: 0.15, keep: 3, fort: true, want: { barracks: 3, castle: 0, wall: 0, strike: 0 },
             wing: 0.4, flee: 1.6, fronts: 2, mass: 0, tally: true, alarm: 1.2, reach: 450, grudge: 1.3, temper: true, mission: { ...PLAIN, keep: 0, fort: false } },
 };
@@ -113,12 +115,12 @@ const meet = s => { for (const p of s.players) if (p.ai && p.alive) cast(s, p); 
 
 // How sharp a campaign foe is: 1 thinks like normal, 1.3 like hard, 0.7 like easy, and anything between
 function honed(L, k) {
-  const { easy, normal, hard } = LEVELS, w = Math.max(-1, Math.min(1, (k - 1) / 0.3)), to = w < 0 ? easy : { ...hard, ...hard.mission }, o = { ...L };
+  const { easy, hard } = LEVELS, normal = { ...LEVELS.normal, ...LEVELS.normal.mission }, w = Math.max(-1, Math.min(1, (k - 1) / 0.3)), to = w < 0 ? easy : { ...hard, ...hard.mission }, o = { ...L };
   for (const n of ['think', 'aim', 'crowd']) o[n] = normal[n] + (to[n] - normal[n]) * Math.abs(w); return o;
 }
 function step(s, dt, level = 'normal') {
   if (s.over !== null) return;
-  const quiet = Sim.tale(s) || s.coach || s.scripted, V = quiet ? { ...LEVELS[level], ...LEVELS[level].mission } : LEVELS[level];
+  const quiet = Sim.tale(s) || s.coach || s.scripted, V = quiet ? { ...LEVELS[level], ...LEVELS[level].mission } : s.mission ? { ...LEVELS[level], ...LEVELS[level].real } : LEVELS[level];
   const c = s.clocks ||= s.players.map(() => rnd(s) * V.think); // in the state, so a war handed to someone else goes on exactly alike
   for (const p of s.players) if (p.ai && p.alive) {
     if (V.temper) cast(s, p);

@@ -27,6 +27,18 @@ SELECT rivals, level, count(won) AS finished, round(100.0 * avg(won), 1) AS win_
 FROM wars WHERE mode = 'solo' AND won IS NOT NULL
 GROUP BY rivals, level ORDER BY rivals, CASE level WHEN 'easy' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END;
 
+-- Is a level too hard, and why? How strong the last rival is when a solo war comes down to two: 1 is as strong as the player. Well above 1 means one rival swallows the rest.
+SELECT rivals, level, won, count(*) AS wars, round(avg(theirs * 1.0 / max(own, 1)), 2) AS last_rival_strength, round(avg(at) / 60, 1) AS minutes_until_two FROM (
+  SELECT rivals, level, won, CAST(two AS INTEGER) AS at, CAST(substr(two, instr(two, '.') + 1) AS INTEGER) AS own, CAST(substr(two, instr(two, '.') + 1 + instr(substr(two, instr(two, '.') + 1), '.')) AS INTEGER) AS theirs
+  FROM wars WHERE mode = 'solo' AND two IS NOT NULL AND won IS NOT NULL)
+GROUP BY rivals, level, won ORDER BY rivals, level, won;
+
+-- Which characters are too much for people? Of the finished solo wars each was in, how many it ended by taking the player's base. An even share is about 100 / (rivals + 1).
+WITH RECURSIVE one(level, beat, name, rest) AS (
+  SELECT level, beat, NULL, tempers || ',' FROM wars WHERE mode = 'solo' AND won IS NOT NULL AND tempers IS NOT NULL
+  UNION ALL SELECT level, beat, substr(rest, 1, instr(rest, ',') - 1), substr(rest, instr(rest, ',') + 1) FROM one WHERE rest <> '')
+SELECT level, name, count(*) AS met, sum(beat IS name) AS beat_the_player, round(100.0 * avg(beat IS name), 1) AS percent FROM one WHERE name IS NOT NULL GROUP BY level, name ORDER BY level, percent DESC;
+
 -- Campaign: how hard each mission is. "tries_per_win" should creep up along the story. Missions with a level are from when there was a choice.
 SELECT mission, level, count(DISTINCT player) AS players, count(won) AS finished, round(100.0 * avg(won), 1) AS win_percent, round(1.0 * count(won) / nullif(sum(won), 0), 1) AS tries_per_win
 FROM wars WHERE mode = 'campaign' GROUP BY mission, level ORDER BY mission, level;

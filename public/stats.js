@@ -12,17 +12,21 @@ function send(o) { // not from a file on disk, nor from a browser driven by a sc
   try { fetch('/stat', { method: 'POST', body: JSON.stringify({ ...o, player: player(), device: device() }), keepalive: true }).catch(() => {}); } catch {} }
 const LULL = 15; // seconds without anything happening to someone before it counts as dead air, as in test/lab.js
 const foes = (s, me) => new Set(s.players.filter(p => p.alive && p.team !== s.players[me].team).map(p => p.team)).size; // rival sides still standing
+const others = (s, me) => s.players.map(p => p.id).filter(i => i !== me); // in the order of the story
+const kind = p => p.temper || p.mind || 'person'; // who a rival is: a temper, a campaign character, or somebody at another screen
 function sofar(war, s) { const m = war.seen; if (!m) return; const lull = s.t - m.last;
-  return { seconds: m.seconds, played: Math.round(m.played), quiet: Math.round(m.quiet + (lull >= LULL ? lull : 0)), foes: m.foes, map: s.place ? s.place.join() : null, picks: m.picks, story: m.story.join(';').slice(0, 3000) }; }
+  return { seconds: m.seconds, played: Math.round(m.played), quiet: Math.round(m.quiet + (lull >= LULL ? lull : 0)), foes: m.foes, map: s.place ? s.place.join() : null, picks: m.picks, tempers: m.tempers, beat: m.beat ?? null, two: m.two ?? null, story: m.story.join(';').slice(0, 3000) }; }
 const Stats = {
   // Called every frame of a war. Keeps count, in the war itself, of what test/metrics.js needs to judge real wars as it does simulated ones.
   // played: real seconds spent on it, dt being 0 while it is paused.
   watch(war, s, me, dt) {
     if (!war || war.done) return; const m = war.seen ||= { played: 0, quiet: 0, last: s.t, story: [], picks: '' }; m.played += dt; m.seconds = Math.floor(s.t); m.foes = foes(s, me);
+    m.tempers = others(s, me).map(i => kind(s.players[i])).join(); for (const e of s.ev) if (e.k === 'out' && e.who === me && !e.gave && e.by >= 0) m.beat = kind(s.players[e.by]);
+    const left = s.players.filter(p => p.alive && p.id !== me); if (!m.two && s.players.length > 2 && s.players[me].alive && left.length === 1 && m.foes === 1) { const last = left[0].id, n = [0, 0]; for (const t of s.troops) if (t.o === me) n[0]++; else if (t.o === last) n[1]++; m.two = [m.seconds, ...n].join('.'); } // the war comes down to two
     let met = false, dawn = false; for (const e of s.ev) { if (e.k === 'day') dawn = true; if (e.k === 'duel' ? e.a[0] === me || e.b[0] === me : e.k === 'die' || e.k === 'take' || e.k === 'open' ? e.o === me || e.was === me || e.from === me : false) met = true; }
     if (met) { if (s.t - m.last >= LULL) m.quiet += s.t - m.last; m.last = s.t; }
     if (dawn && !s.teams && s.day <= 40) { // everyone's troops, bases, barracks and castles, this person's first
-      const line = [me, ...s.players.map(p => p.id).filter(i => i !== me)].map(o => { const n = [0, 0, 0, 0]; for (const t of s.troops) n[0] += t.o === o; for (const b of s.structs) if (b.o === o) n[b.k === 'base' ? 1 : b.k === 'barracks' ? 2 : 3]++; return n.map(v => v.toString(36)).join('.'); }).join(',');
+      const line = [me, ...others(s, me)].map(o => { const n = [0, 0, 0, 0]; for (const t of s.troops) n[0] += t.o === o; for (const b of s.structs) if (b.o === o) n[b.k === 'base' ? 1 : b.k === 'barracks' ? 2 : 3]++; return n.map(v => v.toString(36)).join('.'); }).join(',');
       while (m.story.length < s.day - 1) m.story.push(''); m.story[s.day - 1] = line; } // a dawn missed while away is left empty
   },
   // The morning card somebody took, and the one they left.
