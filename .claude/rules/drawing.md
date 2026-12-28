@@ -21,7 +21,8 @@ Motion that is only for show is keyed by object or id.
 
 - Leave out what `on` says is off the screen, but call `age` first, or things pop up as if new when the camera gets there.
 - Draw many circles one at a time, never as one path.
-- Cover the whole screen as seldom as possible: whatever lies over the ground belongs in the one small picture `dusk` makes.
+- Cover the whole screen as seldom as possible. By night every tile has a second picture with the darkness, the lamps and castle reach already in it (`stamp`), which is made again when a light near it changes. While zooming, or before the tiles are ready, `dusk` lays the same over the whole screen, so the two must look alike.
+- A light that moves must do so in steps (`lights`), or its tiles are made again every frame.
 
 ## Pieces
 
