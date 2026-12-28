@@ -359,7 +359,7 @@ const SHAPES = {
   wildwood:  { name: 'The old forest', odds: 3, heart: 'wildwood', dry: true },
   moat:      { name: 'The river isle', odds: 3, heart: 'moat' },
 };
-// woods, hills: how many more each seat gets than usual. lakes: how many each. river: how likely one is. forms: which it has most of.
+// woods, hills: how many more each seat gets than usual. lakes: how many each. river: how likely one is. form: which hills it has most of. ponds: its lakes are many and small.
 const CLIMATES = {
   meadow:   { name: 'gentle meadows',    woods: 0, hills: 0, lakes: 0, river: 0.85 },
   forest:   { name: 'deep forest',       woods: 2, hills: 0, lakes: 0, river: 0.6, big: true },
@@ -512,10 +512,10 @@ function mould(s, field) {
   const q = 24, n = Math.ceil(s.w / q) + 1, m = Math.ceil(s.h / q) + 1, R = RULES.gate.radius + 72, f = new Float64Array(n * m), bases = s.structs.filter(b => b.k === 'base');
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const x = i * q, y = j * q; let v = field(x, y); for (const b of bases) v = join(v, R - hyp(x - b.x, y - b.y), 40); f[i * m + j] = Math.min(v, Math.min(x, s.w - x, y, s.h - y) - 14) || 1e-6; }
   // Walk round each square: where the land ends the shore comes in, and it goes out again where the land begins. An edge is its first corner, and which way it runs.
-  const next = new Map(), spotOf = e => { const c = e >> 1, i = Math.floor(c / m), j = c % m, d = e % 2 ? 1 : m, k = f[c] / (f[c] - f[c + d]); return e % 2 ? [i * q, (j + k) * q] : [(i + k) * q, j * q]; };
+  const next = new Map(), onEdge = e => { const c = e >> 1, i = Math.floor(c / m), j = c % m, d = e % 2 ? 1 : m, k = f[c] / (f[c] - f[c + d]); return e % 2 ? [i * q, (j + k) * q] : [(i + k) * q, j * q]; };
   for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const c = i * m + j, ring = [c, c + m, c + m + 1, c + 1], edge = [c * 2, (c + m) * 2 + 1, (c + 1) * 2, c * 2 + 1], land = ring.map(k => f[k] > 0);
     for (let k = 0; k < 4; k++) if (land[k] && !land[(k + 1) % 4]) { let o = (k + 1) % 4; while (land[o] || !land[(o + 1) % 4]) o = (o + 1) % 4; next.set(edge[k], edge[o]); } }
-  const loops = []; for (const from of next.keys()) { const v = []; for (let e = from; next.has(e);) { v.push(spotOf(e)); const to = next.get(e); next.delete(e); e = to; } if (v.length > 5) loops.push(v); }
+  const loops = []; for (const from of next.keys()) { const v = []; for (let e = from; next.has(e);) { v.push(onEdge(e)); const to = next.get(e); next.delete(e); e = to; } if (v.length > 5) loops.push(v); }
   const area = v => { let a = 0; for (let i = 0, j = v.length - 1; i < v.length; j = i++) a += v[j][0] * v[i][1] - v[i][0] * v[j][1]; return a / 2; }, smooth = v => { for (let k = 0; k < 3; k++) v = v.map((p, i) => { const a = v[(i + v.length - 1) % v.length], b = v[(i + 1) % v.length]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; });
     const out = []; for (const p of v) if (!out.length || hyp(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) >= 34) out.push(p); return out.map(p => p.map(Math.round)); };
   const all = loops.map(v => [v, Math.abs(area(v))]).sort((a, b) => b[1] - a[1]); if (!all.length) return; s.coast = smooth(all[0][0]);
@@ -546,7 +546,7 @@ function room(s, u, v, r, lake, hill) {
 const ground = (form, x, y, c, q) => form.map(([u, v, r]) => [Math.round(x + u * c - v * q), Math.round(y + u * q + v * c), Math.round(r)]);
 // What grows: circles round [0, 0], drawn anew at every try. Whoever finds no room for a big one in half the tries gets a small one.
 const row = (n, r, step, bend, size = () => 1) => Array.from({ length: n }, (_, i) => { const u = i - (n - 1) / 2, a = u * bend, d = bend ? step * r / bend : 0; return bend ? [sin(a) * d, (1 - cos(a)) * d, r * size(i)] : [u * step * r, 0, r * size(i)]; }); // a chain of circles, bent into an arc
-const turned = (s, form) => { const a = rnd(s) * TAU; return ground(form, 0, 0, cos(a), sin(a)); }, choose1 = (s, odds) => { let q = rnd(s); for (const k in odds) if ((q -= odds[k]) < 0) return k; return Object.keys(odds)[0]; };
+const turned = (s, form) => { const a = rnd(s) * TAU; return ground(form, 0, 0, cos(a), sin(a)); }, oneOf = (s, odds) => { let q = rnd(s); for (const k in odds) if ((q -= odds[k]) < 0) return k; return Object.keys(odds)[0]; };
 const HILLS = { // the steps of a chain lie close enough together for its top to be one long ridge
   pair:  (s, r) => [[0, 0, r], [r * 0.6, 0, r * 0.78]],
   tor:   (s, r) => [[0, 0, r * 1.3]],
@@ -559,8 +559,8 @@ const HILLS = { // the steps of a chain lie close enough together for its top to
   belt:  (s, r) => row(5 + Math.floor(rnd(s) * 2), r * 0.8, 1, (rnd(s) - 0.5) * 0.7, () => 0.8 + rnd(s) * 0.4),
   great: (s, r) => { const out = [[0, 0, r * 1.25]]; for (let i = 0; i < 6; i++) out.push([cos(i * TAU / 6) * r * 1.35, sin(i * TAU / 6) * r * 1.35, r * (0.6 + rnd(s) * 0.4)]); return out; },
 };
-const hill = (r0, form) => { let k = null; return (s, tries) => { k ||= form || choose1(s, { pair: 0.3, tor: 0.2, ridge: 0.3, horns: 0.2 }); return turned(s, HILLS[tries < 20 ? k : 'pair'](s, r0 + rnd(s) * 20)); }; };
-const wood = (big, form) => { let k = null; return (s, tries) => { k ||= form || choose1(s, { clump: 0.35, belt: 0.35, great: big ? 0.3 : 0.15, grove: 0.15 }); return turned(s, WOODS[tries < 20 ? k : 'clump'](s, 40 + rnd(s) * 14 + (big ? 12 : 0))); }; };
+const hill = (r0, form) => { let k = null; return (s, tries) => { k ||= form || oneOf(s, { pair: 0.3, tor: 0.2, ridge: 0.3, horns: 0.2 }); return turned(s, HILLS[tries < 20 ? k : 'pair'](s, r0 + rnd(s) * 20)); }; };
+const wood = (big, form) => { let k = null; return (s, tries) => { k ||= form || oneOf(s, { clump: 0.35, belt: 0.35, great: big ? 0.3 : 0.15, grove: 0.15 }); return turned(s, WOODS[tries < 20 ? k : 'clump'](s, 40 + rnd(s) * 14 + (big ? 12 : 0))); }; };
 const lake = (s, r0) => { let r = r0; return s => [[0, 0, (r = Math.max(82, r * 0.96)) + rnd(s) * 24]]; }, pond = s => [[0, 0, 50 + rnd(s) * 22]];
 // One forest, hill or lake for each player, all in the same place as seen from their base, so no seat is favoured.
 // Water may be in the way of some: take the layout that fits most of them.

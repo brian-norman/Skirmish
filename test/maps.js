@@ -6,9 +6,9 @@ const kinds = [...Object.keys(CLIMATES), 'mixed'], part = process.argv[2];
 const PARTS = { shore: k => SHAPES[k].coast, isles: k => k === 'isles', worlds: k => SHAPES[k].land && k !== 'isles', land: k => !SHAPES[k].coast && !SHAPES[k].land, ways: () => false }; // each about as much work
 if (part && !PARTS[part]) { console.error(`There is no part ${part}. Known: ${Object.keys(PARTS).join(' ')}`); process.exit(2); }
 for (const shape of Object.keys(SHAPES)) if (!part || PARTS[part](shape)) {
-  let n = 0, posts = 0, cut = 0, tight = 0, wet = 0, far = 0, land = 0; const t0 = Date.now();
+  let n = 0, plain = 0, posts = 0, cut = 0, tight = 0, wet = 0, far = 0, land = 0; const t0 = Date.now();
   for (const climate of kinds) for (let players = 2; players <= 8; players++) for (let k = 0; k < N; k++) {
-    const s = Sim.create({ players, seed: k * 977 + players * 31 + 5, shape, climate }), B = s.structs.filter(b => b.k === 'base'); n++;
+    const s = Sim.create({ players, seed: k * 977 + players * 31 + 5, shape, climate }), B = s.structs.filter(b => b.k === 'base'); n++; if (s.place[0] !== shape && !(shape === 'headlands' && players < 3)) plain++; // create() gives up on a map that cuts somebody off
     if (s.structs.length < players * 2 + 1) posts++; if (s.troops.some(t => Sim.deep(s, t.x, t.y))) wet++;
     if ((s.coast.length || s.lakes.length) && B.some(b => Sim.shoreDist(s, b.x, b.y) < Sim.RULES.gate.radius + 24)) tight++;
     for (const b of s.structs) { const c = Sim.quickest(s, B[0].x, B[0].y, b.x, b.y).cost; if (!(c < 1e9)) cut++; }
@@ -16,7 +16,7 @@ for (const shape of Object.keys(SHAPES)) if (!part || PARTS[part](shape)) {
     const near = B.map(b => Math.min(...B.filter(q => q !== b).map(q => Sim.quickest(s, b.x, b.y, q.x, q.y).cost))); far = Math.max(far, Math.max(...near) / Math.min(...near)); land += s.lakes.length;
     if (s.structs.some(b => s.structs.some(c => c !== b && hyp(b.x - c.x, b.y - c.y) < 100))) posts++;
   }
-  ok(!posts && !cut && !tight && !wet, `${shape}: ${n} maps, ${posts} missing or crowded posts, ${cut} cut off, ${tight} gates too near the water, ${wet} with wet troops, ${(land / n).toFixed(1)} lakes each, ${((Date.now() - t0) / n).toFixed(1)} ms a map`);
+  ok(!plain && !posts && !cut && !tight && !wet, `${shape}: ${n} maps, ${plain} given up, ${posts} missing or crowded posts, ${cut} cut off, ${tight} gates too near the water, ${wet} with wet troops, ${(land / n).toFixed(1)} lakes each, ${((Date.now() - t0) / n).toFixed(1)} ms a map`);
   ok(far < 2.2, `${shape}: the longest way to a nearest rival is at most ${far.toFixed(2)} times the shortest`);
 }
 if (part && part !== 'ways') process.exit();
