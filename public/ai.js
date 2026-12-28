@@ -41,12 +41,12 @@ const MINDS = {
 // before the crates and guards too; k is made in command.
 const TEMPERS = {
   raider:  { is: 'a raider', way: 'Steals land with small squads, several at once, and never stays to defend it', early: 0.4, guard: 0.3, share: 0, nerve: 0.95, sly: 2.5, likes: { grey: 0.4, barracks: 2, castle: 2, base: 0.5 }, want: { barracks: 0.4 }, shy: true, raids: 2, haul: 0, rob: 1.6 },
-  warlord: { is: 'a warlord', way: 'Builds its camp near your door and comes for your base early', early: 0.4, guard: 0.2, share: 1.3, likes: { base: 3.5, barracks: 1.5 }, want: { barracks: 3 }, saves: ['barracks'], near: 340, haul: 0, rob: 0, lay: camp },
+  warlord: { is: 'a warlord', way: 'Gathers its army in a camp near your door and comes for your base early', early: 0.4, guard: 0.2, share: 1.3, likes: { base: 3.5, barracks: 1.5 }, want: { barracks: 3, wall: -1 }, saves: ['barracks'], near: 340, haul: 0, rob: 0, lay: camp, act: muster },
   builder: { is: 'a builder', way: 'Grabs land first and marches late, with a big army', from: 1.4, guard: 1.2, share: 1.2, mass: 0.6, likes: { grey: 2.5 }, want: { barracks: 1.5 }, haul: 1.6, rob: 0 },
   warden:  { is: 'a warden', way: 'Walls in what it holds, and digs in with castles', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.4, wall: 0.8 }, saves: ['wall'], haul: 0, rob: 0, lay: ring },
   prowler: { is: 'a prowler', way: 'Hides its army in forests and strikes from there', sly: 2, guard: 0.6, lurk: 0, haul: 0, rob: 1.6, act: prowl },
-  engineer: { is: 'an engineer', way: 'Pushes castles forward, on hills if it can, and fights beside them', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.6, barracks: 0.3 }, saves: ['castle'], haul: 0, rob: 0, lay: advance },
-  looter:  { is: 'a looter', way: 'First at every crate, and in force', guard: 0.4, loot: 0, first: loot },
+  engineer: { is: 'an engineer', way: 'Pushes castles forward, on hills if it can, and fights beside them', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.75, barracks: 0.3 }, saves: ['castle'], haul: 0, rob: 0, lay: advance },
+  looter:  { is: 'a looter', way: 'Drops everything to be first at a crate, and in force', guard: 0.4, loot: 0, first: loot },
 };
 const nearestTo = (list, x, y) => { let m = null, d = 1e9; for (const b of list) { const q = hyp(b.x - x, b.y - y); if (q < d) { d = q; m = b; } } return m; };
 // The raider sends a squad to every rival outpost hardly anyone is watching, the nearest first, as many at a time as `raids` says
@@ -60,6 +60,13 @@ function camp(s, p, L, mine) {
   const home = mine.find(b => b.k === 'base') || mine[0], goal = nearestRival(s, p, home.x, home.y); if (!goal || !p.inv.barracks) return;
   const d = hyp(goal.x - home.x, goal.y - home.y), at = Math.max(0.3, 1 - L.near * (s.structs.filter(b => b.k === 'base' && !ally(s, b.o, p.id)).length > 1 ? 1 : 1.5) / d), x = home.x + (goal.x - home.x) * at, y = home.y + (goal.y - home.y) * at;
   for (let i = 0; i < 12 && p.inv.barracks > 0; i++) { const a = rnd(s) * TAU, r = 18 * i; Sim.place(s, p.id, 'barracks', x + cos(a) * r, y + sin(a) * r); }
+}
+// The warlord keeps half its army at the camp, and storms the base next to it with everyone once it has twice what that takes. Against a last rival waiting only helps the other
+function muster(s, p, L, k) {
+  if (s.structs.filter(b => b.k === 'base' && !ally(s, b.o, p.id)).length < 2) return;
+  const home = k.mine.find(b => b.k === 'base') || k.mine[0], goal = nearestRival(s, p, home.x, home.y), at = goal && nearestTo(k.mine.filter(b => b.k !== 'base'), goal.x, goal.y); if (!at || hyp(at.x - goal.x, at.y - goal.y) > 560) return;
+  const n = k.free.length, away = t => hyp(t.x - at.x, t.y - at.y) > 130; if (n >= k.need(goal) * 2) { march(s, p, L, goal, k.closest(goal.x, goal.y, n)); return; }
+  if (k.free.filter(away).length < 4) return; const ids = new Set(k.closest(at.x, at.y, Math.ceil(n * 0.5))); Sim.order(s, p.id, s.troops.filter(t => ids.has(t.id) && away(t)).map(t => t.id), at.x, at.y);
 }
 // The warden puts a ring of walls round each outpost, those nearest a rival first
 function ring(s, p, L, mine) {
@@ -83,10 +90,16 @@ function advance(s, p, L, mine) {
   const step = Math.min(b.k === 'base' ? 190 : 100, Math.max(60, d - 200)) / d, x = b.x + (goal.x - b.x) * step, y = b.y + (goal.y - b.y) * step, top = nearestTo(s.hills.map(([x, y]) => ({ x, y })).filter(h => hyp(h.x - b.x, h.y - b.y) < 230), x, y);
   for (const [u, v, wide] of top ? [[top.x, top.y, 60], [x, y, 130]] : [[x, y, 130]]) for (let i = 0; i < 12 && p.inv.castle > 0; i++) { const a = rnd(s) * TAU, r = wide * i / 12; if (Sim.place(s, p.id, 'castle', u + cos(a) * r, v + sin(a) * r)) return; }
 }
-// The looter sets out as soon as a crate is announced, before it looks after anything but a building under attack
+// The looter sets out as soon as a crate is announced, before it looks after anything but a building under attack. Whoever is marching past turns round for it too,
+// but for those on their way home, to another crate, or busy taking a building
 function loot(s, p, L, k) {
-  for (const d of s.drops) { if (d.k === 'wagon') { wagon(s, p, { ...L, loot: 1, nerve: 1.4 }, d, k); continue; } const siege = d.k === 'siege', there = s.troops.filter(t => t.o === p.id && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length, n = Math.max(siege && !there ? k.free.length >> 1 : 0, Math.ceil(k.rush(d, 200) * 1.4) + 9 - there);
-    if (n > 0 && k.free.length >= (siege || L.tally ? n : Math.min(n, 9))) Sim.order(s, p.id, k.closest(d.x, d.y, n), d.x, d.y); }
+  if (!s.drops.length) return; const mine = s.structs.filter(b => b.o === p.id), taking = s.structs.filter(b => b.capBy === p.id), bound = (t, l, r) => l.some(b => hyp(t.tx - b.x, t.ty - b.y) < r);
+  let out = s.troops.filter(t => t.o === p.id && t.moving && !bound(t, mine, 90) && !bound(t, s.drops, 95) && !taking.some(b => hyp(t.x - b.x, t.y - b.y) < 120));
+  for (const d of s.drops) { if (d.k === 'wagon') { wagon(s, p, { ...L, loot: 1, nerve: 1.4 }, d, k); continue; }
+    const siege = d.k === 'siege', there = s.troops.filter(t => t.o === p.id && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length, n = Math.max(siege && !there ? k.free.length >> 1 : 0, Math.ceil(k.rush(d, 200) * 1.4) + 9 - there);
+    const far = t => hyp(t.x - d.x, t.y - d.y), men = [...k.free, ...out.filter(t => far(t) < 450)]; if (n <= 0 || men.length < (siege || L.tally ? n : Math.min(n, 9))) continue;
+    const go = new Set(men.sort((a, b) => far(a) - far(b)).slice(0, n).map(t => t.id)), left = k.free.filter(t => !go.has(t.id)); k.free.splice(0, k.free.length, ...left); out = out.filter(t => !go.has(t.id));
+    for (const q of p.plans || []) { q.ids = q.ids.filter(i => !go.has(i)); q.wing = q.wing.filter(i => !go.has(i)); } Sim.order(s, p.id, [...go], d.x, d.y); }
 }
 // Deal a temper to a computer that has none (nor a mind, but for a whole level as a mind, as the lab has), one nobody else has if there is any left.
 function cast(s, p) { if (p.mind && !MINDS[p.mind]?.temper || Object.hasOwn(TEMPERS, p.temper)) return; const all = Object.keys(TEMPERS), left = all.filter(k => !s.players.some(q => q.temper === k)), from = left.length ? left : all; p.temper = from[Math.floor(rnd(s) * from.length)]; }
