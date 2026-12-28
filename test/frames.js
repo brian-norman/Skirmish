@@ -17,7 +17,7 @@ async function time(dir) {
   const srv = await serve(dir), browser = await chromium.launch(), got = {};
   for (const [name, [width, height]] of Object.entries(VIEWS)) { const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 }), here = `http://localhost:${srv.address().port}/`; p.on('pageerror', e => console.log('page error:', e.message));
     await p.route(u => !u.href.startsWith(here), r => r.abort()); await p.goto(here); await p.waitForFunction(() => !!self.__game);
-    for (const [move, hour] of [['still', 8], ['still', 20], ['pan', 8], ['zoom', 8]]) { const v = []; for (const w of wars) v.push(await p.evaluate(scene, [w, move, hour, N])); got[`${name}, ${move}${hour > 12 ? ', night' : ''}`] = [v.reduce((n, l) => n + l[N >> 1], 0) / v.length, Math.max(...v.map(l => l[N - 1]))]; } await p.close(); }
+    for (const [move, hour] of [['still', 8], ['still', 20], ['pan', 8], ['zoom', 8], ['pan', 20], ['zoom', 20]]) { const v = []; for (const w of wars) v.push(await p.evaluate(scene, [w, move, hour, N])); got[`${name}, ${move}${hour > 12 ? ', night' : ''}`] = [v.reduce((n, l) => n + l[N >> 1], 0) / v.length, Math.max(...v.map(l => l[N - 1]))]; } await p.close(); }
   await browser.close(); srv.close(); return got;
 }
 (async () => {
