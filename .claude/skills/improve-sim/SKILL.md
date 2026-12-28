@@ -58,7 +58,7 @@ node test/improve.js --vs origin/main
 
 ## 6. Write it down
 
-A changed rule needs its line in `guide.js`, `README.md` and, if a first war meets it, `coach.js` or `NOTES` in `main.js`. A new one also needs a strategy (`test/strategies.js`). Then look at it in the real game with the `run-skirmish` skill: the lab can show that a change does harm, but only playing shows that it is fun.
+A changed rule needs its line in `guide.js`, `docs/RULES.md` and, if a first war meets it, `coach.js` or `NOTES` in `main.js`. A new one also needs a strategy (`test/strategies.js`). Then look at it in the real game with the `run-skirmish` skill: the lab can show that a change does harm, but only playing shows that it is fun.
 
 Commit one idea at a time, with its numbers in the message.
 

@@ -193,7 +193,7 @@ Use `Sim.rnd(s)`, never `Math.random`, or the same seed no longer gives the same
 
 ## Real wars
 
-The game reports how real wars went, anonymously (what exactly is listed in `README.md`), and the lab judges them by the same measures:
+The game reports how real wars went, anonymously (what exactly is listed in `docs/HOSTING.md`), and the lab judges them by the same measures:
 
     npx wrangler d1 execute skirmish-stats --remote --json --command "SELECT * FROM wars WHERE mode = 'solo' AND seconds IS NOT NULL ORDER BY started DESC LIMIT 2000" > wars.json
     node test/lab.js --real wars.json --level normal
