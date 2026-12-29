@@ -14,7 +14,7 @@ Solo only: one line of missions (`MISSIONS`), each opened by the one before, in 
 
 - It is one story, so keep the order: you meet the neighbours, the Duchess turns on you in `bridge`, you make friends one by one, and it ends in her palace and a last war of all against all.
 - People arrive one at a time and are given time before anything dramatic happens to them. Never bring in two new people at once.
-- **Every element is met alone before it is mixed with others:** crates in `crates`, woods and guards in `posts`, hills in `hill`, wading in `ferry`, wagons in `parcels` and `mail`, the crown in `king` and `crowning`, last stands in `siege`, siege crates and crumbling walls in `hammer`.
+- **Every element is met alone before it is mixed with others:** crates in `crates`, woods and guards in `posts`, hills in `hill`, a river in flood in `stones`, wagons in `parcels` and `mail`, the crown in `king` and `crowning`, last stands in `siege`, siege crates and crumbling walls in `hammer`.
 
 ## Words
 
@@ -46,7 +46,7 @@ Solo only: one line of missions (`MISSIONS`), each opened by the one before, in 
 ## Maps
 
 - Four come back later in the story (`valley`, `grove2`, `flood`, `ridge`). Changing one changes both missions.
-- Water comes from `shore` and `round`. There is only one river, so two arms are one line with its bend off the map (`lights`).
+- Water comes from `shore` and `round`.
 
 ## Characters
 

@@ -834,8 +834,7 @@ function move(s, dt) {
     if (!t.wp) { t.wall = w.id; t.stuck = 0; t.run = 0; }
   }
 }
-// Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.js): `drill` shortens the run-up of a charge, `wades` fights as well in the water as ashore,
-// `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
+// Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.js): `drill` shortens the run-up of a charge, `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
 const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? 0.6 : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushRun : 1);
 // Idle troops look after their own, and their teammates': whoever stands closest goes to meet rivals who are at a building,
 // a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
@@ -892,7 +891,7 @@ function battle(s) {
       // On a tie whoever has two or more of those wins, if the other has fewer; failing that, a flank; failing that, the side holding its ground, unless it is being charged; if both or neither are, nothing happens.
       const d = hyp(e.x - t.x, e.y - t.y) || 1, ux = (e.x - t.x) / d, uy = (e.y - t.y) / d;
       const back = (v, side) => (cos(v.a) * ux + sin(v.a) * uy) * side < RULES.flank.side, ct = charging(s, t), ce = charging(s, e), ft = back(e, -1), fe = back(t, 1);
-      const why = (u, v, edge) => inWater(s, u.x, u.y) && !s.players[u.o].wades ? 0 : edge + ((u.high || 0) > (v.high || 0)) + inCastle(s, u) + atBay(s, u); // how many reasons for an extra die
+      const why = (u, v, edge) => inWater(s, u.x, u.y) ? 0 : edge + ((u.high || 0) > (v.high || 0)) + inCastle(s, u) + atBay(s, u); // how many reasons for an extra die
       const roll = n => { let r = d6(s); for (; n > 0; n--) r = Math.max(r, d6(s)); return r; };
       const wt = why(t, e, ct + ft), we = why(e, t, ce + fe), ta = Math.min(RULES.mostDice - 1, wt), eb = Math.min(RULES.mostDice - 1, we), a = roll(ta), b = roll(eb); for (const u of [t, e]) u.run = Math.max(0, u.run - RULES.charge.run);
       const trump = a === b && wt !== we && Math.max(wt, we) > 1;
