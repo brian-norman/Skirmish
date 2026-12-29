@@ -172,7 +172,6 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops in here until they 
                 hill: 'Hill: whoever stands on a higher ring rolls an extra die, and climbing is slow',
                 river: 'River: slow to wade, and no extra die in the water. Troops use a bridge when that is quicker',
                 lake: 'Deep water: nobody can cross a lake or the sea. Troops walk round by themselves, so narrow ground between shores is worth holding',
-                harbour: 'Hold a harbour, and your troops sail across by themselves. Land where nobody waits: they fight badly afloat',
                 wagon: 'Too heavy to open here. Stand by the wagon and your troops walk it home, unless rivals rob them on the way',
                 bar: 'A wall holds your wagon up until its troops break through. It works on rivals\' wagons too',
                 crate: 'A supply crate is falling. Keep troops inside its ring, and rivals out, until it opens',
@@ -190,7 +189,7 @@ let notes = [], lookAt = 0;
 const seen = k => { if (NOTES[k] && !prefs.seen.includes(k)) { prefs.seen.push(k); store.set(PREF, prefs); } };
 const note = k => { if (coach && (Coach.learning(s) || Coach.CUES.some(c => c.note === k && s.coach.told[c.id] === undefined))) return; if (!prefs.seen.includes(k) && !notes.includes(k)) { notes.splice(k === 'crate' || k === 'siege' || k === 'wagon' || k === 'bar' || k === 'twice' ? 1 : notes.length, 0, k); if (notes.length === 1) tip(); } }; // a crate does not wait, nor does a golden die, so their lines go next
 function meet() { // what are your troops standing on?
-  for (const t of s.troops) if (t.o === ME) { if (t.land === Sim.WOOD) note('wood'); if (t.high) note('hill'); if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river'); if ((s.lakes.length || s.coast.length) && Sim.shoreDist(s, t.x, t.y) < 34) note(s.structs.some(b => b.k === 'harbour') ? 'harbour' : 'lake'); }
+  for (const t of s.troops) if (t.o === ME) { if (t.land === Sim.WOOD) note('wood'); if (t.high) note('hill'); if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river'); if ((s.lakes.length || s.coast.length) && Sim.shoreDist(s, t.x, t.y) < 34) note('lake'); }
   if (s.drops.some(d => d.bar && d.capBy === ME)) note('bar'); if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full'); if (s.players[ME].spur >= RULES.behind.most) note('behind');
 }
 let tipAt = 0;
@@ -310,7 +309,7 @@ $('learn').onclick = () => { const o = halfway(); if (o) relearn(o); else learn(
 
 // ---- campaign: one line of missions, a word from whoever asks, go ---------------------------
 const won = () => store.get(WON) || {};
-const under = () => { const o = store.get(MSAVE); return o?.s?.mission && Campaign.find(o.s.mission.id) ? o : null; }; // an update may have dropped the mission
+const under = () => { const o = store.get(MSAVE); return o?.s?.mission && Campaign.find(o.s.mission.id) && o.s.structs.every(b => RULES[b.k]) ? o : null; }; // an update may have dropped the mission, or a building on its map
 const face = (who, mood, near, mine = prefs.color) => Faces.svg(who, LINES[Campaign.hue(who, mine)].c, mood, near);
 const tag = (name, text) => Object.assign(document.createElement(name), { textContent: text });
 let pick = null, friend = null; // the mission, and the character, being looked at

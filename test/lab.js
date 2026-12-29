@@ -7,7 +7,7 @@
 //   node test/lab.js --suite skill          one hard computer among normal ones. Also: styles, cards
 //   node test/lab.js 2,4 --suite strategies every plan in strategies.js against every other: how many are worth playing? --wars is per pair in a duel,
 //                                           tables in all with more players. --only a,b shows just these, and works with --set, --mod and --vs like the scorecard
-//   node test/lab.js --shape sea            only one shape of map (SHAPES in sim.js), with any of the above
+//   node test/lab.js --shape mere           only one shape of map (SHAPES in sim.js), with any of the above
 //   node test/lab.js --real wars.json       real wars, from the stats database, by the same measures. The end of worker/queries.sql says how to get the file
 //   node test/lab.js check                  tests of the lab itself (part of npm test)
 // Also --level easy|normal|hard and --shapes (length by kind of map). Wars already played with the same rules are kept in test/.lab,
@@ -36,7 +36,7 @@ const loaded = new Map();
 function load(rules) { // a copy of the game to itself, so two sets of rules can never leak into each other. `posts`: normal's limit on barracks is not for those laid over it
   if (loaded.has(rules.key)) return loaded.get(rules.key);
   const Sim = require(path.join(rules.dir, 'sim.js')), AI = require(path.join(rules.dir, 'ai.js')); for (const [k, v] of rules.set) { const q = k.split('.'), last = q.pop(); q.reduce((o, x) => o[x], Sim.RULES)[last] = v; }
-  for (const [k, m] of Object.entries(minds(AI))) AI.MINDS[k] = { posts: undefined, ...m }; const mod = rules.mod ? require(rules.mod)(Sim, AI) : {}, g = { Sim, AI, mod, plans: Object.fromEntries(P.playable(Sim.RULES, mod.strategies, rules.shape).map(c => [c.id, c])) }; for (const k in g.plans) AI.MINDS['~' + k] = { posts: undefined, ...g.plans[k].mind }; loaded.set(rules.key, g); return g;
+  for (const [k, m] of Object.entries(minds(AI))) AI.MINDS[k] = { posts: undefined, ...m }; const mod = rules.mod ? require(rules.mod)(Sim, AI) : {}, g = { Sim, AI, mod, plans: Object.fromEntries(P.playable(Sim.RULES, mod.strategies).map(c => [c.id, c])) }; for (const k in g.plans) AI.MINDS['~' + k] = { posts: undefined, ...g.plans[k].mind }; loaded.set(rules.key, g); return g;
 }
 function play({ rules, n, g, level, suite, table, key }) {
   const { Sim, AI, mod, plans } = load(rules), seed = 500 + g * 31, s = Sim.create({ players: n, seed, human: false, shape: rules.shape }), seats = table || (suite ? SUITES[suite].seats(n, g) : null), dt = 1 / 30;
@@ -209,7 +209,7 @@ async function check() {
   ok(ring.viable === 4 && ring.counter > 12, `rock, paper, scissors is all viable, with counterplay (${ring.counter.toFixed(0)} points)`); ok(ladder.counter < ring.counter / 2, `a plain ladder has little of it (${ladder.counter.toFixed(0)})`);
   const all = load(now).plans, used = new Set([...P.CATALOG.flatMap(c => c.uses), ...Object.keys(P.AMBIENT)]), rules = Object.keys(load(now).Sim.RULES), lost = rules.filter(k => !used.has(k)), gone = [...used].filter(k => !rules.includes(k));
   ok(!lost.length, lost.length ? `a rule no strategy uses: ${lost.join(', ')}. Add one to test/strategies.js, or say in AMBIENT why nobody can plan around it` : 'every rule has a strategy that uses it, or a reason why not'); ok(!gone.length, `the catalog names only rules that exist ${gone.join(', ')}`);
-  const sea = P.playable(load(now).Sim.RULES, [], 'sea'); ok(P.CATALOG.every(c => (c.only ? sea.includes(c) : all[c.id]) && c.words && [c.shows].flat().filter(Boolean).every(t => t.replace('-', '') in P.TRAITS)) && sea.length === P.CATALOG.length, 'every strategy can be played, and says how to recognise it');
+  ok(P.CATALOG.every(c => all[c.id] && c.words && [c.shows].flat().filter(Boolean).every(t => t.replace('-', '') in P.TRAITS)), 'every strategy can be played, and says how to recognise it');
   const bare = rulesOf({ set: 'crown.on=false' }); ok(!load(bare).plans.kingslayer && all.kingslayer, 'a strategy is left out where its rule does not exist');
   const t1 = tables(now, 4, 40), cut = P.CATALOG.pop(), kept = P.CATALOG.splice(1, 1)[0]; loaded.delete(now.key); const t2 = new Set(tables(now, 4, 40).filter(j => !j.control).map(j => j.key)), same = t1.filter(j => !j.control && t2.has(j.key)).length; P.CATALOG.splice(1, 0, kept); P.CATALOG.push(cut); loaded.delete(now.key); ok(same >= 18 && same < 40, `a new strategy leaves most tables as they were (${same} of 40)`);
   const job = { rules: now, n: 2, level: 'normal', suite: 'strategies', ...tables(now, 2, 2)[0] }, d1 = play(job), d2 = play(job); ok(JSON.stringify(d1) === JSON.stringify(d2) && d1.did.length === 2, 'a war between two plans is the same every time');

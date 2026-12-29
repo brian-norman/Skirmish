@@ -6,7 +6,7 @@
 // Before the war everything rides on presence (see relay-client.js), which always delivers the latest value.
 // Only a copy of the war that no longer fits, because it is too old or out of step, is replaced by another player's (fall, seek, feed, load).
 (root => {
-const STEPS = 3, V = 2, SEATS = 8, COLORS = 8, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15, MODES = ['free', 'sides', 'coop'];
+const STEPS = 3, V = 3, SEATS = 8, COLORS = 8, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15, MODES = ['free', 'sides', 'coop'];
 const now = () => performance.now() / 1000, size = v => JSON.stringify(v).length;
 const clean = v => String(v ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 14);
 const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;

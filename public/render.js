@@ -57,7 +57,6 @@ const PIECES = {
   base:     { body: 'M29 0A29 29 0 1 1 -29 0A29 29 0 1 1 29 0Z', gap: 'M0 -18L5.1 -6L18.1 -4.9L8.2 3.7L11.2 16.4L0 9.6L-11.2 16.4L-8.2 3.7L-18.1 -4.9L-5.1 -6Z' }, // a star, like a capital on a map
   barracks: { body: 'M-23 15V-4L0 -17L23 -4V15Z', gap: 'M-17 12V4A4 4 0 0 1 -9 4V12ZM-4 12V4A4 4 0 0 1 4 4V12ZM9 12V4A4 4 0 0 1 17 4V12Z' }, // a long hall with three doors
   castle:   { body: 'M-19 18V-18H-14.5V-8.5H-2.2V-18H2.2V-8.5H14.5V-18H19V18Z', gap: 'M-6.5 15V7A6.5 6.5 0 0 1 6.5 7V15Z' },
-  harbour:  { body: 'M-24 4H-3V-23L20 0H1V4H24L15 19H-15Z', gap: 'M-13 9H13L11 13H-11Z' }, // a sailing boat
   wall:     { body: 'M-22 -13H22V13H-22Z', line: 'M-22 0H22M-7 -13V0M9 -13V0M-14 0V13M1 0V13M15 0V13' },
   strike:   { body: 'M0 -10L-10 -14V-24L0 -19L10 -24V-14ZM0 22C-6 22 -11 12 -11 4C-11 -4 -7 -11 0 -11C7 -11 11 -4 11 4C11 12 6 22 0 22Z', shine: 'M-5 4Q-5 -1 -2.5 -4', turn: 35 }, // a falling bomb
   // Places and things of the campaign (`look` in campaign.js says what wears which, or shows it beside a task). `size` is how much bigger they are on the map, `label` where the contents are drawn.
@@ -413,9 +412,6 @@ function draw(g, s, view) {
     const q = { t, x, y, r }; troops.push(q); sides[t.o].push(q);
   }
   const discs = (list, r, c) => { g.fillStyle = c; for (const q of list) { g.beginPath(); g.arc(q.x, q.y, r * q.r, 0, TAU); g.fill(); } };
-  if (s.lakes.length || s.coast.length) { // a boat under everyone afloat
-    let any = false; g.beginPath(); for (const { t, x, y } of troops) if (Sim.sailing(s, t)) { any = true; const c = Math.cos(t.a), q = Math.sin(t.a), at = (u, v) => [x + u * c - v * q, y + u * q + v * c]; g.moveTo(...at(17, 0)); g.quadraticCurveTo(...at(6, 10), ...at(-12, 8)); g.lineTo(...at(-12, -8)); g.quadraticCurveTo(...at(6, -10), ...at(17, 0)); g.closePath(); }
-    if (any) { g.fillStyle = P.paper; g.strokeStyle = P.ink; g.lineWidth = 3; g.fill(); g.stroke(); } }
   if (view.sel.size) discs(troops.filter(q => view.sel.has(q.t.id)), 9, P.ink);
   for (const p of s.players) if (Sim.sieging(s, p.id)) { // siege power: a golden edge, for everyone to see
     const R = 10.5 + (view.calm ? 0 : Math.sin(now * 5) * 0.9); if (z > 0.45) discs(sides[p.id], R + 1.2, P.ink); discs(sides[p.id], R, GOLD); }

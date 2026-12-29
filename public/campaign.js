@@ -24,7 +24,7 @@ const SPARE = 7, CAST = {
     ['', 'foe', 'Steals anything that shines. That is not their earring.'], ['tea', 'foe', 'Was at the party too. Left with the teapot.'], ['siege', 'friend', 'Used to dust for the Duchess. Left by the window.'], ['mail', 'friend', 'Went very quiet about some stamps.'], ['medal', 'friend', 'Gave the medal back. Kept the ribbon.'], ['masterpiece', 'friend', 'Returned the stamps, and every spoon but one.']] },
   mason: { name: 'The Mason', short: 'Mason', color: 6, trait: { mends: true }, temper: 'warden', lore: [
     ['', 'foe', 'Has never once been late. Has never once been paid, either.'], ['stones', 'neighbour', 'Shook your hand. It still hurts.'], ['honey', 'neighbour', 'Has a twin over the wall. Built the wall.'], ['bridge', 'foe', 'Does not want to talk about the bridge.'], ['tower', 'friend', 'Built the palace. Still waiting for the money.'], ['orchard', 'friend', 'Speaks to their twin again. Mostly about walls.'], ['hammer', 'friend', 'Was locked in for a week. Fixed the draught.'], ['masterpiece', 'friend', 'Is making a table. It seats six.'], ['friday', 'friend', 'Made the table longer. It seats eight.']] },
-  captain: { name: 'The Captain', short: 'Captain', color: 0, trait: { sails: true }, temper: 'prowler', lore: [
+  captain: { name: 'The Captain', short: 'Captain', color: 0, trait: { wades: true }, temper: 'prowler', lore: [
     ['', 'foe', 'Sells tickets for a ferry nobody takes any more.'], ['ferry', 'neighbour', 'Gets seasick on land. The patch is for the wind.'], ['lights', 'friend', 'Posts a letter every day. Will not say to whom.'], ['friday', 'friend', 'Got an answer. Has read it eleven times.']] },
   bees: { name: 'The Beekeeper', short: 'Bees', color: 2, trait: { pace: 1.5 }, temper: 'builder', lore: [
     ['', 'foe', 'Tells the bees everything. The bees tell everyone.'], ['honey', 'neighbour', 'Sends you honey. Asks after the Mason, quietly.'], ['orchard', 'friend', 'Has the Mason over on Sundays. Hides the good chairs.'], ['masterpiece', 'friend', 'Put a hive on the Mason\'s roof. It was a present.']] },
@@ -60,7 +60,7 @@ const BANTER = {
 };
 const hue = (who, mine) => CAST[who].color === mine ? SPARE : CAST[who].color;
 // What friends teach you, from the mission after the one that wins them over
-const GIFTS = { siege: { quick: true }, tower: { mends: true }, orchard: { pace: 1.15 }, lights: { sails: true }, mail: { hauls: true }, medal: { drill: true } };
+const GIFTS = { siege: { quick: true }, tower: { mends: true }, orchard: { pace: 1.15 }, lights: { wades: true }, mail: { hauls: true }, medal: { drill: true } };
 // There is no difficulty to choose. `push` is how many the foe starts with and sends, how fast they train more and how sharp they are.
 // Each mission has its own, so that the story gets harder step by step (test/missions.js measures it), and `form`, how the player has been
 // doing, moves it a little: every loss takes a step off the next try, every win puts half a step back or on top.
@@ -74,21 +74,12 @@ function arc(cx, cy, r, from, to) {
   const n = Math.round((to - from) / 360 * TAU * r / 39), at = i => { const a = (from + (to - from) * i / n) * TAU / 360; return [cx + cos(a) * r, cy + sin(a) * r]; };
   return Array.from({ length: n }, (_, i) => { const [x1, y1] = at(i), [x2, y2] = at(i + 1); return { x1, y1, x2, y2 }; });
 }
-// ---- water: boats land in coves, where the water reaches into the land (`ways` in sim.js) ---------
+// ---- water ---------------------------------------------------------------------
 // A shore through these points, rounded off
 function shore(P) {
   const out = []; for (let i = 0; i < P.length - 1; i++) { const [a, b, c, d] = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]], n = Math.max(1, Math.round(hyp(c[0] - b[0], c[1] - b[1]) / 26));
     for (let k = 0; k < n; k++) { const u = k / n; out.push([0, 1].map(j => Math.round(0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u * u * u)))); } }
   return [...out, P[P.length - 1]];
-}
-// Water from the north edge to the south, between a west shore and an east shore, both listed from north to south. Islands are [x, y, r, coves in degrees], in the same
-// order: the water is then two lakes that overlap, one round each side of them. All lakes run the same way round, or they would cancel out where they overlap.
-function strait(s, west, east, isles = []) {
-  if (!isles.length) return s.lakes = [[...shore(west), ...shore(east).reverse()]];
-  const rim = ([x, y, r, coves], from, to) => { const n = 24; return Array.from({ length: n + 1 }, (_, i) => { const a = from + (to - from) * i / n, dent = Math.max(0, ...coves.map(c => { let d = a - c; d = (d - 360 * Math.round(d / 360)) / 26; return d * d < 1 ? (1 - d * d) * (1 - d * d) : 0; })), q = r * (1 - 0.2 * dent); return [Math.round(x + cos(a * TAU / 360) * q), Math.round(y + sin(a * TAU / 360) * q)]; }); };
-  const ends = [isles[0], isles[isles.length - 1]], gap = 32;
-  s.lakes = [[...shore(west), [ends[1][0] + gap, s.h + 60], ...[...isles].reverse().flatMap(q => [[q[0] + gap, q[1] + q[2] + 16], ...rim(q, 78, 282), [q[0] + gap, q[1] - q[2] - 16]]), [ends[0][0] + gap, -60]],
-    [[ends[0][0] - gap, -60], ...isles.flatMap(q => [[q[0] - gap, q[1] - q[2] - 16], ...rim(q, -102, 102), [q[0] - gap, q[1] + q[2] + 16]]), [ends[1][0] - gap, s.h + 60], ...shore(east).reverse()]];
 }
 const round = (x, y, r) => Array.from({ length: 24 }, (_, i) => [Math.round(x + cos(i * TAU / 24) * r * (1 + 0.05 * cos(i * TAU / 8))), Math.round(y - sin(i * TAU / 24) * r * 0.86)]); // a pond
 const wall = (s, o, segs) => { for (const w of segs) Sim.addWall(s, o, w.x1, w.y1, w.x2, w.y2); };
@@ -255,11 +246,11 @@ const north = push => Math.max(0.1, Math.min(0.4, 0.4 - (1.3 - push) * 0.6));
 const PASS = 40, EXIT = [20, 540], COLUMNS = [18, 32, 46, 60, 74, 88].map(h => h / 24);
 const TROLLEY = [420, 760], TEA = [[620, 590], [860, 690], [1080, 520], [1330, 350]], COLD = 4;
 const QUARRY = [[450, 480], [1120, 800], [1210, 290]], STONE = 8, MARKET = 5; // quarry-days for a bridge
-// The Captain's strait, and the lighthouse on its far shore
-const PIER = [572, 560], LIGHT = [1290, 240], SAWN = 4;
+// The Captain's bridge, and the lighthouse over the river
+const PLANK = [850, 560], LIGHT = [1290, 240], SAWN = 4;
 const PARCELS = 4, DROPS = [[610, 570], [1010, 560], [520, 250], [1010, 900], [660, 900], [1000, 230]];
 const REIGN = 2; // days with the paper crown
-const LAMPS = [[900, 215], [1010, 610], [900, 1000]], LAMP = ['north', 'middle', 'south'], NIGHT = 0.75, DARK = 6, SAILS = [16, 32, 40, 56, 64, 80, 88, 104, 112, 128, 136].map(h => h / 24);
+const LAMPS = [[900, 215], [1010, 610], [900, 1000]], LAMP = ['north', 'middle', 'south'], NIGHT = 0.75, DARK = 6, MARCHES = [16, 32, 40, 56, 64, 80, 88, 104, 112, 128, 136].map(h => h / 24);
 const COACHES = [12, 23, 34, 45, 56, 67, 78, 89, 100, 111].map(h => h / 24), DEPOTS = [[80, 330], [700, 80], [1240, 1210]], ROBBED = 5, SAFE = 4;
 const MANOR = [[540, 830], [500, 560], [860, 900], [800, 590], [640, 250], [1210, 700], [1040, 330], [1260, 1010], [1580, 760]], MANORS = 6, SUNDAY = 6;
 const LOCKS = [[1180, 575], [1180, 245], [1180, 905]], RUST = 7;
@@ -384,26 +375,25 @@ const MISSIONS = [
 
   { id: 'ferry', push: 0.7, from: 'duchess', foe: 'captain', name: 'The last ferry', task: 'Take the lighthouse before Friday', piece: 'lighthouse', look: looks(['lighthouse', [LIGHT]]),
     quote: 'Somebody is sawing at my new bridge, dear. From a rowing boat.',
-    how: 'Take the harbour, and your troops sail across by themselves. They fight badly afloat, so land where nobody waits.',
-    tip: 'Send everyone to an empty beach first. Gather there, then walk to the lighthouse together.',
+    how: 'The Captain guards the bridge. You can wade across anywhere else, but slowly, and nobody in the water rolls an extra die.',
+    tip: 'Leave the bridge alone. Gather on the bank further north, wade over together, then take the lighthouse.',
     build(color, seed, push) {
-      const s = start('ferry', 1700, 1050, color, seed, push); strait(s, [[650, -60], [655, 60], [602, 190], [660, 360], [612, 560], [668, 740], [604, 900], [650, 1010], [650, 1110]], [[1070, -60], [1070, 20], [1120, 110], [1064, 220], [1120, 340], [1060, 450], [1120, 560], [1062, 665], [1120, 770], [1060, 870], [1116, 950], [1070, 1110]]);
-      s.hills = [[1420, 440, 85]]; s.woods = [...grove(400, 480, 48), ...grove(1240, 540, 50), ...grove(300, 180, 42)];
-      base(s, ME, 220, 760, 20); base(s, FOE, 1490, 760, 16 * push); posts(s, -1, [[450, 270], [430, 930]]); posts(s, FOE, [[1550, 230]], 5 * push);
-      Sim.addStruct(s, 'harbour', FOE, ...PIER); crowd(s, FOE, 5 * push, ...PIER); Sim.addStruct(s, 'harbour', FOE, 1160, 770);
-      posts(s, FOE, [LIGHT], 9 * push); wall(s, FOE, arc(...LIGHT, 92, 120, 235)); crowd(s, FOE, 6 * push, 1158, 340); return s;
+      const s = start('ferry', 1700, 1050, color, seed, push), [px, py] = PLANK; s.river = shore([[850, -80], [820, 60], [868, 220], [838, 400], [850, 560], [872, 720], [828, 880], [852, 1130]]); s.bridges = [[px, py, 1, 0]];
+      s.hills = [[1420, 440, 85]]; s.woods = [...grove(400, 480, 48), ...grove(1100, 420, 50), ...grove(640, 200, 46), ...grove(300, 180, 42)];
+      base(s, ME, 220, 760, 20); base(s, FOE, 1490, 760, 16 * push); posts(s, -1, [[450, 270], [620, 880]]); posts(s, FOE, [[1550, 230]], 5 * push); posts(s, FOE, [[1010, 860]], 5 * push);
+      crowd(s, FOE, 12 * push, px + 85, py); posts(s, FOE, [LIGHT], 9 * push); wall(s, FOE, arc(...LIGHT, 92, 120, 235)); return s;
     },
     step(s, dt, push) {
       const M = s.mission, us = s.troops.filter(t => t.o === ME); tell(s, 'hello', 'captain', 'Ahoy! Mind the gap. I am still making it.', 'glad');
-      if (us.some(t => Sim.sailing(s, t))) tell(s, 'oar', 'captain', 'That is the wrong end of the oar.', 'glad'); if (s.day === 1) tell(s, 'road', 'captain', 'Never trust a road. It just lies there.');
-      if (us.some(t => t.x > 1070)) tell(s, 'land', 'captain', 'You want a return ticket?', 'cross'); if (ours(s, PIER)) tell(s, 'pier', 'duchess', 'Do try not to get wet, dear.', 'glad'); if (s.day === SAWN - 1) once(s, 'last', () => say(s, 'Thursday. The bridge is hanging by a plank', FOE, true));
-      // Out with both tides: to win the pier back, or to rob whatever of yours is nearest the water
-      const tide = () => { const [b] = s.structs.filter(b => b.o === ME && b.x < 900).sort((a, c) => (c.k === 'harbour') - (a.k === 'harbour') || c.x - a.x || a.id - c.id); return b && { n: (5 + s.day * 3) * push, x: b.x, y: b.y, meet: [1190, 800], home: 7, keep: [[...LIGHT, 170], [1158, 340, 60]] }; };
+      if (us.some(t => Sim.inWater(s, t.x, t.y))) tell(s, 'wade', 'captain', 'On foot? I used to charge for that.', 'glad'); if (s.day === 1) tell(s, 'road', 'captain', 'Never trust a road. It just lies there.');
+      if (us.some(t => t.x > 930)) tell(s, 'land', 'captain', 'You want a return ticket?', 'cross'); if (s.t > 6) tell(s, 'wet', 'duchess', 'Do try not to get wet, dear.', 'glad'); if (s.day === SAWN - 1) once(s, 'last', () => say(s, 'Thursday. The bridge is hanging by a plank', FOE, true));
+      // Out twice a day, to rob whatever of yours is nearest the water
+      const tide = () => { const [b] = s.structs.filter(b => b.o === ME && b.x < 900).sort((a, c) => c.x - a.x || a.id - c.id); return b && { n: (5 + s.day * 3) * push, x: b.x, y: b.y, meet: [1060, 720], home: 7, keep: [[...LIGHT, 170], [PLANK[0] + 90, PLANK[1], 90]] }; };
       raid(s, tide, { at: 9, go: 12 }); raid(s, tide, { at: 19, go: 21, M: M.eve ||= {} });
       if (ours(s, LIGHT)) end(s, true); else if (s.day >= SAWN) end(s, false, 'Friday. The bridge falls in, and the Captain rows round it twice.');
     },
-    goal: s => { const d = SAWN - s.t / DAY, b = s.structs.find(b => b.x === LIGHT[0] && b.y === LIGHT[1]); return { text: ours(s, PIER) ? 'Take the lighthouse' : 'Take the harbour, then the lighthouse', k: ours(s, PIER) ? 0.5 + b.cap / 2 : 0, foe: 1 - d / SAWN, foeText: `Bridge is sawn through in ${left(d)}` }; },
-    marks: s => [...ours(s, PIER) ? [] : [{ at: PIER, r: 42 }], ...ours(s, LIGHT) ? [] : [{ at: LIGHT, r: 46 }], ...named(s, [LIGHT], 'Lighthouse', 48)],
+    goal: s => { const d = SAWN - s.t / DAY, b = s.structs.find(b => b.x === LIGHT[0] && b.y === LIGHT[1]); return { text: 'Take the lighthouse', k: b.capBy === ME ? b.cap : 0, foe: 1 - d / SAWN, foeText: `Bridge is sawn through in ${left(d)}` }; },
+    marks: s => [...ours(s, LIGHT) ? [] : [{ at: LIGHT, r: 46 }], ...named(s, [LIGHT], 'Lighthouse', 48)],
     won: ['captain', 'Thirty years I rowed them all over. Then you built a bridge.'] },
 
   { id: 'honey', push: 1.2, from: 'duchess', foe: 'bees', name: 'Bedtime for bees', task: `Hold ${HIVES} of the 5 hives at once`, piece: 'hive', look: looks(['hive', HIVE]),
@@ -590,28 +580,30 @@ const MISSIONS = [
     marks: s => [...CAMPS.filter(p => !ours(s, p)).map(([x, y]) => ({ at: [x, y], r: 46 })), ...named(s, CAMPS, 'Camp', 41)],
     won: ['mason', 'The wall can come down.” The Beekeeper nods. “Leave the bit with bees in.', 'glad'], prize: 'The Beekeeper joins you. Your troops now train faster.' },
 
-  { id: 'lights', push: 1.25, star: 'captain', from: 'captain', foe: 'major', pals: ['captain'], name: 'Lights out', task: 'Relight all 3 lighthouses before Sunday', piece: 'lighthouse', look: looks(['lighthouse', LAMPS]),
+  { id: 'lights', push: 0.9, star: 'captain', from: 'captain', foe: 'major', pals: ['captain'], name: 'Lights out', task: 'Relight all 3 lighthouses before Sunday', piece: 'lighthouse', look: looks(['lighthouse', LAMPS]),
     quote: 'The Major put out my lights. Something about sleep. Bring boots, and a bucket.',
-    how: 'Hold all three until the night is over. The Major sails at eight and at four: meet the boats on the beach.',
-    tip: 'Take one island at a time, and leave a crowd on each. Troops in boats never roll an extra die.',
+    how: 'Hold all three until the night is over. The Major marches at eight and at four: meet them on the bridges.',
+    tip: 'Take one light at a time, and leave a crowd at each. Whoever wades never rolls an extra die.',
     build(color, seed, push) {
-      const s = start('lights', 1900, 1200, color, seed, push); strait(s, [[470, -60], [470, 60], [420, 200], [475, 350], [418, 520], [470, 680], [420, 850], [475, 1010], [440, 1260]], [[1400, -60], [1400, 60], [1450, 210], [1392, 350], [1450, 500], [1395, 620], [1452, 760], [1395, 890], [1450, 1040], [1410, 1260]], [[...LAMPS[0], 130, [195, 345]], [...LAMPS[1], 142, [180, 0]], [...LAMPS[2], 130, [165, 15]]]);
-      s.hills = [[1640, 380, 85]]; s.woods = [...grove(330, 640, 45), ...grove(1600, 880, 45), ...grove(1580, 130, 45)];
-      base(s, ME, 215, 330, 24); base(s, PAL, 215, 930, 18); base(s, FOE, 1700, 640, 20 * push); for (const [o, x, y] of [[ME, 384, 200], [PAL, 384, 850], [FOE, 1488, 500], [FOE, 1488, 1040]]) Sim.addStruct(s, 'harbour', o, x, y);
-      posts(s, -1, [[400, 400], [130, 640]]); posts(s, FOE, [[1760, 230], [1760, 1020]], 5 * push); posts(s, FOE, LAMPS, 9 * push); for (const [x, y] of [[900, 304], [1010, 711], [900, 1089]]) Sim.addStruct(s, 'harbour', FOE, x, y); s.mission.lit = 0; Object.assign(s.players[ME].inv, { castle: 1, strike: 1 }); return s;
+      const s = start('lights', 1900, 1200, color, seed, push); // one river, down the west side and up the east, with its bend off the map
+      s.river = [...shore([[500, -80], [500, 60], [540, 200], [495, 350], [535, 520], [490, 680], [535, 850], [495, 1010], [500, 1300]]), ...shore([[1400, 1300], [1400, 1040], [1360, 890], [1405, 760], [1360, 620], [1405, 500], [1360, 350], [1400, 210], [1400, -80]])];
+      s.bridges = [[540, 200, 1, 0], [535, 850, 1, 0], [1405, 500, 1, 0], [1360, 890, 1, 0]]; s.lakes = [round(930, 410, 84), round(930, 805, 84)];
+      s.hills = [[1640, 380, 85]]; s.woods = [...grove(330, 640, 45), ...grove(1600, 880, 45), ...grove(1580, 130, 45), ...grove(690, 520, 45), ...grove(1190, 700, 45)];
+      base(s, ME, 215, 330, 24); base(s, PAL, 215, 930, 18); base(s, FOE, 1700, 640, 20 * push);
+      posts(s, -1, [[400, 400], [130, 640]]); posts(s, FOE, [[1760, 230], [1760, 1020]], 5 * push); posts(s, FOE, LAMPS, 9 * push); s.mission.lit = 0; Object.assign(s.players[ME].inv, { castle: 1, strike: 1 }); return s;
     },
     step(s, dt, push) {
-      const M = s.mission, on = LAMPS.filter(p => ours(s, p)), n = on.length; tell(s, 'hello', 'major', 'I am an admiral now! Which end is the front?', 'glad'); if (s.t > 9) tell(s, 'reply', 'captain', 'The end that is not sinking.');
-      if (n) tell(s, 'one', 'captain', 'There she shines!', 'glad'); if (n === 2) tell(s, 'two', 'major', 'Who left the lights on?', 'cross'); if (s.day === 2) tell(s, 'sick', 'captain', 'I am fine at sea. It is the land that sways.'); if (s.day === DARK - 1) once(s, 'last', () => say(s, 'Saturday. The fleet comes in tonight', FOE, true));
+      const M = s.mission, on = LAMPS.filter(p => ours(s, p)), n = on.length; tell(s, 'hello', 'major', 'I am an admiral now! Which end is the front?', 'glad'); if (s.t > 9) tell(s, 'reply', 'captain', 'The wet one.');
+      if (n) tell(s, 'one', 'captain', 'There she shines!', 'glad'); if (n === 2) tell(s, 'two', 'major', 'Who left the lights on?', 'cross'); if (s.day === 2) tell(s, 'sick', 'captain', 'I never get lost. It is the land that moves.'); if (s.day === DARK - 1) once(s, 'last', () => say(s, 'Saturday. The fleet comes in tonight', FOE, true));
       if (n === 3) { if (!M.lit) say(s, 'All three are lit. Keep them so', ME, true); M.lit += dt / DAY; }
-      const i = M.sent || 0, ids = column(s, SAILS, i => [(9 + i * 3) * push, 1560, 560]); if (ids) { // for whichever of your lights is watched least, or to keep the last of the Major's own
-        const men = p => s.troops.reduce((n, t) => n + (ally(s, t.o, ME) && hyp(t.x - p[0], t.y - p[1]) < 150), 0), to = [...on.length ? on : [LAMPS[i % 3]]].sort((a, b) => men(a) - men(b))[0]; Sim.order(s, FOE, ids, ...to); say(s, `The Major sails for the ${LAMP[LAMPS.indexOf(to)]} light`); }
+      const i = M.sent || 0, ids = column(s, MARCHES, i => [(9 + i * 3) * push, 1560, 560]); if (ids) { // for whichever of your lights is watched least, or to keep the last of the Major's own
+        const men = p => s.troops.reduce((n, t) => n + (ally(s, t.o, ME) && hyp(t.x - p[0], t.y - p[1]) < 150), 0), to = [...on.length ? on : [LAMPS[i % 3]]].sort((a, b) => men(a) - men(b))[0]; Sim.order(s, FOE, ids, ...to); say(s, `The Major marches on the ${LAMP[LAMPS.indexOf(to)]} light`); }
       raid(s, () => { const [to] = LAMPS.filter(p => !ours(s, p)).sort((a, b) => b[1] - a[1]); return to && s.day > 0 && { n: 8 + s.day * 3, x: to[0], y: to[1], meet: [330, 870] }; }, { o: PAL }); // the Captain lends a hand at noon
       if (M.lit >= NIGHT) end(s, true); else if (s.day >= DARK) end(s, false, 'Sunday. The fleet comes in, and parks on the lighthouses.');
     },
     goal: s => { const n = LAMPS.filter(p => ours(s, p)).length, d = DARK - s.t / DAY, M = s.mission; return { text: n === 3 ? 'Keep all three lit' : `Relight the lighthouses: ${n} of 3`, k: n / 6 + 0.5 * M.lit / NIGHT, foe: 1 - d / DARK, foeText: `The fleet is due in ${left(d)}` }; },
     marks: s => [...LAMPS.filter(p => !ours(s, p)).map(p => ({ at: p, r: 46 })), ...named(s, LAMPS, 'Lighthouse', 48)],
-    won: ['captain', 'Look at them. You could find your way home by any of those.', 'glad'], prize: 'The Captain joins you. Your boats now set off at once, and fight as well as anyone ashore.' },
+    won: ['captain', 'Look at them. You could find your way home by any of those.', 'glad'], prize: 'The Captain joins you. Your troops now fight as well in a river as on land.' },
 
   { id: 'mail', push: 1.95, star: 'post', from: 'post', foe: 'duchess', pals: ['post'], tune: 'post', name: 'Return to sender', task: `Rob ${ROBBED} mail coaches before ${SAFE} reach the Duchess`, piece: 'coach', look: (s, d) => d.k === 'wagon' && 'coach',
     quote: 'The Duchess is opening other people\'s letters. Nobody opens a letter. Stop those coaches.',
@@ -732,7 +724,7 @@ const MISSIONS = [
       const s = start('masterpiece', 2100, 1350, color, seed, push); s.nextDrop = DAY * 0.8; s.players[FOE].pace *= 1.6; s.crown = FOE;
       s.lakes = [[...shore([[1880, -60], [1880, 130], [1826, 290], [1880, 420], [1812, 560], [1880, 700], [1810, 840], [1730, 960], [1580, 1000], [1450, 1090], [1395, 1200], [1430, 1300], [1420, 1410]]), [2500, 1800], [2500, -400]]]; // the sea behind the palace
       s.hills = [[...KEEP, 255], [1060, 850, 105]]; s.woods = [...grove(1130, 300, 60), ...grove(1330, 900, 50), ...grove(440, 640, 45)];
-      base(s, ME, 240, 1080, 20); base(s, FOE, ...KEEP, 34 * push); base(s, PAL, 700, 1190, 12); base(s, PAL + 1, 240, 430, 14); base(s, PAL + 2, 660, 180, 14); base(s, PAL + 4, 1180, 1190, 14); base(s, PAL + 5, 690, 720, 12); Sim.addStruct(s, 'harbour', PAL + 4, 1362, 1190);
+      base(s, ME, 240, 1080, 20); base(s, FOE, ...KEEP, 34 * push); base(s, PAL, 700, 1190, 12); base(s, PAL + 1, 240, 430, 14); base(s, PAL + 2, 660, 180, 14); base(s, PAL + 4, 1180, 1190, 14); base(s, PAL + 5, 690, 720, 12);
       const spot = (a, r) => [Math.round(KEEP[0] + cos(a * TAU / 360) * r), Math.round(KEEP[1] + sin(a * TAU / 360) * r)];
       for (const a of [75, 180, 285]) { Sim.addStruct(s, 'castle', FOE, ...spot(a, 184)); crowd(s, FOE, 8 * push, ...spot(a, 184)); }
       posts(s, FOE, [spot(20, 184), spot(340, 184)]); wall(s, FOE, arc(...KEEP, 236, 0, 360));
@@ -757,7 +749,7 @@ const MISSIONS = [
       if (s.day && hour(s) >= 4) once(s, 'guests' + s.day, () => { crowd(s, FOE, (12 + s.day * 4) * push, ...KEEP); tell(s, 'guests', 'duchess', 'I have invited some guests of my own.', 'glad'); });
       // She sends a party out early. Your friends set off at noon, for whatever of hers is nearest them.
       raid(s, () => { const [b] = s.structs.filter(b => ally(s, b.o, ME)).sort((a, c) => at(a) - at(c) || a.id - c.id); return b && s.day > 0 && { n: Math.min(40, 8 + s.day * 4) * push, x: b.x, y: b.y, meet: [KEEP[0] - 290, KEEP[1] + 90], home: 34 }; }, { at: 5, go: 8 });
-      tell(s, 'sea', 'captain', 'I know a way in at the back.'); raid(s, () => s.day > 0 && { n: 9 + Math.min(5, s.day) * 3, x: charge ? KEEP[0] : 1610, y: charge ? KEEP[1] : 900, meet: [1300, 1130] }, { o: PAL + 4 }); // by boat, to the beach behind the palace
+      tell(s, 'sea', 'captain', 'I know a way in at the back.'); raid(s, () => s.day > 0 && { n: 9 + Math.min(5, s.day) * 3, x: charge ? KEEP[0] : 1610, y: charge ? KEEP[1] : 900, meet: [1300, 1130] }, { o: PAL + 4 }); // round the back
       for (const o of [PAL + 1, PAL + 2, PAL + 5]) raid(s, () => { const h = home(s, o), [b] = s.structs.filter(b => b.o === FOE && (charge || at(b) > 260)).sort((a, c) => hyp(a.x - h?.x, a.y - h?.y) - hyp(c.x - h?.x, c.y - h?.y) || a.id - c.id); return h && b && s.day > 0 && { n: 10 + Math.min(4, s.day) * 3, x: b.x, y: b.y, meet: [h.x + (KEEP[0] - h.x) * 0.3, h.y + (KEEP[1] - h.y) * 0.3], home: 6 }; }, { o });
       flock(s, 1, { o: PAL, from: 1 }); if (s.day === MENDED - 1) once(s, 'last', () => say(s, 'Saturday. The builders come tomorrow', FOE, true)); if (s.day >= MENDED) end(s, false, 'Sunday. The gap is bricked up, and everybody is sent home without cake.');
     },
@@ -766,10 +758,10 @@ const MISSIONS = [
     won: ['duchess', 'I only wanted everyone to visit, dear.'], prize: 'Nobody says anything. Then the Magpie turns out a pocket, and there are the stamps.' },
   { id: 'friday', push: 0.65, real: true, star: 'duchess', tune: 'duchess', from: 'duchess', foe: 'duchess', rivals: ['magpie', 'mason', 'captain', 'bees', 'post', 'major'], name: 'Fridays at four', task: 'Be the last one standing', piece: 'trolley',
     quote: 'You are all invited, dears. In writing, with a stamp. Do bring your troops.',
-    how: `Everyone for themselves, with everything there is: boats, wagons, the crown, and from Day ${RULES.final.late + 1} the hammer.`,
+    how: `Everyone for themselves, with everything there is: castles, wagons, the crown, and from Day ${RULES.final.late + 1} the hammer.`,
     tip: 'Let them wear each other out. Take grey posts, rob the crown, and be first at the hammer.',
     build(color, seed, push) { // a war like any other, on a map that is always the same
-      const M = find('friday'), cast = [M.foe, ...M.rivals], s = Sim.create({ players: 8, seed: 5, shape: 'sea', climate: 'mixed', colors: [color, ...cast.map(c => hue(c, color))] }); s.mission = { id: 'friday', said: [] }; s.rng = seed | 0; return enlist(s, M, cast, push);
+      const M = find('friday'), cast = [M.foe, ...M.rivals], s = Sim.create({ players: 8, seed: 5, shape: 'mere', climate: 'mixed', colors: [color, ...cast.map(c => hue(c, color))] }); s.mission = { id: 'friday', said: [] }; s.rng = seed | 0; return enlist(s, M, cast, push);
     },
     step(s) {
       const out = s.players.filter(p => !p.alive).length; if (s.t > 4) tell(s, 'hello', 'duchess', 'You all came!', 'glad'); if (s.t > 10) tell(s, 'jam', 'magpie', 'I brought back the teapot.', 'glad'); if (s.t > 18) tell(s, 'lost', 'major', 'Is this the right house?'); if (s.t > DAY) tell(s, 'letter', 'post', 'A letter for the Captain. From me.'); if (s.t > DAY + 4) tell(s, 'letter2', 'captain', 'There is something in my eye. The other one.', 'glad');
