@@ -41,8 +41,8 @@ const RULES = {
   // The endgame, once two sides are left and `from` days have passed, or after `late` days with any number, so that no
   // stand-off lasts: takeovers go `capture` times as fast, nobody is given walls, and every wall loses `wear` at dawn. A siege crate lands `first`
   // seconds in, then every dawn, announced `fall` seconds ahead: it takes `open` seconds in a ring of `r`, and brings `troops`
-  // and, for `days`, siege power: walls break `raze` times and takeovers go `take` times as fast. Anyone may concede.
-  final:    { on: true, from: 5, late: 8, capture: 2, wear: 40, first: 26, fall: 22.5, r: 90, open: 14, troops: 20, days: 1, raze: 4, take: 2 },
+  // and, for `days`, siege power: walls break `raze` times as fast. Takeovers do not, so that whoever is attacked has time to come home. Anyone may concede.
+  final:    { on: true, from: 5, late: 8, capture: 2, wear: 40, first: 26, fall: 22.5, r: 90, open: 14, troops: 10, days: 1, raze: 4 },
   // spawnHours = X, captureHours = Y, houses = how many troops the building supports. Nobody is trained while rivals are taking it
   base:     { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
@@ -925,7 +925,7 @@ function capture(s, dt) {
     if (b.capBy >= 0 && !near[b.capBy]) { b.capBy = near.findIndex((n, i) => n && ally(s, i, b.capBy)); if (b.capBy < 0) b.cap = 0; }
     if (b.capBy < 0) { const m = Math.max(...near); if (m > 0) { b.capBy = near.indexOf(m); b.cap = 0; } }
     if (b.capBy < 0) continue;
-    b.cap += dt / (R.captureHours * HOUR) * (s.final !== null ? RULES.final.capture : 1) * (sieging(s, b.capBy) ? RULES.final.take : 1);
+    b.cap += dt / (R.captureHours * HOUR) * (s.final !== null ? RULES.final.capture : 1);
     if (b.cap < 1) continue;
     const was = b.o, now = b.capBy;
     b.o = now; b.capBy = NOBODY; b.cap = 0; b.spawn = 0; s.players[now].taken++;

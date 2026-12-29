@@ -42,7 +42,7 @@ const WORDS = 450, PAGES = [
     ['Last stand', 'Far behind and down to one base, your troops near it roll an extra die for a day.'],
   ] },
   { title: 'The endgame', intro: `With two sides left after Day ${F.from}, or on Day ${F.late + 1} at the latest. Captures are ${times(F.capture)} as fast and all walls crumble.`, lines: [
-    ['Siege crate', `Hold its ring for ${F.open} seconds: ${F.troops} troops, and for a day walls and buildings fall much faster.`, 'siege'],
+    ['Siege crate', `Hold its ring for ${F.open} seconds: ${F.troops} troops, and for a day walls fall much faster.`, 'siege'],
   ] },
   { title: 'Who you play', lines: [
     ['Computers', 'Each has a way of its own. Tap its colour at the top to see it.'],

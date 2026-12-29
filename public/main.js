@@ -178,7 +178,7 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops in here until they 
                 crown: 'The crown marks the strongest player. Take one of their buildings and fresh troops join you',
                 behind: 'You are behind, so your buildings train a little faster until you catch up',
                 final: 'The endgame has begun. Takeovers are twice as fast, and even walls round a base crumble. You can concede from the menu under the clock',
-                siege: `Whoever holds the siege crate's ring gets ${RULES.final.troops} troops and a day of siege power: walls and buildings fall much faster`,
+                siege: `Whoever holds the siege crate's ring gets ${RULES.final.troops} troops and a day of siege power: walls fall much faster`,
                 dice: 'Every fight is a roll of the dice, and the higher number lives. An extra die means the best of two rolls counts',
                 twice: 'A golden die: your troops had two reasons for an extra die, like a castle and a hill, so they win ties too',
                 walls: 'Your troops are breaking a rival wall. The more of them, the faster it falls',
