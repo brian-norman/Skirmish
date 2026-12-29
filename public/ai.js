@@ -296,7 +296,7 @@ function command(s, p, L) {
       if (free.length < need && !(full && L.share && free.length > 20 && power[p.id] > power[b.o])) continue;
       // Go for the throat once clearly stronger; otherwise nibble at outposts.
       const ahead = b.o >= 0 ? power[p.id] / (power[b.o] + 8) : 1;
-      const worth = { base: siege || ahead > 1.25 ? 5 : 1.4, barracks: 1.5, castle: 0.9, harbour: 1.1 }[b.k] * (L.likes?.[b.o < 0 ? 'grey' : b.k] || 1) * (b.o >= 0 && b.o === p.grudge ? L.grudge : 1);
+      const worth = { base: siege || ahead > 1.25 ? 5 : 1.4, barracks: 1.5, castle: 0.9 }[b.k] * (L.likes?.[b.o < 0 ? 'grey' : b.k] || 1) * (b.o >= 0 && b.o === p.grudge ? L.grudge : 1);
       const q = worth * (b.o === giant ? 1.8 : 1) * (0.7 + rnd(s) * 0.6) / (hyp(b.x - cx, b.y - cy) + 260) / (1 + def * 0.04 * (L.sly || 1));
       if (q > score) { score = q; best = { b, n: b.o < 0 ? need + 2 : Math.max(need * 1.3, free.length * L.share) }; }
     }
