@@ -43,7 +43,7 @@ Each page has the rules and reasons for one part. Claude Code loads it by itself
 
 | Part | Page |
 | --- | --- |
-| Rules, terrain, boats, walls, teams, endgame (`sim.js`) | [simulation](.claude/rules/simulation.md) |
+| Rules, terrain, walls, teams, endgame (`sim.js`) | [simulation](.claude/rules/simulation.md) |
 | Computer players (`ai.js`) | [computer](.claude/rules/computer.md) |
 | Rooms and the relay (`net.js`, `worker/relay.mjs`, `worker/war.mjs`) | [online](.claude/rules/online.md) |
 | The map and the pieces (`render.js`) | [drawing](.claude/rules/drawing.md) |

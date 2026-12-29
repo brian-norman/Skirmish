@@ -49,13 +49,6 @@ const CATALOG = [
       const n = Math.ceil(k.rivals(d, 130) * 1.25) + (theirs ? 4 : 7) - k.friends(d, 80); if (n <= 0) continue;
       if (theirs) { const to = k.meet(d); if (!k.going(to, 110, n)) k.send(hands, to, n, true); } else if (d.capBy >= 0) k.send(hands, k.meet(d), n);
       else { const to = k.bases().sort((p, q) => k.dist(p, d) - k.dist(q, d))[0], f = to && Math.min(0.4, 150 / k.dist(to, d)), lair = to && { x: d.x + (to.x - d.x) * f, y: d.y + (to.y - d.y) * f }; if (lair && !k.going(lair, 60, 8) && k.friends(lair, 70) < 8) k.send(hands, lair, 10); } } } }, // beside the road it will most likely take
-  { id: 'seafarer', words: 'Takes a harbour first, and lands small bands on whichever shore is empty', uses: ['harbour'], only: 'sea', shows: 'afloat',
-    mind: { stay: true, guard: 5, want: { barracks: 0.8 } },
-    plan(k) { const hands = k.hands(6), over = b => !k.Sim.dryWay(k.s, k.home(b).x, k.home(b).y, b.x, b.y); // over: the straight way there is water
-      if (!k.mine('harbour').length) for (const b of k.s.structs.filter(b => b.k === 'harbour' && (b.o < 0 || k.foe(b.o))).sort((a, b) => k.far(a) - k.far(b)).slice(0, 1)) if (!k.going(b)) k.send(hands, b, k.need(b, 1.2), true);
-      for (const b of k.greys().sort((a, b) => k.far(a) - k.far(b)).slice(0, 2)) if (!k.going(b)) k.send(hands, b, k.need(b, 1.2), true);
-      if (!k.mine('harbour').length) return; for (const b of k.outposts(false).filter(over).sort((a, b) => k.guards(a) - k.guards(b) || k.far(a) - k.far(b)).slice(0, 3)) if (!k.going(b)) k.send(hands, b, k.need(b, 1.4), true);
-      const prey = k.bases().sort((a, b) => k.guards(a) * 25 + k.far(a) - over(a) * 300 - k.guards(b) * 25 - k.far(b) + over(b) * 300)[0]; if (prey && hands.length >= k.need(prey, 1.5) + 8) k.send(hands, prey, 999); } },
   { id: 'ambusher', words: 'Hides the army in a forest near the front and strikes from there', uses: ['wood', 'charge', 'flank'], shows: 'woods',
     mind: { guard: 4, lurk: 0.3 },
     plan(k) { // from forest to forest: those near a building we want hold the squad until it is big enough, and it sets out from under the trees
@@ -91,8 +84,8 @@ const AMBIENT = {
 };
 const has = (R, k) => R[k] !== undefined && R[k] !== false && R[k].on !== false;
 // Those that can be played under these rules, and any that come with a rule tried by --mod.
-// `from`: a plan for that many players or more. `only`: a plan for one shape of map, left out unless the lab plays just that one (--shape).
-const playable = (R, more = [], shape = null) => [...CATALOG, ...more].filter(c => c.uses.every(k => has(R, k)) && (!c.only || c.only === shape));
+// `from`: a plan for that many players or more.
+const playable = (R, more = []) => [...CATALOG, ...more].filter(c => c.uses.every(k => has(R, k)));
 
 // What a plan can see and do: only what a person could. Lists of troops are eaten up by send.
 function kit(Sim, s, me) {
@@ -125,9 +118,9 @@ function kit(Sim, s, me) {
 
 // ---- what somebody really did -----------------------------------------------------
 // Seen from outside, so it also shows whether a script does what its words say, and which two plans are really one.
-const TRAITS = { first: 'min to 1st attack', abroad: '% away from home', barracks: 'barracks/day', castles: 'castles/day', walls: 'walls/day', strikes: 'strikes/day', crates: 'crates and wagons/day', wagons: 'wagons brought home/day', robbed: 'wagons robbed/day', afloat: '% afloat', greys: 'greys in 2 days', outposts: 'outposts/day', bases: 'bases taken', crowned: 'rewards per day of a rival\'s crown', woods: '% in woods', sieges: 'siege crates per endgame', fronts: 'attacks at once' };
+const TRAITS = { first: 'min to 1st attack', abroad: '% away from home', barracks: 'barracks/day', castles: 'castles/day', walls: 'walls/day', strikes: 'strikes/day', crates: 'crates and wagons/day', wagons: 'wagons brought home/day', robbed: 'wagons robbed/day', greys: 'greys in 2 days', outposts: 'outposts/day', bases: 'bases taken', crowned: 'rewards per day of a rival\'s crown', woods: '% in woods', sieges: 'siege crates per endgame', fronts: 'attacks at once' };
 function watcher(Sim, s) {
-  const did = s.players.map(() => ({ first: null, abroad: 0, woods: 0, seen: 0, barracks: 0, castles: 0, walls: 0, strikes: 0, crates: 0, wagons: 0, robbed: 0, afloat: 0, greys: 0, outposts: 0, bases: 0, crowned: 0, sieges: 0, king: 0, fronts: 0 })), dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2); let last = s.next;
+  const did = s.players.map(() => ({ first: null, abroad: 0, woods: 0, seen: 0, barracks: 0, castles: 0, walls: 0, strikes: 0, crates: 0, wagons: 0, robbed: 0, greys: 0, outposts: 0, bases: 0, crowned: 0, sieges: 0, king: 0, fronts: 0 })), dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2); let last = s.next;
   return {
     event(e) { // before the list is emptied
       if (e.k === 'aim') did[e.o].strikes++; else if (e.k === 'open') { did[e.o][e.kind === 'siege' ? 'sieges' : 'crates']++; if (e.kind === 'wagon') did[e.o].wagons++; } else if (e.k === 'haul') { if (e.was >= 0 && !Sim.ally(s, e.was, e.o)) did[e.o].robbed++; }
@@ -136,10 +129,9 @@ function watcher(Sim, s) {
     look() { // every few seconds
       for (const w of s.walls) if (w.id >= last && did[w.o]) did[w.o].walls++; last = s.next;
       for (const p of s.players) if (p.alive) { const d = did[p.id], mine = s.troops.filter(t => t.o === p.id), own = s.structs.filter(b => b.o === p.id), theirs = s.structs.filter(b => b.k === 'base' && b.o >= 0 && !Sim.ally(s, b.o, p.id)); d.seen++; d.king += s.crown >= 0 && !Sim.ally(s, s.crown, p.id); if (!mine.length) continue;
-        if (Sim.sailing) d.afloat += mine.filter(t => Sim.sailing(s, t)).length / mine.length;
         d.woods += mine.filter(t => t.land === Sim.WOOD).length / mine.length; d.fronts += s.structs.filter(b => b.o >= 0 && !Sim.ally(s, b.o, p.id) && mine.filter(t => t.moving && Math.abs(t.tx - b.x) < 60 && Math.abs(t.ty - b.y) < 60).length >= 3).length; d.abroad += mine.filter(t => own.every(b => dist(b, t) > 220)).length / mine.length;
         if (d.first === null && theirs.some(b => mine.filter(t => dist(t, b) < 200).length >= 6)) d.first = s.t / 60; } },
-    done: () => did.map(d => { const out = {}, days = Math.max(1, d.seen * 5 / 45), r = v => Math.round(v * 1000) / 1000; for (const t in TRAITS) out[t] = t === 'first' ? r(d.first ?? Math.max(6, s.t / 60)) : t === 'abroad' || t === 'woods' || t === 'afloat' || t === 'fronts' ? r((t === 'fronts' ? 1 : 100) * d[t] / Math.max(1, d.seen)) : t === 'bases' || t === 'greys' ? d[t] : t === 'sieges' ? (s.final === null ? null : d[t]) : t === 'crowned' ? (d.king < 3 ? null : r(d[t] * 9 / d.king)) : r(d[t] / days); return out; }),
+    done: () => did.map(d => { const out = {}, days = Math.max(1, d.seen * 5 / 45), r = v => Math.round(v * 1000) / 1000; for (const t in TRAITS) out[t] = t === 'first' ? r(d.first ?? Math.max(6, s.t / 60)) : t === 'abroad' || t === 'woods' || t === 'fronts' ? r((t === 'fronts' ? 1 : 100) * d[t] / Math.max(1, d.seen)) : t === 'bases' || t === 'greys' ? d[t] : t === 'sieges' ? (s.final === null ? null : d[t]) : t === 'crowned' ? (d.king < 3 ? null : r(d[t] * 9 / d.king)) : r(d[t] / days); return out; }),
   };
 }
 module.exports = { CATALOG, AMBIENT, TRAITS, playable, kit, watcher };

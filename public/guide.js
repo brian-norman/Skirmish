@@ -17,7 +17,6 @@ const WORDS = 450, PAGES = [
     ['Base', `Trains troops, with room for ${R.base.houses}.`, 'base'],
     ['Barracks', `Trains troops, with room for ${R.barracks.houses} more.`, 'barracks'],
     ['Castle', 'Your troops in its circle roll an extra die.', 'castle'],
-    ['Harbour', 'Your troops sail from it across deep water. Afloat they never roll an extra die.', 'harbour'],
     ['Walls', 'Only your side can pass. In the open they last three days.', 'wall'],
     ['Airstrike', 'Breaks walls and kills about half the troops in its ring, yours too.', 'strike'],
   ] },

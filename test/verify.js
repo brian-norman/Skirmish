@@ -38,7 +38,7 @@ const ASK = [
   [/^public\/ai\.js$/, 'Does the computer decide differently?', 'node test/brains.js --level hard, and --only same with the old sim.js: the campaign must not notice'],
   [/^public\/sim\.js$/, 'Teams, or who counts as a rival? Conceding?', 'node test/verify.js --only net/teams net/coop net/concede'],
   [/^public\/sim\.js$/, 'Maps, water or ways round?', 'node test/bias.js and node test/fair.js'],
-  [/^public\/sim\.js$/, 'Wagons, harbours or boats?', 'node test/lab.js 2,4 --shape sea --set harbour.on=false'],
+  [/^public\/sim\.js$/, 'Wagons?', 'node test/lab.js 4 --set wagon.on=false'],
   [/^public\/sim\.js$/, 'A new mechanic?', 'its plan in test/strategies.js, then node test/lab.js 2,4 --suite strategies --vs origin/main'],
 ];
 
