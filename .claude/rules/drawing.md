@@ -31,6 +31,10 @@ Motion that is only for show is keyed by object or id.
 - It must read at 20 px, in every player colour and at night, and not look like a troop (a dot) or a tree (a small triangle).
 - `site` draws a tower going up. Teammates' things are edged in your colour (`mate`).
 
+## Names online
+
+`view.names` puts people's names on the map in their colours. They must follow only troops the player can see, or a name gives away an army in a forest.
+
 ## Pieces with a name of their own
 
 Whatever a campaign mission calls by its own name (a hive, a quarry, a stash) needs its own piece, or nobody can tell which building is meant:

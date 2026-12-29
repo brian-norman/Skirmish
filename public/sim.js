@@ -338,7 +338,7 @@ function blank({ players: n, w, h, seed = 1, colors = null, human = true }) {
               players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], coast: [], lakes: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, morrow: null, final: null, siegeAt: 0, ev: [], clocks: null, crates: null, place: null };
   for (let i = 0; i < n; i++) s.players.push({
     id: i, team: i, color: colors ? colors[i] : i, ai: !(human && i === 0), alive: true,
-    inv: { ...RULES.startKit }, offer: null, spur: 1, kills: 0, lost: 0, taken: 0, mind: null, stand: false, stood: 0, siege: 0, rush: 0, opened: 0 });
+    inv: { ...RULES.startKit }, offer: null, spur: 1, kills: 0, lost: 0, taken: 0, mind: null, stand: false, stood: 0, siege: 0, rush: 0, opened: 0, by: NOBODY }); // by: who took their last base
   return s;
 }
 // The lie of the land. A country is a shape (the outline of its land) and a climate (what grows on it). Whatever is
@@ -1156,7 +1156,7 @@ function bombs(s) {
 }
 // Losing your last base ends you: outposts go grey for anyone to take, walls fall, troops scatter.
 function knockOut(s, who, by, at) {
-  const p = s.players[who]; p.alive = p.stand = false; p.place = 1 + s.players.filter(q => q.alive).length; p.siege = 0; if (s.crown === who) s.crown = NOBODY; p.offer = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
+  const p = s.players[who]; p.alive = p.stand = false; p.place = 1 + s.players.filter(q => q.alive).length; p.siege = 0; p.by = p.gave ? NOBODY : by; if (s.crown === who) s.crown = NOBODY; p.offer = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
   for (const b of s.structs) { if (b.o === who) { b.o = NOBODY; b.spawn = 0; } if (b.capBy === who) { b.capBy = NOBODY; b.cap = 0; } if (b.capBy === b.o) { b.capBy = NOBODY; b.cap = 0; } }
   for (const t of s.troops) if (t.o === who) emit(s, 'die', { x: t.x, y: t.y, o: who });
   s.troops = s.troops.filter(t => t.o !== who);
@@ -1167,7 +1167,7 @@ function knockOut(s, who, by, at) {
 }
 
 // Wars saved before drops, forests and hills, or lakes and coasts, existed
-function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.rubble ||= []; p.spur ??= 1; } return s; }
+function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.rubble ||= []; p.spur ??= 1; p.by ??= NOBODY; } return s; }
 
 const Sim = { tale, inside, whither, sailing, ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, charging, mendGate, sieging, ringOf, rings, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
