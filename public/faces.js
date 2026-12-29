@@ -1,50 +1,62 @@
 'use strict';
 // Portraits of the campaign's characters, in the style of the map: flat colours, one thick ink line, and a simple shape each
-// (the Magpie is a triangle, the Mason a square, the Beekeeper a dome, the Major a wide hat over a moustache, the Duchess a tower, the Postmaster a letter box).
+// (the Magpie is a triangle, the Mason a square, the Beekeeper a dome, the Major a wide hat over a moustache, the Duchess an oval in long waves under a tiara, the Postmaster a letter box).
 // They know each other, and it shows: the twins share a nose, and the Magpie and the Duchess a pair of earrings. Middle of the face is 0, 0. Faces.svg(id, colour, mood).
 (root => {
 const INK = '#1d1d1b', PAPER = '#ffffff', GOLD = '#f5b50a';
 const path = (d, fill = 'none', w = 9, line = INK) => `<path d="${d}" fill="${fill}" stroke="${w ? line : 'none'}" stroke-width="${w}"/>`, dot = (x, y, r, fill = INK, w = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${w ? INK : 'none'}" stroke-width="${w}"/>`;
 
+// What the twins have: bright eyes with a coloured iris under one bold lid, and lips. k is -1 for the eye on the left and 1 for the right, low how far the lid has come down, lash how long.
+const both = f => f(-1) + f(1);
+const eye = (k, x, y, iris, low = 0, lash = 0) => path(`M${k * (x - 14)} ${y + 2}Q${k * x} ${y - 14 + low} ${k * (x + 15)} ${y - 1}Q${k * (x + 1)} ${y + 12} ${k * (x - 14)} ${y + 2}Z`, PAPER, 0) + dot(k * x, y - 0.5, 7, iris) + dot(k * x, y - 0.5, 3.6) + dot(k * x + 2.5, y - 3.5, 2.1, PAPER)
+  + path(`M${k * (x - 14)} ${y + 2}Q${k * x} ${y - 15 + low} ${k * (x + 15)} ${y - 1}${lash ? `l${k * lash} ${-lash * 0.9}M${k * (x + 8)} ${y - 6 + low / 2}l${k * lash * 0.7} ${-lash}` : ''}`, 'none', 5.5);
+// Bigger and brighter ones, for the Magpie and the Duchess. d: how far the lid comes down in a smile.
+const gaze = (k, d, iris, light, fold) => path(`M${k * 8} 3Q${k * 13} -12 ${k * 25} -12Q${k * 35} -11 ${k * 41} -4Q${k * 33} 9 ${k * 22} 9Q${k * 13} 9 ${k * 8} 3Z`, PAPER, 0) + dot(k * 24, -2, 8.6, iris) + dot(k * 24, 1, 5.2, light) + dot(k * 24, -2, 4.2) + dot(k * 24 + 3.2, -5.5, 2.6, PAPER)
+  + path(`M${k * 8} ${3 + d / 2}Q${k * 13} ${-12 + d} ${k * 25} ${-12 + d}Q${k * 35} ${-11 + d} ${k * 41} -4L${k * 49} -11M${k * 35} ${-9 + d}L${k * 42} -17`, 'none', 5) + path(`M${k * 15} -17Q${k * 25} -21 ${k * 35} -16`, 'none', 2.5, fold);
+const brow = (k, x, y, mood, w, c) => path(mood === 'cross' ? `M${k * (x - 15)} ${y + 7}L${k * (x + 16)} ${y - 5}` : `M${k * (x - 15)} ${y}Q${k * (x + 2)} ${y - (mood === 'glad' ? 15 : 10)} ${k * (x + 17)} ${y + 1}`, 'none', w, c);
+const mouth = (y, w, mood, lip) => mood === 'glad' ? path(`M${-w} ${y - 4}Q0 ${y + 3} ${w} ${y - 4}Q${w * 0.7} ${y + 15} 0 ${y + 15}Q${-w * 0.7} ${y + 15} ${-w} ${y - 4}Z`, PAPER, 5.5) : (mood === 'cross' ? path(`M${1 - w} ${y + 5}Q0 ${y - 5} ${w - 1} ${y + 5}`, 'none', 6) : path(`M${1 - w} ${y - 1}Q0 ${y + 8} ${w} ${y - 4}`, 'none', 6)) + path(`M-7 ${y + 11}Q0 ${y + 14} 7 ${y + 11}`, 'none', 4.5, lip);
+const NOSE = 'M-7 3Q-8 11 -13 17Q-12 26 0 25Q12 26 13 17Q8 11 7 3'; // the twins'
+
 const HEADS = {
-  // All points: a crest with one white feather, a beak of a nose, an eyebrow that is always up, somebody else's earring.
-  magpie: { near: [-92, -98, 184], draw(own, mood) {
-    const skin = '#f6d3b8', lid = { calm: 0, glad: 5, cross: 2 }[mood];
-    const eye = (x, k) => `<path d="M${x - 17} ${-10 + lid}H${x + 17}A17 ${17 - lid} 0 0 1 ${x - 17} ${-10 + lid}Z" fill="${PAPER}" stroke="${INK}" stroke-width="7"/>` + dot(x + 5 * k, -4 + lid * 0.6, 6);
-    return path('M-92 134L-58 84L-22 104L0 92L22 104L58 84L92 134Z', own) + path('M-22 60V92L0 108L22 92V60Z', skin, 0)
-      + dot(-60, 38, 10, GOLD, 7)
-      + path('M-60 -74L-56 10Q-52 30 -38 48L-10 80Q0 90 10 80L38 48Q52 30 56 10L60 -74Z', skin)
-      + path('M-66 6L-70 -48Q-68 -84 -34 -94L-44 -122L-2 -100L18 -140L34 -98L78 -124L62 -80Q70 -68 70 -48L66 6L56 -34Q50 -62 26 -64L0 -34L-26 -64Q-50 -62 -56 -34Z', INK) + path('M8 -92L20 -122L27 -88L16 -58Z', PAPER, 0)
-      + eye(-27, 1) + eye(27, 1)
-      + (mood === 'cross' ? path('M-45 -36L-15 -23M45 -36L15 -23', 'none', 9) : path('M-45 -23L-15 -24M14 -32Q30 -50 46 -36', 'none', 9))
-      + path('M2 -4L-13 34L6 36', 'none', 7)
-      + (mood === 'glad' ? path('M-16 50Q8 56 28 40Q24 66 4 66Q-10 64 -16 50Z', PAPER, 7) : mood === 'cross' ? path('M-13 60Q2 50 17 59', 'none', 8) : path('M-14 55Q8 60 25 44', 'none', 8));
+  // All points: a choppy crop nobody has combed, with one white feather of a lock in it, freckles, an eyebrow that is always up, a crooked grin, a turned-up collar, and somebody else's earring.
+  magpie: { near: [-96, -128, 192], draw(own, mood) {
+    const skin = '#f6d0b3', shade = '#d9977a', sheen = '#4a5590', lip = '#d9596a', rim = '#8a2f3f', cross = mood === 'cross', glad = mood === 'glad', d = glad ? 2 : 1;
+    return path('M-60 30Q-71 -8 -67 -44Q-78 -48 -86 -62Q-70 -62 -62 -74Q-62 -94 -76 -110Q-50 -110 -36 -101Q-26 -122 -8 -134Q-7 -120 2 -110Q18 -124 42 -124Q34 -114 36 -104Q58 -106 78 -92Q66 -88 65 -76Q78 -66 88 -46Q76 -49 68 -43Q71 -8 60 30Q52 26 46 14H-46Q-52 26 -60 30Z', INK, 7)
+      + path('M-15 50V92L0 112L15 92V50Z', skin, 7) + path('M-12 74Q0 83 13 72', 'none', 5, shade) + path('M-34 104L0 128L34 104V134H-34Z', PAPER, 6)
+      + path('M-104 134Q-98 112 -60 102L-46 74L-20 100L-6 134ZM104 134Q98 112 60 102L46 74L20 100L6 134Z', own, 8) + path('M-46 78L-40 104L-24 112M46 78L40 104L24 112', 'none', 5) + path('M-15 88Q0 97 15 88', 'none', 7)
+      + dot(-47, 34, 8, GOLD, 5.5)
+      + path('M-45 -58V4Q-42 28 -29 46Q-13 66 0 67Q13 66 29 46Q42 28 45 4V-58Z', skin, 7.5)
+      + both(k => `<ellipse cx="${k * 28}" cy="23" rx="10" ry="6" fill="#ee7f6d" opacity=".4"/>` + gaze(k, d, '#c07a10', '#f2b63a', shade) + [[18, 18], [25, 22], [32, 17]].map(([x, y]) => dot(k * x, y, 1.7, '#b86f4c')).join(''))
+      + (cross ? path('M-39 -28L-11 -20M39 -28L11 -20', 'none', 5.5) : path('M-40 -22Q-26 -30 -11 -24M11 -28Q27 -41 42 -25', 'none', 5.5))
+      + path('M-5 20Q0 25 6 19', 'none', 3.8, '#bd7355')
+      + (glad ? path('M-15 40Q4 44 22 32Q21 54 5 56Q-10 55 -15 40Z', lip, 3.5, rim) + path('M-11 42.5Q4 46 19 36Q17 45 5 47Q-6 48 -11 42.5Z', PAPER, 0) : cross ? path('M-11 47Q-3 38 1 41Q6 37 13 45Q2 51 -11 47Z', lip, 3, rim) : path('M-13 41Q-3 37 2 40Q9 37 19 33Q14 51 3 51Q-8 50 -13 41Z', lip, 3, rim) + path('M-15 40Q4 47 21 32', 'none', 2.8, rim))
+      + path('M-51 20Q-58 -50 -22 -78H30Q58 -56 51 20Q50 -14 44 -34L37 -54Q35 -42 26 -33Q23 -46 11 -58Q0 -40 -21 -33Q-15 -45 -17 -56Q-36 -42 -44 -24Q-49 -6 -51 20Z', INK, 5)
+      + path('M4 -112Q36 -84 26 -44Q21 -54 13 -61Q17 -84 4 -112Z', PAPER, 0) + path('M-50 -62Q-44 -76 -30 -84M-28 -58Q-18 -72 -6 -76M46 -74Q54 -62 55 -46', 'none', 4.5, sheen);
   } },
-  // All blocks: a beard laid in courses, a flat cap, level eyes, a pencil behind the ear.
-  mason: { near: [-92, -98, 184], draw(own, mood) {
-    const skin = '#b5764f', stone = '#e7e3d8', line = '#a9a496', b = { calm: 0, glad: -5, cross: 5 }[mood];
-    return path('M-104 134V122Q-100 100 -70 98H70Q100 100 104 122V134Z', '#5f6670')
-      + path('M-64 -14H-74Q-84 -14 -84 -2Q-84 14 -72 14H-64M64 -14H74Q84 -14 84 -2Q84 14 72 14H64', skin)
-      + path('M-64 -60H64V40H-64Z', skin)
-      + path('M-70 20H-34Q-24 20 -18 28H18Q24 20 34 20H70V94Q70 110 54 110H-54Q-70 110 -70 94Z', stone) + path('M-65 56H-22M22 56H65M-65 83H65M-44 25V52M44 25V52M-24 83V60M24 83V60M-46 87V105M0 87V105M46 87V105', 'none', 5, line)
-      + (mood === 'glad' ? path('M-22 42H22V52Q22 64 10 64H-10Q-22 64 -22 52Z', PAPER, 7) : mood === 'cross' ? path('M-20 54Q0 46 20 54', 'none', 8) : path('M-20 51H20', 'none', 8))
-      + path('M-15 -2V14Q-15 27 0 27Q15 27 15 14V-2', skin, 8)
-      + dot(-35, -3, 7) + dot(35, -3, 7) + (mood === 'glad' ? path('M-47 8Q-35 14 -23 8M23 8Q35 14 47 8', 'none', 5) : '')
-      + path(`M-50 ${-23 - b}L-22 ${-23 + b}M50 ${-23 - b}L22 ${-23 + b}`, 'none', 14, stone)
-      + path('M-70 -46Q-82 -104 -26 -104H30Q82 -104 72 -46Z', own) + path('M-88 -46H72', 'none', 13)
-      + `<g transform="translate(82 -26) rotate(24)">${path('M-7 -34H7V20L0 34L-7 20Z', GOLD, 7)}${path('M-3 27L0 34L3 27Z', INK, 3)}</g>`;
+  // All blocks: a square jaw, a short beard laid in courses, a flat cap, level eyes, a pencil behind the ear.
+  mason: { near: [-92, -104, 184], draw(own, mood) {
+    const skin = '#b5764f', stone = '#e7e3d8', line = '#a9a496';
+    return path('M-106 134V124Q-102 104 -66 100H66Q102 104 106 124V134Z', '#5f6670') + path('M-26 76V104Q0 122 26 104V76Z', skin, 8)
+      + both(k => path(`M${k * 56} -14H${k * 66}Q${k * 75} -12 ${k * 74} 0Q${k * 72} 14 ${k * 58} 14`, skin, 8))
+      + path('M-56 -60V44L-38 82Q-32 90 -20 90H20Q32 90 38 82L56 44V-60Z', skin)
+      + path('M-56 4Q-50 30 -34 34Q-16 28 0 34Q16 28 34 34Q50 30 56 4V48L40 86Q34 96 20 96H-20Q-34 96 -40 86L-56 48Z', stone) + path('M-51 44H-28M28 44H51M-44 68H44M-38 38V44M38 38V44M-22 68V91M22 68V91M0 74V68', 'none', 4.5, line)
+      + mouth(50, 19, mood, '#a5523f')
+      + path(NOSE, skin, 5.5)
+      + both(k => eye(k, 29, -8, '#7a5a1e', 4)) + both(k => brow(k, 29, -26, mood, 11, stone))
+      + path('M-64 -48Q-76 -104 -24 -106H28Q78 -106 66 -48Z', own) + path('M-52 -72Q-46 -92 -22 -92', 'none', 5, PAPER) + path('M-80 -47H66', 'none', 12)
+      + `<g transform="translate(76 -30) rotate(24)">${path('M-7 -34H7V20L0 34L-7 20Z', GOLD, 7)}${path('M-3 27L0 34L3 27Z', INK, 3)}</g>`;
   } },
-  // A dome: straw hat, veil, half asleep, with the Mason's nose. One of the bees is always about.
+  // A dome: a wide straw hat with the veil thrown back, soft curls, freckles and long lashes, with the Mason's nose. One of the bees is always about.
   bees: { near: [-100, -112, 200], draw(own, mood) {
-    const skin = '#b5764f', straw = '#ecd9a0', mesh = '#c9c5ba', lid = { calm: 4, glad: 8, cross: 0 }[mood];
-    const eye = x => path(`M${x - 15} ${-6 + lid}H${x + 15}A15 ${15 - lid} 0 0 1 ${x - 15} ${-6 + lid}Z`, PAPER, 7) + dot(x, -1 + lid * 0.7, 5);
-    return path('M-88 -38Q-108 50 -84 112H84Q108 50 88 -38Z', '#efece2') + path('M-90 -4H90M-94 32H94M-93 68H93M-72 -34Q-88 50 -74 110M72 -34Q88 50 74 110', 'none', 4, mesh)
-      + path('M-104 134V122Q-98 92 -58 92H58Q98 92 104 122V134Z', own)
-      + path('M-58 -44V26Q-58 84 0 84Q58 84 58 26V-44Z', skin)
-      + eye(-30) + eye(30) + (mood === 'cross' ? path('M-46 -26L-18 -16M46 -26L18 -16', 'none', 9) : path('M-46 -18Q-30 -28 -16 -20M46 -18Q30 -28 16 -20', 'none', 8))
-      + path('M-15 -2V14Q-15 27 0 27Q15 27 15 14V-2', skin, 8)
-      + (mood === 'glad' ? path('M-26 44Q0 54 26 44Q20 68 0 68Q-20 68 -26 44Z', PAPER, 7) : mood === 'cross' ? path('M-16 58Q0 48 16 58', 'none', 8) : path('M-18 50Q0 58 18 50', 'none', 8))
-      + path('M-56 -50Q-54 -120 0 -120Q54 -120 56 -50Z', straw) + path('M-57 -56Q0 -78 57 -56L56 -80Q0 -100 -56 -80Z', own, 7) + path('M-104 -40Q0 -84 104 -40Q0 -22 -104 -40Z', straw)
+    const skin = '#b5764f', straw = '#ecd9a0', mesh = '#c9c5ba', hair = '#4a2a1c', shine = '#7d4c30';
+    return path('M-86 -38Q-106 50 -84 112H84Q106 50 86 -38Z', '#efece2') + path('M-94 -4H94M-96 32H96M-94 68H94', 'none', 4, mesh)
+      + both(k => path(`M${k * 40} -46Q${k * 78} -36 ${k * 68} -8Q${k * 84} 10 ${k * 70} 30Q${k * 82} 52 ${k * 64} 68Q${k * 48} 78 ${k * 38} 60Z`, hair, 8) + path(`M${k * 60} -14Q${k * 68} 4 ${k * 58} 20Q${k * 68} 38 ${k * 58} 54`, 'none', 5, shine))
+      + path('M-104 134V124Q-98 98 -44 94H44Q98 98 104 124V134Z', own) + path('M-18 62V94Q0 112 18 94V62Z', skin, 7)
+      + path('M-48 -44V16Q-46 44 -26 64Q0 84 26 64Q46 44 48 16V-44Z', skin) + path('M-50 -14Q-46 -44 -10 -50H10Q46 -44 50 -14L52 -52H-52Z', hair, 6)
+      + both(k => eye(k, 25, 0, '#7a5a1e', mood === 'cross' ? 2 : 5, 7)) + both(k => brow(k, 25, -19, mood, 6, hair))
+      + both(k => `<circle cx="${k * 32}" cy="23" r="9" fill="#d9654f" opacity=".45"/>` + dot(k * 27, 20, 1.8, '#7d4527') + dot(k * 34, 24, 1.8, '#7d4527') + dot(k * 26, 27, 1.8, '#7d4527'))
+      + path(NOSE, skin, 5.5) + mouth(45, 18, mood, '#a5443c')
+      + path('M-54 -50Q-52 -120 0 -120Q52 -120 54 -50Z', straw) + path('M-55 -56Q0 -78 55 -56L54 -80Q0 -100 -54 -80Z', own, 7) + path('M-104 -40Q0 -84 104 -40Q0 -26 -104 -40Z', straw)
       + `<g transform="translate(66 -88) rotate(-18)">${path('M-4 -8Q-18 -32 -2 -30Q8 -28 4 -8M4 -8Q14 -34 22 -24Q26 -14 8 -6', PAPER, 5)}<ellipse cx="0" cy="2" rx="17" ry="12" fill="${GOLD}" stroke="${INK}" stroke-width="6"/>${path('M-3 -9V13M6 -8V12', 'none', 5)}</g>`;
   } },
   // Wide: a hat worn sideways, a moustache with opinions, and three medals of which one is missing.
@@ -72,21 +84,22 @@ const HEADS = {
       + (mood === 'glad' ? path('M-32 60H32V72H-32Z', INK, 7) + path('M-20 50H18V68H-20Z', PAPER, 5) + path('M-20 50L-1 60L18 50', 'none', 4) : mood === 'cross' ? path('M-26 64H26V70H-26Z', INK, 7) : path('M-30 62H30V72H-30Z', INK, 7))
       + path('M-58 -52V-82Q-58 -112 0 -112Q58 -112 58 -82V-52Z', own) + path('M-66 -52H66', 'none', 14) + path('M-17 -92H17V-68H-17Z', GOLD, 6) + path('M-17 -92L0 -79L17 -92', 'none', 5);
   } },
-  // Tall: a tower of hair with a crown on top, eyes that have seen better, and only one earring. The brooch is a little crate.
-  duchess: { near: [-96, -112, 192], draw(own, mood) {
-    const skin = '#f7dccb', hair = '#cfc9dc', shade = '#a49cb8', lid = { calm: 3, glad: 7, cross: 0 }[mood];
-    const eye = x => path(`M${x - 16} ${-6 + lid}H${x + 16}A16 ${15 - lid} 0 0 1 ${x - 16} ${-6 + lid}Z`, PAPER, 7) + dot(x, 0 + lid * 0.6, 5.5) + path(`M${x + 16 * Math.sign(x)} ${-6 + lid}l${10 * Math.sign(x)} -7`, 'none', 6);
-    return path('M-100 134Q-92 96 -40 88H40Q92 96 100 134Z', own) + path('M-22 56V94H22V56Z', skin)
-      + path('M-52 86Q-30 100 0 100Q30 100 52 86L62 112Q30 128 0 128Q-30 128 -62 112Z', PAPER)
-      + path('M-60 10Q-88 -4 -80 -34Q-92 -64 -66 -82Q-66 -122 -30 -122Q0 -142 30 -122Q66 -122 66 -82Q92 -64 80 -34Q88 -4 60 10Z', hair)
-      + dot(56, 40, 10, GOLD, 7)
-      + path('M-54 -34Q-56 34 -30 60Q0 84 30 60Q56 34 54 -34Q30 -58 0 -40Q-30 -58 -54 -34Z', skin)
-      + path('M-44 -72Q-22 -98 0 -74Q22 -98 44 -72M-66 -40Q-72 -58 -56 -66M66 -40Q72 -58 56 -66', 'none', 6, shade)
-      + eye(-26) + eye(26) + (mood === 'cross' ? path('M-44 -26L-16 -16M44 -26L16 -16', 'none', 7) : path('M-44 -20Q-28 -36 -14 -24M44 -20Q28 -36 14 -24', 'none', 6))
-      + path('M-2 6Q-10 24 4 26', 'none', 6) + dot(26, 38, 4)
-      + (mood === 'glad' ? path('M-18 42Q0 50 18 42Q12 60 0 60Q-12 60 -18 42Z', '#c23b52', 6) : mood === 'cross' ? path('M-13 52Q0 42 13 52', 'none', 8, '#c23b52') : path('M-14 44Q2 54 16 42', 'none', 8, '#c23b52'))
-      + path('M-30 -112L-36 -146L-15 -130L0 -150L15 -130L36 -146L30 -112Z', GOLD, 7)
-      + path('M-13 98H13V122H-13Z', GOLD, 6) + path('M-13 98L13 122M13 98L-13 122', 'none', 4);
+  // The beauty of the valley: a long soft oval, bright almond eyes, a warm smile, long glossy waves under a tiara, and only one earring. The clasp of her gown is a little crate.
+  duchess: { near: [-98, -126, 196], draw(own, mood) {
+    const skin = '#fbe0cd', shade = '#e2a78c', hair = '#8f4526', shine = '#c97a45', lip = '#e0405a', rim = '#8e2138', cross = mood === 'cross', glad = mood === 'glad', d = glad ? 2 : 0;
+    return path('M0 -114Q58 -114 69 -62Q75 -34 65 -12Q57 8 75 28Q91 48 77 70Q69 84 81 100Q62 120 41 104Q30 96 16 92H-16Q-30 96 -41 104Q-62 120 -81 100Q-69 84 -77 70Q-91 48 -75 28Q-57 8 -65 -12Q-75 -34 -69 -62Q-58 -114 0 -114Z', hair)
+      + both(k => path(`M${k * 58} -22Q${k * 48} 8 ${k * 63} 30Q${k * 76} 50 ${k * 62} 72Q${k * 57} 84 ${k * 63} 96`, 'none', 5, shine) + path(`M${k * 48} 34Q${k * 58} 54 ${k * 49} 72Q${k * 45} 82 ${k * 48} 92`, 'none', 4, shine))
+      + path('M-15 44V84Q-22 98 -58 106L-50 134H50L58 106Q22 98 15 84V44Z', skin, 7) + path('M-13 74Q0 83 13 73', 'none', 6, shade) + path('M-34 110Q-20 106 -9 113M34 110Q20 106 9 113', 'none', 3, shade)
+      + path('M-102 134Q-94 106 -56 102Q-40 124 0 124Q40 124 56 102Q94 106 102 134Z', own, 8)
+      + [[-25, 92], [-17, 99], [-9, 104], [0, 106], [9, 104], [17, 99], [25, 92]].map(([x, y]) => dot(x, y, 5, PAPER, 3)).join('')
+      + dot(47, 32, 8, GOLD, 5.5)
+      + path('M-45 -30Q-49 10 -37 34Q-24 58 -11 66Q0 71 11 66Q24 58 37 34Q49 10 45 -30Q39 -66 0 -66Q-39 -66 -45 -30Z', skin, 7.5)
+      + both(k => `<ellipse cx="${k * 28}" cy="23" rx="9" ry="6.5" fill="#f4867f" opacity=".42"/>` + gaze(k, d, '#1f7d74', '#4fc0ae', shade) + path(cross ? `M${k * 9} -21Q${k * 24} -26 ${k * 40} -31` : `M${k * 10} ${-23 - d}Q${k * 28} ${-36 - d} ${k * 42} ${-22 - d}`, 'none', 4.5, '#6b3118'))
+      + path('M-3 6L-5 19M-5 23Q0 27 6 22', 'none', 3.5, '#c07a5e') + dot(22, 40, 2.2)
+      + `<g transform="translate(0 4)">${(glad ? path('M-15 34Q-6 31 0 33Q6 31 15 34Q10 49 0 49Q-10 49 -15 34Z', lip, 3.5, rim) + path('M-10 36.5Q0 38.5 10 36.5Q7 42 0 42Q-7 42 -10 36.5Z', PAPER, 0) : path(cross ? 'M-11 43Q-5 33 0 36Q5 33 11 43Q0 48 -11 43Z' : 'M-14 36Q-5 30 0 33.5Q5 30 14 36Q8 47 0 47Q-8 47 -14 36Z', lip, 3, rim) + path(cross ? 'M-10 42Q0 38 10 42' : 'M-16 35Q0 42 16 35', 'none', 2.5, rim) + (cross ? '' : path('M-3 43H4', 'none', 2.5, '#ff9aa5')))}</g>`
+      + path('M16 -94Q-50 -94 -59 -34Q-62 -2 -53 22Q-52 -18 -30 -36Q4 -50 17 -72Q25 -52 39 -40Q52 -26 53 22Q62 -2 59 -34Q54 -90 16 -94Z', hair, 7) + path('M0 -80Q-34 -72 -48 -36M32 -74Q46 -62 51 -36', 'none', 5, shine)
+      + path('M-40 -86L-45 -108L-24 -101L0 -121L24 -101L45 -108L40 -86Q0 -102 -40 -86Z', GOLD, 6) + dot(0, -105, 5, lip, 3.5) + both(k => dot(k * 27, -95, 3, PAPER))
+      + path('M-11 113H11V134H-11Z', GOLD, 5) + path('M-11 113L11 134M11 113L-11 134', 'none', 3.5);
   } },
 };
 const cache = {};
