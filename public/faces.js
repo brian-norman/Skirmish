@@ -1,6 +1,6 @@
 'use strict';
 // Portraits of the campaign's characters, in the style of the map: flat colours, one thick ink line, and a simple shape each
-// (the Magpie is a triangle, the Mason a square, the Beekeeper a dome, the Major a wide hat over a moustache, the Duchess a tower, the Captain a ball, the Postmaster a letter box).
+// (the Magpie is a triangle, the Mason a square, the Beekeeper a dome, the Major a wide hat over a moustache, the Duchess a tower, the Postmaster a letter box).
 // They know each other, and it shows: the twins share a nose, and the Magpie and the Duchess a pair of earrings. Middle of the face is 0, 0. Faces.svg(id, colour, mood).
 (root => {
 const INK = '#1d1d1b', PAPER = '#ffffff', GOLD = '#f5b50a';
@@ -59,17 +59,6 @@ const HEADS = {
       + path(`M0 34Q-24 30 -44 44Q-70 60 -96 ${34 + up}Q-92 82 -48 76Q-14 72 0 56Q14 72 48 76Q92 82 96 ${34 + up}Q70 60 44 44Q24 30 0 34Z`, hair)
       + path('M-16 6Q-24 38 0 38Q24 38 16 6', '#e08a72', 8)
       + path('M-104 -34Q-84 -76 -44 -92Q0 -142 44 -92Q84 -76 104 -34Q50 -62 0 -60Q-50 -62 -104 -34Z', own) + path('M-82 -58Q-40 -82 0 -82Q40 -82 82 -58', 'none', 6, GOLD) + dot(0, -98, 13, PAPER, 7) + dot(0, -98, 4);
-  } },
-  // A ball in a storm hat, with two plaits. The patch is on whichever side the wind is: look again when the mood changes.
-  captain: { near: [-108, -114, 214], draw(own, mood) {
-    const skin = '#dc9f74', hair = '#b9502a', k = mood === 'glad' ? -1 : 1, plait = x => path(`M${x} 22Q${x * 1.32} 34 ${x * 1.16} 52Q${x * 0.9} 40 ${x} 22ZM${x * 1.14} 50Q${x * 1.42} 64 ${x * 1.2} 84Q${x * 0.94} 70 ${x * 1.14} 50Z`, hair, 7);
-    return path('M-104 134V124Q-96 92 -52 86H52Q96 92 104 124V134Z', PAPER) + path('M-97 112H97M-103 128H103', 'none', 9, own) + path('M-104 134V124Q-96 92 -52 86H52Q96 92 104 124V134', 'none')
-      + path('M0 -62Q70 -62 70 10Q70 86 0 86Q-70 86 -70 10Q-70 -62 0 -62Z', skin) + plait(-68) + plait(68)
-      + path(`M${-68 * k} -30L${50 * k} 24`, 'none', 7) + path(`M${14 * k} -8Q${32 * k} -20 ${49 * k} -6Q${50 * k} 22 ${30 * k} 22Q${12 * k} 18 ${14 * k} -8Z`, INK, 5)
-      + dot(-29 * k, 2, 15, PAPER, 7) + dot(-27 * k, 3 + (mood === 'glad' ? -2 : 0), 6) + (mood === 'cross' ? path(`M${-48 * k} -26L${-14 * k} -16`, 'none', 10, hair) : path(`M${-48 * k} -22Q${-30 * k} -34 ${-13 * k} -22`, 'none', 10, hair))
-      + path('M-8 16Q-14 36 2 36Q14 36 10 22', '#e58a62', 7) + dot(-50, 34, 3.5, '#a85f38') + dot(-42, 42, 3.5, '#a85f38') + dot(50, 34, 3.5, '#a85f38') + dot(42, 43, 3.5, '#a85f38')
-      + (mood === 'glad' ? path('M-30 48Q0 58 30 48Q24 76 0 76Q-24 76 -30 48Z', PAPER, 7) + path('M8 53L18 51V62L9 63Z', GOLD, 4) : mood === 'cross' ? path('M-20 64Q0 50 20 64', 'none', 8) : path('M-22 56Q2 68 24 52', 'none', 8))
-      + path('M-60 -42Q-62 -112 0 -112Q62 -112 60 -42Z', own) + path('M0 -110V-58M-34 -100Q-30 -78 -32 -56M34 -100Q30 -78 32 -56', 'none', 5) + path('M-106 -18Q-86 -58 0 -60Q86 -58 106 -18Q60 -38 0 -38Q-60 -38 -106 -18Z', own);
   } },
   // A letter box: straight up and down with a round top, half-moon glasses, and a mouth that is a slot. When pleased there is something in it.
   post: { near: [-104, -114, 208], draw(own, mood) {

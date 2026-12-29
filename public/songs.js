@@ -44,10 +44,6 @@ const SONGS = {
     tune: 'D4 4 F4 4 A4 4 F4 4 | E4 4 A4 4 C5 8 | D5 4 Bb4 4 F4 4 D4 4 | F4 4 A4 4 C4 8 | D4 4 G4 4 Bb4 4 G4 4 | F4 4 A4 4 D4 8 | Bb4 4 G4 4 D4 4 E4 4 | C#4 4 E4 4 A3 8',
     call: [[0, 0, 8], [8, 1, 8], [16, 0, 8], [24, 1, 8]],
     snare: '5...3...5...3.3.', anvil: '....7.......7.3.', timp: 'R.......r.......', bass: 'R...r...f...r...', chug: 'r.f.o.f.r.f.o.f.' },
-  shanty: { bpm: 112, len: 12, hold: 1, chords: 'Dm Dm C C Dm F Gm A', lead: ['pluck', 'horn'], // hauled along by a crew that never quite agrees
-    tune: 'D4 4 D4 2 A4 4 G4 2 | F4 2 E4 2 F4 2 D4 6 | E4 4 E4 2 G4 4 F4 2 | E4 2 D4 2 E4 2 C4 6 | D4 4 D4 2 A4 4 G4 2 | A4 2 Bb4 2 C5 2 A4 6 | Bb4 4 A4 2 G4 4 F4 2 | E4 2 F4 2 E4 2 A3 6',
-    call: [[0, 0, 4], [4, 1, 2], [6, 2, 6], [12, 1, 4], [16, 0, 8]],
-    snare: '7.....5..3..', hats: '4..2..4..2..', toms: 'A.....a.....', timp: 'R.....r.....', bass: 'R.....f..r..', chug: 'R..r..F..f..' },
   mail: { bpm: 118, len: 16, hold: 1, chords: 'D G D A D G A D', major: true, lead: ['horn', 'whistle'], // a post horn, and wheels
     tune: 'D4 2 D4 2 A4 4 D5 4 A4 4 | B4 4 G4 4 D4 8 | D4 2 D4 2 A4 4 F#4 4 D4 4 | E4 8 A3 8 | D5 2 D5 2 A4 4 F#4 4 A4 4 | B4 4 D5 4 G4 8 | A4 4 C#5 4 E4 4 G4 4 | F#4 6 E4 2 D4 8',
     call: [[0, 1, 2], [2, 1, 2], [4, 2, 8], [16, 1, 2], [18, 1, 2], [20, 3, 8]],
@@ -68,7 +64,7 @@ const SONGS = {
 for (const k in SONGS) { const p = SONGS[k]; p.name = k; p.tune = line(p.tune); p.chords = p.chords.split(' ').map(c => CHORD[c]); }
 // Which pieces take turns, and when. The first is always heard first; the rest come round shuffled. In the campaign the foe's `mind` picks, unless the mission names another (`tune`).
 const SETS = { war: ['march', 'ride', 'road', 'ford', 'watch', 'drums'], last: ['last', 'ride', 'march'], stand: ['stand'], 
-  captain: ['shanty', 'ford', 'watch', 'ride'], post: ['mail', 'road', 'ride'], mason: ['mason', 'watch', 'ford', 'drums'], magpie: ['ford', 'ride', 'watch', 'road'], bees: ['road', 'ford', 'watch'], major: ['march', 'drums', 'ride'], duchess: ['waltz', 'last', 'watch', 'march'] };
+  post: ['mail', 'road', 'ride'], mason: ['mason', 'watch', 'ford', 'drums'], magpie: ['ford', 'ride', 'watch', 'road'], bees: ['road', 'ford', 'watch'], major: ['march', 'drums', 'ride'], duchess: ['waltz', 'last', 'watch', 'march'] };
 const Songs = { SONGS, SETS };
 if (typeof module !== 'undefined') module.exports = Songs; else root.Songs = Songs;
 })(typeof self !== 'undefined' ? self : globalThis);

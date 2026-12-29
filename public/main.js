@@ -309,7 +309,7 @@ $('learn').onclick = () => { const o = halfway(); if (o) relearn(o); else learn(
 
 // ---- campaign: one line of missions, a word from whoever asks, go ---------------------------
 const won = () => store.get(WON) || {};
-const under = () => { const o = store.get(MSAVE); return o?.s?.mission && Campaign.find(o.s.mission.id) && o.s.structs.every(b => RULES[b.k]) ? o : null; }; // an update may have dropped the mission, or a building on its map
+const under = () => { const o = store.get(MSAVE); return o?.s?.mission && Campaign.find(o.s.mission.id) && o.s.structs.every(b => RULES[b.k]) && o.s.players.every(p => !p.mind || Campaign.CAST[p.mind]) ? o : null; }; // an update may have dropped the mission, or somebody or a building in it
 const face = (who, mood, near, mine = prefs.color) => Faces.svg(who, LINES[Campaign.hue(who, mine)].c, mood, near);
 const tag = (name, text) => Object.assign(document.createElement(name), { textContent: text });
 let pick = null, friend = null; // the mission, and the character, being looked at

@@ -11,10 +11,8 @@ const WIN = {
   posts: () => { const s = __game.s; s.day = 4; s.t = 5 * 45 - 0.4; },
   tea: () => { const M = __game.s.mission; M.leg = 4; },
   stones: () => { __game.s.mission.stone = 8; },
-  ferry: yours([1290, 240]),
   parcels: () => { __game.s.players[0].opened = 4; },
   king: () => { __game.s.mission.worn[0] = 2; },
-  lights: () => { const s = __game.s; for (const b of s.structs) if (b.k === 'barracks' && [900, 1010].includes(b.x)) b.o = 0; s.mission.lit = 0.75; },
   mail: () => { __game.s.players[0].opened = 5; },
   crowning: yours([540, 830], [500, 560], [860, 900], [800, 590], [640, 250], [1210, 700]),
   hammer: yours([1180, 575], [1180, 245], [1180, 905]),
@@ -37,13 +35,14 @@ async function run(b, tag, opts) {
   await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(300);
   // A war under way, and a campaign war left behind by an older version, whose mission is gone
   await get(() => { const s = Campaign.build('crates'); s.mission.id = 'hoard'; localStorage.setItem('skirmish.mission', JSON.stringify({ s, level: 'easy' })); localStorage.setItem('skirmish.v1', JSON.stringify({ keep: 1, s: { day: 6 } })); localStorage.setItem('skirmish.campaign', JSON.stringify({ hoard: { level: 'easy', day: 3 } })); });
-  await p.reload(); await p.waitForTimeout(300); await p.click('#campaignBtn'); await p.waitForTimeout(200); await shot('1list');
-  T('Start is in sight', await hit('#cpGo') && /^Start$/.test(await p.textContent('#cpGo'))); T('twenty-two missions, only the first open', await get(() => [...document.querySelectorAll('#cpList button')].map(x => +x.disabled).join('')) === '0' + '1'.repeat(21)); T('it says which chapter this is', /^Small favours, 1 of 22$/.test(await p.textContent('#cpNo')));
+  for (const f of ["s.mission.id = 'hoard'", "s.players[1].mind = 'nobody'", "s.structs[0].k = 'nothing'"]) { await get(f => { const s = Campaign.build('crates'); Function('s', f)(s); localStorage.setItem('skirmish.mission', JSON.stringify({ s, level: 'easy' })); }, f); await p.reload(); await p.waitForTimeout(300); T(`a mission left with ${f} is passed over`, !/Continue/.test(await p.textContent('#campaignBtn'))); }
+  await p.click('#campaignBtn'); await p.waitForTimeout(200); await shot('1list');
+  T('Start is in sight', await hit('#cpGo') && /^Start$/.test(await p.textContent('#cpGo'))); T('twenty missions, only the first open', await get(() => [...document.querySelectorAll('#cpList button')].map(x => +x.disabled).join('')) === '0' + '1'.repeat(19)); T('it says which chapter this is', /^Small favours, 1 of 20$/.test(await p.textContent('#cpNo')));
   T('no difficulty to choose', !/Difficulty/.test(await p.textContent('#campaign'))); T('nobody ahead is given away', await p.locator('#cpList svg').count() === 1 && await p.locator('#cpCast button').count() === 2 && !/Major|Mason/.test(await p.textContent('#campaign')));
   await p.click('#cpCast button >> nth=0'); T('a face has a word about them', await p.isVisible('#cpLore') && /house/.test(await p.textContent('#cpLore')));
   const ids = await get(() => Campaign.MISSIONS.map(m => m.id));
   const worn = await get(() => Object.fromEntries(Campaign.MISSIONS.map(m => { const s = Campaign.build(m.id), n = {}; for (const b of [...s.structs, ...s.drops]) { const k = Campaign.look(s, b); if (k) n[k] = (n[k] || 0) + 1; } return [m.id, n]; })));
-  T('whatever has a name of its own has a look of its own ' + JSON.stringify(worn), Object.entries({ posts: 'post3', tea: 'trolley1', stones: 'quarry3', ferry: 'lighthouse1', honey: 'hive5', pantry: 'jar6', orchard: 'tent3', lights: 'lighthouse3', crowning: 'manor9', hammer: 'gate3', masterpiece: 'palace1' }).every(([id, k]) => Object.entries(worn[id]).some(e => e.join('') === k)));
+  T('whatever has a name of its own has a look of its own ' + JSON.stringify(worn), Object.entries({ posts: 'post3', tea: 'trolley1', stones: 'quarry3', honey: 'hive5', pantry: 'jar6', orchard: 'tent3', crowning: 'manor9', hammer: 'gate3', masterpiece: 'palace1' }).every(([id, k]) => Object.entries(worn[id]).some(e => e.join('') === k)));
   for (const [i, id] of ids.entries()) {
     const words = await get(() => (document.querySelector('#cpQuote').textContent + ' ' + document.querySelector('#cpBrief').textContent).split(/\s+/).length); T(`${id}: the briefing is short (${words} words)`, words <= 50 && clean(await p.innerHTML('#cpFace')));
     T(`${id}: its own map is behind it, all of it, standing still`, await get(async id => { const { s, cam } = __game, m = document.querySelector('#campaign').getBoundingClientRect(), side = m.width < innerWidth, x = v => (v - cam.x) * cam.z + innerWidth / 2, y = v => (v - cam.y) * cam.z + innerHeight / 2, t = s.t;
@@ -60,10 +59,10 @@ async function run(b, tag, opts) {
     if (id === 'tea') T('the Duchess is on your side', await get(() => Sim.ally(__game.s, 0, 2) && __game.s.players[2].mind === 'duchess'));
     if (id === 'king') { T('everyone is out for themselves', await get(() => new Set(__game.s.players.map(p => p.team)).size === 5)); T('each plays by a temper of their own', await get(() => { const all = __game.s.players.slice(1).map(p => p.temper); return all.every(t => AI.TEMPERS[t]) && new Set(all).size === 4; })); await get(() => { const s = __game.s; s.t = 42; for (let i = 0; i < 9; i++) Sim.addStruct(s, 'barracks', 0, 60 + i * 5, 40); }); T('the strongest wears the crown', await near(() => __game.s.crown === 0)); }
     if (id === 'parcels') T('a wagon falls', await near(() => __game.s.drops.some(d => d.k === 'wagon')));
-    if (id === 'mail') { await get(() => { __game.s.t = 12 / 24 * 45 - 0.1; }); T('a coach sets out, under guard', await near(() => { const s = __game.s, d = s.drops[0]; return d && d.capBy === 1 && d.to && Campaign.look(s, d) === 'coach'; })); T('the Captain has taught you to fight in the water', await get(() => __game.s.players[0].wades === true)); }
+    if (id === 'mail') { await get(() => { __game.s.t = 12 / 24 * 45 - 0.1; }); T('a coach sets out, under guard', await near(() => { const s = __game.s, d = s.drops[0]; return d && d.capBy === 1 && d.to && Campaign.look(s, d) === 'coach'; })); }
     if (id === 'crowning') T('she already wears the crown', await get(() => __game.s.crown === 1));
     if (id === 'hammer') { await get(() => { __game.s.t = 45 - 7; }); T('the hammer is on its way', await near(() => __game.s.drops.some(d => d.k === 'siege'))); }
-    if (id === 'friday') T('all eight are here, with every rule', await get(() => __game.s.players.length === 8 && !Sim.tale(__game.s) && !__game.s.scripted));
+    if (id === 'friday') T('all seven are here, with every rule', await get(() => __game.s.players.length === 7 && !Sim.tale(__game.s) && !__game.s.scripted));
     if (id === 'stones') { await get(() => { const s = __game.s; s.t = 45 * 1.56; s.day = 1; }); const n = () => document.querySelectorAll('#news .say .face').length > 1; T('two of them get talking', await near(n)); T('and only once', await get(() => __game.s.mission.chat === 1)); }
     if (id === 'siege') { T('the Magpie has not picked a side', await get(() => !Sim.ally(__game.s, 0, 2))); await get(() => { __game.s.day = 0; __game.s.t = 45 - 0.1; }); T('then joins you', await near(() => Sim.ally(__game.s, 0, 2))); await near(() => !document.querySelector('#dawn').hidden); await p.click('#cards button'); await p.waitForTimeout(400); T('and is edged in your colour', await p.locator('#powers .mate').count() === 1); }
     if (id === 'pantry') { T('crates open faster now', await get(() => __game.s.players[0].quick === true)); T('six stashes', await get(() => __game.s.drops.filter(d => d.own === 1).length) === 6); await get(() => { const s = __game.s; s.drops = s.drops.slice(0, 3); }); T('one leaves on a cart', await near(() => { const d = __game.s.drops.find(d => d.id === __game.s.mission.run); return d && d.band?.length > 3 && d.set && Campaign.look(__game.s, d) === 'cart'; })); }
@@ -71,15 +70,15 @@ async function run(b, tag, opts) {
     if (id === 'parade') T('the twins\' gifts are yours', await get(() => __game.s.players[0].mends && __game.s.players[0].pace > 1));
     if (id === 'masterpiece') { const gap = () => !__game.s.walls.some(w => w.o === 1 && Math.hypot((w.x1 + w.x2) / 2 - 1261, (w.y1 + w.y2) / 2 - 628) < 30); T('the ring is whole', !await get(gap)); await get(() => { __game.s.day = 3; __game.s.t = 4 * 45 - 0.2; }); T('until the weak joint gives way', await near(gap)); await near(() => !document.querySelector('#dawn').hidden); await p.click('#cards button'); }
     await p.waitForTimeout(300); await shot(`${i + 1}${id}`); await get(WIN[id]); await ended(); await shot(`${i + 1}${id}-won`);
-    T(`${id} is won, and they have the last word`, /“.+”/.test(await p.textContent('#endText')) && clean(await p.innerHTML('#endFace')) && (i < 21 ? /Next mission/ : /Campaign/).test(await p.textContent('#again')) && await hit('#again'));
+    T(`${id} is won, and they have the last word`, /“.+”/.test(await p.textContent('#endText')) && clean(await p.innerHTML('#endFace')) && (i < 19 ? /Next mission/ : /Campaign/).test(await p.textContent('#again')) && await hit('#again'));
     if (id === 'bridge') T('the Duchess shows her colours', /Duchess/.test(await p.textContent('#endText')) && await get(() => Campaign.people(JSON.parse(localStorage.getItem('skirmish.campaign'))).find(c => c.id === 'duchess').side) === 'foe');
-    if (['siege', 'tower', 'orchard', 'lights', 'mail', 'medal', 'masterpiece', 'friday'].includes(id)) T(`${id} has a prize`, (await p.textContent('#endPrize')).length > 20);
-    await p.click('#again'); await p.waitForTimeout(200); if (i < 21) T('on to the next', await get(id => document.querySelector('#cpList [aria-pressed=true]').dataset.id === id, ids[i + 1]));
+    if (['siege', 'tower', 'orchard', 'mail', 'medal', 'masterpiece', 'friday'].includes(id)) T(`${id} has a prize`, (await p.textContent('#endPrize')).length > 20);
+    await p.click('#again'); await p.waitForTimeout(200); if (i < 19) T('on to the next', await get(id => document.querySelector('#cpList [aria-pressed=true]').dataset.id === id, ids[i + 1]));
   }
-  T('all of them are done, and all seven are met', await p.locator('#cpList .done').count() === 22 && await p.locator('#cpCast button').count() === 7); await shot('done');
+  T('all of them are done, and all six are met', await p.locator('#cpList .done').count() === 20 && await p.locator('#cpCast button').count() === 6); await shot('done');
   T('every pair has something to say', await get(() => { const c = Object.keys(Campaign.CAST).sort(); return c.every((a, i) => c.slice(i + 1).every(b => Campaign.BANTER[a + '+' + b]?.length > 1)); }));
   T('nobody goes on for long', await get(() => Object.values(Campaign.BANTER).flat(2).every(l => l[1].split(' ').length <= 9)));
-  T('they are met one at a time', await get(() => { const met = Campaign.MISSIONS.map((m, i) => Campaign.people(Object.fromEntries(Campaign.MISSIONS.slice(0, i).map(m => [m.id, 1]))).length); return met.every((n, i) => !i || n - met[i - 1] <= 1) && met[9] === 7 && met[8] === 6; }));
+  T('they are met one at a time', await get(() => { const met = Campaign.MISSIONS.map((m, i) => Campaign.people(Object.fromEntries(Campaign.MISSIONS.slice(0, i).map(m => [m.id, 1]))).length); return met.every((n, i) => !i || n - met[i - 1] <= 1) && met[8] === 6 && met[7] === 5; }));
   T('everyone has their own colour, whichever you take', await get(() => [0, 1, 2, 3, 4, 5, 6, 7].every(c => Campaign.MISSIONS.every(m => { const all = Campaign.build(m.id, { color: c }).players.map(p => p.color); return new Set(all).size === all.length; }))));
   await p.click('#cpList button >> nth=0'); await p.click('#cpGo'); await p.waitForTimeout(300); T('gifts do not go back in time', await get(() => !__game.s.players[0].quick)); const form = () => get(() => JSON.parse(localStorage.getItem('skirmish.prefs')).form), f0 = await form(); await get(() => { __game.s.players[1].opened = 7; }); await ended(); T('winning makes the story harder, and an old mission does not count', f0 > 0 && await form() === f0); T('no script errors ' + errs, !errs.length);
 }

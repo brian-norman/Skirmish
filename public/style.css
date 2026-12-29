@@ -185,7 +185,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 .powers .crown::after{content:"";position:absolute;left:13px;top:-2px;width:17px;height:10px;background:#ffd34d;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}
 .powers .stand i{outline:3px dashed var(--c);outline-offset:1px}
 .powers .siege i{box-shadow:0 0 0 3px #ffd34d,0 0 0 4.5px var(--ink)}
-/* campaign: twenty-two stops on a line that wraps (on a phone it slides sideways, so the whole briefing fits), each with the face of whoever you meet there */
+/* campaign: twenty stops on a line that wraps (on a phone it slides sideways, so the whole briefing fits), each with the face of whoever you meet there */
 .trail{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(8,1fr);gap:8px 0}
 .trail li{position:relative;display:grid;justify-items:center}
 .trail li::before{content:"";position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;background:var(--on)}
