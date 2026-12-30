@@ -10,6 +10,8 @@
     "deploy": "wrangler deploy",
     "build": "node tools/build.js",
     "typecheck": "tsc -p . && tsc -p worker && tsc -p tools",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix && prettier --log-level warn --write .",
     "test": "node test/verify.js --only golden engines mixed exact clock pace teams maps cargo relay stats lab",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -17,6 +19,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261227.1",
     "@types/node": "24.19.5",
+    "oxlint": "1.100.0",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
     "typescript": "7.1.2",
