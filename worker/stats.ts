@@ -40,12 +40,12 @@ const WRITE = `INSERT INTO wars (war, player, mode, people, rivals, level, missi
     .map((k) => `${k} = coalesce(excluded.${k}, wars.${k})`)
     .join(', ')}
   WHERE wars.ended IS NULL AND (excluded.ended IS NOT NULL OR excluded.seconds > ifnull(wars.seconds, -1))`;
-const MODES = ['first', 'solo', 'campaign', 'online', 'teams'],
-  LEVELS = ['easy', 'normal', 'hard'],
-  DEVICES = ['phone', 'tablet', 'desktop'],
-  BYTES = 4000;
-const id = (v) => typeof v === 'string' && /^[a-z0-9]{8,32}$/.test(v),
-  int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const MODES = ['first', 'solo', 'campaign', 'online', 'teams'];
+const LEVELS = ['easy', 'normal', 'hard'];
+const DEVICES = ['phone', 'tablet', 'desktop'];
+const BYTES = 4000;
+const id = (v) => typeof v === 'string' && /^[a-z0-9]{8,32}$/.test(v);
+const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 function sofar(q) {
   // the part about how it went, or null if it makes no sense

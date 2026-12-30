@@ -24,8 +24,8 @@ const CATALOG = [
       if (!goal) return;
       const home = k.mine('base')[0]; // barracks go up close to the victim, and new troops with them
       if (k.me.inv.barracks) {
-        const d = k.dist(home, goal),
-          at = Math.max(0.3, 1 - 330 / d);
+        const d = k.dist(home, goal);
+        const at = Math.max(0.3, 1 - 330 / d);
         k.build('barracks', { x: home.x + (goal.x - home.x) * at, y: home.y + (goal.y - home.y) * at }, 220);
       }
       const hands = k.hands(0);
@@ -81,13 +81,13 @@ const CATALOG = [
       const goal = k.weakest();
       if (!goal || !k.me.inv.castle) return;
       const front =
-          k
-            .mine()
-            .filter((b) => !k.mine('castle').some((c) => k.dist(b, c) < k.R.castle.aura))
-            .sort((a, b) => k.dist(a, goal) - k.dist(b, goal))[0] || k.home(goal),
-        d = k.dist(front, goal) || 1,
-        step = Math.min(front.k === 'base' ? 190 : 100, Math.max(60, d - 200)) / d,
-        spot = { x: front.x + (goal.x - front.x) * step, y: front.y + (goal.y - front.y) * step };
+        k
+          .mine()
+          .filter((b) => !k.mine('castle').some((c) => k.dist(b, c) < k.R.castle.aura))
+          .sort((a, b) => k.dist(a, goal) - k.dist(b, goal))[0] || k.home(goal);
+      const d = k.dist(front, goal) || 1;
+      const step = Math.min(front.k === 'base' ? 190 : 100, Math.max(60, d - 200)) / d;
+      const spot = { x: front.x + (goal.x - front.x) * step, y: front.y + (goal.y - front.y) * step };
       const top = k.s.hills
         .map(([x, y]) => ({ x, y }))
         .filter((h) => k.dist(h, front) < 230)
@@ -106,11 +106,11 @@ const CATALOG = [
     plan(k) {
       if (!k.me.inv.strike) return;
       const hands = k.hands(4);
-      let best = null,
-        most = 0;
+      let best = null;
+      let most = 0;
       for (const b of [...k.bases(), ...k.outposts(false)]) {
-        const n = k.guards(b),
-          score = n * (b.k === 'base' ? 1.5 : 1) - k.far(b) / 200;
+        const n = k.guards(b);
+        const score = n * (b.k === 'base' ? 1.5 : 1) - k.far(b) / 200;
         if (n >= 7 && hands.length >= n * 0.8 + 4 && score > most) {
           most = score;
           best = b;
@@ -146,9 +146,9 @@ const CATALOG = [
     plan(k) {
       const hands = k.hands(3);
       for (const d of k.wagons()) {
-        const ours = d.capBy >= 0 && !k.foe(d.capBy),
-          to = k.meet(d),
-          n = Math.ceil(k.rivals(d, 200) * 1.3) + 8 - k.friends(d, 80);
+        const ours = d.capBy >= 0 && !k.foe(d.capBy);
+        const to = k.meet(d);
+        const n = Math.ceil(k.rivals(d, 200) * 1.3) + 8 - k.friends(d, 80);
         if (n > 0 && !k.going(to, 110, n)) k.send(hands, to, n, !ours);
       }
     },
@@ -166,12 +166,12 @@ const CATALOG = [
       for (const d of k.wagons()) {
         const theirs = d.capBy >= 0 && k.foe(d.capBy);
         if (theirs && k.me.inv.wall >= 4 && mem.at !== d.id && k.far(d) < 700 && hands.length > 9) {
-          const q = k.Sim.whither(d, 6),
-            l = k.dist(q, d);
+          const q = k.Sim.whither(d, 6);
+          const l = k.dist(q, d);
           if (l > 60) {
             mem.at = d.id;
-            const u = (q.x - d.x) / l,
-              v = (q.y - d.y) / l;
+            const u = (q.x - d.x) / l;
+            const v = (q.y - d.y) / l;
             for (let i = -2; i < 2; i++)
               k.Sim.placeWall(k.s, k.me.id, {
                 x1: q.x - v * i * 40,
@@ -188,9 +188,9 @@ const CATALOG = [
           if (!k.going(to, 110, n)) k.send(hands, to, n, true);
         } else if (d.capBy >= 0) k.send(hands, k.meet(d), n);
         else {
-          const to = k.bases().sort((p, q) => k.dist(p, d) - k.dist(q, d))[0],
-            f = to && Math.min(0.4, 150 / k.dist(to, d)),
-            lair = to && { x: d.x + (to.x - d.x) * f, y: d.y + (to.y - d.y) * f };
+          const to = k.bases().sort((p, q) => k.dist(p, d) - k.dist(q, d))[0];
+          const f = to && Math.min(0.4, 150 / k.dist(to, d));
+          const lair = to && { x: d.x + (to.x - d.x) * f, y: d.y + (to.y - d.y) * f };
           if (lair && !k.going(lair, 60, 8) && k.friends(lair, 70) < 8) k.send(hands, lair, 10);
         }
       }
@@ -204,11 +204,11 @@ const CATALOG = [
     mind: { guard: 4, lurk: 0.3 },
     plan(k) {
       // from forest to forest: those near a building we want hold the squad until it is big enough, and it sets out from under the trees
-      const hands = k.hands(3),
-        woods = k.s.woods.map(([x, y, r]) => ({ x, y, r })),
-        goals = [...k.bases(), ...k.outposts()];
-      let best = null,
-        near = 1e9;
+      const hands = k.hands(3);
+      const woods = k.s.woods.map(([x, y, r]) => ({ x, y, r }));
+      const goals = [...k.bases(), ...k.outposts()];
+      let best = null;
+      let near = 1e9;
       for (const w of woods) {
         const hid = hands.filter((t) => k.dist(t, w) < w.r + 40);
         if (hid.length < 5) continue;
@@ -252,10 +252,10 @@ const CATALOG = [
     plan(k) {
       const o = k.s.crown;
       if (o < 0 || !k.foe(o)) return;
-      const hands = k.hands(3),
-        theirs = k.s.structs
-          .filter((b) => b.o === o)
-          .sort((a, b) => k.far(a) * (1 + k.guards(a) / 8) - k.far(b) * (1 + k.guards(b) / 8));
+      const hands = k.hands(3);
+      const theirs = k.s.structs
+        .filter((b) => b.o === o)
+        .sort((a, b) => k.far(a) * (1 + k.guards(a) / 8) - k.far(b) * (1 + k.guards(b) / 8));
       for (const b of theirs) if (hands.length >= k.need(b, 0.9)) return k.send(hands, b, k.need(b, 1.4));
     },
   },
@@ -302,9 +302,9 @@ const CATALOG = [
     mind: { firstRaid: 2, nerve: 1.6, guard: 7, want: { barracks: 1, castle: 0.5 } },
     plan(k) {
       if (k.s.final === null) return;
-      const hands = k.hands(3),
-        crate = k.s.drops.find((d) => d.k === 'siege'),
-        goal = k.weakest();
+      const hands = k.hands(3);
+      const crate = k.s.drops.find((d) => d.k === 'siege');
+      const goal = k.weakest();
       if (crate) return k.send(hands, crate, 999);
       if (k.sieging() && goal && hands.length >= 8) k.send(hands, goal, 999);
     },
@@ -326,8 +326,8 @@ const CATALOG = [
     pick: (k) => (k.rnd() < 0.5 ? 0 : 1),
     plan(k) {
       if (k.rnd() < 0.3) {
-        const all = k.s.structs,
-          b = all[Math.floor(k.rnd() * all.length)];
+        const all = k.s.structs;
+        const b = all[Math.floor(k.rnd() * all.length)];
         k.send(
           k.hands(0).filter(() => k.rnd() < 0.5),
           b,
@@ -363,10 +363,10 @@ const playable = (R, more = []) => [...CATALOG, ...more].filter((c) => c.uses.ev
 
 // What a plan can see and do: only what a person could. Lists of troops are eaten up by send.
 function kit(Sim, s, me) {
-  const R = Sim.RULES,
-    dist = (a, b) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)),
-    foe = (o) => !Sim.ally(s, o, me.id),
-    walks = new Map();
+  const R = Sim.RULES;
+  const dist = (a, b) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+  const foe = (o) => !Sim.ally(s, o, me.id);
+  const walks = new Map();
   const k = {
     Sim,
     s,
@@ -462,15 +462,15 @@ function kit(Sim, s, me) {
     },
     build(kind, p, wide) {
       for (let i = 0; i < 12 && me.inv[kind] > 0; i++) {
-        const a = k.rnd() * 6.283,
-          r = (wide * i) / 12;
+        const a = k.rnd() * 6.283;
+        const r = (wide * i) / 12;
         if (Sim.place(s, me.id, kind, p.x + Sim.cos(a) * r, p.y + Sim.sin(a) * r)) return true;
       }
       return false;
     },
     crowd(p, r) {
-      let best = null,
-        most = 3;
+      let best = null;
+      let most = 3;
       const all = s.troops.filter((t) => dist(t, p) < r + R.strike.r && !Sim.hidden(s, t, me.id));
       for (const f of all)
         if (foe(f.o) && dist(f, p) < r) {
@@ -492,11 +492,11 @@ function kit(Sim, s, me) {
       ),
     ring(b, r) {
       if (!b) return;
-      const n = Math.ceil((6.2832 * r) / R.wall.length),
-        at = (i) => [b.x + Sim.cos((i * 6.28318) / n) * r, b.y + Sim.sin((i * 6.28318) / n) * r];
+      const n = Math.ceil((6.2832 * r) / R.wall.length);
+      const at = (i) => [b.x + Sim.cos((i * 6.28318) / n) * r, b.y + Sim.sin((i * 6.28318) / n) * r];
       for (let i = 0; i < n; i++) {
-        const [x1, y1] = at(i),
-          [x2, y2] = at(i + 1);
+        const [x1, y1] = at(i);
+        const [x2, y2] = at(i + 1);
         Sim.placeWall(s, me.id, { x1, y1, x2, y2 });
       }
     },
@@ -526,26 +526,26 @@ const TRAITS = {
 };
 function watcher(Sim, s) {
   const did = s.players.map(() => ({
-      first: null,
-      abroad: 0,
-      woods: 0,
-      seen: 0,
-      barracks: 0,
-      castles: 0,
-      walls: 0,
-      strikes: 0,
-      crates: 0,
-      wagons: 0,
-      robbed: 0,
-      greys: 0,
-      outposts: 0,
-      bases: 0,
-      crowned: 0,
-      sieges: 0,
-      king: 0,
-      fronts: 0,
-    })),
-    dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+    first: null,
+    abroad: 0,
+    woods: 0,
+    seen: 0,
+    barracks: 0,
+    castles: 0,
+    walls: 0,
+    strikes: 0,
+    crates: 0,
+    wagons: 0,
+    robbed: 0,
+    greys: 0,
+    outposts: 0,
+    bases: 0,
+    crowned: 0,
+    sieges: 0,
+    king: 0,
+    fronts: 0,
+  }));
+  const dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
   let last = s.next;
   return {
     event(e) {
@@ -573,10 +573,10 @@ function watcher(Sim, s) {
       last = s.next;
       for (const p of s.players)
         if (p.alive) {
-          const d = did[p.id],
-            mine = s.troops.filter((t) => t.o === p.id),
-            own = s.structs.filter((b) => b.o === p.id),
-            theirs = s.structs.filter((b) => b.k === 'base' && b.o >= 0 && !Sim.ally(s, b.o, p.id));
+          const d = did[p.id];
+          const mine = s.troops.filter((t) => t.o === p.id);
+          const own = s.structs.filter((b) => b.o === p.id);
+          const theirs = s.structs.filter((b) => b.k === 'base' && b.o >= 0 && !Sim.ally(s, b.o, p.id));
           d.seen++;
           d.king += s.crown >= 0 && !Sim.ally(s, s.crown, p.id);
           if (!mine.length) continue;
@@ -595,9 +595,9 @@ function watcher(Sim, s) {
     },
     done: () =>
       did.map((d) => {
-        const out = {},
-          days = Math.max(1, (d.seen * 5) / 45),
-          r = (v) => Math.round(v * 1000) / 1000;
+        const out = {};
+        const days = Math.max(1, (d.seen * 5) / 45);
+        const r = (v) => Math.round(v * 1000) / 1000;
         for (const t in TRAITS)
           out[t] =
             t === 'first'

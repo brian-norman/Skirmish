@@ -3,13 +3,13 @@ import * as Sim from '../src/sim.ts';
 import * as AI from '../src/ai.ts';
 import cp from 'node:child_process';
 
-const only = process.argv[3],
-  R = Sim.RULES,
-  N = +process.argv[2] || 6,
-  ok = (n, v) => {
-    console.log(v ? 'ok  ' : 'FAIL', 'teams:', n);
-    if (!v) process.exitCode = 1;
-  };
+const only = process.argv[3];
+const R = Sim.RULES;
+const N = +process.argv[2] || 6;
+const ok = (n, v) => {
+  console.log(v ? 'ok  ' : 'FAIL', 'teams:', n);
+  if (!v) process.exitCode = 1;
+};
 // 0 and 1 are a team, against 2 and 3, on bare ground with nobody training
 function stage(teams = [0, 0, 1, 1]) {
   const s = Sim.create({
@@ -36,24 +36,24 @@ function stage(teams = [0, 0, 1, 1]) {
   return s;
 }
 const put = (s, o, n, x, y) => {
-    for (let i = 0; i < n; i++) Sim.addTroop(s, o, x + (i % 5) * 13, y + Math.floor(i / 5) * 13);
-  },
-  run = (s, secs, each) => {
-    for (let i = 0; i < secs * 30 && s.over === null; i++) {
-      s.ev.length = 0;
-      Sim.step(s, 1 / 30);
-      each?.();
-    }
-  },
-  count = (s, o) => Sim.troopCount(s, o),
-  base = (s, o) => s.structs.find((b) => b.k === 'base' && b.o === o),
-  mid = (s) => [s.w / 2, s.h / 2];
+  for (let i = 0; i < n; i++) Sim.addTroop(s, o, x + (i % 5) * 13, y + Math.floor(i / 5) * 13);
+};
+const run = (s, secs, each) => {
+  for (let i = 0; i < secs * 30 && s.over === null; i++) {
+    s.ev.length = 0;
+    Sim.step(s, 1 / 30);
+    each?.();
+  }
+};
+const count = (s, o) => Sim.troopCount(s, o);
+const base = (s, o) => s.structs.find((b) => b.k === 'base' && b.o === o);
+const mid = (s) => [s.w / 2, s.h / 2];
 
 if (!only) rules(); // each line-up plays in a process of its own
 function rules() {
   {
-    const s = stage(),
-      [x, y] = mid(s);
+    const s = stage();
+    const [x, y] = mid(s);
     put(s, 0, 10, x, y);
     put(s, 1, 10, x + 6, y + 6);
     run(s, 6);
@@ -64,30 +64,30 @@ function rules() {
   }
   {
     const go = (o) => {
-        const s = stage(),
-          [x, y] = mid(s);
-        Sim.addWall(s, 1, x, y - 300, x, y + 300);
-        put(s, o, 1, x - 60, y);
-        Sim.order(s, o, [s.troops[0].id], x + 60, y);
-        run(s, 5);
-        return [s.troops[0].x > x + 30, s.walls[0].hp === R.wall.hp];
-      },
-      [through, whole] = go(0),
-      [past] = go(2);
+      const s = stage();
+      const [x, y] = mid(s);
+      Sim.addWall(s, 1, x, y - 300, x, y + 300);
+      put(s, o, 1, x - 60, y);
+      Sim.order(s, o, [s.troops[0].id], x + 60, y);
+      run(s, 5);
+      return [s.troops[0].x > x + 30, s.walls[0].hp === R.wall.hp];
+    };
+    const [through, whole] = go(0);
+    const [past] = go(2);
     ok("troops walk through a teammate's wall and leave it whole", through && whole);
     ok('a rival is stopped by it', !past);
   }
   {
-    const s = stage(),
-      b = base(s, 1);
+    const s = stage();
+    const b = base(s, 1);
     put(s, 0, 12, b.x + 30, b.y);
     run(s, 25);
     ok("nobody can take a teammate's base", b.o === 1 && b.cap === 0);
   }
   {
-    const s = stage(),
-      [x, y] = mid(s),
-      b = Sim.addStruct(s, 'barracks', -1, x, y);
+    const s = stage();
+    const [x, y] = mid(s);
+    const b = Sim.addStruct(s, 'barracks', -1, x, y);
     put(s, 0, 3, x + 30, y);
     run(s, 5);
     const cap = b.cap;
@@ -101,9 +101,9 @@ function rules() {
     ok('a rival starts over', b.capBy === 2 && b.cap < 0.1);
   }
   {
-    const s = stage(),
-      [x, y] = mid(s),
-      d = { id: s.next++, k: 'strike', x, y, at: 0, capBy: -1, cap: 0 };
+    const s = stage();
+    const [x, y] = mid(s);
+    const d = { id: s.next++, k: 'strike', x, y, at: 0, capBy: -1, cap: 0 };
     s.drops = [d];
     put(s, 1, 2, x - 30, y);
     run(s, 2);
@@ -114,8 +114,8 @@ function rules() {
     ok('and whoever began gets what is in it', s.players[1].inv.strike === 1 && !s.players[0].inv.strike);
   }
   {
-    const s = stage(),
-      [x, y] = mid(s);
+    const s = stage();
+    const [x, y] = mid(s);
     put(s, 1, 40, x + 200, y);
     put(s, 2, 6, x - 200, y);
     s.drops = [{ id: s.next++, k: 'turncoat', x, y, at: 0, capBy: -1, cap: 0 }];
@@ -127,42 +127,42 @@ function rules() {
     ok('turncoats never come from a teammate, however strong', from === 2 && count(s, 1) === 40);
   }
   {
-    const s = stage(),
-      [x, y] = mid(s);
+    const s = stage();
+    const [x, y] = mid(s);
     s.woods = [[x, y, 60]];
     put(s, 2, 1, x, y);
     run(s, 0.1);
-    const t = s.troops[0],
-      dark = Sim.hidden(s, t, 0);
+    const t = s.troops[0];
+    const dark = Sim.hidden(s, t, 0);
     put(s, 1, 1, x + 40, y);
     const lit = !Sim.hidden(s, t, 0);
     ok('teammates share what they see', dark && lit && !Sim.hidden(s, s.troops[1], 0));
   }
   {
     const lone = (helper) => {
-        let won = 0;
-        for (let g = 0; g < 80; g++) {
-          const s = stage(),
-            [x, y] = mid(s);
-          s.rng = g * 99 + 1;
-          Sim.addStruct(s, 'castle', helper, x, y);
-          put(s, 0, 12, x + 40, y);
-          put(s, 2, 12, x + 40, y + 40);
-          run(s, 12);
-          won += count(s, 0) > count(s, 2);
-        }
-        return won / 80;
-      },
-      a = lone(1),
-      b = lone(-1);
+      let won = 0;
+      for (let g = 0; g < 80; g++) {
+        const s = stage();
+        const [x, y] = mid(s);
+        s.rng = g * 99 + 1;
+        Sim.addStruct(s, 'castle', helper, x, y);
+        put(s, 0, 12, x + 40, y);
+        put(s, 2, 12, x + 40, y + 40);
+        run(s, 12);
+        won += count(s, 0) > count(s, 2);
+      }
+      return won / 80;
+    };
+    const a = lone(1);
+    const b = lone(-1);
     ok(
       `a teammate's castle helps: wins ${Math.round(a * 100)}% against ${Math.round(b * 100)}%`,
       a > b + 0.15,
     );
   }
   {
-    const s = stage(),
-      [x, y] = mid(s);
+    const s = stage();
+    const [x, y] = mid(s);
     put(s, 0, 8, x, y);
     put(s, 1, 10, x + 130, y);
     put(s, 2, 10, x + 200, y);
@@ -171,13 +171,13 @@ function rules() {
     ok('idle troops go to help a teammate nearby', came);
   }
   {
-    const s = stage(),
-      fall = (o, by) => {
-        const b = base(s, o);
-        s.troops = [];
-        put(s, by, 8, b.x + 30, b.y);
-        run(s, 25);
-      };
+    const s = stage();
+    const fall = (o, by) => {
+      const b = base(s, o);
+      s.troops = [];
+      put(s, by, 8, b.x + 30, b.y);
+      run(s, 25);
+    };
     fall(2, 0);
     ok('the war goes on while a rival is left', s.over === null && !s.players[2].alive);
     fall(1, 3);
@@ -199,24 +199,24 @@ function rules() {
     ok('a strong teammate is no reason for a last stand', !s.players[1].stand && s.players[2].stand);
   }
   {
-    let near = true,
-      apart = true;
+    let near = true;
+    let apart = true;
     for (let seed = 1; seed < 40; seed++) {
-      const s = Sim.create({ players: 6, seed, teams: [0, 1, 0, 1, 0, 1] }),
-        a = s.players.map((_, o) => {
-          const b = base(s, o);
-          return Math.atan2((b.y - s.h / 2) / s.h, (b.x - s.w / 2) / s.w);
-        }),
-        ring = [0, 1, 2, 3, 4, 5].sort((p, q) => a[p] - a[q]).map((o) => o % 2);
+      const s = Sim.create({ players: 6, seed, teams: [0, 1, 0, 1, 0, 1] });
+      const a = s.players.map((_, o) => {
+        const b = base(s, o);
+        return Math.atan2((b.y - s.h / 2) / s.h, (b.x - s.w / 2) / s.w);
+      });
+      const ring = [0, 1, 2, 3, 4, 5].sort((p, q) => a[p] - a[q]).map((o) => o % 2);
       near &&= ring.filter((k, i) => k !== ring[(i + 1) % 6]).length === 2;
       apart &&= new Set(a.map((v) => v.toFixed(2))).size === 6;
     }
     ok('teammates sit next to each other', near && apart);
   }
   {
-    const a = Sim.create({ players: 4, seed: 3, teams: [0, 0, 1, 1] }),
-      b = JSON.parse(JSON.stringify(a)),
-      m = Sim.mark(a);
+    const a = Sim.create({ players: 4, seed: 3, teams: [0, 0, 1, 1] });
+    const b = JSON.parse(JSON.stringify(a));
+    const m = Sim.mark(a);
     b.players[1].team = 1;
     ok('players who disagree about teams notice', Sim.mark(b) !== m);
     const old = JSON.parse(JSON.stringify(Sim.create({ players: 3, seed: 3 })));
@@ -233,8 +233,8 @@ if (!only)
     });
 else {
   const teams = [...only].map(Number);
-  const wins = {},
-    days = [];
+  const wins = {};
+  const days = [];
   let bad = 0;
   for (let g = 0; g < N; g++) {
     const s = Sim.create({ players: teams.length, seed: 500 + g * 31, human: false, teams });

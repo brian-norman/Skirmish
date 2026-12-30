@@ -4,9 +4,9 @@ import { DESK, PHONE, ok, browse, open, hand, onScreen, threeLines, inSight } fr
 import * as Sim from '../src/sim.ts';
 import * as Lesson from '../src/tutorial.ts';
 
-const out = process.argv[2] || '.',
-  only = process.argv[3],
-  part = (n) => !only || only === n;
+const out = process.argv[2] || '.';
+const only = process.argv[3];
+const part = (n) => !only || only === n;
 async function run(b, tag, opts, touch) {
   const { ctx, p, errs, T } = await open(b, tag, opts);
   await p.goto('/');
@@ -21,8 +21,8 @@ async function run(b, tag, opts, touch) {
   T('every menu button is on screen', await inSight(p));
   await p.screenshot({ path: `${out}/L-${tag}-menu.png` });
   await p.click('#learn');
-  const { down, move, up } = await hand(p, touch),
-    at = (x, y) => onScreen(p, x, y);
+  const { down, move, up } = await hand(p, touch);
+  const at = (x, y) => onScreen(p, x, y);
   const reach = async (id, ms = 6000) => {
     T(
       'reaches ' + id,
@@ -46,13 +46,13 @@ async function run(b, tag, opts, touch) {
       return m.at || m.line;
     });
   const tap = async (x, y) => {
-      await down(x, y);
-      await up();
-    },
-    box = async (q) => {
-      const r = await p.locator(q).boundingBox();
-      return [r.x + r.width / 2, r.y + r.height / 2];
-    };
+    await down(x, y);
+    await up();
+  };
+  const box = async (q) => {
+    const r = await p.locator(q).boundingBox();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  };
   const clear = async (n, x, y) =>
     T(
       n + ' is not hidden behind a control',
@@ -75,11 +75,11 @@ async function run(b, tag, opts, touch) {
     await clear(name, ...c);
     await tap(...c);
   };
-  const shot = (n) => p.screenshot({ path: `${out}/L-${tag}-${n}.png` }),
-    L = touch ? 56 : 0;
+  const shot = (n) => p.screenshot({ path: `${out}/L-${tag}-${n}.png` });
+  const L = touch ? 56 : 0;
   const spin = async (rounds) => {
-    const id = await p.evaluate(() => document.querySelector('#route').dataset.step),
-      v = p.viewportSize(); // the dice roll by themselves, and tapping changes nothing
+    const id = await p.evaluate(() => document.querySelector('#route').dataset.step);
+    const v = p.viewportSize(); // the dice roll by themselves, and tapping changes nothing
     for (let i = 0; i < rounds; i++) {
       const till = (n, t) =>
         p
@@ -116,8 +116,8 @@ async function run(b, tag, opts, touch) {
   T(
     'the basics are in place',
     await p.evaluate(() => {
-      const s = __game.s,
-        n = (k) => s.structs.filter((b) => b.o === 0 && b.k === k).length;
+      const s = __game.s;
+      const n = (k) => s.structs.filter((b) => b.o === 0 && b.k === k).length;
       return n('barracks') === 2 && n('castle') === 1 && s.day === 1;
     }),
   );
@@ -249,11 +249,11 @@ async function wrong(b) {
     T('no script errors ' + errs, !errs.length);
     await ctx.close();
   };
-  const skip = (p) => p.click('#lessonSkip'),
-    learn = async (p) => {
-      await p.click('#learn');
-      await p.waitForTimeout(900);
-    };
+  const skip = (p) => p.click('#lessonSkip');
+  const learn = async (p) => {
+    await p.click('#learn');
+    await p.waitForTimeout(900);
+  };
   const pace = async (p, v) => {
     await p.click('#moreBtn');
     await p.click(`#speed [data-v="${v}"]`);
@@ -273,19 +273,19 @@ async function wrong(b) {
       await says(/^Paused/);
     }),
     go('reader', async (p, T, says, mark) => {
-      const step = () => p.evaluate(() => document.querySelector('#route').dataset.step),
-        win = () =>
-          p.evaluate(() => {
-            const s = __game.s;
-            s.troops = s.troops.filter(
-              (t) =>
-                t.o === 0 ||
-                Math.hypot(
-                  t.x - s.structs.find((b) => b.k === 'base' && b.o === 1).x,
-                  t.y - s.structs.find((b) => b.k === 'base' && b.o === 1).y,
-                ) < 150,
-            );
-          });
+      const step = () => p.evaluate(() => document.querySelector('#route').dataset.step);
+      const win = () =>
+        p.evaluate(() => {
+          const s = __game.s;
+          s.troops = s.troops.filter(
+            (t) =>
+              t.o === 0 ||
+              Math.hypot(
+                t.x - s.structs.find((b) => b.k === 'base' && b.o === 1).x,
+                t.y - s.structs.find((b) => b.k === 'base' && b.o === 1).y,
+              ) < 150,
+          );
+        });
       const send = async () => {
         await p.click('#allBtn');
         await p.waitForTimeout(200);
@@ -328,8 +328,8 @@ async function wrong(b) {
       await p.waitForTimeout(500);
       T('and goes on once they do', await p.evaluate((t) => __game.s.t - t > 0.2, t0));
       await p.evaluate(() => {
-        const s = __game.s,
-          r = s.structs.find((b) => b.k === 'base' && b.o === 1);
+        const s = __game.s;
+        const r = s.structs.find((b) => b.k === 'base' && b.o === 1);
         Sim.apply(s, 0, ['go', r.x, r.y, '*']);
       });
       await pace(p, 2.5);
@@ -354,15 +354,15 @@ async function wrong(b) {
       await p.click('#menuBtn');
     }),
     go('returner', async (p, T, says) => {
-      const step = () => p.evaluate(() => document.querySelector('#route').dataset.step),
-        leave = async (reload) => {
-          await p.click('#moreBtn');
-          await p.click('#menuBtn');
-          if (reload) {
-            await p.reload();
-            await p.waitForTimeout(400);
-          }
-        };
+      const step = () => p.evaluate(() => document.querySelector('#route').dataset.step);
+      const leave = async (reload) => {
+        await p.click('#moreBtn');
+        await p.click('#menuBtn');
+        if (reload) {
+          await p.reload();
+          await p.waitForTimeout(400);
+        }
+      };
       await p.click('#learn');
       T('the menu and sound start folded away', await p.isHidden('#menuBtn'));
       await p.click('#moreBtn');
@@ -433,12 +433,12 @@ async function wrong(b) {
               ),
           );
         await p.evaluate(() => {
-          const s = __game.s,
-            t = s.troops.filter((t) => t.o === 0),
-            put = (t, x, y) => {
-              t.x = t.px = t.tx = x;
-              t.y = t.py = t.ty = y;
-            };
+          const s = __game.s;
+          const t = s.troops.filter((t) => t.o === 0);
+          const put = (t, x, y) => {
+            t.x = t.px = t.tx = x;
+            t.y = t.py = t.ty = y;
+          };
           s.nextDrop = 1e9;
           put(t[0], ...s.woods[0]);
           put(t[1], ...s.hills[0]);
@@ -494,20 +494,20 @@ async function wrong(b) {
 function fights() {
   for (const portrait of [true, false])
     for (const id of ['charge', 'wood', 'uphill']) {
-      let stuck = 0,
-        sum = 0;
-      const N = 60,
-        i = Lesson.STEPS.findIndex((q) => q.id === id),
-        st = Lesson.STEPS[i];
+      let stuck = 0;
+      let sum = 0;
+      const N = 60;
+      const i = Lesson.STEPS.findIndex((q) => q.id === id);
+      const st = Lesson.STEPS[i];
       for (let k = 0; k < N; k++) {
-        const s = Sim.fit(Lesson.build(portrait, [0, 1])),
-          e = { s, sel: 0 },
-          run = () => {
-            s.ev.length = 0;
-            s.players[0].offer = null;
-            Lesson.care(s, i);
-            Sim.step(s, 1 / 30);
-          };
+        const s = Sim.fit(Lesson.build(portrait, [0, 1]));
+        const e = { s, sel: 0 };
+        const run = () => {
+          s.ev.length = 0;
+          s.players[0].offer = null;
+          Lesson.care(s, i);
+          Sim.step(s, 1 / 30);
+        };
         s.rng = k * 7919 + 1;
         for (const q of Lesson.STEPS.slice(0, i)) {
           q.enter?.(s);

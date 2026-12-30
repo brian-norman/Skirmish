@@ -11,11 +11,11 @@ import { build } from '../tools/build.js';
 import * as Sim from '../src/sim.ts';
 import * as AI from '../src/ai.ts';
 
-const ref = process.argv[2],
-  H = 1 / 30,
-  N = 60;
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-')),
-  VIEWS = { phone: [390, 844], desktop: [1440, 900] };
+const ref = process.argv[2];
+const H = 1 / 30;
+const N = 60;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-'));
+const VIEWS = { phone: [390, 844], desktop: [1440, 900] };
 const wars = [
   [500, 'island'],
   [531, 'plains'],
@@ -31,11 +31,11 @@ const wars = [
 
 function scene([json, move, hour, N]) {
   // in the page
-  const s = Sim.fit(JSON.parse(json)),
-    D = Sim.RULES.daySeconds,
-    real = (self.realFrame ||= self.requestAnimationFrame.bind(self)),
-    g = document.getElementById('map').getContext('2d'),
-    cam = __game.cam;
+  const s = Sim.fit(JSON.parse(json));
+  const D = Sim.RULES.daySeconds;
+  const real = (self.realFrame ||= self.requestAnimationFrame.bind(self));
+  const g = document.getElementById('map').getContext('2d');
+  const cam = __game.cam;
   s.t = (Math.floor(s.t / D) + hour / 24) * D;
   s.day = Math.floor(s.t / D);
   self.requestAnimationFrame = (f) => {
@@ -46,10 +46,10 @@ function scene([json, move, hour, N]) {
     real(() =>
       real(async () => {
         __game.begin(s, 'normal');
-        const out = [],
-          fit = Math.min(innerWidth / (s.w + 60), innerHeight / (s.h + 60)),
-          near = Math.min(1.15, Math.max(0.62, Math.min(innerWidth, innerHeight) / 760)),
-          b = s.structs.find((b) => b.k === 'base');
+        const out = [];
+        const fit = Math.min(innerWidth / (s.w + 60), innerHeight / (s.h + 60));
+        const near = Math.min(1.15, Math.max(0.62, Math.min(innerWidth, innerHeight) / 760));
+        const b = s.structs.find((b) => b.k === 'base');
         for (let i = -20; i < N; i++) {
           const u = Math.max(0, i) / N;
           cam.z = move === 'zoom' ? fit * Math.pow(near / fit, 0.5 - 0.5 * Math.cos(u * Math.PI * 2)) : near;
@@ -68,8 +68,8 @@ function scene([json, move, hour, N]) {
 }
 // The game at another commit, ready to be served. One from when it was plain scripts in public/ needs no build.
 async function gameAt(ref) {
-  const from = path.join(tmp, 'then'),
-    to = path.join(tmp, 'dist');
+  const from = path.join(tmp, 'then');
+  const to = path.join(tmp, 'dist');
   fs.mkdirSync(from);
   cp.execSync(`git archive ${JSON.stringify(ref)} | tar -x -C ${JSON.stringify(from)}`, {
     cwd: path.join(import.meta.dirname, '..'),
@@ -79,12 +79,12 @@ async function gameAt(ref) {
   return to;
 }
 async function time(dir) {
-  const srv = await serve(dir),
-    browser = await chromium.launch(),
-    got = {};
+  const srv = await serve(dir);
+  const browser = await chromium.launch();
+  const got = {};
   for (const [name, [width, height]] of Object.entries(VIEWS)) {
-    const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 }),
-      here = `http://localhost:${srv.address().port}/`;
+    const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
+    const here = `http://localhost:${srv.address().port}/`;
     p.on('pageerror', (e) => console.log('page error:', e.message));
     await p.route(
       (u) => !u.href.startsWith(here),

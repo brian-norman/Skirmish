@@ -5,11 +5,11 @@ import rooms from './room.js';
 import cp from 'node:child_process';
 import serve, { builtGame } from './serve.js';
 
-const out = process.argv[2] || '.',
-  only = process.argv[3],
-  relay = process.env.RELAY;
-const FAULTS = ['faults', 'restart', 'drift'],
-  FPS = 15;
+const out = process.argv[2] || '.';
+const only = process.argv[3];
+const relay = process.env.RELAY;
+const FAULTS = ['faults', 'restart', 'drift'];
+const FPS = 15;
 // Pages that draw only so many frames a second, since drawing is most of the work here and nobody is watching. The war itself keeps time by the clock, so it goes at its usual pace.
 function slowly(fps) {
   const f = requestAnimationFrame.bind(self);
@@ -22,9 +22,9 @@ function slowly(fps) {
 const cases = {
   async codes(h) {
     // wrong code, full flow by hand, screens
-    const a = await h.page('Ana', { width: 1280, height: 800 }),
-      b = await h.page('Ben', { width: 390, height: 664 }),
-      c = await h.page('Cy');
+    const a = await h.page('Ana', { width: 1280, height: 800 });
+    const b = await h.page('Ben', { width: 390, height: 664 });
+    const c = await h.page('Cy');
     await b.click('#friendsBtn');
     await b.fill('#frCode', 'zzzz');
     await b.waitForFunction(() => Net.status === 'ready');
@@ -63,13 +63,13 @@ const cases = {
     await d.close();
     // real input on the phone-size guest moves its troops everywhere
     await b.waitForFunction(() => !__game.opening);
-    const me = await b.evaluate(() => __game.me),
-      pos = await b.evaluate(() => {
-        const s = __game.s,
-          q = s.structs.find((x) => x.k === 'base' && x.o === __game.me),
-          k = __game.cam;
-        return [(q.x - k.x) * k.z + innerWidth / 2, (q.y - k.y) * k.z + innerHeight / 2];
-      });
+    const me = await b.evaluate(() => __game.me);
+    const pos = await b.evaluate(() => {
+      const s = __game.s;
+      const q = s.structs.find((x) => x.k === 'base' && x.o === __game.me);
+      const k = __game.cam;
+      return [(q.x - k.x) * k.z + innerWidth / 2, (q.y - k.y) * k.z + innerHeight / 2];
+    });
     await b.mouse.move(...pos);
     await b.mouse.down();
     await b.waitForTimeout(900);
@@ -85,14 +85,14 @@ const cases = {
   },
   async door(h) {
     // getting into a room when things go wrong
-    const a = await h.page('Ana'),
-      b = await h.page('Ben', { width: 390, height: 664 }),
-      c = await h.page('Cy'),
-      says = (p, re) =>
-        p.waitForFunction((re) => new RegExp(re).test(document.querySelector('#frSay').textContent), re, {
-          timeout: 12000,
-        }),
-      sees = (p, n) => p.waitForFunction((n) => Net.view?.seats.length === n, n, { timeout: 12000 });
+    const a = await h.page('Ana');
+    const b = await h.page('Ben', { width: 390, height: 664 });
+    const c = await h.page('Cy');
+    const says = (p, re) =>
+      p.waitForFunction((re) => new RegExp(re).test(document.querySelector('#frSay').textContent), re, {
+        timeout: 12000,
+      });
+    const sees = (p, n) => p.waitForFunction((n) => Net.view?.seats.length === n, n, { timeout: 12000 });
     const code = await h.host(a);
     await a.evaluate(() => __cut(true));
     await b.click('#friendsBtn');
@@ -145,13 +145,13 @@ const cases = {
   },
   async hostBack(h) {
     // the host's page is reloaded, or closed by the phone, before the war
-    const a = await h.page('Ana', { width: 390, height: 664 }),
-      b = await h.page('Ben'),
-      c = await h.page('Cy'),
-      code = await h.host(a),
-      sees = (p, n) => p.waitForFunction((n) => Net.view?.seats.length === n, n, { timeout: 12000 }),
-      what = (p) =>
-        p.evaluate(() => JSON.stringify([Net.view.mode, Net.view.bots, Net.view.level, Net.view.seats]));
+    const a = await h.page('Ana', { width: 390, height: 664 });
+    const b = await h.page('Ben');
+    const c = await h.page('Cy');
+    const code = await h.host(a);
+    const sees = (p, n) => p.waitForFunction((n) => Net.view?.seats.length === n, n, { timeout: 12000 });
+    const what = (p) =>
+      p.evaluate(() => JSON.stringify([Net.view.mode, Net.view.bots, Net.view.level, Net.view.seats]));
     await h.join(b, code);
     await sees(a, 2);
     await a.check('#frMode-sides');
@@ -159,8 +159,8 @@ const cases = {
     await a.check('#frLevel-hard');
     await a.click('#frSide1 button');
     await b.waitForFunction(() => Net.view.level === 'hard' && Net.view.seats[0][3] === 1);
-    const was = await what(b),
-      id = await a.evaluate(() => Net.me);
+    const was = await what(b);
+    const id = await a.evaluate(() => Net.me);
     await h.leave(a);
     h.ok(
       'the menu leads with the way back: ' + (await a.textContent('#rejoin')),
@@ -208,8 +208,8 @@ const cases = {
       await a.click('#menuBtn');
       h.ok('from then on the menu offers the war', /Rejoin room/.test(await a.textContent('#rejoin')));
     }
-    const d = await h.page('Dee'),
-      code2 = await h.host(d);
+    const d = await h.page('Dee');
+    const code2 = await h.host(d);
     await d.click('#frBack');
     await d.click('#frBack');
     h.ok('a host who left on purpose is not asked back', await d.isHidden('#rejoin'));
@@ -245,8 +245,8 @@ const cases = {
     );
   },
   async morning(h) {
-    const a = await h.page('Ana'),
-      b = await h.page('Ben');
+    const a = await h.page('Ana');
+    const b = await h.page('Ben');
     await h.quick([a, b], 1);
     await a.waitForSelector('#dawn:not([hidden])', { timeout: 75000 });
     await b.waitForSelector('#dawn:not([hidden])');
@@ -392,13 +392,13 @@ const cases = {
   async asleep(h) {
     // a locked phone runs nothing at all, then goes on as if no time had passed
     const nap = (q) =>
-        q.evaluate(() => {
-          setTimeout(() => {
-            const t = performance.now() + 17000;
-            while (performance.now() < t);
-          }, 0);
-        }),
-      p = await Promise.all(['Ana', 'Ben', 'Cy'].map((n) => h.page(n)));
+      q.evaluate(() => {
+        setTimeout(() => {
+          const t = performance.now() + 17000;
+          while (performance.now() < t);
+        }, 0);
+      });
+    const p = await Promise.all(['Ana', 'Ben', 'Cy'].map((n) => h.page(n)));
     const c = await h.host(p[0]);
     for (const q of p.slice(1)) await h.join(q, c);
     await p[0].waitForFunction(() => Net.view.seats.length === 3);
@@ -419,12 +419,12 @@ const cases = {
   },
   async glance(h) {
     // looking at a message, first for a moment and then for long
-    const p = await Promise.all(['Ana', 'Ben', 'Cy'].map((n) => h.page(n))),
-      hide = (v) =>
-        p[1].evaluate((v) => {
-          Object.defineProperty(document, 'hidden', { get: () => v, configurable: true });
-          document.dispatchEvent(new Event('visibilitychange'));
-        }, v);
+    const p = await Promise.all(['Ana', 'Ben', 'Cy'].map((n) => h.page(n)));
+    const hide = (v) =>
+      p[1].evaluate((v) => {
+        Object.defineProperty(document, 'hidden', { get: () => v, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, v);
     await h.quick(p, 1);
     await h.watch(p);
     await hide(true);
@@ -492,8 +492,8 @@ const cases = {
   },
   async eight(h) {
     // a full room, on small screens so one computer can draw them all
-    const names = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal'],
-      p = [];
+    const names = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal'];
+    const p = [];
     for (const [i, n] of names.entries())
       p.push(await h.page(n, i === 1 ? { width: 390, height: 664 } : { width: 340, height: 300 }));
     const c = await h.host(p[0]);
@@ -519,8 +519,8 @@ const cases = {
     await h.started(p);
     h.ok('eight seats', new Set(await h.each(p, () => __game.me)).size === 8);
     await h.bots(p, 500);
-    const w0 = await h.each(p, () => __wire.sent),
-      t0 = Date.now();
+    const w0 = await h.each(p, () => __wire.sent);
+    const t0 = Date.now();
     await h.insync(p, 20, 30000);
     await p[1].screenshot({ path: `${out}/N-eight-play.png` });
     const w = await h.each(p, () => __wire);
@@ -531,11 +531,11 @@ const cases = {
   },
   async teams(h) {
     // picking sides, then a war in which two people are on one team
-    const a = await h.page('Ana'),
-      b = await h.page('Ben', { width: 390, height: 664 }),
-      c = await h.page('Cy'),
-      code = await h.host(a),
-      sides = (p) => p.evaluate(() => Net.teams(Net.view));
+    const a = await h.page('Ana');
+    const b = await h.page('Ben', { width: 390, height: 664 });
+    const c = await h.page('Cy');
+    const code = await h.host(a);
+    const sides = (p) => p.evaluate(() => Net.teams(Net.view));
     await h.join(b, code);
     await h.join(c, code);
     await a.waitForFunction(() => Net.view.seats.length === 3);
@@ -546,8 +546,8 @@ const cases = {
       'people and computers are spread evenly: ' + (await sides(a)),
       (await sides(a)).reduce((n, k) => n + k, 0) === 2,
     );
-    const to = (await sides(a))[0],
-      bs = (await sides(a))[1];
+    const to = (await sides(a))[0];
+    const bs = (await sides(a))[1];
     if (bs !== to) await b.click(`#frSide${to} button`);
     await c.click(`#frSide${1 - to} button`, { timeout: 800 }).catch(() => {});
     const want = [to, to, 1 - to, 1 - to].join();
@@ -639,9 +639,9 @@ const cases = {
       /You conceded/.test(await b.textContent('#endTitle')) && /Ana/.test(await b.textContent('#endText')),
     );
     if (h.rooms) {
-      const room = [...h.rooms.rooms.values()][0].room,
-        calls = () => p.map((q) => q.net.wires.size).join(),
-        n = calls();
+      const room = [...h.rooms.rooms.values()][0].room;
+      const calls = () => p.map((q) => q.net.wires.size).join();
+      const n = calls();
       for (let i = 0; i < 60 && room.timer; i++) await b.waitForTimeout(500);
       h.ok('with the end on every screen the clock stops', !room.timer);
       const m = room.war.turn;
@@ -660,48 +660,48 @@ const cases = {
   async rematch(h) {
     // the end is brought about by hand, at the same turn in every copy so that they stay alike
     const p = await Promise.all(
-        ['Ana', 'Ben', 'Cy'].map((n, i) => h.page(n, i === 1 ? { width: 390, height: 664 } : undefined)),
-      ),
-      [a, b, c] = p,
-      seats = (q, n) =>
-        q.waitForFunction((n) => Net.phase === 'lobby' && Net.view?.seats.length === n, n, { timeout: 9000 }),
-      end = async () => {
-        const n = Math.max(...(await h.each(p, () => Net.debug.recv))) + 20;
-        await h.each(
-          p,
-          (n) => {
-            const f = Net.parts.Sim.step;
-            const step = (s, dt) => {
-              if (Net.debug?.at === n) {
-                s.players[2].alive = false;
-                s.final = 1;
-                s.siegeAt = 1e6;
-                Net.parts.Sim = { ...Net.parts.Sim, step: f };
-              }
-              return f(s, dt);
-            };
-            Net.parts.Sim = { ...Net.parts.Sim, step };
-          },
-          n,
-        );
-        await Promise.all(p.map((q) => q.waitForFunction(() => __game.s.final === 1)));
-        const loser = (await a.evaluate(() => __game.me)) === 0 ? b : a;
-        await loser.click('#moreBtn');
-        await loser.click('#concede');
-        await loser.click('#concede');
-        await Promise.all(
-          p.map((q) =>
-            q.waitForFunction(
-              () => __game.s.over !== null && document.querySelector('#again').textContent === 'Rematch',
-              null,
-              { timeout: 9000 },
-            ),
+      ['Ana', 'Ben', 'Cy'].map((n, i) => h.page(n, i === 1 ? { width: 390, height: 664 } : undefined)),
+    );
+    const [a, b, c] = p;
+    const seats = (q, n) =>
+      q.waitForFunction((n) => Net.phase === 'lobby' && Net.view?.seats.length === n, n, { timeout: 9000 });
+    const end = async () => {
+      const n = Math.max(...(await h.each(p, () => Net.debug.recv))) + 20;
+      await h.each(
+        p,
+        (n) => {
+          const f = Net.parts.Sim.step;
+          const step = (s, dt) => {
+            if (Net.debug?.at === n) {
+              s.players[2].alive = false;
+              s.final = 1;
+              s.siegeAt = 1e6;
+              Net.parts.Sim = { ...Net.parts.Sim, step: f };
+            }
+            return f(s, dt);
+          };
+          Net.parts.Sim = { ...Net.parts.Sim, step };
+        },
+        n,
+      );
+      await Promise.all(p.map((q) => q.waitForFunction(() => __game.s.final === 1)));
+      const loser = (await a.evaluate(() => __game.me)) === 0 ? b : a;
+      await loser.click('#moreBtn');
+      await loser.click('#concede');
+      await loser.click('#concede');
+      await Promise.all(
+        p.map((q) =>
+          q.waitForFunction(
+            () => __game.s.over !== null && document.querySelector('#again').textContent === 'Rematch',
+            null,
+            { timeout: 9000 },
           ),
-        );
-      };
+        ),
+      );
+    };
     await h.quick(p, 0);
-    const code = await a.evaluate(() => Net.code),
-      first = await a.evaluate(() => Net.warId);
+    const code = await a.evaluate(() => Net.code);
+    const first = await a.evaluate(() => Net.warId);
     await end();
     await a.evaluate(() => localStorage.setItem('skirmish.v1', '{"s":{"day":1}}'));
     await b.click('#again');
@@ -770,8 +770,8 @@ const cases = {
     );
   },
   async coop(h) {
-    const p = await Promise.all(['Ana', 'Ben'].map((n) => h.page(n))),
-      code = await h.host(p[0]);
+    const p = await Promise.all(['Ana', 'Ben'].map((n) => h.page(n)));
+    const code = await h.host(p[0]);
     await h.join(p[1], code);
     await p[0].waitForFunction(() => Net.view.seats.length === 2);
     await p[0].check('#frBot-0');
@@ -816,14 +816,14 @@ const cases = {
   },
 };
 async function run(name) {
-  const b = await chromium.launch(),
-    errs = [],
-    ok = (n, v) => {
-      console.log(v ? 'ok  ' : 'FAIL', name + ':', n);
-      if (!v) process.exitCode = 1;
-    };
-  const srv = relay ? null : await serve(),
-    home = relay ? relay + '/' : `http://localhost:${srv.address().port}/`;
+  const b = await chromium.launch();
+  const errs = [];
+  const ok = (n, v) => {
+    console.log(v ? 'ok  ' : 'FAIL', name + ':', n);
+    if (!v) process.exitCode = 1;
+  };
+  const srv = relay ? null : await serve();
+  const home = relay ? relay + '/' : `http://localhost:${srv.address().port}/`;
   const h = {
     ok,
     rooms: relay ? null : await rooms(),
@@ -896,12 +896,12 @@ async function run(name) {
         clearInterval(self.__stop?.timer);
         const S = (self.__stop = { most: 0 });
         self.__said ||= [];
-        let t = -1,
-          at = performance.now(),
-          was = at;
+        let t = -1;
+        let at = performance.now();
+        let was = at;
         S.timer = setInterval(() => {
-          const n = performance.now(),
-            s = __game.s;
+          const n = performance.now();
+          const s = __game.s;
           for (const l of document.querySelectorAll('#news p, #netNote:not([hidden])'))
             if (!__said.includes(l.textContent)) __said.push(l.textContent);
           if (n - was > 400) at += n - was;
@@ -947,14 +947,14 @@ async function run(name) {
         (ms) => {
           clearInterval(self.__fingers);
           self.__fingers = setInterval(() => {
-            const s = __game.s,
-              me = __game.me,
-              p = s.players[me];
+            const s = __game.s;
+            const me = __game.me;
+            const p = s.players[me];
             if (Net.phase !== 'play' || p.ai) return;
             if (p.offer) return document.querySelector('#cards button:last-child')?.click();
-            const mine = s.troops.filter((t) => t.o === me),
-              b = s.structs[(Math.random() * s.structs.length) | 0],
-              h = s.structs.find((x) => x.o === me);
+            const mine = s.troops.filter((t) => t.o === me);
+            const b = s.structs[(Math.random() * s.structs.length) | 0];
+            const h = s.structs.find((x) => x.o === me);
             if (!h) return;
             Net.send([
               'go',
@@ -962,10 +962,10 @@ async function run(name) {
               b.y,
               Math.random() < 0.3 ? '*' : Sim.pack(mine.filter(() => Math.random() < 0.6).map((t) => t.id)),
             ]);
-            const a = Math.random() * 6.3,
-              r = 180 + Math.random() * 90,
-              x = h.x + Math.cos(a) * r,
-              y = h.y + Math.sin(a) * r;
+            const a = Math.random() * 6.3;
+            const r = 180 + Math.random() * 90;
+            const x = h.x + Math.cos(a) * r;
+            const y = h.y + Math.sin(a) * r;
             if (p.inv.barracks) Net.send(['put', 'barracks', x, y]);
             if (p.inv.wall) Net.send(['wall', [[x, y, x + 40, y]]]);
           }, ms);
@@ -988,8 +988,8 @@ async function run(name) {
         Net.parts.Sim = { ...Net.parts.Sim, mark };
       });
       await ps[0].waitForTimeout(Math.min(sec * 1000, cap));
-      const logs = await h.each(ps, () => __log),
-        keys = Object.keys(logs[0]).filter((k) => logs.every((l) => l[k] !== undefined));
+      const logs = await h.each(ps, () => __log);
+      const keys = Object.keys(logs[0]).filter((k) => logs.every((l) => l[k] !== undefined));
       const lag = await h.each(ps, () => Net.debug.at);
       ok(
         `identical on every screen for ${keys.length} checks (turns ${lag.join('/')})`,

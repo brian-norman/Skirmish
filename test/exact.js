@@ -4,8 +4,8 @@ import * as AI from '../src/ai.ts';
 
 let e = 0;
 for (let i = 0; i < 2e5; i++) {
-  const x = (Math.random() - 0.5) * 60,
-    y = (Math.random() - 0.5) * 60;
+  const x = (Math.random() - 0.5) * 60;
+  const y = (Math.random() - 0.5) * 60;
   e = Math.max(
     e,
     Math.abs(Sim.sin(x) - Math.sin(x)),
@@ -20,8 +20,8 @@ if (Sim.unpack(Sim.pack(ids)).join() !== [...ids].sort((a, b) => a - b).join()) 
   console.log('FAIL pack');
   process.exitCode = 1;
 }
-const s = Sim.create({ players: 3, seed: 5, human: false }),
-  before = Sim.mark(s);
+const s = Sim.create({ players: 3, seed: 5, human: false });
+const before = Sim.mark(s);
 for (const c of [
   null,
   5,
@@ -63,16 +63,16 @@ console.log(
 );
 // Someone who drops out of an online war is handed the state as JSON, at any moment, and must then stay in step.
 {
-  let bad = 0,
-    n = 0;
+  let bad = 0;
+  let n = 0;
   for (const [players, seed] of [
     [2, 11],
     [3, 5],
     [5, 8],
     [8, 42],
   ]) {
-    let a = Sim.create({ players, seed, human: false }),
-      b = null;
+    let a = Sim.create({ players, seed, human: false });
+    let b = null;
     if (players === 2) {
       a.day = Sim.RULES.final.from;
       a.t = a.day * 45 + 1;

@@ -11,29 +11,29 @@ import { NOW, load, passOn, put, sourcesOf } from './versions.js';
 
 const change = (LEVELS, set) => {
   for (const kv of set) {
-    const [k, v] = kv.split('='),
-      q = k.split('.'),
-      last = q.pop(),
-      o = q.reduce((o, x) => o?.[x], LEVELS);
+    const [k, v] = kv.split('=');
+    const q = k.split('.');
+    const last = q.pop();
+    const o = q.reduce((o, x) => o?.[x], LEVELS);
     if (!o || !(last in o)) throw new Error(`no such setting: ${k}`);
     o[last] = JSON.parse(v);
   }
 };
 function play({ n, level, old: dir, set, than = [], from, by, to }) {
   // one number for each map: how many wars of the two the new side won, less what an even table would give. And how long they took
-  const Sim = load(NOW, 'sim'),
-    now = load(NOW, 'ai'),
-    old = load(dir, 'ai'),
-    out = [],
-    H = 1 / 30;
+  const Sim = load(NOW, 'sim');
+  const now = load(NOW, 'ai');
+  const old = load(dir, 'ai');
+  const out = [];
+  const H = 1 / 30;
   change(now.LEVELS, set);
   change(old.LEVELS, than);
   for (let g = from; g < to; g += by) {
     let gain = 0;
     const mins = [];
     for (const swap of [0, 1]) {
-      const s = Sim.create({ players: n, seed: 9000 + g * 37, human: false }),
-        fresh = s.players.map((p) => (n % 2 ? (p.id === g % n) !== !!swap : p.id % 2 === swap));
+      const s = Sim.create({ players: n, seed: 9000 + g * 37, human: false });
+      const fresh = s.players.map((p) => (n % 2 ? (p.id === g % n) !== !!swap : p.id % 2 === swap));
       s.clocks = s.players.map((_, i) => i / n);
       const turn = (p) => {
         for (const q of s.players) q.ai = q === p;
@@ -71,9 +71,9 @@ const spread = async (o) =>
   ).flat();
 // share: wins against an even share. off: how far out that could be, 95%
 function judge(r) {
-  const k = r.length,
-    m = r.reduce((a, x) => a + x[0], 0) / k,
-    sd = Math.sqrt(r.reduce((a, x) => a + (x[0] - m) ** 2, 0) / Math.max(1, k - 1));
+  const k = r.length;
+  const m = r.reduce((a, x) => a + x[0], 0) / k;
+  const sd = Math.sqrt(r.reduce((a, x) => a + (x[0] - m) ** 2, 0) / Math.max(1, k - 1));
   return {
     gain: m,
     se: sd / Math.sqrt(k),
@@ -84,10 +84,10 @@ function judge(r) {
 }
 // The other version gets a folder of its own, with a sim.ts that passes on today's: they play in one war
 function fetch(ref) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brains-')),
-    ai = fs.existsSync(ref)
-      ? { file: 'ai' + path.extname(ref), text: fs.readFileSync(ref, 'utf8') }
-      : sourcesOf(ref === 'now' ? null : ref, ['ai'])[0];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brains-'));
+  const ai = fs.existsSync(ref)
+    ? { file: 'ai' + path.extname(ref), text: fs.readFileSync(ref, 'utf8') }
+    : sourcesOf(ref === 'now' ? null : ref, ['ai'])[0];
   put([ai], dir);
   passOn(path.join(NOW, 'sim.ts'), path.join(dir, 'sim' + path.extname(ai.file)));
   return { dir, drop: () => fs.rmSync(dir, { recursive: true }) };
@@ -96,16 +96,16 @@ export { spread, judge, fetch };
 if (process.argv[2] === 'play') process.stdout.write(JSON.stringify(play(JSON.parse(process.argv[3]))));
 else if (import.meta.main)
   (async () => {
-    const args = process.argv.slice(2),
-      opt = (k, d) => {
-        const i = args.indexOf('--' + k);
-        return i < 0 ? d : args.splice(i, 2)[1];
-      },
-      ref = opt('vs', 'origin/main'),
-      level = opt('level', 'normal'),
-      maps = +opt('maps', 60),
-      set = opt('set', '').split(',').filter(Boolean),
-      old = fetch(ref);
+    const args = process.argv.slice(2);
+    const opt = (k, d) => {
+      const i = args.indexOf('--' + k);
+      return i < 0 ? d : args.splice(i, 2)[1];
+    };
+    const ref = opt('vs', 'origin/main');
+    const level = opt('level', 'normal');
+    const maps = +opt('maps', 60);
+    const set = opt('set', '').split(',').filter(Boolean);
+    const old = fetch(ref);
     console.log(`now${set.length ? ' with ' + set.join(', ') : ''} against ${ref}, ${level}`);
     for (const n of (args[0] || '2,4').split(',').map(Number)) {
       const j = judge(await spread({ n, level, set, from: 0, to: maps, old: old.dir }));

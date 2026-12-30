@@ -12,15 +12,15 @@ import * as Sim from './sim.ts';
 // What this plays with. Everything here goes through it, so that a test can put something else in the place of a part.
 const parts = { AI, Relay, Sim };
 
-const STEPS = 3,
-  V = 3,
-  SEATS = 8,
-  COLORS = 8,
-  LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ',
-  CHOOSE = 15,
-  MODES = ['free', 'sides', 'coop'];
-const now = () => performance.now() / 1000,
-  size = (v) => JSON.stringify(v).length;
+const STEPS = 3;
+const V = 3;
+const SEATS = 8;
+const COLORS = 8;
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const CHOOSE = 15;
+const MODES = ['free', 'sides', 'coop'];
+const now = () => performance.now() / 1000;
+const size = (v) => JSON.stringify(v).length;
 const clean = (v) =>
   String(v ?? '')
     .replace(/[\p{C}\p{Z}]+/gu, ' ')
@@ -28,25 +28,25 @@ const clean = (v) =>
     .slice(0, 14);
 const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
 
-let R = null,
-  status = 'idle',
-  G = null,
-  code = '',
-  phase = 'idle',
-  host = false,
-  boss = null,
-  order = [],
-  opts = { bots: 1, level: 'normal', mode: 'free' },
-  mine = { name: '', color: 0 },
-  P = null,
-  begun = -9,
-  seenBoss = 0; // V: pages with another number cannot play together
+let R = null;
+let status = 'idle';
+let G = null;
+let code = '';
+let phase = 'idle';
+let host = false;
+let boss = null;
+let order = [];
+let opts = { bots: 1, level: 'normal', mode: 'free' };
+let mine = { name: '', color: 0 };
+let P = null;
+let begun = -9;
+let seenBoss = 0; // V: pages with another number cannot play together
 let prior = null; // in the lobby of a rematch: the war before it, { id, seats }. Who was in that one has a seat only after asking for it (`again`)
-let side = null,
-  sat = new Map(); // the side I asked for, and as host, the side everyone is on
+let side = null;
+let sat = new Map(); // the side I asked for, and as host, the side everyone is on
 const cb = { change() {}, start() {}, wait() {}, lost() {}, back() {}, seat() {} };
-const peers = () => (G ? G.peers() : []),
-  self = () => peers().find((p) => p.sameTab)?.peer;
+const peers = () => (G ? G.peers() : []);
+const self = () => peers().find((p) => p.sameTab)?.peer;
 const say = (o) => G?.presence(o).catch(() => {});
 
 async function open() {
@@ -64,12 +64,12 @@ async function open() {
   } // no network, perhaps. It may be back soon
   cb.change();
 }
-let retry = 0,
-  tries = 0;
+let retry = 0;
+let tries = 0;
 function quit(why) {
   if (G) G.why = why;
-  const was = phase,
-    cold = P?.cold;
+  const was = phase;
+  const cold = P?.cold;
   if (cold) P.cold = null;
   close();
   if (cold) cold.no(new Error(why));
@@ -79,8 +79,8 @@ let entry = 0;
 function close() {
   entry++;
   post.length = 0;
-  const g = G,
-    cold = P?.cold;
+  const g = G;
+  const cold = P?.cold;
   G = null;
   P = null;
   phase = 'idle';
@@ -100,10 +100,10 @@ function close() {
   cold?.no(new Error('left'));
 }
 async function enter(c, key) {
-  const mineNow = ++entry,
-    g = await R.join('skirmish-' + c.toLowerCase(), key).catch((e) => {
-      throw mineNow === entry ? e : new Error('left');
-    });
+  const mineNow = ++entry;
+  const g = await R.join('skirmish-' + c.toLowerCase(), key).catch((e) => {
+    throw mineNow === entry ? e : new Error('left');
+  });
   if (mineNow !== entry) {
     g.leave();
     throw new Error('left');
@@ -122,10 +122,10 @@ async function enter(c, key) {
   });
   return g;
 }
-const nap = (ms) => new Promise((r) => setTimeout(r, ms)),
-  same = (g) => {
-    if (G !== g) throw new Error(g.why || 'left');
-  }; // whoever gave up on a room may be on the way into another one already
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const same = (g) => {
+  if (G !== g) throw new Error(g.why || 'left');
+}; // whoever gave up on a room may be on the way into another one already
 
 async function create(me) {
   mine = me;
@@ -282,8 +282,8 @@ const fair = (v) => {
   return !t || (t.includes(0) && t.includes(1));
 }; // somebody to fight
 function lobby() {
-  const here = peers().filter((p) => !p.presence.bye),
-    me = self();
+  const here = peers().filter((p) => !p.presence.bye);
+  const me = self();
   if (!me) return;
   order = order.filter((id) => here.some((p) => p.peer === id));
   if (!order.includes(me)) order.unshift(me);
@@ -297,32 +297,32 @@ function lobby() {
     )
       order.push(p.peer);
   const stale = here.find((p) => p.peer !== me && p.presence.name !== undefined && p.presence.v !== V);
-  const used = new Set(),
-    seats = order.map((id) => {
-      const d = id === me ? mine : here.find((p) => p.peer === id).presence;
-      let c = int(d.color, 0, COLORS - 1, 0);
-      while (used.has(c)) c = (c + 1) % COLORS;
-      used.add(c);
-      return [
-        id,
-        c,
-        clean(d.name) || 'Player ' + (order.indexOf(id) + 1),
-        seatSide(id, id === me ? side : d.side),
-      ];
-    });
+  const used = new Set();
+  const seats = order.map((id) => {
+    const d = id === me ? mine : here.find((p) => p.peer === id).presence;
+    let c = int(d.color, 0, COLORS - 1, 0);
+    while (used.has(c)) c = (c + 1) % COLORS;
+    used.add(c);
+    return [
+      id,
+      c,
+      clean(d.name) || 'Player ' + (order.indexOf(id) + 1),
+      seatSide(id, id === me ? side : d.side),
+    ];
+  });
   for (const id of sat.keys()) if (!order.includes(id)) sat.delete(id);
   opts.bots = Math.min(
     SEATS - seats.length,
     Math.max(seats.length < 2 || opts.mode === 'coop' ? 1 : 0, opts.want ?? opts.bots),
   ); // want: as many as in the war before, whatever it takes while people are still coming in
   const o = {
-      v: V,
-      lead: 1,
-      name: clean(mine.name),
-      color: mine.color,
-      set: { seats, bots: opts.bots, level: opts.level, mode: opts.mode },
-    },
-    j = JSON.stringify([o, stale]);
+    v: V,
+    lead: 1,
+    name: clean(mine.name),
+    color: mine.color,
+    set: { seats, bots: opts.bots, level: opts.level, mode: opts.mode },
+  };
+  const j = JSON.stringify([o, stale]);
   if (j === told) return;
   told = j;
   say(o);
@@ -338,8 +338,8 @@ function seatSide(id, asked) {
   }
   return sat.get(id);
 }
-let view = null,
-  told = '';
+let view = null;
+let told = '';
 function profile(me) {
   mine = me;
   if (phase !== 'lobby') return;
@@ -362,8 +362,8 @@ function start(still) {
   if (!still) wanted = now();
   lobby();
   if (!fair(view)) return;
-  const { seats, bots, level, mode } = view,
-    go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, seats, bots, level, mode };
+  const { seats, bots, level, mode } = view;
+  const go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, seats, bots, level, mode };
   if (G.order({ open: { w: idOf(go), go, seats: seats.map((x) => x[0]) } })) begun = now();
 }
 function good(go) {
@@ -577,8 +577,8 @@ let beaten = 0;
 function beat() {
   // runs on a timer, so it survives a hidden tab
   if (!G) return;
-  const t = now(),
-    up = R.connected();
+  const t = now();
+  const up = R.connected();
   if (t - beaten > 3) {
     seenBoss = t;
     if (P) P.turnAt = t;
@@ -610,8 +610,8 @@ function follow(t, up) {
     P.turnAt = t;
     return;
   } // say nothing: the computer may as well play until someone looks
-  const mine = !P.gone.has(P.seat),
-    behind = P.recv - P.at;
+  const mine = !P.gone.has(P.seat);
+  const behind = P.recv - P.at;
   P.lost = up && P.live && mine && behind < 50 && G.quiet() < 1.5 ? 0 : P.lost || t;
   if (!up) return;
   if (G.quiet() > P.trust) {
@@ -649,12 +649,12 @@ function drive(s, dt, each) {
   if (!P) return 1;
   P.s = s;
   if (P.back) return 1;
-  const t = now(),
-    have = P.recv - P.at,
-    rest = () => {
-      P.acc = Math.min(1 / 30, P.acc + dt);
-      return P.acc * 30;
-    }; // rest: finish the last step, and stand still there
+  const t = now();
+  const have = P.recv - P.at;
+  const rest = () => {
+    P.acc = Math.min(1 / 30, P.acc + dt);
+    return P.acc * 30;
+  }; // rest: finish the last step, and stand still there
   if (!P.run) {
     if (have < P.pad) return rest();
     P.run = true;
@@ -673,8 +673,8 @@ function drive(s, dt, each) {
     P.low = 9;
     P.wait = Math.max(15, P.wait / 2);
   } // always one to spare: an order may as well take less long
-  const rush = have > 25,
-    until = performance.now() + (have > 100 ? 30 : 12);
+  const rush = have > 25;
+  const until = performance.now() + (have > 100 ? 30 : 12);
   P.acc +=
     dt *
     (have > P.pad + 8 ? 2 : have > P.pad + 3 ? 1.4 : have > P.pad + 1 ? 1.08 : have < P.pad - 1 ? 0.92 : 1); // rush: run through what we missed as fast as this phone can while still drawing
@@ -717,11 +717,11 @@ function tick(s, dt, level) {
 }
 // ---- a copy of the war from another player -----------------------------------------------
 // Zipped, as a few letters. P.back is set while we need it: { since, at: last asked or heard, n: number of the request, who: we asked, parts, open: going on with our own }.
-const LETTER = 3800,
-  zips = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+const LETTER = 3800;
+const zips = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
 const post = [];
-let credit = 20,
-  asked = 0;
+let credit = 20;
+let asked = 0;
 function fall(who) {
   // what we have is no use any more. who: somebody whose copy is good
   const t = now();
@@ -790,27 +790,27 @@ const shot = () => ({
 });
 async function feed(to, n, zip) {
   // hand over the war
-  const w = P,
-    g = G,
-    t = now();
+  const w = P;
+  const g = G;
+  const t = now();
   if (!P.s || !P.live || P.back || t - P.fed[to] < 1.5) return;
   P.fed[to] = t;
   zip = zip && zips ? 1 : 0;
-  const raw = new TextEncoder().encode(JSON.stringify(shot())),
-    bytes = zip ? await through(raw, new CompressionStream('gzip')) : raw;
+  const raw = new TextEncoder().encode(JSON.stringify(shot()));
+  const bytes = zip ? await through(raw, new CompressionStream('gzip')) : raw;
   if (P !== w || G !== g || P.fed[to] !== t) return;
   let bin = '';
   for (let k = 0; k < bytes.length; k += 8192) bin += String.fromCharCode(...bytes.subarray(k, k + 8192));
-  const text = btoa(bin),
-    of = Math.ceil(text.length / LETTER);
+  const text = btoa(bin);
+  const of = Math.ceil(text.length / LETTER);
   for (let k = post.length; k--;) if (post[k][0] === to) post.splice(k, 1); // an older copy, half sent
   for (let k = 0; k < of; k++)
     post.push([to, [n, k, of, zip, text.slice(k * LETTER, (k + 1) * LETTER)].join('.')]);
 }
 async function through(bytes, stream, most = 8e6) {
   // zip or unzip, but never without end
-  const r = new Blob([bytes]).stream().pipeThrough(stream).getReader(),
-    all = [];
+  const r = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  const all = [];
   let n = 0;
   for (;;) {
     const { done, value } = await r.read();
@@ -841,14 +841,14 @@ async function mail(from, m) {
   B.at = now();
   B.parts[+k] = d;
   if (Object.keys(B.parts).length < +of) return;
-  const w = P,
-    text = B.parts.join('');
+  const w = P;
+  const text = B.parts.join('');
   B.parts = [];
   try {
-    const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)),
-      o = JSON.parse(
-        new TextDecoder().decode(+zip ? await through(bytes, new DecompressionStream('gzip')) : bytes),
-      );
+    const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    const o = JSON.parse(
+      new TextDecoder().decode(+zip ? await through(bytes, new DecompressionStream('gzip')) : bytes),
+    );
     if (P === w && P.back === B && B.n === +n && sane(o)) {
       load(o);
       if (!P.cold) landed();
@@ -868,10 +868,10 @@ const plain = (v, deep = 0) =>
       deep < 8 &&
       Object.keys(v).every((k) => /^\w{1,20}$/.test(k) && k !== '__proto__' && plain(v[k], deep + 1)));
 function sane(o) {
-  const n = P.go.seats.length,
-    s = o?.s,
-    sides = teams(P.go),
-    big = (v) => int(v, 0, 1e8, -1) >= 0;
+  const n = P.go.seats.length;
+  const s = o?.s;
+  const sides = teams(P.go);
+  const big = (v) => int(v, 0, 1e8, -1) >= 0;
   return (
     !!s &&
     plain(s) &&

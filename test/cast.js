@@ -13,18 +13,18 @@ for (const [k, v] of set
   .split(',')
   .filter(Boolean)
   .map((x) => x.split('='))) {
-  const q = k.split('.'),
-    last = q.pop(),
-    o = q.reduce((o, x) => (o[x] ||= {}), AI.TEMPERS);
+  const q = k.split('.');
+  const last = q.pop();
+  const o = q.reduce((o, x) => (o[x] ||= {}), AI.TEMPERS);
   o[last] = v === 'true' ? true : v === 'false' ? false : +v;
 }
-const n = +process.argv[2] || 4,
-  wars = +process.argv[3] || 160,
-  level = process.argv[4]?.includes('=') ? 'normal' : process.argv[4] || 'normal';
+const n = +process.argv[2] || 4;
+const wars = +process.argv[3] || 160;
+const level = process.argv[4]?.includes('=') ? 'normal' : process.argv[4] || 'normal';
 if (farm.hand)
   farm.work((g) => {
-    const s = Sim.create({ players: n, seed: 4000 + g * 41, human: false }),
-      eyes = P.watcher(Sim, s);
+    const s = Sim.create({ players: n, seed: 4000 + g * 41, human: false });
+    const eyes = P.watcher(Sim, s);
     while (s.over === null && s.day < 25) {
       Sim.step(s, H);
       AI.step(s, H, level);
@@ -40,23 +40,24 @@ else {
     Array.from({ length: wars }, (_, g) => g),
   )
     .then((parts) => {
-      const all = parts.flat(),
-        ks = Object.keys(M.USUAL),
-        z = (list, k) => (M.mean(list.map((r) => r.did[k])) - M.mean(all.map((r) => r.did[k]))) / M.USUAL[k];
+      const all = parts.flat();
+      const ks = Object.keys(M.USUAL);
+      const z = (list, k) =>
+        (M.mean(list.map((r) => r.did[k])) - M.mean(all.map((r) => r.did[k]))) / M.USUAL[k];
       console.log(
         `${n} players, ${level}, ${wars} wars${set && ', ' + set}. An even share is 1.00×, the aim 0.6–1.5×${n < 3 ? ' (0.8–1.2 in a duel)' : ''}`,
       );
       for (const who of Object.keys(AI.TEMPERS)) {
         const mine = all.filter((r) => r.who === who);
         if (!mine.length) continue;
-        const won = mine.filter((r) => r.won).length,
-          [lo, hi] = M.share(won, mine.length).map((v) => (v / 100) * n),
-          want = n < 3 ? [0.8, 1.2] : [0.6, 1.5];
+        const won = mine.filter((r) => r.won).length;
+        const [lo, hi] = M.share(won, mine.length).map((v) => (v / 100) * n);
+        const want = n < 3 ? [0.8, 1.2] : [0.6, 1.5];
         const traits = ks
-            .map((k) => [k, z(mine, k)])
-            .filter((t) => Math.abs(t[1]) >= 0.25)
-            .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])),
-          bad = hi < want[0] || lo > want[1] || !traits.some((t) => Math.abs(t[1]) >= 0.5);
+          .map((k) => [k, z(mine, k)])
+          .filter((t) => Math.abs(t[1]) >= 0.25)
+          .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+        const bad = hi < want[0] || lo > want[1] || !traits.some((t) => Math.abs(t[1]) >= 0.5);
         if (bad) process.exitCode = 1;
         console.log(
           `${bad ? 'FAIL' : 'ok  '} ${who.padEnd(9)}${((won / mine.length) * n).toFixed(2)}× (${lo.toFixed(2)}–${hi.toFixed(2)})   ${traits.map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} ${P.TRAITS[k]}`).join(', ') || 'nobody could tell it from the others'}`,

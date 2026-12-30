@@ -8,8 +8,8 @@ import os from 'node:os';
 const farm = (file, jobs, each = () => {}) =>
   new Promise((done, fail) => {
     const all = Array(jobs.length);
-    let next = 0,
-      left = jobs.length;
+    let next = 0;
+    let left = jobs.length;
     if (!left) return done(all);
     for (let i = 0; i < Math.min(left, os.availableParallelism()); i++) {
       const p = cp.fork(file, process.argv.slice(2), { env: { ...process.env, FARM: '1' } });

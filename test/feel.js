@@ -33,9 +33,9 @@ async function run(b) {
   await p.click('#play');
   await p.waitForTimeout(500);
   {
-    const [x, y] = [p.viewportSize().width / 2, p.viewportSize().height * 0.4],
-      z = () => p.evaluate(() => __game.cam.z),
-      wide = await z();
+    const [x, y] = [p.viewportSize().width / 2, p.viewportSize().height * 0.4];
+    const z = () => p.evaluate(() => __game.cam.z);
+    const wide = await z();
     await p.mouse.move(x, y);
     await p.mouse.wheel(0, -120);
     await p.waitForTimeout(400);
@@ -51,19 +51,19 @@ async function run(b) {
   await p.click('#soloBtn');
   await p.click('#play');
   await p.waitForFunction(() => !__game.opening);
-  const { touches: send } = await hand(p, true),
-    { width: W, height: H } = p.viewportSize(),
-    nap = (t) => p.waitForTimeout(t);
-  const cam = () => get(() => [__game.cam.x, __game.cam.y, __game.cam.z]),
-    far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-    on = (x, y) => onScreen(p, x, y);
+  const { touches: send } = await hand(p, true);
+  const { width: W, height: H } = p.viewportSize();
+  const nap = (t) => p.waitForTimeout(t);
+  const cam = () => get(() => [__game.cam.x, __game.cam.y, __game.cam.z]);
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const on = (x, y) => onScreen(p, x, y);
   ok('a war keeps the phone awake', await get(() => locks.at(-1) === 'on'));
   // tap your own troops, tap nothing, hold, send
   const t = await get(() => {
-      const t = __game.s.troops.find((t) => t.o === 0);
-      return [t.x, t.y];
-    }),
-    T = await on(...t);
+    const t = __game.s.troops.find((t) => t.o === 0);
+    return [t.x, t.y];
+  });
+  const T = await on(...t);
   await send('touchStart', [T]);
   await send('touchEnd', []);
   await nap(60);
@@ -121,14 +121,14 @@ async function run(b) {
   });
   await nap(60);
   const aims = () =>
-      get(() =>
-        __game.s.troops
-          .filter((t) => t.o === 0 && __game.view.sel.has(t.id))
-          .map((t) => [t.id, t.tx, t.ty].join())
-          .join(';'),
-      ),
-    aim = await aims(),
-    off = await on(-60, await get(() => __game.s.h / 2));
+    get(() =>
+      __game.s.troops
+        .filter((t) => t.o === 0 && __game.view.sel.has(t.id))
+        .map((t) => [t.id, t.tx, t.ty].join())
+        .join(';'),
+    );
+  const aim = await aims();
+  const off = await on(-60, await get(() => __game.s.h / 2));
   await send('touchStart', [off]);
   await send('touchEnd', []);
   await nap(60);
@@ -217,8 +217,8 @@ async function run(b) {
   await get(() => {
     self.pasts = 0;
     self.copies = 0;
-    const P = CanvasRenderingContext2D.prototype,
-      f = P.drawImage;
+    const P = CanvasRenderingContext2D.prototype;
+    const f = P.drawImage;
     P.drawImage = function (c, ...v) {
       if (v.length === 8) {
         copies++;

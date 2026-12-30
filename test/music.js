@@ -4,28 +4,28 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import serve from './serve.js';
 
-const dir = process.argv[2],
-  bad = (n, why) => {
-    console.log('FAIL', n, why);
-    process.exitCode = 1;
-  };
+const dir = process.argv[2];
+const bad = (n, why) => {
+  console.log('FAIL', n, why);
+  process.exitCode = 1;
+};
 (async () => {
-  const srv = await serve(),
-    b = await chromium.launch(),
-    p = await b.newPage();
+  const srv = await serve();
+  const b = await chromium.launch();
+  const p = await b.newPage();
   p.on('pageerror', (e) => bad('page', e.message));
   await p.goto(`http://localhost:${srv.address().port}/`);
   await p.evaluate(() => {
     self.measure = async (m, S = 30, wav = false) => {
-      const R = 44100,
-        c = new OfflineAudioContext(2, S * R, R),
-        e = Music.engine(c, 11),
-        t0 = performance.now(),
-        all = e.names.accent,
-        heard = new Set();
-      let n = 0,
-        t = 0.05,
-        k = 0;
+      const R = 44100;
+      const c = new OfflineAudioContext(2, S * R, R);
+      const e = Music.engine(c, 11);
+      const t0 = performance.now();
+      const all = e.names.accent;
+      const heard = new Set();
+      let n = 0;
+      let t = 0.05;
+      let k = 0;
       const fill = (to) => {
         while (t < Math.min(to, S - 1)) {
           if (m.accents && n % 24 === 0) e.accent(all[k++ % all.length], m.detail);
@@ -45,9 +45,9 @@ const dir = process.argv[2],
             c.resume();
           });
       } // written a second ahead, as in the live game
-      const a = await c.startRendering(),
-        L = a.getChannelData(0),
-        Q = a.getChannelData(1);
+      const a = await c.startRendering();
+      const L = a.getChannelData(0);
+      const Q = a.getChannelData(1);
       if (m.alone) {
         const q = await (self.floor ||= measure({ ...m, only: '', alone: false, keep: true }, S));
         for (let i = 0; i < L.length; i++) {
@@ -55,16 +55,16 @@ const dir = process.argv[2],
           Q[i] -= q.Q[i];
         }
       }
-      let peak = 0,
-        sq = 0,
-        dc = 0,
-        bad = 0,
-        clip = 0,
-        diff = 0,
-        loud = 0;
+      let peak = 0;
+      let sq = 0;
+      let dc = 0;
+      let bad = 0;
+      let clip = 0;
+      let diff = 0;
+      let loud = 0;
       for (let i = 0; i < L.length; i++) {
-        const v = L[i],
-          w = Q[i];
+        const v = L[i];
+        const w = Q[i];
         if (!isFinite(v + w)) bad++;
         peak = Math.max(peak, Math.abs(v), Math.abs(w));
         clip += Math.abs(v) > 0.99;
@@ -72,8 +72,8 @@ const dir = process.argv[2],
         dc += v;
         diff += (v - w) ** 2;
       }
-      let gap = 0,
-        run = 0;
+      let gap = 0;
+      let run = 0;
       const win = 4410;
       for (let i = 0; i + win < L.length - (m.sound ? 0 : R); i += win) {
         let s = 0;
@@ -111,8 +111,8 @@ const dir = process.argv[2],
   });
   const save = (name, r) => {
     if (!dir) return;
-    const d = Buffer.from(r.pcm, 'base64'),
-      h = Buffer.alloc(44);
+    const d = Buffer.from(r.pcm, 'base64');
+    const h = Buffer.alloc(44);
     h.write('RIFF', 0);
     h.writeUInt32LE(36 + d.length, 4);
     h.write('WAVEfmt ', 8);
@@ -156,10 +156,10 @@ const dir = process.argv[2],
       }),
     );
   };
-  const songs = await p.evaluate(() => Object.keys(Songs.SONGS)),
-    loud = {},
-    names = await p.evaluate(() => Music.engine(new OfflineAudioContext(2, 100, 44100), 1).names),
-    list = { touch: [], fx: [], accent: [] };
+  const songs = await p.evaluate(() => Object.keys(Songs.SONGS));
+  const loud = {};
+  const names = await p.evaluate(() => Music.engine(new OfflineAudioContext(2, 100, 44100), 1).names);
+  const list = { touch: [], fx: [], accent: [] };
   await lanes(
     [
       'a week',
@@ -174,14 +174,12 @@ const dir = process.argv[2],
         if (new Set(w.songs.split(' ')).size < 5) bad(j, 'needs more pieces than ' + w.songs);
         return;
       }
-      const [s, how] = j,
-        r = await show(
-          j.join(', '),
-          how === 'quiet'
-            ? { size: 0.2, heat: 0, day: 0, song: s }
-            : { size: 0.9, heat: 0.7, day: 0, song: s },
-          24,
-        );
+      const [s, how] = j;
+      const r = await show(
+        j.join(', '),
+        how === 'quiet' ? { size: 0.2, heat: 0, day: 0, song: s } : { size: 0.9, heat: 0.7, day: 0, song: s },
+        24,
+      );
       if (how === 'loud') loud[s] = r.rms;
     },
   );
@@ -217,9 +215,9 @@ const dir = process.argv[2],
   for (const how in list) console.log(`loudest tenth of a second, dB, ${how}:`, list[how].sort().join(', '));
   // Every name the game asks for must exist
   const src = ['main.ts', 'music.ts']
-      .map((f) => fs.readFileSync(`${import.meta.dirname}/../src/${f}`, 'utf8'))
-      .join('\n'),
-    known = new Set(Object.values(names).flat());
+    .map((f) => fs.readFileSync(`${import.meta.dirname}/../src/${f}`, 'utf8'))
+    .join('\n');
+  const known = new Set(Object.values(names).flat());
   let asked = 0;
   for (const [, n] of src.matchAll(
     /(?:Music\.(?:touch|accent)\(|play\('(?:touch|accent|fx)', |noise\()'([a-z]+)'/g,

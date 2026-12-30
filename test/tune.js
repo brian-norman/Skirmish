@@ -5,22 +5,22 @@
 import { spread, judge, fetch } from './brains.js';
 import * as AI from '../src/ai.ts';
 
-const args = process.argv.slice(2),
-  opt = (k, d) => {
-    const i = args.indexOf('--' + k);
-    return i < 0 ? d : args.splice(i, 2)[1];
-  },
-  minutes = +opt('minutes', 10),
-  sizes = opt('players', '2,4').split(',').map(Number),
-  only = opt('only', '').split(',').filter(Boolean),
-  set = opt('set', '').split(',').filter(Boolean),
-  level = args[0] || 'hard',
-  t0 = Date.now(),
-  left = () => minutes * 60 - (Date.now() - t0) / 1000;
+const args = process.argv.slice(2);
+const opt = (k, d) => {
+  const i = args.indexOf('--' + k);
+  return i < 0 ? d : args.splice(i, 2)[1];
+};
+const minutes = +opt('minutes', 10);
+const sizes = opt('players', '2,4').split(',').map(Number);
+const only = opt('only', '').split(',').filter(Boolean);
+const set = opt('set', '').split(',').filter(Boolean);
+const level = args[0] || 'hard';
+const t0 = Date.now();
+const left = () => minutes * 60 - (Date.now() - t0) / 1000;
 const fixed = new Set(['think', 'temper', 'mission', 'firstRaid', 'aim']); // how quick and how different they are is a matter of difficulty and fun, not of strength
-const L = AI.LEVELS[level],
-  now = {},
-  name = (k) => `${level}.${k}`;
+const L = AI.LEVELS[level];
+const now = {};
+const name = (k) => `${level}.${k}`;
 for (const k in L)
   if (!fixed.has(k)) {
     if (typeof L[k] === 'object') for (const q in L[k]) now[k + '.' + q] = L[k][q];
@@ -43,19 +43,19 @@ const steps = (k, v) =>
 const written = (o) =>
   Object.entries(o).map(([k, v]) => `${name(k)}=${JSON.stringify(+v === v ? +v.toFixed(2) : v)}`);
 (async () => {
-  const old = fetch('now'),
-    kept = [];
+  const old = fetch('now');
+  const kept = [];
   let queue = Object.keys(now)
-      .filter((k) => !only.length || only.includes(k))
-      .flatMap((k) => steps(k, now[k]).map((v) => [k, v])),
-    round = 0;
+    .filter((k) => !only.length || only.includes(k))
+    .flatMap((k) => steps(k, now[k]).map((v) => [k, v]));
+  let round = 0;
   while (queue.length && left() > 0) {
-    const [k, v] = queue.shift(),
-      r = Object.fromEntries(sizes.map((n) => [n, []])),
-      than = written(now),
-      mine = written({ ...now, [k]: v });
-    let z = 0,
-      say = '';
+    const [k, v] = queue.shift();
+    const r = Object.fromEntries(sizes.map((n) => [n, []]));
+    const than = written(now);
+    const mine = written({ ...now, [k]: v });
+    let z = 0;
+    let say = '';
     // A race: a few maps for everyone, more only for those who may still turn out well. Fresh maps every time, so nothing is chosen for suiting one map
     for (const maps of [32, 64, 128]) {
       for (const n of sizes)
@@ -71,9 +71,9 @@ const written = (o) =>
           })),
         );
       round += maps;
-      const js = sizes.map((n) => judge(r[n])),
-        all = js.reduce((a, j) => a + j.gain / Math.max(1e-9, j.se * j.se), 0),
-        w = js.reduce((a, j) => a + 1 / Math.max(1e-9, j.se * j.se), 0);
+      const js = sizes.map((n) => judge(r[n]));
+      const all = js.reduce((a, j) => a + j.gain / Math.max(1e-9, j.se * j.se), 0);
+      const w = js.reduce((a, j) => a + 1 / Math.max(1e-9, j.se * j.se), 0);
       z = all / Math.sqrt(w);
       say = sizes.map((n, i) => `${n}: ${js[i].share.toFixed(2)}×`).join('  ');
       if (z < 0.6 || js.some((j) => j.share + j.off < 1)) break;

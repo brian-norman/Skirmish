@@ -18,17 +18,17 @@ registerHooks({
       : next(name, ctx),
 });
 export default async ({ min = 40, max = 160, root = path.join(import.meta.dirname, '..') } = {}) => {
-  const { Room } = await import(path.join(root, 'worker/relay.ts')),
-    rooms = new Map();
+  const { Room } = await import(path.join(root, 'worker/relay.ts'));
+  const rooms = new Map();
   const open = (code) => {
     let r = rooms.get(code);
     if (r) return r;
-    const socks = new Set(),
-      ctx = {
-        getWebSockets: () => [...socks],
-        setWebSocketAutoResponse() {},
-        getWebSocketAutoResponseTimestamp: (ws) => ws.pinged,
-      };
+    const socks = new Set();
+    const ctx = {
+      getWebSockets: () => [...socks],
+      setWebSocketAutoResponse() {},
+      getWebSocketAutoResponseTimestamp: (ws) => ws.pinged,
+    };
     r = { socks, room: new Room(ctx, {}) };
     rooms.set(code, r);
     return r;
@@ -59,29 +59,29 @@ export default async ({ min = 40, max = 160, root = path.join(import.meta.dirnam
       };
       await page.route('**/relay', (r) => r.fulfill({ json: { relay: 1 } }));
       await page.routeWebSocket('**/relay/*', (far) => {
-        const wire = { dead: false },
-          r = open(new URL(far.url()).pathname.slice(-4));
+        const wire = { dead: false };
+        const r = open(new URL(far.url()).pathname.slice(-4));
         net.wires.add(wire);
-        let state = 1,
-          note = null,
-          last = [0, 0];
+        let state = 1;
+        let note = null;
+        let last = [0, 0];
         const pass = (way, f) => {
-            const t = (last[way] = Math.max(last[way], Date.now() + min + Math.random() * (max - min)));
-            line[way] = line[way].then(
-              () =>
-                new Promise((ok) => {
-                  const go = () => {
-                    if (wire.dead) return ok();
-                    const wait = Math.max(t, net.until) - Date.now();
-                    if (wait > 0) return setTimeout(go, wait);
-                    f();
-                    ok();
-                  };
-                  go();
-                }),
-            );
-          },
-          line = [Promise.resolve(), Promise.resolve()];
+          const t = (last[way] = Math.max(last[way], Date.now() + min + Math.random() * (max - min)));
+          line[way] = line[way].then(
+            () =>
+              new Promise((ok) => {
+                const go = () => {
+                  if (wire.dead) return ok();
+                  const wait = Math.max(t, net.until) - Date.now();
+                  if (wait > 0) return setTimeout(go, wait);
+                  f();
+                  ok();
+                };
+                go();
+              }),
+          );
+        };
+        const line = [Promise.resolve(), Promise.resolve()];
         const ws = {
           get readyState() {
             return state;

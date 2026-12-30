@@ -12,20 +12,20 @@ import * as Sim from './sim.ts';
 import { Stats } from './stats.ts';
 import * as Lesson from './tutorial.ts';
 
-const $ = (id) => document.getElementById(id),
-  { RULES } = Sim,
-  { LINES } = Render;
-const cv = $('map'),
-  g = cv.getContext('2d'),
-  STEP = 1 / 30,
-  SAVE = 'skirmish.v1',
-  PREF = 'skirmish.prefs',
-  MSAVE = 'skirmish.mission',
-  WON = 'skirmish.campaign',
-  LSAVE = 'skirmish.lesson',
-  FSAVE = 'skirmish.first',
-  RSAVE = 'skirmish.room',
-  HSAVE = 'skirmish.host';
+const $ = (id) => document.getElementById(id);
+const { RULES } = Sim;
+const { LINES } = Render;
+const cv = $('map');
+const g = cv.getContext('2d');
+const STEP = 1 / 30;
+const SAVE = 'skirmish.v1';
+const PREF = 'skirmish.prefs';
+const MSAVE = 'skirmish.mission';
+const WON = 'skirmish.campaign';
+const LSAVE = 'skirmish.lesson';
+const FSAVE = 'skirmish.first';
+const RSAVE = 'skirmish.room';
+const HSAVE = 'skirmish.host';
 // the game used to be called Terminus: bring along wars and settings saved under that name
 try {
   for (const k of ['v1', 'prefs']) {
@@ -77,34 +77,32 @@ const inks = (id, name, tag) =>
       `<input type="radio" name="${name}" id="${tag}${i}" value="${i}" style="--c:${l.c};--t:${l.on}" aria-label="${l.name}">`,
   ).join(''));
 const stops = (id, name, list) =>
-    ($(id).innerHTML = list
-      .map(
-        ([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`,
-      )
-      .join('')),
-  HOW = [
-    ['easy', 'Easy'],
-    ['normal', 'Normal'],
-    ['hard', 'Hard'],
-  ];
+  ($(id).innerHTML = list
+    .map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`)
+    .join(''));
+const HOW = [
+  ['easy', 'Easy'],
+  ['normal', 'Normal'],
+  ['hard', 'Hard'],
+];
 
-let lesson = null,
-  coach = null,
-  glide = null,
-  s,
-  level = 'normal',
-  demo = true,
-  speed = 1,
-  acc = 0,
-  endShown = false,
-  ended = false,
-  W = 0,
-  H = 0,
-  dpr = 1;
+let lesson = null;
+let coach = null;
+let glide = null;
+let s;
+let level = 'normal';
+let demo = true;
+let speed = 1;
+let acc = 0;
+let endShown = false;
+let ended = false;
+let W = 0;
+let H = 0;
+let dpr = 1;
 const cam = { x: 0, y: 0, z: 1 };
-let ME = 0,
-  net = null,
-  war = null; // net: {names} while playing online. war: what stats.ts is told about this one
+let ME = 0;
+let net = null;
+let war = null; // net: {names} while playing online. war: what stats.ts is told about this one
 const view = {
   cam,
   sel: new Set(),
@@ -119,8 +117,8 @@ const view = {
 };
 
 // ---- camera ------------------------------------------------------------------
-const wx = (x) => (x - W / 2) / cam.z + cam.x,
-  wy = (y) => (y - H / 2) / cam.z + cam.y;
+const wx = (x) => (x - W / 2) / cam.z + cam.x;
+const wy = (y) => (y - H / 2) / cam.z + cam.y;
 const fitZ = () => Math.min(W / (s.w + 60), H / (s.h + 60));
 function clampCam() {
   cam.z = Math.max(fitZ() * 0.85, Math.min(2.6, cam.z));
@@ -131,13 +129,13 @@ const looked = () => {
   intro = null;
   if (coach && ++coach.way > 7) coach.looked = true;
 };
-let fling = null,
-  wheel = null; // the map keeps some speed when let go; the wheel zooms in smoothly
+let fling = null;
+let wheel = null; // the map keeps some speed when let go; the wheel zooms in smoothly
 function zoomAt(x, y, k) {
   glide = fling = null;
   looked();
-  const a = wx(x),
-    b = wy(y);
+  const a = wx(x);
+  const b = wy(y);
   cam.z *= k;
   clampCam();
   cam.x = a - (x - W / 2) / cam.z;
@@ -155,17 +153,17 @@ function resize() {
 }
 function frameDemo() {
   // keep the live battle, or the mission's map, clear of the menu panel
-  const tall = W <= 640,
-    mw = tall ? 0 : Math.min(430, W * 0.46),
-    mh = tall
-      ? Math.min(
-          H * 0.86,
-          $('menu').offsetHeight ||
-            $('friends').offsetHeight ||
-            $('rules').offsetHeight ||
-            $('campaign').offsetHeight,
-        )
-      : 0;
+  const tall = W <= 640;
+  const mw = tall ? 0 : Math.min(430, W * 0.46);
+  const mh = tall
+    ? Math.min(
+        H * 0.86,
+        $('menu').offsetHeight ||
+          $('friends').offsetHeight ||
+          $('rules').offsetHeight ||
+          $('campaign').offsetHeight,
+      )
+    : 0;
   if (s.mission) {
     // a map to look over before playing it: all of it, in the space that is left
     const top = view.top || 0;
@@ -206,8 +204,8 @@ function flyHome(dt) {
   const a = (intro.from ||= { ...cam });
   intro.at = view.calm ? 1 : Math.min(1, intro.at + dt / 1.5);
   goHome();
-  const b = { ...cam },
-    k = intro.at * intro.at * (3 - 2 * intro.at);
+  const b = { ...cam };
+  const k = intro.at * intro.at * (3 - 2 * intro.at);
   if (intro.at === 1) {
     intro = null;
     return;
@@ -287,29 +285,29 @@ function toMenu() {
 }
 // The menu leads with one thing: whatever was left behind, else the first war, else the campaign. The rest is smaller, and what a war needs to know is asked only once you want one.
 function home() {
-  const mine = hosted(),
-    room = mine || away(),
-    old = store.get(SAVE),
-    begun = store.get(FSAVE),
-    left = halfway(),
-    done = won(),
-    on = under(),
-    next = Campaign.MISSIONS.find((m) => !done[m.id]),
-    tried = !!on || !!done[Campaign.MISSIONS[0].id];
-  const novice = !prefs.learnt && prefs.wars <= 3 && !tried,
-    lead = room
-      ? 'rejoin'
-      : old
-        ? 'resume'
-        : begun
-          ? 'firstBtn'
-          : left
-            ? 'learn'
-            : novice
-              ? 'firstBtn'
-              : on || next
-                ? 'campaignBtn'
-                : 'soloBtn';
+  const mine = hosted();
+  const room = mine || away();
+  const old = store.get(SAVE);
+  const begun = store.get(FSAVE);
+  const left = halfway();
+  const done = won();
+  const on = under();
+  const next = Campaign.MISSIONS.find((m) => !done[m.id]);
+  const tried = !!on || !!done[Campaign.MISSIONS[0].id];
+  const novice = !prefs.learnt && prefs.wars <= 3 && !tried;
+  const lead = room
+    ? 'rejoin'
+    : old
+      ? 'resume'
+      : begun
+        ? 'firstBtn'
+        : left
+          ? 'learn'
+          : novice
+            ? 'firstBtn'
+            : on || next
+              ? 'campaignBtn'
+              : 'soloBtn';
   const all = {
     // what it says, a line below it when it leads, and whether it is a choice at all or only a link at the foot
     rejoin: [
@@ -343,8 +341,8 @@ function home() {
   const ids = [lead, ...Object.keys(all).filter((k) => k !== lead && all[k][2])];
   const el = Object.fromEntries([...Object.keys(all), 'relearn', 'guideBtn'].map((k) => [k, $(k)])); // looked up first: moving one group takes the other off the page for a moment
   for (const k in all) {
-    const b = el[k],
-      [name, more] = all[k];
+    const b = el[k];
+    const [name, more] = all[k];
     b.hidden = !all[k][2] && (k !== 'learn' || novice) && k !== 'firstBtn';
     b.className = k === lead ? 'go' : ids.includes(k) ? 'pill' : '';
     if (!b.hidden) b.replaceChildren(tag('b', name), ...(k === lead ? [tag('small', more)] : []));
@@ -450,8 +448,8 @@ $('tray').innerHTML = Object.keys(KIT)
       `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<span>${KIT[k].name}</span><b>0</b></button>`,
   )
   .join('');
-let last = '',
-  hand = '';
+let last = '';
+let hand = '';
 // Every computer in an ordinary war has a way of its own (TEMPERS in ai.ts). Few enough to remember are introduced at the start; tapping a colour at the top tells you again.
 const nature = (i) => {
   const p = s.players[i];
@@ -469,21 +467,21 @@ function hud(force) {
   if (turn !== hand) $('hand').setAttribute('transform', (hand = turn)); // finer steps cannot be seen, and each costs the page a repaint
   const n = s.players.map(() => 0);
   for (const t of s.troops) n[t.o]++;
-  const me = s.players[ME],
-    k = [
-      n,
-      s.day,
-      me.inv.barracks,
-      me.inv.castle,
-      me.inv.wall,
-      me.inv.strike,
-      view.sel.size,
-      tool,
-      s.crown,
-      s.players.map((p) => [p.alive, p.stand, Sim.sieging(s, p.id)]),
-      s.final !== null,
-      coach && Object.values(Coach.screen(s)),
-    ].join();
+  const me = s.players[ME];
+  const k = [
+    n,
+    s.day,
+    me.inv.barracks,
+    me.inv.castle,
+    me.inv.wall,
+    me.inv.strike,
+    view.sel.size,
+    tool,
+    s.crown,
+    s.players.map((p) => [p.alive, p.stand, Sim.sieging(s, p.id)]),
+    s.final !== null,
+    coach && Object.values(Coach.screen(s)),
+  ].join();
   if (k === last && !force) return;
   last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7];
@@ -575,8 +573,8 @@ $('powers').onclick = (e) => {
     fling = intro = null;
     glide = { x: q.x, y: q.y, z: cam.z };
   }
-  const who = +b.dataset.p,
-    way = s.players[who].alive && nature(who);
+  const who = +b.dataset.p;
+  const way = s.players[who].alive && nature(who);
   if (way) news(`${called(who)} is ${way.is}. ${way.way}`, who);
 };
 const release = () => {
@@ -681,8 +679,8 @@ const NOTES = {
   full: `No room for more troops. Each barracks makes room for ${RULES.barracks.houses} more`,
 };
 prefs.seen ??= prefs.tips >= 11 ? Object.keys(NOTES) : [];
-let notes = [],
-  lookAt = 0;
+let notes = [];
+let lookAt = 0;
 const seen = (k) => {
   if (NOTES[k] && !prefs.seen.includes(k)) {
     prefs.seen.push(k);
@@ -772,8 +770,8 @@ function news(text, o = -1, big = false, said = false, mood = null, who = null) 
     p.style.setProperty('--o', l.on);
   }
   if (who) {
-    const f = document.createElement('span'),
-      l = LINES[Campaign.hue(who, s.players[ME].color)];
+    const f = document.createElement('span');
+    const l = LINES[Campaign.hue(who, s.players[ME].color)];
     f.className = 'face';
     f.innerHTML = face(who, mood, true, s.players[ME].color);
     p.prepend(f);
@@ -893,8 +891,8 @@ function first(again = false) {
   advise(true);
 }
 // The card of the first war and the practice map (l: coach or lesson). An instruction goes as soon as it is followed, but words that only explain (plain) stay until there was time to read them.
-const PAUSED = 'Paused. Open the menu under the clock and press play to carry on.',
-  toRead = (say) => 2 + 0.35 * say.split(' ').length; // seconds, with a moment to look at the map as well
+const PAUSED = 'Paused. Open the menu under the clock and press play to carry on.';
+const toRead = (say) => 2 + 0.35 * say.split(' ').length; // seconds, with a moment to look at the map as well
 const unread = (l) => !!l.plain && l.had < toRead(l.said);
 const reading = (l) => {
   if (speed) l.had = (l.had || 0) + Math.min(0.1, view.now - (l.clock ?? view.now));
@@ -915,31 +913,31 @@ const tell = (l, say, plain, asks) => {
 const touchy = () => matchMedia('(pointer: coarse)').matches;
 const aside = () => (H <= 480 && W > H ? Math.min(290, W * 0.36) + 24 : 0); // the room the card takes at the left, on a phone on its side
 const out = (q) => {
-  const pts = q.at ? [q.at] : q.line,
-    left = aside(),
-    foot = left ? H - 172 : $('lesson').getBoundingClientRect().top - 12;
+  const pts = q.at ? [q.at] : q.line;
+  const left = aside();
+  const foot = left ? H - 172 : $('lesson').getBoundingClientRect().top - 12;
   return pts.some(([x, y]) => {
-    const X = (x - cam.x) * cam.z + W / 2,
-      Y = (y - cam.y) * cam.z + H / 2;
+    const X = (x - cam.x) * cam.z + W / 2;
+    const Y = (y - cam.y) * cam.z + H / 2;
     return X < left + 20 || X > W - 20 || Y < (left ? 20 : 90) || Y > foot;
   });
 }; // is this mark off the screen, or behind the card and the buttons?
 function advise(jump) {
   if (!$('dawn').hidden || !$('rules').hidden || endShown) return;
   reading(coach);
-  const foe = LINES[s.players[1].color].name,
-    e = {
-      s,
-      sel: view.sel.size,
-      unread: unread(coach),
-      busy: !!press || !!view.ghost,
-      looked: coach.looked,
-      touch: touchy(),
-      foe,
-      wait: view.now - coach.since,
-    },
-    st = Coach.next(s, e),
-    basic = Coach.learning(s);
+  const foe = LINES[s.players[1].color].name;
+  const e = {
+    s,
+    sel: view.sel.size,
+    unread: unread(coach),
+    busy: !!press || !!view.ghost,
+    looked: coach.looked,
+    touch: touchy(),
+    foe,
+    wait: view.now - coach.since,
+  };
+  const st = Coach.next(s, e);
+  const basic = Coach.learning(s);
   if (st?.id !== coach.on) {
     // something new to say, or nothing any more
     coach.on = st?.id;
@@ -1008,17 +1006,17 @@ function advise(jump) {
 }
 // A finger shows the next move, over and over, until the learner makes one of their own: at once in the basics, afterwards only to somebody who has not moved for a while.
 function point(st, basic) {
-  const f = $('finger'),
-    since = view.now - Math.max(coach.since, coach.touched || 0),
-    m = view.marks[0],
-    mid = (el) => {
-      const r = el.getBoundingClientRect();
-      return [r.x + r.width / 2, r.y + r.height / 2];
-    },
-    on = ([x, y]) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
+  const f = $('finger');
+  const since = view.now - Math.max(coach.since, coach.touched || 0);
+  const m = view.marks[0];
+  const mid = (el) => {
+    const r = el.getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  };
+  const on = ([x, y]) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
   if (press || view.ghost || glide || !speed) coach.touched = view.now;
-  let from = null,
-    to = null;
+  let from = null;
+  let to = null;
   if (!st.next && !coach.far && since > (basic ? 1 : 5)) {
     if (st.hand === 'pan') {
       from = [W * 0.65, H * 0.35];
@@ -1032,11 +1030,11 @@ function point(st, basic) {
   }
   f.hidden = !from || !to;
   if (f.hidden) return;
-  const u = view.calm ? 0.2 : (view.now * 0.4) % 1,
-    k = Math.max(0, Math.min(1, (u - 0.25) / 0.5)),
-    q = k * k * (3 - 2 * k),
-    down = u > 0.12 && u < (st.hand === 'hold' || from !== to ? 0.82 : 0.4),
-    up = down ? 0 : 10;
+  const u = view.calm ? 0.2 : (view.now * 0.4) % 1;
+  const k = Math.max(0, Math.min(1, (u - 0.25) / 0.5));
+  const q = k * k * (3 - 2 * k);
+  const down = u > 0.12 && u < (st.hand === 'hold' || from !== to ? 0.82 : 0.4);
+  const up = down ? 0 : 10;
   f.classList.toggle('down', down);
   f.style.transform = `translate(${from[0] + (to[0] - from[0]) * q}px,${from[1] + (to[1] - from[1]) * q + up}px)`;
 }
@@ -1076,8 +1074,8 @@ $('lessonSkip').onclick = () => {
     teach();
   } else if (coach.far) show();
   else {
-    const was = Coach.learning(s),
-      told = s.coach.well;
+    const was = Coach.learning(s);
+    const told = s.coach.well;
     Coach.skip(s);
     if (was && !Coach.learning(s)) ready(told);
   }
@@ -1086,8 +1084,8 @@ $('lessonSkip').onclick = () => {
 // ---- practice: its own little map, one tactic at a time ---------------------------------
 // A lesson left halfway is kept, map and all, until it is finished or started over.
 function saveLesson() {
-  const st = Lesson.STEPS[lesson.i],
-    begun = lesson.i > 0;
+  const st = Lesson.STEPS[lesson.i];
+  const begun = lesson.i > 0;
   store.set(LSAVE, begun && s.over === null ? { ...packed(), step: st.id } : null);
 }
 function halfway() {
@@ -1116,9 +1114,9 @@ const slip = (k, why) => {
 };
 function nextStep(jump, back) {
   // back: this step had already begun, so leave the map as it is
-  const st = Lesson.STEPS[++lesson.i],
-    at = lesson.i,
-    of = Lesson.STEPS.length;
+  const st = Lesson.STEPS[++lesson.i];
+  const at = lesson.i;
+  const of = Lesson.STEPS.length;
   lesson.slip = null;
   lesson.since = view.now;
   lesson.done = lesson.plain = lesson.asked = lesson.waits = false;
@@ -1157,31 +1155,31 @@ function nextStep(jump, back) {
 }
 function frameOn(pts) {
   // fit these points into the space between the clock and the tutorial card
-  const xs = pts.map((p) => p[0]),
-    ys = pts.map((p) => p[1]),
-    x0 = Math.min(...xs),
-    x1 = Math.max(...xs),
-    y0 = Math.min(...ys),
-    y1 = Math.max(...ys);
-  const side = aside(),
-    top = side ? 24 : Math.min(152, H * 0.2),
-    bot = Math.min(288, H * 0.45),
-    z = Math.max(fitZ() * 0.85, Math.min(1.25, (W - side - 40) / (x1 - x0), (H - top - bot) / (y1 - y0)));
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs);
+  const y0 = Math.min(...ys);
+  const y1 = Math.max(...ys);
+  const side = aside();
+  const top = side ? 24 : Math.min(152, H * 0.2);
+  const bot = Math.min(288, H * 0.45);
+  const z = Math.max(fitZ() * 0.85, Math.min(1.25, (W - side - 40) / (x1 - x0), (H - top - bot) / (y1 - y0)));
   glide = { z, x: (x0 + x1) / 2 - side / 2 / z, y: (y0 + y1) / 2 + (bot - top) / 2 / z };
 }
 function teach() {
   if (!$('rules').hidden) return;
-  const st = Lesson.STEPS[lesson.i],
-    e = {
-      s,
-      sel: view.sel.size,
-      busy: !!press,
-      touch: touchy(),
-      foe: LINES[s.players[1].color].name,
-      wait: view.now - lesson.since,
-      now: view.now,
-      paused: !speed,
-    };
+  const st = Lesson.STEPS[lesson.i];
+  const e = {
+    s,
+    sel: view.sel.size,
+    busy: !!press,
+    touch: touchy(),
+    foe: LINES[s.players[1].color].name,
+    wait: view.now - lesson.since,
+    now: view.now,
+    paused: !speed,
+  };
   reading(lesson);
   if (!lesson.done && st.done(e)) {
     lesson.done = true;
@@ -1241,31 +1239,31 @@ const under = () => {
 const face = (who, mood, near, mine = prefs.color) =>
   Faces.svg(who, LINES[Campaign.hue(who, mine)].c, mood, near);
 const tag = (name, text) => Object.assign(document.createElement(name), { textContent: text });
-let pick = null,
-  friend = null; // the mission, and the character, being looked at
+let pick = null;
+let friend = null; // the mission, and the character, being looked at
 function campaign(id) {
   toMenu();
   $('menu').hidden = true;
   $('campaign').hidden = false;
   $('campaign').scrollTop = 0;
-  const done = won(),
-    old = under();
+  const done = won();
+  const old = under();
   pick = id || old?.s.mission.id || (Campaign.MISSIONS.find((m) => !done[m.id]) || Campaign.MISSIONS[0]).id;
   friend = null;
   brief();
 }
 function brief() {
-  const done = won(),
-    old = under(),
-    M = Campaign.find(pick),
-    on = old?.s.mission.id === pick,
-    d = done[pick];
+  const done = won();
+  const old = under();
+  const M = Campaign.find(pick);
+  const on = old?.s.mission.id === pick;
+  const d = done[pick];
   $('cpList').replaceChildren(
     ...Campaign.MISSIONS.map((m, i) => {
-      const li = document.createElement('li'),
-        b = document.createElement('button'),
-        can = Campaign.open(m.id, done),
-        f = document.createElement('i');
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      const can = Campaign.open(m.id, done);
+      const f = document.createElement('i');
       b.type = 'button';
       b.dataset.id = m.id;
       b.disabled = !can;
@@ -1283,8 +1281,8 @@ function brief() {
       return li;
     }),
   );
-  const line = $('cpList'),
-    at = line.children[Campaign.index(pick)];
+  const line = $('cpList');
+  const at = line.children[Campaign.index(pick)];
   line.scrollLeft = at.offsetLeft - line.offsetLeft - (line.clientWidth - at.offsetWidth) / 2; // on a phone the line slides
   $('cpNo').textContent =
     `${Campaign.chapter(pick)}, ${Campaign.index(pick) + 1} of ${Campaign.MISSIONS.length}`;
@@ -1317,12 +1315,12 @@ function preview() {
 }
 function folk() {
   // everyone met so far. Tap a face for a word about them
-  const all = Campaign.people(won()),
-    who = all.find((c) => c.id === friend);
+  const all = Campaign.people(won());
+  const who = all.find((c) => c.id === friend);
   $('cpCast').replaceChildren(
     ...all.map((c) => {
-      const b = document.createElement('button'),
-        f = document.createElement('i');
+      const b = document.createElement('button');
+      const f = document.createElement('i');
       b.type = 'button';
       b.dataset.id = c.id;
       b.setAttribute('aria-pressed', c.id === friend);
@@ -1345,8 +1343,8 @@ function mission(id) {
   counted('campaign');
 }
 function goal() {
-  const q = Campaign.goal(s),
-    M = Campaign.of(s);
+  const q = Campaign.goal(s);
+  const M = Campaign.of(s);
   if ($('goalPic').dataset.k !== (M.piece || '')) {
     $('goalPic').dataset.k = M.piece || '';
     $('goalPic').innerHTML = M.piece ? icon(M.piece) : '';
@@ -1423,17 +1421,17 @@ function rematch() {
   friends();
 } // demo: the war is over, so there is nothing left to save
 function asked() {
-  const all = Net.asking,
-    say = all.length
-      ? `${all.length > 1 ? all.slice(0, -1).join(', ') + ' and ' + all.at(-1) + ' want' : all[0] + ' wants'} a rematch`
-      : '';
+  const all = Net.asking;
+  const say = all.length
+    ? `${all.length > 1 ? all.slice(0, -1).join(', ') + ' and ' + all.at(-1) + ' want' : all[0] + ' wants'} a rematch`
+    : '';
   if ($('endNote').textContent === say) return;
   if (say) Music.touch('join');
   $('endNote').textContent = say;
 }
-let doing = '',
-  waiting = false,
-  seated = 0; // waiting: at the door of a room without a host, so another code may be tried as well
+let doing = '';
+let waiting = false;
+let seated = 0; // waiting: at the door of a room without a host, so another code may be tried as well
 function room(say) {
   const here = (Net.phase === 'lobby' && Net.view?.seats.length) || 0;
   if (here !== seated) {
@@ -1441,9 +1439,9 @@ function room(say) {
     seated = here;
   }
   if ($('friends').hidden) return;
-  const live = Net.status === 'ready',
-    inside = Net.phase === 'lobby',
-    v = Net.view;
+  const live = Net.status === 'ready';
+  const inside = Net.phase === 'lobby';
+  const v = Net.view;
   if (say !== undefined) $('frSay').textContent = say;
   if (!live && !inside)
     $('frSay').textContent =
@@ -1477,8 +1475,8 @@ function room(say) {
           : 'Start when everyone is here.'
     : `Waiting for ${v.seats[0]?.[2] || 'the host'} to ${Net.hostAway ? 'come back' : 'start'}.`;
   const li = ([id, c, name], i) => {
-    const li = document.createElement('li'),
-      dot = document.createElement('i');
+    const li = document.createElement('li');
+    const dot = document.createElement('i');
     dot.style.setProperty('--c', LINES[c].c);
     li.append(
       dot,
@@ -1488,10 +1486,10 @@ function room(say) {
     );
     return li;
   };
-  const teams = Net.teams(v),
-    mine = v.seats.findIndex((x) => x[0] === Net.me),
-    text = (t) => Object.assign(document.createElement('li'), { textContent: t }),
-    ps = (n) => (n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : []);
+  const teams = Net.teams(v);
+  const mine = v.seats.findIndex((x) => x[0] === Net.me);
+  const text = (t) => Object.assign(document.createElement('li'), { textContent: t });
+  const ps = (n) => (n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : []);
   $('frSides').hidden = !teams;
   $('frSeats').hidden = !!teams;
   $('frSeats').classList.toggle('many', v.seats.length > 4);
@@ -1502,8 +1500,8 @@ function room(say) {
     );
   else
     for (const k of [0, 1]) {
-      const box = $('frSide' + k),
-        on = teams[mine] === k;
+      const box = $('frSide' + k);
+      const on = teams[mine] === k;
       box.classList.toggle('on', on);
       box.querySelector('b').textContent = v.mode === 'coop' ? ['Your team', 'Rivals'][k] : `Team ${k + 1}`;
       box
@@ -1647,11 +1645,11 @@ Net.cb.wait = () => {
   room(WHY.wait);
 };
 Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
-  const used = seats.map((x) => x.color),
-    colors = [...used, ...LINES.map((_, i) => i).filter((i) => !used.includes(i))].slice(
-      0,
-      seats.length + bots,
-    );
+  const used = seats.map((x) => x.color);
+  const colors = [...used, ...LINES.map((_, i) => i).filter((i) => !used.includes(i))].slice(
+    0,
+    seats.length + bots,
+  );
   const st = Sim.create({ players: colors.length, seed, colors, human: false, teams });
   seats.forEach((_, i) => {
     st.players[i].ai = false;
@@ -1725,9 +1723,9 @@ function online() {
       view.gather = view.ghost = null;
     } else if (!lost && s.players[ME].alive) news('You are back in the war', ME);
   }
-  const p = s.players[ME],
-    wait = s.players.some((q) => !q.ai && q.alive && q.offer),
-    left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
+  const p = s.players[ME];
+  const wait = s.players.some((q) => !q.ai && q.alive && q.offer);
+  const left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
   if (p.offer && p.alive && $('dawn').hidden && $('end').hidden) {
     dawn();
     acc = 0;
@@ -1808,9 +1806,9 @@ $('cards').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b || !s.players[ME].offer) return;
   Music.touch('card', +b.dataset.i);
-  const i = +b.dataset.i,
-    two = s.players[ME].offer,
-    took = () => Stats.pick(war, two[i], two[1 - i]);
+  const i = +b.dataset.i;
+  const two = s.players[ME].offer;
+  const took = () => Stats.pick(war, two[i], two[1 - i]);
   if (net) {
     if (act(['pick', i])) {
       $('cards').inert = true;
@@ -1904,10 +1902,10 @@ function finish(victory) {
       ? 'More buildings train more troops. Take the grey ones early, and go for their base once you have twice as many troops as they do.'
       : '';
   if (s.mission) {
-    const M = Campaign.of(s),
-      done = won(),
-      next = Campaign.next(M.id),
-      [who, line, mood] = victory ? M.won : [M.foe, '', 'glad'];
+    const M = Campaign.of(s);
+    const done = won();
+    const next = Campaign.next(M.id);
+    const [who, line, mood] = victory ? M.won : [M.foe, '', 'glad'];
     if (!done[M.id]) {
       prefs.form = Campaign.form(prefs.form, victory);
       store.set(PREF, prefs);
@@ -1926,9 +1924,9 @@ function finish(victory) {
   }
   // Who took your last base, in their colour. It replaces the plain words, and goes before what became of the others.
   if (!victory && !p.alive && p.by >= 0 && !s.mission?.why) {
-    const b = tag('b', called(p.by)),
-      l = LINES[s.players[p.by].color],
-      rest = $('endText').textContent.replace('Your last base has been taken.', '').trim();
+    const b = tag('b', called(p.by));
+    const l = LINES[s.players[p.by].color];
+    const rest = $('endText').textContent.replace('Your last base has been taken.', '').trim();
     b.className = 'by';
     b.style.setProperty('--c', l.c);
     b.style.setProperty('--o', l.on);
@@ -2032,20 +2030,20 @@ $('resume').onclick = () => {
 // Every command goes through here: straight into the game, or out to the room first.
 const r1 = (v) => Math.round(v * 10) / 10;
 const act = (cmd) => {
-  const l = lesson || coach,
-    done = net ? Net.send(cmd) : Sim.apply(s, ME, cmd);
+  const l = lesson || coach;
+  const done = net ? Net.send(cmd) : Sim.apply(s, ME, cmd);
   if (l && done) l.waits = false;
   return done;
 };
 // ---- building --------------------------------------------------------------------------
-let tool = null,
-  press = null,
-  carried = false; // carried: a piece is being dragged out of the tray
+let tool = null;
+let press = null;
+let carried = false; // carried: a piece is being dragged out of the tray
 function ghostAt(x, y, touch) {
   // fingers hide what is under them, so lift the piece above the touch
-  const sy = y - (touch ? 56 : 0),
-    X = wx(x),
-    Y = wy(sy);
+  const sy = y - (touch ? 56 : 0);
+  const X = wx(x);
+  const Y = wy(sy);
   view.ghost = { k: tool, x: X, y: Y, sx: x, sy, why: Sim.blockedAt(s, ME, tool, X, Y) };
 }
 function drop() {
@@ -2062,8 +2060,8 @@ function drop() {
     buzz([10, 40, 10]);
   }
 }
-const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-  shared = () => s.walls.filter((w) => Sim.ally(s, w.o, ME)); // walls that are as good as yours
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const shared = () => s.walls.filter((w) => Sim.ally(s, w.o, ME)); // walls that are as good as yours
 const loose = (walls, w, x, y) =>
   !walls.some(
     (v) =>
@@ -2083,11 +2081,11 @@ const looseEnds = () => {
 };
 // Where a line would join a wall near the pointer. Loose ends reach furthest: a second row beside a finished one must not be drawn into it. `line` is what has been drawn so far
 function joint(X, Y, touch, line = []) {
-  const walls = shared(),
-    young = line.length < 4,
-    reach = Math.max(28, Math.min(48, (touch ? 30 : 20) / cam.z));
-  let best = null,
-    least = reach;
+  const walls = shared();
+  const young = line.length < 4;
+  const reach = Math.max(28, Math.min(48, (touch ? 30 : 20) / cam.z));
+  let best = null;
+  let least = reach;
   const offer = (d, x, y, w) => {
     if (d < least) {
       least = d;
@@ -2107,20 +2105,20 @@ function joint(X, Y, touch, line = []) {
       [w.x2, w.y2],
     ])
       offer(apart([x, y], [X, Y]) * (loose(walls, w, x, y) ? 1 : 1.8), x, y, w);
-    const dx = w.x2 - w.x1,
-      dy = w.y2 - w.y1,
-      k = Math.max(0, Math.min(1, ((X - w.x1) * dx + (Y - w.y1) * dy) / (dx * dx + dy * dy || 1))),
-      x = w.x1 + dx * k,
-      y = w.y1 + dy * k;
+    const dx = w.x2 - w.x1;
+    const dy = w.y2 - w.y1;
+    const k = Math.max(0, Math.min(1, ((X - w.x1) * dx + (Y - w.y1) * dy) / (dx * dx + dy * dy || 1)));
+    const x = w.x1 + dx * k;
+    const y = w.y1 + dy * k;
     offer(apart([x, y], [X, Y]) * 2, x, y, w);
   }
   return best;
 }
 // The rules want a little room between walls that meet at a sharp angle or halfway along, so a piece that joins one may stop just short. Nobody fits through what is left
 function fitted(w, laid, start, end) {
-  const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1),
-    u = (w.x2 - w.x1) / l,
-    v = (w.y2 - w.y1) / l;
+  const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+  const u = (w.x2 - w.x1) / l;
+  const v = (w.y2 - w.y1) / l;
   for (let sum = 3; sum <= 24; sum += 3)
     for (let a = 0; a <= sum; a += 3) {
       const b = sum - a;
@@ -2134,10 +2132,10 @@ function planWalls(nodes, start, end) {
   let left = s.players[ME].inv.wall;
   const laid = [];
   return nodes.slice(1).map((n, i) => {
-    let w = { x1: r1(nodes[i][0]), y1: r1(nodes[i][1]), x2: r1(n[0]), y2: r1(n[1]) },
-      why = Sim.wallBlockedAt(s, ME, w, laid);
-    const first = start && !i,
-      last = end && i === nodes.length - 2;
+    let w = { x1: r1(nodes[i][0]), y1: r1(nodes[i][1]), x2: r1(n[0]), y2: r1(n[1]) };
+    let why = Sim.wallBlockedAt(s, ME, w, laid);
+    const first = start && !i;
+    const last = end && i === nodes.length - 2;
     if (why && (first || last)) {
       const q = fitted(w, laid, first, last);
       if (q) {
@@ -2151,17 +2149,17 @@ function planWalls(nodes, start, end) {
   });
 }
 function setOut(x, y, touch) {
-  const raw = [wx(x), wy(y)],
-    start = joint(...raw, touch);
+  const raw = [wx(x), wy(y)];
+  const start = joint(...raw, touch);
   return { nodes: [start || raw], raw, start, touch };
 }
 // Takes a line on to the pointer, like a metro line; pull back to undo. The last piece swings with the pointer, and joins a wall that is near unless that puts it in the way
 function trace(nodes, start, at, touch) {
-  const N = [...nodes],
-    L = RULES.wall.length;
+  const N = [...nodes];
+  const L = RULES.wall.length;
   for (let i = 0; i < 40; i++) {
-    const a = N[N.length - 1],
-      b = N[N.length - 2];
+    const a = N[N.length - 1];
+    const b = N[N.length - 2];
     if (b && apart(b, at) < L * 0.6) {
       N.pop();
       continue;
@@ -2170,18 +2168,16 @@ function trace(nodes, start, at, touch) {
     if (d < L) break;
     N.push([a[0] + ((at[0] - a[0]) / d) * L, a[1] + ((at[1] - a[1]) / d) * L]);
   }
-  const end = joint(...at, touch, N),
-    tip = N[N.length - 1],
-    far = apart(tip, at),
-    free =
-      far > L / 2
-        ? [...N, [tip[0] + ((at[0] - tip[0]) / far) * L, tip[1] + ((at[1] - tip[1]) / far) * L]]
-        : N;
+  const end = joint(...at, touch, N);
+  const tip = N[N.length - 1];
+  const far = apart(tip, at);
+  const free =
+    far > L / 2 ? [...N, [tip[0] + ((at[0] - tip[0]) / far) * L, tip[1] + ((at[1] - tip[1]) / far) * L]] : N;
   if (end) {
-    const base = N.length > 1 && apart(tip, end) < L / 2 ? N.slice(0, -1) : N,
-      a = base[base.length - 1],
-      d = apart(a, end),
-      n = Math.ceil(d / (L * 1.08));
+    const base = N.length > 1 && apart(tip, end) < L / 2 ? N.slice(0, -1) : N;
+    const a = base[base.length - 1];
+    const d = apart(a, end);
+    const n = Math.ceil(d / (L * 1.08));
     if (d >= L / 2 && (base.length > 1 || apart(end, at) < apart(a, at))) {
       const plan = planWalls(
         [
@@ -2200,14 +2196,14 @@ function trace(nodes, start, at, touch) {
   return { N, plan: planWalls(free, start, null), end: null };
 }
 function extend(x, y) {
-  const at = [wx(x), wy(y)],
-    ghost = { k: 'wall', plan: [], joins: press.start ? [press.start] : [], why: '', sx: x, sy: y };
+  const at = [wx(x), wy(y)];
+  const ghost = { k: 'wall', plan: [], joins: press.start ? [press.start] : [], why: '', sx: x, sy: y };
   if (!press.tray && !press.drew && Math.hypot(x - press.sx, y - press.sy) < 12) {
     view.ghost = ghost;
     return;
   } // still a tap
-  let way = trace(press.nodes, press.start, at, press.touch),
-    start = press.start;
+  let way = trace(press.nodes, press.start, at, press.touch);
+  let start = press.start;
   press.nodes = way.N;
   if (start && way.plan[0]?.why) {
     const own = trace([press.raw], null, at, press.touch); // along a wall rather than away from it: then it is a line of its own
@@ -2220,8 +2216,8 @@ function extend(x, y) {
       }
     }
   }
-  const { plan, end } = way,
-    n = plan.length * 2 + (end ? 1 : 0);
+  const { plan, end } = way;
+  const n = plan.length * 2 + (end ? 1 : 0);
   if (plan.length) press.drew = true;
   if (press.n !== n) {
     if (press.n) {
@@ -2239,17 +2235,17 @@ function extend(x, y) {
 }
 function hoverWall(x, y) {
   // in hand under the mouse: a loose piece, or one that carries on from the wall it would join
-  const X = wx(x),
-    Y = wy(y),
-    L = RULES.wall.length,
-    J = joint(X, Y, false);
+  const X = wx(x);
+  const Y = wy(y);
+  const L = RULES.wall.length;
+  const J = joint(X, Y, false);
   let plan = [{ x1: X - L / 2, y1: Y, x2: X + L / 2, y2: Y }];
   if (J) {
-    const w = J.w,
-      l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1),
-      u = (w.x2 - w.x1) / l,
-      v = (w.y2 - w.y1) / l,
-      side = (X - J[0]) * -v + (Y - J[1]) * u < 0 ? -1 : 1;
+    const w = J.w;
+    const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+    const u = (w.x2 - w.x1) / l;
+    const v = (w.y2 - w.y1) / l;
+    const side = (X - J[0]) * -v + (Y - J[1]) * u < 0 ? -1 : 1;
     const [a, b] =
       apart(J, [w.x1, w.y1]) < 1 ? [-u, -v] : apart(J, [w.x2, w.y2]) < 1 ? [u, v] : [-v * side, u * side];
     plan = [{ x1: J[0], y1: J[1], x2: J[0] + a * L, y2: J[1] + b * L }];
@@ -2258,8 +2254,8 @@ function hoverWall(x, y) {
 }
 function layWalls() {
   // one line, and the tray lets go, as it does after a building, so that nobody draws walls who means to pick up troops
-  const plan = view.ghost?.plan || [],
-    ok = plan.filter((w) => !w.why).map((w) => [w.x1, w.y1, w.x2, w.y2].map(r1));
+  const plan = view.ghost?.plan || [];
+  const ok = plan.filter((w) => !w.why).map((w) => [w.x1, w.y1, w.x2, w.y2].map(r1));
   view.ghost = null;
   if (!ok.length) {
     if (plan.length) {
@@ -2277,8 +2273,8 @@ function layWalls() {
 
 for (const b of $('tray').children) {
   // drag from the tray, or tap to arm and then use the map
-  let from = null,
-    out = false;
+  let from = null;
+  let out = false;
   const k = b.dataset.k;
   b.onpointerdown = (e) => {
     if (b.disabled) return;
@@ -2331,8 +2327,8 @@ for (const b of $('tray').children) {
 }
 
 // ---- the map: hold to gather, tap to send, drag to pan, pinch or wheel to zoom ---------------
-const HOLD = 0.17,
-  ptrs = new Map();
+const HOLD = 0.17;
+const ptrs = new Map();
 let pinch = null;
 const frozen = () =>
   demo || !$('rules').hidden || !$('paused').hidden || !$('dawn').hidden || !$('end').hidden;
@@ -2378,15 +2374,15 @@ cv.onpointermove = (e) => {
     if (!tool || e.pointerType !== 'mouse' || frozen()) return;
     return tool === 'wall' ? hoverWall(e.clientX, e.clientY) : ghostAt(e.clientX, e.clientY);
   } // a piece in hand shows under the mouse, walls too
-  const dx = e.clientX - p.x,
-    dy = e.clientY - p.y;
+  const dx = e.clientX - p.x;
+  const dy = e.clientY - p.y;
   p.x = e.clientX;
   p.y = e.clientY;
   if (pinch && ptrs.size === 2) {
-    const [a, b] = [...ptrs.values()],
-      d = Math.hypot(a.x - b.x, a.y - b.y),
-      x = (a.x + b.x) / 2,
-      y = (a.y + b.y) / 2;
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const x = (a.x + b.x) / 2;
+    const y = (a.y + b.y) / 2;
     cam.x -= (x - pinch.x) / cam.z;
     cam.y -= (y - pinch.y) / cam.z;
     zoomAt(x, y, d / (pinch.d || 1));
@@ -2408,9 +2404,9 @@ cv.onpointermove = (e) => {
     cam.y -= dy / cam.z;
     clampCam();
     looked();
-    const t = performance.now() / 1000,
-      d = Math.max(0.004, t - (press.at || t - 0.016)),
-      k = Math.min(1, d * 18);
+    const t = performance.now() / 1000;
+    const d = Math.max(0.004, t - (press.at || t - 0.016));
+    const k = Math.min(1, d * 18);
     press.vx = (press.vx || 0) * (1 - k) + (dx / d) * k;
     press.vy = (press.vy || 0) * (1 - k) + (dy / d) * k;
     press.at = t;
@@ -2458,19 +2454,19 @@ function lift(e, cancelled) {
   else if (p.mode === 'wait') view.sel.size ? send(p) : touchTroops(p);
 }
 function send(p) {
-  const x = r1(wx(p.x)),
-    y = r1(wy(p.y));
+  const x = r1(wx(p.x));
+  const y = r1(wy(p.y));
   if (Sim.offMap(s, x, y)) {
     slip('off');
     Music.touch('no');
     buzz([10, 40, 10]);
     return;
   } // they stay selected, for another try
-  const b = Sim.structAt(s, x, y),
-    dry = Sim.ashore(s, x, y),
-    at = b || { x: dry[0], y: dry[1] },
-    go = s.troops.filter((t) => view.sel.has(t.id)),
-    n = go.length || 1;
+  const b = Sim.structAt(s, x, y);
+  const dry = Sim.ashore(s, x, y);
+  const at = b || { x: dry[0], y: dry[1] };
+  const go = s.troops.filter((t) => view.sel.has(t.id));
+  const n = go.length || 1;
   if (!act(['go', x, y, n === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) return;
   view.pings.push({ x: at.x, y: at.y, t: view.now });
   view.trail = {
@@ -2496,13 +2492,13 @@ function send(p) {
 }
 // A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all.
 const touched = (p) => {
-  const X = wx(p.x),
-    Y = wy(p.y);
+  const X = wx(p.x);
+  const Y = wy(p.y);
   return s.troops.filter((t) => t.o === ME && Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / cam.z);
 };
 function touchTroops(p) {
-  const mine = s.troops.filter((t) => t.o === ME),
-    hit = touched(p);
+  const mine = s.troops.filter((t) => t.o === ME);
+  const hit = touched(p);
   if (!hit.length) {
     if (!mine.length) return;
     if (!view.goal) slip('tap');
@@ -2513,8 +2509,8 @@ function touchTroops(p) {
     b.classList.add('wiggle');
     return;
   }
-  const got = new Set(hit),
-    todo = [...hit];
+  const got = new Set(hit);
+  const todo = [...hit];
   while (todo.length) {
     const a = todo.pop();
     for (const t of mine)
@@ -2576,14 +2572,14 @@ function edge(dt) {
     edge.t = 0;
     return;
   }
-  const M = 46,
-    y0 = view.top + 70,
-    v = (520 * dt) / cam.z,
-    x = G.sx,
-    y = G.sy,
-    H1 = H - 150,
-    dx = x < M ? -1 : x > W - M ? 1 : 0,
-    dy = y < y0 ? -1 : y > H1 && G.k !== 'wall' && !carried ? 1 : 0;
+  const M = 46;
+  const y0 = view.top + 70;
+  const v = (520 * dt) / cam.z;
+  const x = G.sx;
+  const y = G.sy;
+  const H1 = H - 150;
+  const dx = x < M ? -1 : x > W - M ? 1 : 0;
+  const dy = y < y0 ? -1 : y > H1 && G.k !== 'wall' && !carried ? 1 : 0;
   if (!dx && !dy) {
     edge.t = 0;
     return;
@@ -2594,8 +2590,8 @@ function edge(dt) {
   cam.y += dy * v;
   clampCam();
   if (G.k !== 'wall') {
-    const X = wx(x),
-      Y = wy(y);
+    const X = wx(x);
+    const Y = wy(y);
     view.ghost = { ...G, x: X, y: Y, why: Sim.blockedAt(s, ME, G.k, X, Y) };
   } else if (press?.nodes) extend(x, y);
 }
@@ -2609,11 +2605,11 @@ function gather(dt) {
   if (press.mode !== 'gather') return;
   press.r = Math.min(Math.max(W, H) * 0.7, press.r + (90 + press.r * 1.1) * dt);
   view.gather = { sx: press.x, sy: press.y, r: press.r };
-  const X = wx(press.x),
-    Y = wy(press.y),
-    R = press.r / cam.z,
-    had = (press.got ||= new Set()),
-    fresh = [];
+  const X = wx(press.x);
+  const Y = wy(press.y);
+  const R = press.r / cam.z;
+  const had = (press.got ||= new Set());
+  const fresh = [];
   view.sel = new Set();
   for (const t of s.troops)
     if (t.o === ME && Math.hypot(t.x - X, t.y - Y) < R) {
@@ -2651,9 +2647,9 @@ document.addEventListener('gesturestart', (e) => {
 
 // ---- main loop --------------------------------------------------------------------------------
 const dark = matchMedia('(prefers-color-scheme: dark)');
-let prev = 0,
-  saveAt = 0,
-  slowTill = 0;
+let prev = 0;
+let saveAt = 0;
+let slowTill = 0;
 // Big moments land in the hand too, and solo wars hold their breath for a blink.
 function weigh() {
   for (const e of s.ev) {
@@ -2673,8 +2669,8 @@ function weigh() {
   }
 }
 // Keep the phone awake while a war is on.
-let awake = null,
-  waking = false;
+let awake = null;
+let waking = false;
 async function stayAwake() {
   const want = !demo && !document.hidden && $('paused').hidden && $('end').hidden && (net || speed > 0);
   if (waking || !navigator.wakeLock || want === !!awake) return;
@@ -2696,8 +2692,8 @@ async function stayAwake() {
   waking = false;
 }
 function frame() {
-  const now = performance.now() / 1000,
-    dt = Math.min(0.1, now - prev);
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.1, now - prev);
   prev = now;
   view.now = now;
   view.night = dark.matches;
@@ -2763,16 +2759,16 @@ function frame() {
       const k = Math.exp(-dt * 4.4);
       fling.x *= k;
       fling.y *= k;
-      const x = cam.x,
-        y = cam.y;
+      const x = cam.x;
+      const y = cam.y;
       clampCam();
       if (cam.x !== x) fling.x = 0;
       if (cam.y !== y) fling.y = 0;
       if (Math.hypot(fling.x, fling.y) < 14) fling = null;
     }
     if (wheel) {
-      const w = wheel,
-        k = w.k * (1 - Math.exp(-dt * 16));
+      const w = wheel;
+      const k = w.k * (1 - Math.exp(-dt * 16));
       zoomAt(w.x, w.y, Math.exp(k));
       w.k -= k;
       wheel = Math.abs(w.k) < 0.002 ? null : w;

@@ -8,29 +8,29 @@ import readline from 'node:readline';
 import serve from '../../../test/serve.js';
 import worker from '../../../test/worker.js';
 
-const arg = process.argv.slice(2),
-  has = (f) => arg.includes(f),
-  val = (f) => (has(f) ? arg[arg.indexOf(f) + 1] : null);
-const out = path.resolve(val('--out') || path.join(os.tmpdir(), 'skirmish-shots')),
-  phone = has('--phone'),
-  nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const arg = process.argv.slice(2);
+const has = (f) => arg.includes(f);
+const val = (f) => (has(f) ? arg[arg.indexOf(f) + 1] : null);
+const out = path.resolve(val('--out') || path.join(os.tmpdir(), 'skirmish-shots'));
+const phone = has('--phone');
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(out, { recursive: true });
-let site = val('--url'),
-  stop = () => {},
-  browser,
-  who = 'a',
-  shots = 0;
-const pages = {},
-  errs = [];
+let site = val('--url');
+let stop = () => {};
+let browser;
+let who = 'a';
+let shots = 0;
+const pages = {};
+const errs = [];
 
 async function person(name) {
   // each one is a separate browser, so saves and settings are not shared
   const c = await browser.newContext({
-      ...(phone ? devices['iPhone 13'] : { viewport: { width: 1280, height: 800 } }),
-      colorScheme: has('--dark') ? 'dark' : 'light',
-      reducedMotion: has('--calm') ? 'reduce' : 'no-preference',
-    }),
-    p = await c.newPage();
+    ...(phone ? devices['iPhone 13'] : { viewport: { width: 1280, height: 800 } }),
+    colorScheme: has('--dark') ? 'dark' : 'light',
+    reducedMotion: has('--calm') ? 'reduce' : 'no-preference',
+  });
+  const p = await c.newPage();
   p.on('pageerror', (e) => errs.push(`${name}: ${e.message}`));
   p.on(
     'console',
@@ -58,11 +58,11 @@ async function spot(t) {
       if (k) {
         if (!s.structs.some((b) => b.k === 'base' && (k === 'base') === (b.o === me)))
           throw new Error('there is no ' + (k === 'base' ? 'base of yours' : 'enemy base') + ' left');
-        const b = s.structs.filter((b) => b.k === 'base'),
-          my = b.find((q) => q.o === me),
-          at = my || __game.cam,
-          d = (q) => Math.hypot(q.x - at.x, q.y - at.y),
-          q = k === 'base' ? my : b.filter((q) => q.o !== me).sort((a, b) => d(a) - d(b))[0];
+        const b = s.structs.filter((b) => b.k === 'base');
+        const my = b.find((q) => q.o === me);
+        const at = my || __game.cam;
+        const d = (q) => Math.hypot(q.x - at.x, q.y - at.y);
+        const q = k === 'base' ? my : b.filter((q) => q.o !== me).sort((a, b) => d(a) - d(b))[0];
         x = q.x + dx;
         y = q.y + dy;
       }
@@ -72,9 +72,9 @@ async function spot(t) {
   );
 }
 async function reach(t) {
-  const q = await spot(t),
-    v = P().viewportSize(),
-    hit = await P().evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, q);
+  const q = await spot(t);
+  const v = P().viewportSize();
+  const hit = await P().evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, q);
   if (hit !== 'map')
     throw new Error(
       `${t} is at ${q.slice(0, 2).map(Math.round)} on a ${v.width}x${v.height} screen, ${hit === undefined ? 'off it' : `under "${hit}"`}. Use look first`,
@@ -84,12 +84,12 @@ async function reach(t) {
 const finger = (type, x, y) =>
   P().cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
 const down = async (x, y) => {
-    if (phone) return finger('touchStart', x, y);
-    await P().mouse.move(x, y);
-    await P().mouse.down();
-  },
-  move = (x, y) => (phone ? finger('touchMove', x, y) : P().mouse.move(x, y)),
-  up = () => (phone ? finger('touchEnd') : P().mouse.up());
+  if (phone) return finger('touchStart', x, y);
+  await P().mouse.move(x, y);
+  await P().mouse.down();
+};
+const move = (x, y) => (phone ? finger('touchMove', x, y) : P().mouse.move(x, y));
+const up = () => (phone ? finger('touchEnd') : P().mouse.up());
 const slide = async (a, b) => {
   for (let i = 1; i <= 12; i++) {
     await move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -187,8 +187,8 @@ const DO = {
     await nap(80);
   },
   async drag([a, b]) {
-    const p = await reach(a),
-      q = await spot(b);
+    const p = await reach(a);
+    const q = await spot(b);
     await down(...p);
     await slide(p, q);
     await up();
@@ -197,35 +197,35 @@ const DO = {
   async build([k, t]) {
     // drags the piece out of the tray to the spot, or the nearest legal one to your base
     const c = await P()
-        .locator('#t-' + k)
-        .boundingBox(),
-      q = t
-        ? await reach(t)
-        : await P().evaluate((k) => {
-            const { s, me, cam } = __game,
-              b = s.structs.find((b) => b.k === 'base' && b.o === me);
-            for (let r = 50; r < 340; r += 10)
-              for (let a = 0; a < 6.28; a += 0.2) {
-                const x = b.x + Math.cos(a) * r,
-                  y = b.y + Math.sin(a) * r,
-                  X = (x - cam.x) * cam.z + innerWidth / 2,
-                  Y = (y - cam.y) * cam.z + innerHeight / 2;
-                if (
-                  X > 60 &&
-                  X < innerWidth - 60 &&
-                  Y > 160 &&
-                  Y < innerHeight - 220 &&
-                  !Sim.blockedAt(s, me, k, x, y)
-                )
-                  return [X, Y];
-              }
-          }, k);
+      .locator('#t-' + k)
+      .boundingBox();
+    const q = t
+      ? await reach(t)
+      : await P().evaluate((k) => {
+          const { s, me, cam } = __game;
+          const b = s.structs.find((b) => b.k === 'base' && b.o === me);
+          for (let r = 50; r < 340; r += 10)
+            for (let a = 0; a < 6.28; a += 0.2) {
+              const x = b.x + Math.cos(a) * r;
+              const y = b.y + Math.sin(a) * r;
+              const X = (x - cam.x) * cam.z + innerWidth / 2;
+              const Y = (y - cam.y) * cam.z + innerHeight / 2;
+              if (
+                X > 60 &&
+                X < innerWidth - 60 &&
+                Y > 160 &&
+                Y < innerHeight - 220 &&
+                !Sim.blockedAt(s, me, k, x, y)
+              )
+                return [X, Y];
+            }
+        }, k);
     if (!q) throw new Error('nowhere on screen to build ' + k);
     const n = () =>
-        P().evaluate((k) => __game.s.structs.filter((b) => b.k === k && b.o === __game.me).length, k),
-      was = await n(),
-      o = [c.x + c.width / 2, c.y + c.height / 2],
-      to = [q[0], q[1] + (phone ? 56 : 0)]; // on touch the piece floats 56 px above the finger
+      P().evaluate((k) => __game.s.structs.filter((b) => b.k === k && b.o === __game.me).length, k);
+    const was = await n();
+    const o = [c.x + c.width / 2, c.y + c.height / 2];
+    const to = [q[0], q[1] + (phone ? 56 : 0)]; // on touch the piece floats 56 px above the finger
     await down(...o);
     await slide(o, to);
     await nap(80);

@@ -6,13 +6,13 @@ import { chromium } from 'playwright';
 import worker from './worker.js';
 import serve from './serve.js';
 
-const out = process.argv[2] || '.',
-  only = process.argv[3];
+const out = process.argv[2] || '.';
+const only = process.argv[3];
 const ok = (n, v) => {
-    console.log(v ? 'ok  ' : 'FAIL', 'relay:', n);
-    if (!v) process.exitCode = 1;
-  },
-  nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  console.log(v ? 'ok  ' : 'FAIL', 'relay:', n);
+  if (!v) process.exitCode = 1;
+};
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const CASES = [
   'codes',
   'blip',
@@ -30,13 +30,13 @@ let site; // a local relay for each part, because one address may only open 40 c
 const secret = (c) => c.repeat(20);
 function dial(code, hello, origin = site) {
   // a bare client that keeps everything it hears
-  const ws = new WebSocket(`${site.replace('http', 'ws')}/relay/${code}`, { headers: { origin } }),
-    c = {
-      ws,
-      got: [],
-      shut: null,
-      send: (v) => ws.readyState === 1 && ws.send(typeof v === 'string' ? v : JSON.stringify(v)),
-    };
+  const ws = new WebSocket(`${site.replace('http', 'ws')}/relay/${code}`, { headers: { origin } });
+  const c = {
+    ws,
+    got: [],
+    shut: null,
+    send: (v) => ws.readyState === 1 && ws.send(typeof v === 'string' ? v : JSON.stringify(v)),
+  };
   ws.onmessage = (e) => c.got.push(e.data === 'pong' ? 'pong' : JSON.parse(e.data));
   ws.onerror = () => {};
   ws.onclose = (e) => {
@@ -51,11 +51,11 @@ function dial(code, hello, origin = site) {
   });
 }
 async function rough() {
-  const a = await dial('abcd', secret('a')),
-    b = await dial('abcd', secret('b')),
-    z = await dial('wxyz', secret('c')),
-    ida = a.got[0]?.you,
-    idb = b.got[0]?.you;
+  const a = await dial('abcd', secret('a'));
+  const b = await dial('abcd', secret('b'));
+  const z = await dial('wxyz', secret('c'));
+  const ida = a.got[0]?.you;
+  const idb = b.got[0]?.you;
   ok('two people get different ids', /^[0-9a-f]{16}$/.test(ida) && ida !== idb);
   ok('the second hears about the first', b.got[0].here[0][0] === ida);
   a.send({ p: { name: 'A' }, id: idb });
@@ -73,9 +73,9 @@ async function rough() {
   a.send({ p: 7 });
   await nap(150);
   ok('oversized and broken messages go nowhere', b.got.length === n && a.shut === null);
-  const w = z.got.length,
-    m = b.got.length,
-    x = a.got.length;
+  const w = z.got.length;
+  const m = b.got.length;
+  const x = a.got.length;
   a.send({ to: idb, m: 'hello' });
   a.send({ to: z.got[0].you, m: 'psst' });
   a.send({ to: idb, m: 'y'.repeat(5000) });
@@ -105,13 +105,13 @@ async function rough() {
   const again = await dial('abcd', secret('a'));
   ok('coming back takes over the old connection', again.got[0].you === ida && a.shut === 4010);
   const call = async (tab, n) => {
-      const c = await dial('abcd');
-      c.send({ hello: secret('e'), tab, n });
-      await nap(200);
-      return c;
-    },
-    second = await call('t', 2),
-    first = await call('t', 1);
+    const c = await dial('abcd');
+    c.send({ hello: secret('e'), tab, n });
+    await nap(200);
+    return c;
+  };
+  const second = await call('t', 2);
+  const first = await call('t', 1);
   ok(
     'a late call does not push out the newer one from the same page',
     second.shut === null && first.shut === 4011,
@@ -137,10 +137,10 @@ async function rough() {
 }
 async function turns() {
   // the clock, and a player whose place in the room was taken by strangers meanwhile
-  const call = (hello) => dial('bcde', hello),
-    a = await call(secret('a')),
-    b = await call(secret('b')),
-    seats = [a, b].map((c) => c.got[0].you);
+  const call = (hello) => dial('bcde', hello);
+  const a = await call(secret('a'));
+  const b = await call(secret('b'));
+  const seats = [a, b].map((c) => c.got[0].you);
   b.send({ hello: 'x' });
   a.send({ open: { w: 'w', go: { any: 1 }, seats } });
   await nap(150);
@@ -156,14 +156,14 @@ async function turns() {
   const beat = setInterval(() => a.send({ a: 0 }), 1000);
   b.ws.close();
   await nap(12000);
-  const gaps = at.slice(1).map((t, i) => t - at[i]),
-    pairs = gaps.filter((g) => g < 40).length;
+  const gaps = at.slice(1).map((t, i) => t - at[i]);
+  const pairs = gaps.filter((g) => g < 40).length;
   ok(
     `turns come one by one: ${pairs} of ${gaps.length} came right behind another`,
     gaps.length > 100 && pairs < 6,
   );
-  const crowd = await Promise.all(Array.from('abcdefghijk', (x) => call('strangers'.repeat(3) + x))),
-    back = await call();
+  const crowd = await Promise.all(Array.from('abcdefghijk', (x) => call('strangers'.repeat(3) + x)));
+  const back = await call();
   back.send({ hello: secret('b'), p: { name: 'B' } });
   await nap(250);
   ok(
@@ -178,11 +178,11 @@ async function turns() {
   for (const c of [a, back, ...crowd]) c.ws.close();
 }
 async function screens() {
-  const b = await chromium.launch(),
-    pg = async (url) =>
-      (await (await b.newContext({ viewport: { width: 390, height: 664 } })).newPage())
-        .goto(url)
-        .then((r) => r.frame().page());
+  const b = await chromium.launch();
+  const pg = async (url) =>
+    (await (await b.newContext({ viewport: { width: 390, height: 664 } })).newPage())
+      .goto(url)
+      .then((r) => r.frame().page());
   const a = await pg(site);
   await a.click('#friendsBtn');
   await a.fill('#frName', 'Ana');
@@ -209,8 +209,8 @@ async function screens() {
   await a.waitForFunction(() => document.querySelector('#frSeats').textContent.includes('Ben'));
   ok('and joins the room', true);
   await a.screenshot({ path: `${out}/R-host.png` });
-  const srv = await serve(),
-    s = await pg(`http://localhost:${srv.address().port}/`);
+  const srv = await serve();
+  const s = await pg(`http://localhost:${srv.address().port}/`);
   await s.click('#friendsBtn');
   await s.waitForFunction(
     () => /only be played solo/.test(document.querySelector('#frSay').textContent),
@@ -265,14 +265,14 @@ if (only)
     process.exit();
   })();
 else {
-  const list = Object.keys(PARTS),
-    go = () => {
-      const c = list.shift();
-      if (c)
-        cp.spawn(process.execPath, [import.meta.filename, out, c], { stdio: 'inherit' }).on('close', (x) => {
-          if (x) process.exitCode = 1;
-          go();
-        });
-    };
+  const list = Object.keys(PARTS);
+  const go = () => {
+    const c = list.shift();
+    if (c)
+      cp.spawn(process.execPath, [import.meta.filename, out, c], { stdio: 'inherit' }).on('close', (x) => {
+        if (x) process.exitCode = 1;
+        go();
+      });
+  };
   for (let i = 0; i < 4; i++) go();
 }

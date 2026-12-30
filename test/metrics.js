@@ -1,18 +1,18 @@
 // What "short, dramatic and fair" means, as numbers. How to decide with them is in .claude/rules/measuring.md.
 // Everything here works on the plain records lab.js keeps of each war, so a definition can change without playing again.
-const DAY = 45,
-  SURE = 0.8,
-  STEP = 5; // seconds in a day, the chance at which a war counts as decided, seconds between samples
+const DAY = 45;
+const SURE = 0.8;
+const STEP = 5; // seconds in a day, the chance at which a war counts as decided, seconds between samples
 
 // ---- win chances -----------------------------------------------------------
 // Everyone's chance of winning at any moment, learnt from how these very wars ended: chance ~ exp(sum of W * feature).
 // The features are logarithms, so it only matters how the players compare, not how many troops there are in all.
-const F = 3,
-  features = (r, k, i) => {
-    const v = r.samples[k],
-      [t, base, bar, cas] = v.slice(i * 4, i * 4 + 4);
-    return base ? [Math.log(t + 4), Math.log(2 * base + bar), Math.log(1 + cas)] : null;
-  };
+const F = 3;
+const features = (r, k, i) => {
+  const v = r.samples[k];
+  const [t, base, bar, cas] = v.slice(i * 4, i * 4 + 4);
+  return base ? [Math.log(t + 4), Math.log(2 * base + bar), Math.log(1 + cas)] : null;
+};
 function prepare(r) {
   return (r.x ||= r.samples.map((_, k) => Array.from({ length: r.n }, (_, i) => features(r, k, i))));
 }
@@ -30,19 +30,19 @@ function learn(wars, W = [1, 1, 0]) {
   // Newton's method on the likelihood, with a weak pull towards [1, 1, 0] so that a few wars cannot give wild answers
   W = [...W];
   for (let it = 0; it < 12; it++) {
-    const g = W.map((w, a) => -(w - [1, 1, 0][a])),
-      H = [
-        [1, 0, 0],
-        [0, 1, 0],
-        [0, 0, 1],
-      ];
+    const g = W.map((w, a) => -(w - [1, 1, 0][a]));
+    const H = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ];
     for (const r of wars)
       if (r.over !== null) {
-        const X = prepare(r),
-          each = 1 / Math.max(1, X.length); // a long war counts no more than a short one
+        const X = prepare(r);
+        const each = 1 / Math.max(1, X.length); // a long war counts no more than a short one
         for (let k = 1; k < X.length; k += 2) {
-          const xs = X[k],
-            p = odds(xs, W);
+          const xs = X[k];
+          const p = odds(xs, W);
           if (!xs[r.over]) continue;
           const m = [0, 0, 0];
           xs.forEach((x, i) => {
@@ -60,9 +60,9 @@ function learn(wars, W = [1, 1, 0]) {
           }
         }
       }
-    const d = solve(H, g),
-      most = Math.max(...d.map(Math.abs)),
-      k = most > 2 ? 2 / most : 1;
+    const d = solve(H, g);
+    const most = Math.max(...d.map(Math.abs));
+    const k = most > 2 ? 2 / most : 1;
     W = W.map((w, a) => w + d[a] * k);
     if (most < 1e-4) break;
   }
@@ -87,16 +87,16 @@ const chances = (r, W) => [Array(r.n).fill(1 / r.n), ...prepare(r).map((xs) => o
 
 // ---- the story of one war --------------------------------------------------
 function story(r, W) {
-  const P = chances(r, W),
-    n = r.n,
-    end = r.min * 60,
-    step = r.step || STEP,
-    perDay = DAY / step,
-    won = r.over;
-  let fav = -1,
-    leads = 0,
-    doubt = 0,
-    low = 1;
+  const P = chances(r, W);
+  const n = r.n;
+  const end = r.min * 60;
+  const step = r.step || STEP;
+  const perDay = DAY / step;
+  const won = r.over;
+  let fav = -1;
+  let leads = 0;
+  let doubt = 0;
+  let low = 1;
   const swings = [];
   P.forEach((p, k) => {
     const top = p.indexOf(Math.max(...p));
@@ -126,14 +126,14 @@ function story(r, W) {
     lost,
   };
 }
-const sum = (a) => a.reduce((x, y) => x + y, 0),
-  mean = (a) => (a.length ? sum(a) / a.length : NaN),
-  at = (a, q) => {
-    a = [...a].sort((x, y) => x - y);
-    const i = (a.length - 1) * q,
-      j = Math.floor(i);
-    return a.length ? a[j] + (a[Math.min(a.length - 1, j + 1)] - a[j]) * (i - j) : NaN;
-  };
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const mean = (a) => (a.length ? sum(a) / a.length : NaN);
+const at = (a, q) => {
+  a = [...a].sort((x, y) => x - y);
+  const i = (a.length - 1) * q;
+  const j = Math.floor(i);
+  return a.length ? a[j] + (a[Math.min(a.length - 1, j + 1)] - a[j]) * (i - j) : NaN;
+};
 
 // ---- the measures ----------------------------------------------------------
 // Length: minutes at normal speed, on maps that grow with the players. Never drop a war for being slow, or every answer looks shorter than it is.
@@ -183,8 +183,8 @@ const MEASURES = [
     goal: -1,
     want: () => [0, 1.35],
     of: (R) => {
-      const a = [...R].sort((p, q) => p.walk - q.walk || p.seed - q.seed),
-        k = Math.max(1, Math.floor(a.length / 3));
+      const a = [...R].sort((p, q) => p.walk - q.walk || p.seed - q.seed);
+      const k = Math.max(1, Math.floor(a.length / 3));
       return (
         at(
           a.slice(-k).map((r) => r.min),
@@ -287,23 +287,23 @@ const MEASURES = [
 // How differently the players at one table play: the usual gap between two of them over how often they do what, against the gap that luck alone makes
 // between equal computers. USUAL holds the spread of each trait (TRAITS in strategies.js), and LUCK the gap, among computers that were all alike.
 const USUAL = {
-    first: 2.58,
-    abroad: 5.29,
-    barracks: 0.18,
-    castles: 0.13,
-    walls: 1.41,
-    strikes: 0.16,
-    crates: 0.34,
-    outposts: 1.15,
-    bases: 1.59,
-    woods: 1.9,
-    fronts: 0.71,
-  },
-  LUCK = 1.34;
+  first: 2.58,
+  abroad: 5.29,
+  barracks: 0.18,
+  castles: 0.13,
+  walls: 1.41,
+  strikes: 0.16,
+  crates: 0.34,
+  outposts: 1.15,
+  bases: 1.59,
+  woods: 1.9,
+  fronts: 0.71,
+};
+const LUCK = 1.34;
 function gap(r) {
   const ks = Object.keys(USUAL);
-  let all = 0,
-    pairs = 0;
+  let all = 0;
+  let pairs = 0;
   for (let i = 0; i < r.n; i++)
     for (let j = 0; j < i; j++) {
       all += Math.sqrt(mean(ks.map((k) => ((r.did[i][k] - r.did[j][k]) / USUAL[k]) ** 2)));
@@ -313,8 +313,8 @@ function gap(r) {
 }
 function measure(R, W) {
   W = learn(R, W);
-  const S = R.map((r) => story(r, W)),
-    v = {};
+  const S = R.map((r) => story(r, W));
+  const v = {};
   for (const m of MEASURES) if (!(R[0].n < m.min) && !(m.id === 'apart' && !R[0].did)) v[m.id] = m.of(R, S);
   return { W, S, v };
 }
@@ -332,12 +332,12 @@ function dice(seed) {
 }
 function bootstrap(lists, of, times = 300) {
   // lists: the same wars played under one or two sets of rules. of(lists): { id: number }
-  const next = dice(7),
-    N = lists[0].length,
-    got = {};
+  const next = dice(7);
+  const N = lists[0].length;
+  const got = {};
   for (let b = 0; b < times; b++) {
-    const pick = Array.from({ length: N }, () => Math.floor(next() * N)),
-      v = of(lists.map((l) => pick.map((i) => l[i])));
+    const pick = Array.from({ length: N }, () => Math.floor(next() * N));
+    const v = of(lists.map((l) => pick.map((i) => l[i])));
     for (const k in v) (got[k] ||= []).push(v[k]);
   }
   const out = {};
@@ -349,21 +349,21 @@ function bootstrap(lists, of, times = 300) {
 }
 // The range a share of N wars could really be (Wilson), as win rates in percent.
 function share(won, N) {
-  const z = 1.96,
-    p = won / N,
-    d = 1 + (z * z) / N,
-    m = (p + (z * z) / 2 / N) / d,
-    h = (z * Math.sqrt((p * (1 - p)) / N + (z * z) / 4 / N / N)) / d;
+  const z = 1.96;
+  const p = won / N;
+  const d = 1 + (z * z) / N;
+  const m = (p + (z * z) / 2 / N) / d;
+  const h = (z * Math.sqrt((p * (1 - p)) / N + (z * z) / 4 / N / N)) / d;
   return [100 * (m - h), 100 * (m + h)];
 }
 // How often luck alone would spread the wins between seats at least this unevenly.
 function luck(wins) {
-  const N = sum(wins),
-    n = wins.length,
-    e = N / n,
-    chi = (w) => sum(w.map((x) => (x - e) ** 2 / e)),
-    real = chi(wins),
-    next = dice(11);
+  const N = sum(wins);
+  const n = wins.length;
+  const e = N / n;
+  const chi = (w) => sum(w.map((x) => (x - e) ** 2 / e));
+  const real = chi(wins);
+  const next = dice(11);
   let as = 0;
   if (!N) return 1;
   for (let i = 0; i < 2000; i++) {
@@ -388,8 +388,8 @@ function honest(R) {
           if (k)
             p.forEach((x, j) => {
               if (!x) return;
-              const b = bins[x < 0.3 ? 0 : x < 0.7 ? 1 : 2],
-                w = 1 / r.samples.length;
+              const b = bins[x < 0.3 ? 0 : x < 0.7 ? 1 : 2];
+              const w = 1 / r.samples.length;
               b[0] += w;
               b[1] += w * x;
               b[2] += w * (j === r.over);
@@ -403,20 +403,20 @@ function honest(R) {
 // ---- strategies against each other -------------------------------------------------
 // From wars between the plans in strategies.js. A win share of 1 is an even one: half the duels, a quarter of the wars of four.
 const PULL = Math.log(2) / 0.2; // how fast people drift to what wins: twice as many pick a plan that wins 60% of its duels as one that wins 50%
-const band = (n) => (n < 3 ? [0.8, 1.2] : n < 4 ? [0.7, 1.35] : [0.6, 1.5]),
-  KNOWN = 8; // viable: neither below nor above this. KNOWN: how many wars a guess at a match-up is worth
+const band = (n) => (n < 3 ? [0.8, 1.2] : n < 4 ? [0.7, 1.35] : [0.6, 1.5]);
+const KNOWN = 8; // viable: neither below nor above this. KNOWN: how many wars a guess at a match-up is worth
 function field(R, ids) {
-  const n = R[0]?.seats.length || 2,
-    K = ids.length,
-    at = new Map(ids.map((k, i) => [k, i])),
-    won = Array(K).fill(0),
-    sat = Array(K).fill(0),
-    met = ids.map(() => Array(K).fill(0)),
-    beat = ids.map(() => Array(K).fill(0));
+  const n = R[0]?.seats.length || 2;
+  const K = ids.length;
+  const at = new Map(ids.map((k, i) => [k, i]));
+  const won = Array(K).fill(0);
+  const sat = Array(K).fill(0);
+  const met = ids.map(() => Array(K).fill(0));
+  const beat = ids.map(() => Array(K).fill(0));
   for (const r of R)
     if (r.over !== null) {
-      const w = r.seats[r.over],
-        here = r.seats.map((k) => at.get(k));
+      const w = r.seats[r.over];
+      const here = r.seats.map((k) => at.get(k));
       r.seats.forEach((k, i) => {
         const a = here[i];
         sat[a]++;
@@ -434,8 +434,8 @@ function field(R, ids) {
   const sets = new Map();
   for (const r of R)
     if (r.over !== null) {
-      const here = r.seats.map((k) => at.get(k)).sort((x, y) => x - y),
-        k = here.join();
+      const here = r.seats.map((k) => at.get(k)).sort((x, y) => x - y);
+      const k = here.join();
       (sets.get(k) || sets.set(k, [here, 0]).get(k))[1]++;
     }
   for (let i = 0; i < 60; i++) {
@@ -448,16 +448,14 @@ function field(R, ids) {
     w = w.map((_, x) => (won[x] + 0.5) / d[x]);
   }
   // What a wins with b at the table. A few wars say little, so they are mixed with what the strength of the two explains.
-  const even = mean(w),
-    guess = (a, b) => (n * w[a]) / (w[a] + w[b] + (n - 2) * even),
-    M = ids.map((_, a) =>
-      ids.map((_, b) =>
-        a === b ? guess(a, a) : (n * beat[a][b] + KNOWN * guess(a, b)) / (met[a][b] + KNOWN),
-      ),
-    );
+  const even = mean(w);
+  const guess = (a, b) => (n * w[a]) / (w[a] + w[b] + (n - 2) * even);
+  const M = ids.map((_, a) =>
+    ids.map((_, b) => (a === b ? guess(a, a) : (n * beat[a][b] + KNOWN * guess(a, b)) / (met[a][b] + KNOWN))),
+  );
   // The settled field: everyone keeps moving towards what wins against what the others play, until nobody moves.
-  let mix = Array(K).fill(1 / K),
-    worth;
+  let mix = Array(K).fill(1 / K);
+  let worth;
   const score = () => {
     const usual = sum(mix.map((x, b) => x * w[b]));
     return ids.map((_, a) =>
@@ -472,33 +470,33 @@ function field(R, ids) {
   };
   for (let i = 0; i < 300; i++) {
     worth = score();
-    const e = worth.map((v) => Math.exp(PULL * (v - 1))),
-      all = sum(e),
-      k = i < 100 ? 0.2 : 0.05;
+    const e = worth.map((v) => Math.exp(PULL * (v - 1)));
+    const all = sum(e);
+    const k = i < 100 ? 0.2 : 0.05;
     mix = mix.map((v, a) => v + k * (e[a] / all - v));
   }
   worth = score(); // and what each wins there from the others: one that beats them all mostly meets itself in the end, and would look even
   const rest = ids.map((_, a) => {
-    const m = mix.map((x, b) => (b === a ? 0 : x / (1 - mix[a]))),
-      usual = sum(m.map((x, b) => x * w[b])),
-      extra = sum(m.map((x, b) => x * (M[a][b] - (n < 3 ? 0 : guess(a, b)))));
+    const m = mix.map((x, b) => (b === a ? 0 : x / (1 - mix[a])));
+    const usual = sum(m.map((x, b) => x * w[b]));
+    const extra = sum(m.map((x, b) => x * (M[a][b] - (n < 3 ? 0 : guess(a, b)))));
     return n < 3 ? extra : Math.max(0, (n * w[a]) / (w[a] + (n - 1) * usual) + (n - 1) * extra);
   });
-  const [lo, hi] = band(n),
-    v = {
-      viable: worth.filter((x) => x >= lo).length,
-      real: Math.exp(-sum(mix.map((x) => (x > 0 ? x * Math.log(x) : 0)))),
-      top: Math.max(...rest),
-    };
+  const [lo, hi] = band(n);
+  const v = {
+    viable: worth.filter((x) => x >= lo).length,
+    real: Math.exp(-sum(mix.map((x) => (x > 0 ? x * Math.log(x) : 0)))),
+    top: Math.max(...rest),
+  };
   if (n === 2) {
     // how far match-ups stray from what the strength of the two explains, less what luck alone would add
-    let off = 0,
-      pairs = 0;
+    let off = 0;
+    let pairs = 0;
     for (let a = 0; a < K; a++)
       for (let b = 0; b < a; b++)
         if (met[a][b] > 1) {
-          const N = met[a][b],
-            p = beat[a][b] / N;
+          const N = met[a][b];
+          const p = beat[a][b] / N;
           off += (p - guess(a, b) / 2) ** 2 - ((p * (1 - p)) / (N - 1)) * (1 - 2 / K);
           pairs++;
         }
@@ -519,11 +517,11 @@ const BALANCE = [
 // Drawn again and again like bootstrap, but these measures lean one way when wars are few, so the ranges are mirrored to lean back.
 function wobble(lists, of, real, squares = true, times = 200) {
   // squares: the range of counterplay comes from its square, which has luck taken out already, so it is only centred
-  const next = dice(7),
-    got = {};
+  const next = dice(7);
+  const got = {};
   for (let b = 0; b < times; b++) {
-    const pick = Array.from({ length: Math.max(...lists.map((l) => l.length)) }, () => next()),
-      v = of(lists.map((l) => l.map((_, i) => l[Math.floor(pick[i] * l.length)])));
+    const pick = Array.from({ length: Math.max(...lists.map((l) => l.length)) }, () => next());
+    const v = of(lists.map((l) => l.map((_, i) => l[Math.floor(pick[i] * l.length)])));
     for (const k in v) (got[k] ||= []).push(v[k]);
   }
   const out = {};
@@ -537,13 +535,13 @@ function wobble(lists, of, real, squares = true, times = 200) {
 // How differently two plans are played: the usual gap between them over all traits, where 1 is the usual gap of a plan from the average.
 function apart(did) {
   // { id: { trait: average } }
-  const ids = Object.keys(did),
-    traits = Object.keys(did[ids[0]]),
-    z = {};
+  const ids = Object.keys(did);
+  const traits = Object.keys(did[ids[0]]);
+  const z = {};
   for (const t of traits) {
-    const a = ids.map((k) => did[k][t]),
-      m = mean(a),
-      sd = Math.sqrt(mean(a.map((x) => (x - m) ** 2))) || 1;
+    const a = ids.map((k) => did[k][t]);
+    const m = mean(a);
+    const sd = Math.sqrt(mean(a.map((x) => (x - m) ** 2))) || 1;
     ids.forEach((k, i) => (z[k] ||= []).push((a[i] - m) / sd));
   }
   return { z, gap: (a, b) => Math.sqrt(mean(z[a].map((x, i) => (x - z[b][i]) ** 2))) };

@@ -7,14 +7,14 @@ import { War, TURN, FAR, AWAY } from './war.ts';
 import { stat } from './stats.ts';
 
 const CODE = /^\/relay\/([a-hj-np-z]{4})$/; // the game's codes leave out I and O
-const PEOPLE = 12, // eight players, and room for latecomers to be told it is full
-  BYTES = 4096,
-  RATE = 40,
-  BURST = 80,
-  QUIET = 25000,
-  HELLO = 200, // what a hello or a letter needs around its content
-  WHOLE = 262144,
-  CLAIMS = 1500; // the largest war that may be opened again, and how long to wait for everyone to say what they have of it
+const PEOPLE = 12; // eight players, and room for latecomers to be told it is full
+const BYTES = 4096;
+const RATE = 40;
+const BURST = 80;
+const QUIET = 25000;
+const HELLO = 200; // what a hello or a letter needs around its content
+const WHOLE = 262144;
+const CLAIMS = 1500; // the largest war that may be opened again, and how long to wait for everyone to say what they have of it
 
 const state = (p) =>
   p &&
@@ -74,8 +74,8 @@ export class Room extends DurableObject {
   }
   allow(ws) {
     // a steady rate with room for a burst, per connection
-    const t = Date.now(),
-      b = this.buckets.get(ws) || { n: BURST, t, over: 0 };
+    const t = Date.now();
+    const b = this.buckets.get(ws) || { n: BURST, t, over: 0 };
     b.n = Math.min(BURST, b.n + ((t - b.t) / 1000) * RATE);
     b.t = t;
     this.buckets.set(ws, b);
@@ -92,8 +92,12 @@ export class Room extends DurableObject {
     if (t - this.swept < 5000) return;
     this.swept = t;
     for (const ws of this.ctx.getWebSockets()) {
-      const a = ws.deserializeAttachment(),
-        seen = Math.max(+(this.ctx.getWebSocketAutoResponseTimestamp(ws) || 0), a?.seen || 0, a?.born || 0);
+      const a = ws.deserializeAttachment();
+      const seen = Math.max(
+        +(this.ctx.getWebSocketAutoResponseTimestamp(ws) || 0),
+        a?.seen || 0,
+        a?.born || 0,
+      );
       if (t - seen > QUIET) this.gone(ws, 4009, 'quiet');
     }
   }
@@ -128,11 +132,11 @@ export class Room extends DurableObject {
     if (typeof m.hello === 'string') {
       // your id is a fingerprint of a secret only you hold, so nobody can pose as you
       if (a.id || !/^[a-z0-9]{20,40}$/.test(m.hello)) return;
-      const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m.hello))),
-        id = Array.from(h.slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+      const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m.hello)));
+      const id = Array.from(h.slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
       if (ws.deserializeAttachment()?.id || ws.readyState !== 1) return; // said hello twice at once, or gone meanwhile
-      const tab = typeof m.tab === 'string' ? m.tab.slice(0, 20) : '',
-        n = Number.isInteger(m.n) ? m.n : 0;
+      const tab = typeof m.tab === 'string' ? m.tab.slice(0, 20) : '';
+      const n = Number.isInteger(m.n) ? m.n : 0;
       if (this.others(ws).some(([, b]) => b.id === id && tab && b.tab === tab && b.n > n))
         return ws.close(4011, 'late'); // a call this page gave up on, arriving after the one it made instead
       this.sweep();
@@ -145,8 +149,8 @@ export class Room extends DurableObject {
             o.close(4010, 'moved');
           } catch {}
         } // same person, new connection
-      const here = this.others(ws),
-        p = state(m.p) || {};
+      const here = this.others(ws);
+      const p = state(m.p) || {};
       if (here.length >= PEOPLE && !this.war?.seats.includes(id)) return ws.close(4001, 'full');
       ws.serializeAttachment({ ...a, id, tab, n, p, seen: Date.now() });
       ws.send(JSON.stringify({ you: id, here: here.map(([, b]) => [b.id, b.p]), ...this.about(id) }));
@@ -181,8 +185,8 @@ export class Room extends DurableObject {
   }
   // Only the players know that a war has ended. Once all who are there say so, it makes room for the next one, but is kept until then for whoever still has to catch up.
   finished() {
-    const w = this.war,
-      t = Date.now();
+    const w = this.war;
+    const t = Date.now();
     return (
       !!w?.over.size &&
       [...this.on].every(([o, i]) => o.readyState !== 1 || w.over.has(i) || t - w.heard[i] > AWAY)
@@ -190,26 +194,26 @@ export class Room extends DurableObject {
   }
   about(id) {
     if (this.finished()) return {};
-    const w = this.war,
-      mine = w?.seats.includes(id);
+    const w = this.war;
+    const mine = w?.seats.includes(id);
     return mine || (w && this.following()) ? { war: { w: w.w, by: w.by, go: mine ? w.go : null } } : {};
   }
   play(ws, id, m) {
-    const t = Date.now(),
-      say = (o) => {
-        try {
-          ws.send(JSON.stringify(o));
-        } catch {}
-      },
-      w = this.war;
+    const t = Date.now();
+    const say = (o) => {
+      try {
+        ws.send(JSON.stringify(o));
+      } catch {}
+    };
+    const w = this.war;
     if (m.open) {
       if (!War.good(m.open, id)) return;
       if (w && this.following() && !this.finished()) return say(w.w === m.open.w ? { old: 1 } : { no: 1 });
       const again = m.open.turn > 0 || [...this.claims.values()].some((c) => c.w === m.open.w);
       this.war = new War(m.open, id, t);
       this.on.clear();
-      const news = JSON.stringify(this.about(id)),
-        claims = [...this.claims];
+      const news = JSON.stringify(this.about(id));
+      const claims = [...this.claims];
       this.claims.clear();
       clearTimeout(this.timer);
       this.timer = null;
@@ -238,8 +242,8 @@ export class Room extends DurableObject {
     if (Array.isArray(m.c)) w.command(i, m.c[0], m.c[1]);
     if (m.me) w.back(i);
     if (Array.isArray(m.k)) {
-      const bad = w.mark(i, m.k[0], m.k[1], [...this.on.values()].filter((k) => !w.gone.has(k)).length),
-        good = bad && w.seats[bad.good];
+      const bad = w.mark(i, m.k[0], m.k[1], [...this.on.values()].filter((k) => !w.gone.has(k)).length);
+      const good = bad && w.seats[bad.good];
       if (bad)
         for (const [o, k] of this.on)
           if (bad.off.includes(k)) {
@@ -251,12 +255,12 @@ export class Room extends DurableObject {
     }
   }
   sync(ws, id, c) {
-    const w = this.war,
-      say = (o) => {
-        try {
-          ws.send(JSON.stringify(o));
-        } catch {}
-      };
+    const w = this.war;
+    const say = (o) => {
+      try {
+        ws.send(JSON.stringify(o));
+      } catch {}
+    };
     if (!c || (typeof c.w !== 'string' && !w)) return;
     if (!w) {
       // forgotten. Whoever has the most of it opens it again, so nobody loses a moment

@@ -3,9 +3,9 @@ import { DESK, PHONE, browse, open } from './page.js';
 
 const out = process.argv[2] || '.';
 async function run(b, tag, opts, touch) {
-  const { ctx, p, errs, T, get } = await open(b, tag, opts),
-    shot = (n) => p.screenshot({ path: `${out}/E-${tag}-${n}.png` }),
-    press = (q) => (touch ? p.tap(q) : p.click(q));
+  const { ctx, p, errs, T, get } = await open(b, tag, opts);
+  const shot = (n) => p.screenshot({ path: `${out}/E-${tag}-${n}.png` });
+  const press = (q) => (touch ? p.tap(q) : p.click(q));
   const news = (re) =>
     p
       .waitForFunction((r) => new RegExp(r).test(document.querySelector('#news').textContent), re, {
@@ -26,8 +26,8 @@ async function run(b, tag, opts, touch) {
   await press('#moreBtn');
   // two players left, late in the war, with nobody else about to spoil the picture
   await get(() => {
-    const s = __game.s,
-      dead = s.players.filter((q) => q.id > 1).map((q) => q.id);
+    const s = __game.s;
+    const dead = s.players.filter((q) => q.id > 1).map((q) => q.id);
     for (const q of s.players) {
       q.ai = false;
       q.offer = null;
@@ -55,8 +55,8 @@ async function run(b, tag, opts, touch) {
     await get(() => __game.s.drops[0].k === 'siege' && __game.s.t < __game.s.drops[0].at),
   );
   await get(() => {
-    const s = __game.s,
-      d = s.drops[0];
+    const s = __game.s;
+    const d = s.drops[0];
     let i = 0;
     for (const t of s.troops)
       if (t.o === 0) {
@@ -130,8 +130,8 @@ async function run(b, tag, opts, touch) {
 }
 // The same with everyone still standing on the last day: warned the morning before, announced, and one giving up does not end it.
 async function long(b) {
-  const { ctx, p, errs, T } = await open(b, 'long', PHONE),
-    shot = (n) => p.screenshot({ path: `${out}/E-long-${n}.png` });
+  const { ctx, p, errs, T } = await open(b, 'long', PHONE);
+  const shot = (n) => p.screenshot({ path: `${out}/E-long-${n}.png` });
   await p.goto('/');
   await p.waitForTimeout(400);
   await p.tap('#soloBtn');
@@ -162,8 +162,8 @@ async function long(b) {
   T(
     'it fits on the screen',
     await p.evaluate(() => {
-      const r = document.querySelector('#cards').getBoundingClientRect(),
-        g = document.querySelector('#gift').getBoundingClientRect();
+      const r = document.querySelector('#cards').getBoundingClientRect();
+      const g = document.querySelector('#gift').getBoundingClientRect();
       return g.top >= 0 && r.bottom <= innerHeight && g.right <= innerWidth;
     }),
   );

@@ -5,8 +5,8 @@ import { DESK, PHONE, browse, open } from './page.js';
 const out = process.argv[2];
 // Everybody of yours beside player 1's base, which is about to fall
 const last = () => {
-  const s = __game.s,
-    q = s.structs.find((b) => b.o === 1 && b.k === 'base');
+  const s = __game.s;
+  const q = s.structs.find((b) => b.o === 1 && b.k === 'base');
   s.troops = s.troops.filter((t) => t.o === 0);
   s.troops.forEach((t, i) => {
     t.x = t.px = t.tx = q.x + 40 + (i % 4) * 9;
@@ -21,8 +21,8 @@ const yours = (...list) =>
 // How each mission is moments from being won
 const WIN = {
   crates: () => {
-    const s = __game.s,
-      d = s.drops[0];
+    const s = __game.s;
+    const d = s.drops[0];
     s.players[0].opened = 6;
     d.at = s.t;
     s.troops = s.troops.filter((t) => t.o === 0);
@@ -71,8 +71,8 @@ const WIN = {
       }
   },
   hill: () => {
-    const s = __game.s,
-      z = s.mission.zone;
+    const s = __game.s;
+    const z = s.mission.zone;
     s.troops = s.troops.filter((t) => t.o === 0);
     s.troops.forEach((t, i) => {
       t.x = t.px = t.tx = z.x + (i % 4) * 13;
@@ -113,24 +113,24 @@ const WIN = {
   friday: `(() => { const s = __game.s; for (const p of s.players.slice(2)) p.alive = false; s.structs = s.structs.filter(b => b.o < 2); s.drops = []; (${last})(); })()`,
 };
 async function run(b, tag, opts) {
-  const { p, errs, T, get } = await open(b, tag, opts),
-    shot = (n) => out && p.screenshot({ path: `${out}/C-${tag}-${n}.png` });
+  const { p, errs, T, get } = await open(b, tag, opts);
+  const shot = (n) => out && p.screenshot({ path: `${out}/C-${tag}-${n}.png` });
   const hit = (q) =>
-      get((q) => {
-        const e = document.querySelector(q),
-          r = e.getBoundingClientRect(),
-          x = r.x + r.width / 2,
-          y = r.y + r.height / 2;
-        return y < innerHeight && e.contains(document.elementFromPoint(x, y));
-      }, q),
-    ended = () =>
-      p.waitForSelector('#end:not([hidden])', { timeout: 8000 }).then(() => p.waitForTimeout(150));
+    get((q) => {
+      const e = document.querySelector(q);
+      const r = e.getBoundingClientRect();
+      const x = r.x + r.width / 2;
+      const y = r.y + r.height / 2;
+      return y < innerHeight && e.contains(document.elementFromPoint(x, y));
+    }, q);
+  const ended = () =>
+    p.waitForSelector('#end:not([hidden])', { timeout: 8000 }).then(() => p.waitForTimeout(150));
   const near = (f, x) =>
-      p.waitForFunction(f, x, { timeout: 8000 }).then(
-        () => true,
-        () => false,
-      ),
-    clean = (f) => !!f && !/NaN|undefined/.test(f);
+    p.waitForFunction(f, x, { timeout: 8000 }).then(
+      () => true,
+      () => false,
+    );
+  const clean = (f) => !!f && !/NaN|undefined/.test(f);
   await p.goto('/');
   await p.waitForTimeout(300);
   // A war under way, and a campaign war left behind by an older version, whose mission is gone
@@ -177,8 +177,8 @@ async function run(b, tag, opts) {
   const worn = await get(() =>
     Object.fromEntries(
       Campaign.MISSIONS.map((m) => {
-        const s = Campaign.build(m.id),
-          n = {};
+        const s = Campaign.build(m.id);
+        const n = {};
         for (const b of [...s.structs, ...s.drops]) {
           const k = Campaign.look(s, b);
           if (k) n[k] = (n[k] || 0) + 1;
@@ -214,12 +214,12 @@ async function run(b, tag, opts) {
     T(
       `${id}: its own map is behind it, all of it, standing still`,
       await get(async (id) => {
-        const { s, cam } = __game,
-          m = document.querySelector('#campaign').getBoundingClientRect(),
-          side = m.width < innerWidth,
-          x = (v) => (v - cam.x) * cam.z + innerWidth / 2,
-          y = (v) => (v - cam.y) * cam.z + innerHeight / 2,
-          t = s.t;
+        const { s, cam } = __game;
+        const m = document.querySelector('#campaign').getBoundingClientRect();
+        const side = m.width < innerWidth;
+        const x = (v) => (v - cam.x) * cam.z + innerWidth / 2;
+        const y = (v) => (v - cam.y) * cam.z + innerHeight / 2;
+        const t = s.t;
         await new Promise((r) => setTimeout(r, 120));
         return (
           s.mission?.id === id &&
@@ -349,8 +349,8 @@ async function run(b, tag, opts) {
       T(
         'a coach sets out, under guard',
         await near(() => {
-          const s = __game.s,
-            d = s.drops[0];
+          const s = __game.s;
+          const d = s.drops[0];
           return d && d.capBy === 1 && d.to && Campaign.look(s, d) === 'coach';
         }),
       );
@@ -434,8 +434,8 @@ async function run(b, tag, opts) {
     if (id === 'masterpiece') {
       const gap = () =>
         !__game.s.walls.some((w) => {
-          const x = (w.x1 + w.x2) / 2,
-            y = (w.y1 + w.y2) / 2;
+          const x = (w.x1 + w.x2) / 2;
+          const y = (w.y1 + w.y2) / 2;
           return w.o === 1 && Math.hypot(x - 1261, y - 628) < 30 && Math.hypot(x - 1480, y - 540) < 245;
         });
       /* in the ring itself: she may have built a wall of her own outside it */ T(
@@ -560,8 +560,8 @@ async function run(b, tag, opts) {
   await p.click('#cpGo');
   await p.waitForTimeout(300);
   T('gifts do not go back in time', await get(() => !__game.s.players[0].quick));
-  const form = () => get(() => JSON.parse(localStorage.getItem('skirmish.prefs')).form),
-    f0 = await form();
+  const form = () => get(() => JSON.parse(localStorage.getItem('skirmish.prefs')).form);
+  const f0 = await form();
   await get(() => {
     __game.s.players[1].opened = 7;
   });

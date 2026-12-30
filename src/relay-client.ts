@@ -1,13 +1,13 @@
 // @ts-nocheck
 // The browser's side of worker/relay.ts: join a room, share a small state, see everyone else's, and follow the clock of a war.
 // A phone's connection often dies without a word, so nothing here waits long: an open line that says nothing is dropped and dialled again.
-const GAP = 60,
-  now = () => performance.now();
+const GAP = 60;
+const now = () => performance.now();
 const secret = Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => (b % 36).toString(36)).join('');
 const tab = Math.random().toString(36).slice(2, 12);
 let calls = 0; // so that the relay can tell this page's calls apart, and which came last
-let cur = null,
-  cut = false;
+let cur = null;
+let cut = false;
 const stats = { max: 0, sent: 0, got: 0, over: 0 };
 const base = () => location.origin.replace(/^http/, 'ws') + '/relay/';
 
@@ -29,8 +29,8 @@ class Room {
   }
   dial(first) {
     if (this.closed || cut) return;
-    const ws = (this.ws = new WebSocket(base() + this.code)),
-      n = ++calls;
+    const ws = (this.ws = new WebSocket(base() + this.code));
+    const n = ++calls;
     let settled = false;
     this.dialled = now();
     const fail = (why) => {
@@ -209,8 +209,8 @@ class Room {
   async presence(patch) {
     const next = { ...this.mine };
     for (const k in patch) patch[k] === null ? delete next[k] : (next[k] = patch[k]);
-    const text = JSON.stringify(next),
-      size = new TextEncoder().encode(text).length;
+    const text = JSON.stringify(next);
+    const size = new TextEncoder().encode(text).length;
     stats.max = Math.max(stats.max, size);
     if (size > 4096) {
       stats.over++;

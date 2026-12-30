@@ -9,19 +9,19 @@ import { NOW, load, passOn, put, sourcesOf } from './versions.js';
 const H = 1 / 30;
 if (process.argv[2] === 'time') {
   // the most crowded moments of a few wars, stepped over and over from the same start
-  const Sim = load(process.argv[3], 'sim'),
-    AI = load(process.argv[3], 'ai'),
-    out = {};
+  const Sim = load(process.argv[3], 'sim');
+  const AI = load(process.argv[3], 'ai');
+  const out = {};
   for (const n of [2, 4, 8]) {
-    let best = [1e9, 1e9],
-      troops = 0;
+    let best = [1e9, 1e9];
+    let troops = 0;
     const starts = [0, 1].map((g) =>
       JSON.parse(fs.readFileSync(path.join(process.argv[4], `${n}-${g}.json`), 'utf8')),
     );
     for (let round = 0; round < 3; round++) {
-      let sim = 0n,
-        ai = 0n,
-        k = 0;
+      let sim = 0n;
+      let ai = 0n;
+      let k = 0;
       for (const start of starts) {
         const s = Sim.fit(JSON.parse(JSON.stringify(start)));
         troops = Math.max(troops, s.troops.length);
@@ -42,10 +42,10 @@ if (process.argv[2] === 'time') {
   }
   process.stdout.write(JSON.stringify(out));
 } else {
-  const ref = process.argv[2],
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'speed-')),
-    Sim = load(NOW, 'sim'),
-    AI = load(NOW, 'ai');
+  const ref = process.argv[2];
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'speed-'));
+  const Sim = load(NOW, 'sim');
+  const AI = load(NOW, 'ai');
   for (const [n, days] of [
     [2, 3],
     [4, 5],
@@ -61,15 +61,15 @@ if (process.argv[2] === 'time') {
       fs.writeFileSync(path.join(tmp, `${n}-${g}.json`), JSON.stringify(s));
     }
   const time = (dir) =>
-      JSON.parse(
-        cp.execFileSync(process.execPath, [import.meta.filename, 'time', dir, tmp], { encoding: 'utf8' }),
-      ),
-    now = time(NOW);
+    JSON.parse(
+      cp.execFileSync(process.execPath, [import.meta.filename, 'time', dir, tmp], { encoding: 'utf8' }),
+    );
+  const now = time(NOW);
   let was = null;
   if (ref) {
-    const dir = path.join(tmp, 'mixed'),
-      old = path.join(tmp, 'old'),
-      [sim] = sourcesOf(ref, ['sim']);
+    const dir = path.join(tmp, 'mixed');
+    const old = path.join(tmp, 'old');
+    const [sim] = sourcesOf(ref, ['sim']);
     put([sim], old);
     put(sourcesOf(null, ['ai']), dir);
     passOn(path.join(old, sim.file), path.join(dir, 'sim.ts'));

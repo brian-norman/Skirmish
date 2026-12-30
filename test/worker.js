@@ -15,9 +15,9 @@ const free = () =>
     });
   });
 export default async ({ file, dir } = {}) => {
-  const port = await free(),
-    own = dir || fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-worker-')),
-    site = `http://127.0.0.1:${port}`;
+  const port = await free();
+  const own = dir || fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-worker-'));
+  const site = `http://127.0.0.1:${port}`;
   const d = cp.spawn(
     process.execPath,
     [
@@ -40,8 +40,8 @@ export default async ({ file, dir } = {}) => {
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
-  const gone = new Promise((r) => d.on('close', r)),
-    kill = () => d.kill();
+  const gone = new Promise((r) => d.on('close', r));
+  const kill = () => d.kill();
   process.on('exit', kill);
   const stop = async () => {
     kill();

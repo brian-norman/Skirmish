@@ -4,16 +4,16 @@ const ok = (n, v) => {
   if (!v) process.exitCode = 1;
 };
 import('../worker/war.ts').then(({ War, AWAY, KEEP }) => {
-  const go = { seed: 1 },
-    make = (o = {}, now = 0) => new War({ w: 'x', go, seats: ['a', 'b', 'c'], ...o }, 'a', now),
-    cmds = (l) =>
-      l
-        .flatMap((m) => m.l || [])
-        .map(([i, c]) => i + c[0])
-        .join();
+  const go = { seed: 1 };
+  const make = (o = {}, now = 0) => new War({ w: 'x', go, seats: ['a', 'b', 'c'], ...o }, 'a', now);
+  const cmds = (l) =>
+    l
+      .flatMap((m) => m.l || [])
+      .map(([i, c]) => i + c[0])
+      .join();
   {
-    const w = make(),
-      out = [];
+    const w = make();
+    const out = [];
     for (let t = 25; t <= 5000; t += 25) {
       if (t % 1000 === 0) w.heard.fill(t);
       out.push(...w.due(t));
@@ -35,8 +35,8 @@ import('../worker/war.ts').then(({ War, AWAY, KEEP }) => {
     );
   }
   {
-    const w = make(),
-      all = [];
+    const w = make();
+    const all = [];
     let t = 0;
     const until = (end, who) => {
       for (; t < end; t += 100) {
@@ -75,15 +75,15 @@ import('../worker/war.ts').then(({ War, AWAY, KEEP }) => {
   }
   {
     const w = make({
-        turn: 100,
-        low: 40,
-        eras: [['one', 0]],
-        log: [
-          [50, 0, ['go']],
-          [90, 1, ['put']],
-        ],
-      }),
-      e = w.eras.at(-1)[0];
+      turn: 100,
+      low: 40,
+      eras: [['one', 0]],
+      log: [
+        [50, 0, ['go']],
+        [90, 1, ['put']],
+      ],
+    });
+    const e = w.eras.at(-1)[0];
     w.due(1);
     for (let t = 100; t <= 3000; t += 100) w.due(t);
     ok(
@@ -131,24 +131,24 @@ import('../worker/war.ts').then(({ War, AWAY, KEEP }) => {
     ok('between two, the first seat is right', two.off.join() === '1' && two.good === 0);
   }
   {
-    const o = { w: 'x', go, seats: ['a', 'b'] },
-      bad = [
-        { seats: ['b'] },
-        { turn: -1 },
-        { done: [1] },
-        { gone: [2] },
-        { log: [[1, 0, ['go']]] },
-        {
-          turn: 5,
-          log: [
-            [3, 0, ['go']],
-            [2, 0, ['go']],
-          ],
-        },
-        { turn: 5, log: [[3, 7, ['go']]] },
-        { turn: 5, eras: [['e', 9]] },
-        { go: 0 },
-      ];
+    const o = { w: 'x', go, seats: ['a', 'b'] };
+    const bad = [
+      { seats: ['b'] },
+      { turn: -1 },
+      { done: [1] },
+      { gone: [2] },
+      { log: [[1, 0, ['go']]] },
+      {
+        turn: 5,
+        log: [
+          [3, 0, ['go']],
+          [2, 0, ['go']],
+        ],
+      },
+      { turn: 5, log: [[3, 7, ['go']]] },
+      { turn: 5, eras: [['e', 9]] },
+      { go: 0 },
+    ];
     ok(
       'a broken war is not opened',
       War.good(o, 'a') &&

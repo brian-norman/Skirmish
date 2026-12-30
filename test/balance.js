@@ -4,19 +4,19 @@ import * as Sim from '../src/sim.ts';
 import * as AI from '../src/ai.ts';
 import cp from 'node:child_process';
 
-const N = +process.argv[2] || 4,
-  level = process.argv[3] || 'normal',
-  only = +process.argv[4],
-  CAP = 20;
+const N = +process.argv[2] || 4;
+const level = process.argv[3] || 'normal';
+const only = +process.argv[4];
+const CAP = 20;
 if (!only) {
   for (const p of [2, 3, 4, 6, 8])
     cp.spawn(process.execPath, [import.meta.filename, N, level, p], { stdio: 'inherit' });
 } else {
-  const days = [],
-    wins = {};
-  let steps = 0,
-    peak = 0,
-    river = 0;
+  const days = [];
+  const wins = {};
+  let steps = 0;
+  let peak = 0;
+  let river = 0;
   const t0 = Date.now();
   for (let g = 0; g < N && Date.now() - t0 < 45000; g++) {
     const s = Sim.create({ players: only, seed: 1000 + g * 77, human: false });

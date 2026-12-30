@@ -12,24 +12,24 @@ import cp from 'node:child_process';
 import { build } from '../tools/build.js';
 
 const root = path.join(import.meta.dirname, '..');
-const CORES = os.availableParallelism(),
-  LIMIT = 15 * 60e3;
+const CORES = os.availableParallelism();
+const LIMIT = 15 * 60e3;
 
 // cores: how much of the machine it takes; ALL runs by itself. secs: roughly how long, only so that the longest start first. args: what follows the name of the
 // script, where OUT is the folder for screenshots. parts: run side by side, each by its own name. own: what is different for some of them. needs: npm packages. built: it opens the built game.
-const ALL = Infinity,
-  OUT = '<out>',
-  page = { cores: 0.9, args: [OUT], built: true },
-  own = {
-    morning: { secs: 90, cores: 0.4 },
-    eight: { secs: 50, cores: 1.2 },
-    asleep: { secs: 65 },
-    dropout: { secs: 60 },
-    reload: { secs: 55 },
-    attack: { secs: 10, cores: 0.3 },
-    turns: { secs: 15, cores: 0.2 },
-  },
-  read = (f) => fs.readFileSync(path.join(import.meta.dirname, f), 'utf8');
+const ALL = Infinity;
+const OUT = '<out>';
+const page = { cores: 0.9, args: [OUT], built: true };
+const own = {
+  morning: { secs: 90, cores: 0.4 },
+  eight: { secs: 50, cores: 1.2 },
+  asleep: { secs: 65 },
+  dropout: { secs: 60 },
+  reload: { secs: 55 },
+  attack: { secs: 10, cores: 0.3 },
+  turns: { secs: 15, cores: 0.2 },
+};
+const read = (f) => fs.readFileSync(path.join(import.meta.dirname, f), 'utf8');
 const TESTS = {
   exact: { secs: 4, cores: 1.5 },
   clock: { secs: 1 },
@@ -157,16 +157,16 @@ const quit = (why) => {
   process.exit(2);
 };
 const split = (name) => {
-  const [t, part] = name.split('/'),
-    T = TESTS[t];
+  const [t, part] = name.split('/');
+  const T = TESTS[t];
   if (!T || (part && !T.parts?.includes(part)))
     quit(`There is no test ${name}. Known: ${Object.keys(TESTS).join(' ')}`);
   return !part && T.parts ? T.parts.map((p) => `${t}/${p}`) : [name];
 };
 
 function choose(argv) {
-  const more = [],
-    o = { vs: 'origin/main' };
+  const more = [];
+  const o = { vs: 'origin/main' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--vs') o.vs = argv[++i];
@@ -185,13 +185,13 @@ function choose(argv) {
     quit(`Cannot compare with ${o.vs}. Try: git fetch origin main`);
   }
   const files = [
-      ...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')]),
-    ],
-    names = new Set(more),
-    bare = [];
+    ...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')]),
+  ];
+  const names = new Set(more);
+  const bare = [];
   for (const f of files) {
-    const hit = WHEN.filter(([re]) => re.test(f)).flatMap(([, t]) => t.split(' ')),
-      own = f.match(/^test\/(\w+)\.js$/)?.[1];
+    const hit = WHEN.filter(([re]) => re.test(f)).flatMap(([, t]) => t.split(' '));
+    const own = f.match(/^test\/(\w+)\.js$/)?.[1];
     if (TESTS[own]) hit.push(own);
     hit.flatMap(split).forEach((n) => names.add(n));
     if (!hit.length && /^(src|public|worker|tools|test)\//.test(f) && fs.existsSync(path.join(root, f)))
@@ -208,14 +208,14 @@ function outputFolder() {
 }
 
 function run(name, dir) {
-  const [t, part] = name.split('/'),
-    T = TESTS[t],
-    out = path.join(dir, name.replace('/', '-')),
-    log = path.join(out, 'log.txt');
+  const [t, part] = name.split('/');
+  const T = TESTS[t];
+  const out = path.join(dir, name.replace('/', '-'));
+  const log = path.join(out, 'log.txt');
   fs.mkdirSync(out, { recursive: true });
-  const args = [...(T.args || []).map((a) => (a === OUT ? out : a)), ...(part ? [part] : [])],
-    from = Date.now(),
-    fd = fs.openSync(log, 'w');
+  const args = [...(T.args || []).map((a) => (a === OUT ? out : a)), ...(part ? [part] : [])];
+  const from = Date.now();
+  const fd = fs.openSync(log, 'w');
   return new Promise((done) => {
     const p = cp.spawn(process.execPath, [path.join(import.meta.dirname, `${t}.js`), ...args], {
       cwd: root,
@@ -224,8 +224,8 @@ function run(name, dir) {
     }); // to a file, so nothing is lost when a test ends at once
     p.on('close', (code, signal) => {
       fs.closeSync(fd);
-      const text = fs.readFileSync(log, 'utf8').trimEnd().split('\n'),
-        bad = text.filter((l) => /^\s*FAIL/.test(l));
+      const text = fs.readFileSync(log, 'utf8').trimEnd().split('\n');
+      const bad = text.filter((l) => /^\s*FAIL/.test(l));
       if (signal) bad.push(`stopped (${signal}) after ${Math.round((Date.now() - from) / 1000)} s`);
       else if (code && !bad.length) bad.push(...text.slice(-8));
       const checks = text.filter((l) => /^\s*ok\b/.test(l)).length;
@@ -236,12 +236,12 @@ function run(name, dir) {
 }
 
 (async () => {
-  const { names, files, bare, vs, list, only } = choose(process.argv.slice(2)),
-    of = (n) => {
-      const [t, part] = n.split('/');
-      return { ...TESTS[t], ...TESTS[t].own?.[part] };
-    },
-    cores = (n) => Math.min(CORES, of(n).cores || 1);
+  const { names, files, bare, vs, list, only } = choose(process.argv.slice(2));
+  const of = (n) => {
+    const [t, part] = n.split('/');
+    return { ...TESTS[t], ...TESTS[t].own?.[part] };
+  };
+  const cores = (n) => Math.min(CORES, of(n).cores || 1);
   const say = () => {
     if (bare.length) console.log(`\nNo test for: ${bare.join(', ')}`);
     const ask = ASK.filter(([re]) => files.some((f) => re.test(f)));
@@ -259,17 +259,17 @@ function run(name, dir) {
     await build();
     process.env.SKIRMISH_BUILT = '1'; // so that the tests do not each do it again (serve.js)
   }
-  const dir = outputFolder(),
-    wait = [...names].sort((a, b) => cores(b) - cores(a) || of(b).secs - of(a).secs),
-    got = [],
-    from = Date.now();
+  const dir = outputFolder();
+  const wait = [...names].sort((a, b) => cores(b) - cores(a) || of(b).secs - of(a).secs);
+  const got = [];
+  const from = Date.now();
   let used = 0;
   await new Promise((end) => {
     const next = () => {
       if (!wait.length && !used) return end();
       for (let i = 0; i < wait.length;) {
-        const n = wait[i],
-          c = cores(n);
+        const n = wait[i];
+        const c = cores(n);
         if (used && used + c > CORES + 1e-9) {
           i++;
           continue;

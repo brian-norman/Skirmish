@@ -2,10 +2,10 @@
 // The clock of one war. It gives every command a turn, ten turns a second, and waits for nobody: a phone that fell
 // behind asks for what it missed (sync) and runs through it. It cannot play the game and does not know its rules.
 // Kept in memory only. If the server forgets it, the players' own copies open it again (see Room in relay.ts).
-export const TURN = 100,
-  AWAY = 10000, // after this long without a word from somebody, the computer plays for them
-  KEEP = 4e6,
-  FAR = 3000; // letters of commands to keep, and from how many turns on a copy from another player is quicker than running through it all
+export const TURN = 100;
+export const AWAY = 10000; // after this long without a word from somebody, the computer plays for them
+export const KEEP = 4e6;
+export const FAR = 3000; // letters of commands to keep, and from how many turns on a copy from another player is quicker than running through it all
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 export class War {
@@ -33,8 +33,8 @@ export class War {
     for (const h of this.log) this.size += JSON.stringify(h).length;
   }
   static good(o, me) {
-    const n = o?.seats?.length,
-      list = (l, f) => l === undefined || (Array.isArray(l) && l.every(f));
+    const n = o?.seats?.length;
+    const list = (l, f) => l === undefined || (Array.isArray(l) && l.every(f));
     return (
       !!o &&
       typeof o.w === 'string' &&
@@ -124,8 +124,8 @@ export class War {
   // Can somebody who has everything up to a turn of an era go on from there?
   fits(era, at) {
     if (!int(at, this.low, this.turn)) return false;
-    const i = this.eras.findIndex((e) => e[0] === era),
-      next = this.eras[i + 1];
+    const i = this.eras.findIndex((e) => e[0] === era);
+    const next = this.eras[i + 1];
     return at === 0 || (i >= 0 && (!next || at <= next[1]));
   }
   since(at) {

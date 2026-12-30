@@ -24,16 +24,16 @@ function dice(seed) {
 const spread = (hits, len) => Array.from({ length: len }, (_, i) => (i * hits) % len < hits); // evenly spaced hits
 
 function engine(ctx, seed = 1) {
-  const rnd = dice(seed),
-    node = (k, set, to) => {
-      const n = ctx['create' + k]();
-      for (const p in set) n[p] instanceof AudioParam ? (n[p].value = set[p]) : (n[p] = set[p]);
-      if (to) n.connect(to);
-      return n;
-    };
+  const rnd = dice(seed);
+  const node = (k, set, to) => {
+    const n = ctx['create' + k]();
+    for (const p in set) n[p] instanceof AudioParam ? (n[p].value = set[p]) : (n[p] = set[p]);
+    if (to) n.connect(to);
+    return n;
+  };
   const curve = Float32Array.from({ length: 1025 }, (_, i) => {
-    const x = (i / 512 - 1) * 2,
-      y = Math.abs(x);
+    const x = (i / 512 - 1) * 2;
+    const y = Math.abs(x);
     return Math.sign(x) * (y < 0.6 ? y : 0.6 + 0.36 * Math.tanh((y - 0.6) / 0.36));
   }); // rounds off peaks
   const master = node('Gain', { gain: 0.7 }, node('WaveShaper', { curve }, ctx.destination)); // the curve spans -2..2, so this is a gain of 1.4
@@ -44,8 +44,8 @@ function engine(ctx, seed = 1) {
   );
   const tone = node('BiquadFilter', { type: 'lowpass', frequency: 9000, Q: 0.3 }, comp);
   // Room and echo
-  const len = (ctx.sampleRate * 1.7) | 0,
-    ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  const len = (ctx.sampleRate * 1.7) | 0;
+  const ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let c = 0; c < 2; c++) {
     const d = ir.getChannelData(c);
     let lp = 0;
@@ -56,24 +56,24 @@ function engine(ctx, seed = 1) {
   }
   const room = node('Convolver', { buffer: ir }, node('Gain', { gain: 0.55 }, tone));
   let beat = 0.15; // one sixteenth, set by the piece
-  const back = node('Gain', { gain: 0.36 }),
-    echo = node(
-      'Delay',
-      { delayTime: beat * 3 },
-      node('BiquadFilter', { type: 'lowpass', frequency: 2400 }, tone),
-    );
+  const back = node('Gain', { gain: 0.36 });
+  const echo = node(
+    'Delay',
+    { delayTime: beat * 3 },
+    node('BiquadFilter', { type: 'lowpass', frequency: 2400 }, tone),
+  );
   echo.connect(back);
   back.connect(echo);
-  const hiss = ctx.createBuffer(1, (ctx.sampleRate * 2) | 0, ctx.sampleRate),
-    soft4 = ctx.createBuffer(1, (ctx.sampleRate * 5) | 0, ctx.sampleRate);
+  const hiss = ctx.createBuffer(1, (ctx.sampleRate * 2) | 0, ctx.sampleRate);
+  const soft4 = ctx.createBuffer(1, (ctx.sampleRate * 5) | 0, ctx.sampleRate);
   {
     const d = hiss.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1;
   }
   {
-    const d = soft4.getChannelData(0),
-      N = d.length,
-      F = ctx.sampleRate >> 1;
+    const d = soft4.getChannelData(0);
+    const N = d.length;
+    const F = ctx.sampleRate >> 1;
     let lp = 0;
     for (let i = 0; i < N + F; i++) {
       lp += (rnd() * 2 - 1 - lp) * 0.25;
@@ -101,8 +101,8 @@ function engine(ctx, seed = 1) {
     };
   };
   function osc(type, f, t, a, peak, d, to, det = 0) {
-    const g = node('Gain', { gain: 0 }, to),
-      o = node('Oscillator', { type, frequency: f, detune: det }, g);
+    const g = node('Gain', { gain: 0 }, to);
+    const o = node('Oscillator', { type, frequency: f, detune: det }, g);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(peak, t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
@@ -112,32 +112,36 @@ function engine(ctx, seed = 1) {
     return o;
   }
   const mallet = (t, m, v, pan) => {
-    const o = out(pan, 0.35, 0.3),
-      f = hz(m);
+    const o = out(pan, 0.35, 0.3);
+    const f = hz(m);
     osc('sine', f, t, 0.004, v, 0.55, o);
     osc('sine', f * 3.93, t, 0.002, v * 0.22, 0.09, o);
     osc('triangle', f, t, 0.004, v * 0.18, 0.2, o);
   };
   const glass = (t, m, v, pan) => {
-    const o = out(pan, 0.8, 0.35),
-      f = hz(m);
+    const o = out(pan, 0.8, 0.35);
+    const f = hz(m);
     osc('sine', f, t, 0.012, v, 1.5, o);
     osc('sine', f * 2.005, t, 0.01, v * 0.25, 0.7, o);
   };
   const bass = (t, m, v, d) => {
-    const o = out(0, 0.05, 0),
-      f = hz(m);
+    const o = out(0, 0.05, 0);
+    const f = hz(m);
     osc('sine', f, t, 0.012, v, d, o);
     osc('triangle', f * 2, t, 0.01, v * 0.22, d * 0.5, o);
   };
-  const duck = node('Gain', { gain: 1 }, out(0, 0.6, 0)),
-    soft = node('BiquadFilter', { type: 'lowpass', frequency: 900, Q: 0.4 }, duck);
+  const duck = node('Gain', { gain: 1 }, out(0, 0.6, 0));
+  const soft = node('BiquadFilter', { type: 'lowpass', frequency: 900, Q: 0.4 }, duck);
   const pad = (t, notes, v, d) => {
     const f = soft;
     notes.forEach((m, i) =>
       [-6, 6].forEach((det) => {
-        const g = node('Gain', { gain: 0 }, f),
-          o = node('Oscillator', { type: i ? 'triangle' : 'sine', frequency: hz(m + 12), detune: det }, g);
+        const g = node('Gain', { gain: 0 }, f);
+        const o = node(
+          'Oscillator',
+          { type: i ? 'triangle' : 'sine', frequency: hz(m + 12), detune: det },
+          g,
+        );
         g.gain.setValueAtTime(0, t);
         g.gain.linearRampToValueAtTime(v, t + d * 0.4);
         g.gain.setValueAtTime(v, t + d * 0.75);
@@ -155,8 +159,8 @@ function engine(ctx, seed = 1) {
   };
   const timp = (t, m, v) => {
     while (m > 47) m -= 12;
-    const f = hz(m),
-      o = osc('sine', f, t, 0.004, v, 0.75, out(-0.25, 0.5, 0));
+    const f = hz(m);
+    const o = osc('sine', f, t, 0.004, v, 0.75, out(-0.25, 0.5, 0));
     o.frequency.setValueAtTime(f * 1.35, t);
     o.frequency.exponentialRampToValueAtTime(f, t + 0.06);
     tick(t, v * 0.12, -0.25, 420, 0.06);
@@ -170,10 +174,12 @@ function engine(ctx, seed = 1) {
     for (let i = 0; i < beats * 2; i++) snare(t + (i * beat) / 2, v * (0.25 + (0.75 * i) / (beats * 2)));
   };
   const brass = (t, m, v, d, pan = -0.25) => {
-    const f = node('BiquadFilter', { type: 'lowpass', frequency: 300, Q: 0.7 }, out(pan, 0.5, 0)),
-      g = node('Gain', { gain: 0 }, f),
-      end = t + d + 0.18,
-      o = [-7, 7].map((det) => node('Oscillator', { type: 'sawtooth', frequency: hz(m), detune: det }, g));
+    const f = node('BiquadFilter', { type: 'lowpass', frequency: 300, Q: 0.7 }, out(pan, 0.5, 0));
+    const g = node('Gain', { gain: 0 }, f);
+    const end = t + d + 0.18;
+    const o = [-7, 7].map((det) =>
+      node('Oscillator', { type: 'sawtooth', frequency: hz(m), detune: det }, g),
+    );
     f.frequency.setValueAtTime(260, t);
     f.frequency.linearRampToValueAtTime(900 + v * 14000, t + 0.09);
     f.frequency.linearRampToValueAtTime(480, end); // opens as it is blown harder
@@ -187,12 +193,12 @@ function engine(ctx, seed = 1) {
     }
     free(o[0], o[1], g, f);
   };
-  const bow = node('BiquadFilter', { type: 'lowpass', frequency: 1900, Q: 0.5 }, out(0.25, 0.3, 0)),
-    chug = (t, m, v) => osc('sawtooth', hz(m), t, 0.008, v, 0.13, bow, 5);
+  const bow = node('BiquadFilter', { type: 'lowpass', frequency: 1900, Q: 0.5 }, out(0.25, 0.3, 0));
+  const chug = (t, m, v) => osc('sawtooth', hz(m), t, 0.008, v, 0.13, bow, 5);
   const tick = (t, v, pan, f = 7000, d = 0.05, wet = 0.12, Q = 1.1) => {
-    const g = node('Gain', { gain: 0 }, out(pan, wet, 0)),
-      q = node('BiquadFilter', { type: 'bandpass', frequency: f, Q }, g),
-      n = node('BufferSource', { buffer: hiss }, q);
+    const g = node('Gain', { gain: 0 }, out(pan, wet, 0));
+    const q = node('BiquadFilter', { type: 'bandpass', frequency: f, Q }, g);
+    const n = node('BufferSource', { buffer: hiss }, q);
     g.gain.setValueAtTime(v, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     n.start(t, rnd() * 0.5);
@@ -201,9 +207,9 @@ function engine(ctx, seed = 1) {
     return q;
   };
   const swell = (t, v, a, d, pan, f0, f1, wet = 0.3, Q = 1) => {
-    const g = node('Gain', { gain: 0 }, out(pan, wet, 0)),
-      q = node('BiquadFilter', { type: 'bandpass', frequency: f0, Q }, g),
-      n = node('BufferSource', { buffer: hiss, loop: true }, q); // noise that comes and goes
+    const g = node('Gain', { gain: 0 }, out(pan, wet, 0));
+    const q = node('BiquadFilter', { type: 'bandpass', frequency: f0, Q }, g);
+    const n = node('BufferSource', { buffer: hiss, loop: true }, q); // noise that comes and goes
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(v, t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
@@ -221,11 +227,11 @@ function engine(ctx, seed = 1) {
   };
   // Instruments that hold a note, with a wobble that comes in late
   const sing = (t, v, d, a, to, parts, wob) => {
-    const g = node('Gain', { gain: 0 }, to),
-      end = t + d + 0.14,
-      w = node('Gain', { gain: 0 }),
-      l = node('Oscillator', { frequency: 5.1 + rnd() * 0.5 }, w),
-      all = [g, w];
+    const g = node('Gain', { gain: 0 }, to);
+    const end = t + d + 0.14;
+    const w = node('Gain', { gain: 0 });
+    const l = node('Oscillator', { frequency: 5.1 + rnd() * 0.5 }, w);
+    const all = [g, w];
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(v, t + a);
     g.gain.setValueAtTime(v, Math.max(t + a, t + d));
@@ -233,8 +239,8 @@ function engine(ctx, seed = 1) {
     w.gain.setValueAtTime(0, t);
     w.gain.linearRampToValueAtTime(wob, t + 0.45);
     for (const [type, f, amt, det] of parts) {
-      const h = node('Gain', { gain: amt }, g),
-        o = node('Oscillator', { type, frequency: f, detune: det || 0 }, h);
+      const h = node('Gain', { gain: amt }, g);
+      const o = node('Oscillator', { type, frequency: f, detune: det || 0 }, h);
       w.connect(o.detune);
       o.start(t);
       o.stop(end + a);
@@ -276,28 +282,28 @@ function engine(ctx, seed = 1) {
     );
     tick(t, v * 0.8, pan, f * 1.5, 0.05, 0.3, 4);
   };
-  const sawn = node('BiquadFilter', { type: 'lowpass', frequency: 1700, Q: 0.4 }, out(0.25, 0.5, 0.2)),
-    strings = (t, m, v, d) => {
-      const f = hz(m);
-      sing(
-        t,
-        v,
-        d,
-        0.09,
-        sawn,
-        [
-          ['sawtooth', f, 0.5, -6],
-          ['sawtooth', f, 0.5, 7],
-        ],
-        8,
-      );
-    };
+  const sawn = node('BiquadFilter', { type: 'lowpass', frequency: 1700, Q: 0.4 }, out(0.25, 0.5, 0.2));
+  const strings = (t, m, v, d) => {
+    const f = hz(m);
+    sing(
+      t,
+      v,
+      d,
+      0.09,
+      sawn,
+      [
+        ['sawtooth', f, 0.5, -6],
+        ['sawtooth', f, 0.5, 7],
+      ],
+      8,
+    );
+  };
   const pluck = (t, m, v, pan = 0) => {
-    const f = hz(m),
-      g = node('Gain', { gain: 0 }, out(pan, 0.35, 0.3)),
-      q = node('BiquadFilter', { type: 'lowpass', frequency: f * 6, Q: 1 }, g),
-      o = node('Oscillator', { type: 'sawtooth', frequency: f }, q),
-      p = node('Oscillator', { type: 'triangle', frequency: f, detune: 4 }, q);
+    const f = hz(m);
+    const g = node('Gain', { gain: 0 }, out(pan, 0.35, 0.3));
+    const q = node('BiquadFilter', { type: 'lowpass', frequency: f * 6, Q: 1 }, g);
+    const o = node('Oscillator', { type: 'sawtooth', frequency: f }, q);
+    const p = node('Oscillator', { type: 'triangle', frequency: f, detune: 4 }, q);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(v, t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
@@ -334,8 +340,8 @@ function engine(ctx, seed = 1) {
       );
   };
   const bell = (t, m, v, pan, d = 2.4) => {
-    const o = out(pan, 0.6, 0),
-      f = hz(m);
+    const o = out(pan, 0.6, 0);
+    const f = hz(m);
     for (const [r, a, l] of [
       [0.5, 0.5, 1],
       [1, 1, 0.8],
@@ -366,13 +372,13 @@ function engine(ctx, seed = 1) {
   };
 
   // Phrases are written once, repeated, then rewritten: repetition is what makes it a tune. These murmur under the written tunes.
-  let tune = [],
-    high = [],
-    key = 0;
+  let tune = [];
+  let high = [];
+  let key = 0;
   function write(size, L) {
     let at = 1 + Math.floor(rnd() * 3);
-    const on = spread(Math.min(L - 2, 5 + Math.round(size * 4)), L),
-      turn = Math.floor(rnd() * 4);
+    const on = spread(Math.min(L - 2, 5 + Math.round(size * 4)), L);
+    const turn = Math.floor(rnd() * 4);
     tune = on.map((_, i) => {
       if (!on[(i + turn) % L]) return null;
       at = Math.max(0, Math.min(7, at + Math.floor(rnd() * 5) - 2));
@@ -382,19 +388,19 @@ function engine(ctx, seed = 1) {
     high = h.map((x) => (x ? 2 + Math.floor(rnd() * 3) : null));
   }
   // Which piece, and since when. A piece makes way at the end of a phrase once a new day has come, or when the war changes character.
-  let P = null,
-    from = 0,
-    day = 0,
-    set = '',
-    bag = [],
-    turnOf = 0,
-    notes = new Map(),
-    voice = null;
+  let P = null;
+  let from = 0;
+  let day = 0;
+  let set = '';
+  let bag = [];
+  let turnOf = 0;
+  let notes = new Map();
+  let voice = null;
   function choose(n, m) {
-    const k = n - from,
-      bars = P ? k / P.len : 0,
-      want = m.set in SETS ? m.set : 'war',
-      only = SONGS[m.song];
+    const k = n - from;
+    const bars = P ? k / P.len : 0;
+    const want = m.set in SETS ? m.set : 'war';
+    const only = SONGS[m.song];
     if (P && (m.calm || bars % 1)) return;
     if (only) {
       if (P === only) return;
@@ -430,11 +436,11 @@ function engine(ctx, seed = 1) {
     voice = null;
   }
   const accents = [];
-  let open = 0,
-    solo = 0; // steps until which the sound stays bright, or the march makes way
+  let open = 0;
+  let solo = 0; // steps until which the sound stays bright, or the march makes way
   const now = { t: 0, note: (i) => 62 + [0, 3, 7, 12, 15][i % 5], root: 50 }; // the chord that is sounding, for everything that answers it
-  const each = (list, f) => list.forEach(f),
-    any = (list) => list[Math.floor(rnd() * list.length)];
+  const each = (list, f) => list.forEach(f);
+  const any = (list) => list[Math.floor(rnd() * list.length)];
   const ANSWER = {
     // on the next sixteenth: time, step, notes of the chord, its root, and a detail
     begin(t, n, note, root) {
@@ -723,29 +729,29 @@ function engine(ctx, seed = 1) {
       strings(t, m + 12, v * 0.55, d);
     },
   };
-  const hit = (c) => (c > '0' && c <= '9' ? +c / 9 : 0),
-    deg = (c, root) => ({ r: 0, f: 7, o: 12 })[c.toLowerCase()] + root,
-    loud = (c) => (c < 'a' ? 1 : 0.62);
+  const hit = (c) => (c > '0' && c <= '9' ? +c / 9 : 0);
+  const deg = (c, root) => ({ r: 0, f: 7, o: 12 })[c.toLowerCase()] + root;
+  const loud = (c) => (c < 'a' ? 1 : 0.62);
   function step(n, t, m) {
     // m: {size 0..1, heat 0..1, day, calm, night 0..1, set, march 0..1, wind, water, wood}. Says how long the step lasts.
     now.t = t;
     choose(n, m);
-    const k = n - from,
-      L = P.len,
-      at = k % L,
-      bar = Math.floor(k / L),
-      chord = P.chords[Math.floor(bar / P.hold) % P.chords.length],
-      night = m.night || 0,
-      half = k % (L * 2);
+    const k = n - from;
+    const L = P.len;
+    const at = k % L;
+    const bar = Math.floor(k / L);
+    const chord = P.chords[Math.floor(bar / P.hold) % P.chords.length];
+    const night = m.night || 0;
+    const half = k % (L * 2);
     if (k % (L * 8) === 0) write(m.size, L);
     if (half === 0) key = KEYS[m.day % 7];
-    const note = (i) => chord[i % 5] + 12 * Math.floor(i / 5) + key,
-      lift = m.calm ? 0.45 : 1,
-      root = chord[0] + key;
+    const note = (i) => chord[i % 5] + 12 * Math.floor(i / 5) + key;
+    const lift = m.calm ? 0.45 : 1;
+    const root = chord[0] + key;
     now.note = note;
     now.root = root;
-    const hot = m.calm ? 0 : m.heat,
-      force = m.calm ? 0 : Math.min(1, 0.2 + m.size * 0.45 + hot * 0.7) * (1 - 0.4 * night * (1 - hot)); // how much of the army is playing
+    const hot = m.calm ? 0 : m.heat;
+    const force = m.calm ? 0 : Math.min(1, 0.2 + m.size * 0.45 + hot * 0.7) * (1 - 0.4 * night * (1 - hot)); // how much of the army is playing
     if (at === 0 && bar % P.hold === 0) {
       const d = P.hold * L * beat;
       pad(
@@ -813,8 +819,8 @@ function engine(ctx, seed = 1) {
               brass(t, note(i) - (voice ? 12 : 0), v * (voice ? 0.7 : 1), long * beat * 0.85);
               if (hot > 0.35 && !voice) brass(t, note(i) - 12, v * 0.9, long * beat * 0.85, 0.25);
             }
-        const drive = Math.max(hot, P.urgent ? 0.5 : 0),
-          g = P.chug[at];
+        const drive = Math.max(hot, P.urgent ? 0.5 : 0);
+        const g = P.chug[at];
         if (drive > 0.15 && g !== '.') chug(t, deg(g, root), 0.08 * loud(g) * drive);
         if (hot > 0.3 && at % 4 === 0) kick(t, 0.2 * hot);
         if (m.march && at % 4 === 0)
@@ -841,26 +847,26 @@ function engine(ctx, seed = 1) {
 
   // The open air: wind always, water near a river, birds by day and crickets by night, all hushed by fighting
   const bed = (f, Q) => {
-    const g = node('Gain', { gain: 0 }, tone),
-      q = node('BiquadFilter', { type: 'bandpass', frequency: f, Q }, g),
-      b = node('BufferSource', { buffer: soft4, loop: true }, q);
+    const g = node('Gain', { gain: 0 }, tone);
+    const q = node('BiquadFilter', { type: 'bandpass', frequency: f, Q }, g);
+    const b = node('BufferSource', { buffer: soft4, loop: true }, q);
     b.start(0, rnd() * 3);
     return [g.gain, q.frequency];
   };
-  const [windy, gust] = bed(420, 0.6),
-    [wet, ripple] = bed(900, 0.5);
+  const [windy, gust] = bed(420, 0.6);
+  const [wet, ripple] = bed(900, 0.5);
   let blow = 0.5;
   function breathe(t, m, night) {
-    const hush = (1 - 0.7 * Math.min(1, m.heat * 1.5)) * (m.calm ? 0.6 : 1),
-      air = m.air ?? 1;
+    const hush = (1 - 0.7 * Math.min(1, m.heat * 1.5)) * (m.calm ? 0.6 : 1);
+    const air = m.air ?? 1;
     blow = Math.max(0, Math.min(1, blow + (rnd() - 0.5) * 0.35));
     windy.setTargetAtTime(air * hush * (0.012 + 0.03 * blow), t, 0.8);
     gust.setTargetAtTime(280 + 420 * blow, t, 1);
     wet.setTargetAtTime(air * hush * 0.075 * (m.water || 0), t, 0.6);
     ripple.setTargetAtTime(700 + rnd() * 600, t, 0.25);
     if (m.calm || m.heat > 0.4 || !air) return;
-    const quiet = air * (1 - m.heat * 2),
-      pan = rnd() * 1.6 - 0.8;
+    const quiet = air * (1 - m.heat * 2);
+    const pan = rnd() * 1.6 - 0.8;
     if (night > 0.5) {
       if (rnd() < 0.3)
         for (let i = 0; i < 3 + rnd() * 3; i++)
@@ -871,11 +877,11 @@ function engine(ctx, seed = 1) {
         );
     } // an owl
     else if (rnd() < 0.05 + 0.13 * (m.wood || 0)) {
-      const f = 2300 + rnd() * 1700,
-        kind = rnd(); // three kinds of bird
+      const f = 2300 + rnd() * 1700;
+      const kind = rnd(); // three kinds of bird
       for (let i = 0; i < (kind < 0.35 ? 2 : 4 + rnd() * 3); i++) {
-        const a = t + i * (kind < 0.35 ? 0.19 : kind < 0.7 ? 0.085 : 0.12),
-          o = osc('sine', f, a, 0.012, 0.014 * quiet, 0.07, out(pan, 0.6, 0));
+        const a = t + i * (kind < 0.35 ? 0.19 : kind < 0.7 ? 0.085 : 0.12);
+        const o = osc('sine', f, a, 0.012, 0.014 * quiet, 0.07, out(pan, 0.6, 0));
         glideTo(
           o,
           f * (kind < 0.35 ? 1.25 - i * 0.3 : 1),
@@ -917,10 +923,10 @@ function engine(ctx, seed = 1) {
       glideTo(osc('sine', f, t, 0.004, 0.075 * v, 0.09, out(p, w, 0)), f * 0.8, f, t, 0.05);
     },
     falling(t, p, v, w, d) {
-      const e = Math.max(0.3, d),
-        o = out(p, 0.35, 0),
-        g = node('Gain', { gain: 0 }, o),
-        x = node('Oscillator', { type: 'sine' }, g);
+      const e = Math.max(0.3, d);
+      const o = out(p, 0.35, 0);
+      const g = node('Gain', { gain: 0 }, o);
+      const x = node('Oscillator', { type: 'sine' }, g);
       x.frequency.setValueAtTime(2100, t);
       x.frequency.exponentialRampToValueAtTime(480, t + e);
       g.gain.setValueAtTime(0.0001, t);
@@ -994,8 +1000,8 @@ function engine(ctx, seed = 1) {
       wood(t + 0.07, 300 + k * 45, 0.08, p, 0.25);
     },
   };
-  const SCALE = [0, 3, 5, 7, 10],
-    SUNNY = [0, 2, 4, 7, 9];
+  const SCALE = [0, 3, 5, 7, 10];
+  const SUNNY = [0, 2, 4, 7, 9];
   const TOUCH = {
     // immediate, dry and short
     gather: (t, k) =>
@@ -1086,13 +1092,13 @@ function engine(ctx, seed = 1) {
 }
 
 // ---- live player ---------------------------------------------------------------
-let ctx = null,
-  eng = null,
-  on = true,
-  n = 0,
-  next = 0;
-const mood = { size: 0, heat: 0, day: 0, calm: false },
-  counts = {};
+let ctx = null;
+let eng = null;
+let on = true;
+let n = 0;
+let next = 0;
+const mood = { size: 0, heat: 0, day: 0, calm: false };
+const counts = {};
 const playing = () => on && ctx?.state === 'running';
 // Everything but the score goes through here. Counted, so tests can see what was heard.
 function play(how, name, k) {
@@ -1176,9 +1182,9 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
   ear.now = (ear.now || 0) + dt;
   const place = (x, y) => {
     if (!cam || x === undefined) return { pan: 0, v: 1, far: 0 }; // quieter the further off screen, or the higher up you are
-    const px = ((x - cam.x) * cam.z) / (W / 2),
-      py = ((y - cam.y) * cam.z) / (H / 2),
-      far = Math.max(0, Math.abs(px) - 1, Math.abs(py) - 1);
+    const px = ((x - cam.x) * cam.z) / (W / 2);
+    const py = ((y - cam.y) * cam.z) / (H / 2);
+    const far = Math.max(0, Math.abs(px) - 1, Math.abs(py) - 1);
     return { pan: px * 0.75, v: (0.45 + 0.55 * Math.min(1, cam.z)) / (1 + far * 2.2), far };
   };
   const ready = (name) => ear.now - (ear.last[name] ?? -9) >= (HUSH[name] || 0);
@@ -1189,14 +1195,14 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
     ear.last[name] = ear.now;
     play('fx', name, at);
   };
-  const war = me !== null,
-    own = (o) => war && o === me,
-    near = (a, b) => place(b.x, b.y).v - place(a.x, a.y).v;
-  let duels = 0,
-    mine = 0;
-  const fights = [],
-    fallen = [],
-    hits = [];
+  const war = me !== null;
+  const own = (o) => war && o === me;
+  const near = (a, b) => place(b.x, b.y).v - place(a.x, a.y).v;
+  let duels = 0;
+  let mine = 0;
+  const fights = [];
+  const fallen = [];
+  const hits = [];
   for (const e of s.ev) {
     if (e.k === 'duel') {
       const us = !war || e.a[0] === me || e.b[0] === me;
@@ -1269,8 +1275,8 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
         list.sort(near);
         const loud = Math.min(1.5, 0.75 + list.length * 0.05);
         for (let i = 0; i < Math.min(most, list.length); i++) {
-          const e = list[i],
-            at = place(e.x, e.y);
+          const e = list[i];
+          const at = place(e.x, e.y);
           if (i) ear.last[name] = -9;
           if (at.v > 0.2) noise(name, e.x, e.y, { loud, late: i * 0.09 + Math.random() * 0.06 });
         }
@@ -1292,8 +1298,8 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
 // Things that have no event of their own: dials filling, crates touching down, the time of day, a rival on the move
 function watch(s, me, noise) {
   const dial = (id, who, cap, parts, x, y, name) => {
-    const was = ear.dial.get(id),
-      k = who === me ? Math.floor(cap * parts) : -1;
+    const was = ear.dial.get(id);
+    const k = who === me ? Math.floor(cap * parts) : -1;
     if (k !== was) {
       ear.dial.set(id, k);
       if (k > 0 && k > (was ?? k)) noise(name, x, y, { k });
@@ -1315,8 +1321,8 @@ function watch(s, me, noise) {
   for (const d of s.drops)
     if (d.k === 'wagon' && d.cap >= 1 && d.capBy >= 0 && !d.mixed && !d.bar)
       noise('creak', d.x, d.y, { v: 0.6 });
-  const h = hourOf(s),
-    band = !!s.mission?.band?.length;
+  const h = hourOf(s);
+  const band = !!s.mission?.band?.length;
   if (ear.hour < Sim.RULES.evening && h >= Sim.RULES.evening) play('accent', 'dusk');
   ear.hour = h;
   if (band !== ear.band) {
@@ -1326,9 +1332,9 @@ function watch(s, me, noise) {
 }
 // Where the camera is, what is on the march there, and which set of pieces suits the war
 function survey(s, me, cam, W, H) {
-  const h = hourOf(s),
-    alive = s.players.reduce((n, p) => n + p.alive, 0),
-    p = s.players[me];
+  const h = hourOf(s);
+  const alive = s.players.reduce((n, p) => n + p.alive, 0);
+  const p = s.players[me];
   mood.night = Math.max(0, Math.min(1, h < 12 ? 1 - h / 1.5 : (h - Sim.RULES.evening) / 1.5));
   mood.air = me === null ? 0.5 : 1;
   mood.set =
@@ -1343,10 +1349,10 @@ function survey(s, me, cam, W, H) {
           : 'war';
   mood.march = mood.water = mood.wood = 0;
   if (!cam || me === null) return;
-  const rx = W / 2 / cam.z,
-    ry = H / 2 / cam.z,
-    zoom = Math.min(1, cam.z),
-    reach = Math.min(rx, ry);
+  const rx = W / 2 / cam.z;
+  const ry = H / 2 / cam.z;
+  const zoom = Math.min(1, cam.z);
+  const reach = Math.min(rx, ry);
   let feet = 0;
   for (const t of s.troops) if (t.moving && Math.abs(t.x - cam.x) < rx && Math.abs(t.y - cam.y) < ry) feet++;
   mood.march = Math.min(1, feet / 45) * zoom;

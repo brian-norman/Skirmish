@@ -8,8 +8,8 @@ const pitch = (p) => {
   return 12 * (+o + 1) + NOTE[l] + (a === '#' ? 1 : a === 'b' ? -1 : 0);
 };
 const line = (text) => {
-  const w = text.replace(/\|/g, ' ').trim().split(/\s+/),
-    out = [];
+  const w = text.replace(/\|/g, ' ').trim().split(/\s+/);
+  const out = [];
   let at = 0;
   for (let i = 0; i < w.length; i += 2) {
     const d = +w[i + 1];

@@ -20,20 +20,20 @@ if (farm.hand)
   });
 else compare();
 function play(dir, { n, id, ...war }) {
-  const [Sim, AI, Campaign] = MODULES.map((name) => load(dir, name)),
-    { steps, hash } = replay(
-      { Sim, AI, Campaign },
-      { ...war, players: n, mission: id },
-      createHash('sha256'),
-    );
+  const [Sim, AI, Campaign] = MODULES.map((name) => load(dir, name));
+  const { steps, hash } = replay(
+    { Sim, AI, Campaign },
+    { ...war, players: n, mission: id },
+    createHash('sha256'),
+  );
   return `${steps} ${hash}`;
 }
 function compare() {
-  const ref = process.argv[2] || 'origin/main',
-    N = +process.argv[3] || 2,
-    there = fs.mkdtempSync(path.join(os.tmpdir(), 'same-')),
-    levels = ['normal', 'hard', 'easy'],
-    jobs = [];
+  const ref = process.argv[2] || 'origin/main';
+  const N = +process.argv[3] || 2;
+  const there = fs.mkdtempSync(path.join(os.tmpdir(), 'same-'));
+  const levels = ['normal', 'hard', 'easy'];
+  const jobs = [];
   put(sourcesOf(ref, MODULES), there);
   for (let g = 0; g < N; g++) {
     for (const n of [8, 6, 4, 3, 2]) jobs.push({ n, seed: 900 + 77 * g + n, level: levels[(g + n) % 3] });
@@ -44,15 +44,15 @@ function compare() {
   }
   for (const m of load(NOW, 'campaign').MISSIONS)
     if (load(there, 'campaign').find(m.id)) jobs.push({ id: m.id, seed: 7, level: 'normal' }); // one that is new has nothing to be compared with
-  const got = {},
-    both = jobs.flatMap((o, i) => [
-      { ...o, i, dir: there },
-      { ...o, i, dir: NOW },
-    ]);
+  const got = {};
+  const both = jobs.flatMap((o, i) => [
+    { ...o, i, dir: there },
+    { ...o, i, dir: NOW },
+  ]);
   farm(import.meta.filename, both, (r, { i }) => {
     if (!got[i]) return void (got[i] = r);
-    const o = jobs[i],
-      ok = got[i] === r && !r.startsWith('broke');
+    const o = jobs[i];
+    const ok = got[i] === r && !r.startsWith('broke');
     console.log(
       ok ? 'ok  ' : 'FAIL',
       `same: ${o.id || `${o.n} players${o.teams ? ' in teams' : ''}, seed ${o.seed}`}, ${o.level}: ${r.startsWith('broke') ? r : r.split(' ')[0] + ' steps'}`,

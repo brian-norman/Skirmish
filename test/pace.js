@@ -34,47 +34,47 @@ let rides = 0;
 const freshNet = async (file) => (await import(`${pathToFileURL(file)}?ride=${++rides}`)).Net;
 
 async function ride(line, secs, file) {
-  const [base, vary, odds, held] = LINES[line],
-    rnd = dice(11);
-  let now = 0,
-    words,
-    last = [0, 0];
+  const [base, vary, odds, held] = LINES[line];
+  const rnd = dice(11);
+  let now = 0;
+  let words;
+  let last = [0, 0];
   const jobs = [];
   const at = (t, f) => {
-      let i = jobs.length;
-      while (i && jobs[i - 1][0] > t) i--;
-      jobs.splice(i, 0, [t, f]);
-    },
-    pass = (way, f) =>
-      at((last[way] = Math.max(last[way], now + base + rnd() * vary + (rnd() < odds ? held : 0))), f); // late, but in order
+    let i = jobs.length;
+    while (i && jobs[i - 1][0] > t) i--;
+    jobs.splice(i, 0, [t, f]);
+  };
+  const pass = (way, f) =>
+    at((last[way] = Math.max(last[way], now + base + rnd() * vary + (rnd() < odds ? held : 0))), f); // late, but in order
   const every = (f, ms) => {
-      const go = () => {
-        f();
-        at(now + ms, go);
-      };
+    const go = () => {
+      f();
       at(now + ms, go);
-    },
-    go = {
-      seed: 1,
-      seats: [
-        ['me', 0, 'Me', 0],
-        ['you', 1, 'You', 1],
-      ],
-      bots: 0,
-      level: 'normal',
-      mode: 'free',
     };
-  let war = null,
-    on = false,
-    heard = 0;
-  const copy = (m) => JSON.parse(JSON.stringify(m)),
-    tell = (m) => {
-      m = copy(m);
-      pass(0, () => {
-        heard = now;
-        words(m);
-      });
-    };
+    at(now + ms, go);
+  };
+  const go = {
+    seed: 1,
+    seats: [
+      ['me', 0, 'Me', 0],
+      ['you', 1, 'You', 1],
+    ],
+    bots: 0,
+    level: 'normal',
+    mode: 'free',
+  };
+  let war = null;
+  let on = false;
+  let heard = 0;
+  const copy = (m) => JSON.parse(JSON.stringify(m));
+  const tell = (m) => {
+    m = copy(m);
+    pass(0, () => {
+      heard = now;
+      words(m);
+    });
+  };
   const G = {
     key: 'k',
     war: null,
@@ -110,31 +110,31 @@ async function ride(line, secs, file) {
     },
   };
   const Sim = {
-      mark: () => 1,
-      step(s, dt) {
-        s.t += dt;
-      },
-      apply(s, i, c) {
-        s.got.push(now - c[1]);
-      },
+    mark: () => 1,
+    step(s, dt) {
+      s.t += dt;
     },
-    AI = { step() {}, LEVELS: { normal: 1 } },
-    Relay = { find: async () => ({ connected: () => true, join: async () => G }) };
+    apply(s, i, c) {
+      s.got.push(now - c[1]);
+    },
+  };
+  const AI = { step() {}, LEVELS: { normal: 1 } };
+  const Relay = { find: async () => ({ connected: () => true, join: async () => G }) };
   pretendBrowser({ now: () => now, setTimeout: (f, ms) => at(now + ms, f), setInterval: every });
   const Net = await freshNet(path.resolve(file));
   Object.assign(Net.parts, { Sim, AI, Relay });
-  const s = { t: 0, over: null, got: [], ev: [], players: [{ ai: false }, { ai: false }] },
-    run = async (until) => {
-      while (jobs.length && jobs[0][0] <= until) {
-        const [t, f] = jobs.shift();
-        now = t;
-        f();
-        await null;
-        await null;
-        await null;
-      }
-      now = until;
-    };
+  const s = { t: 0, over: null, got: [], ev: [], players: [{ ai: false }, { ai: false }] };
+  const run = async (until) => {
+    while (jobs.length && jobs[0][0] <= until) {
+      const [t, f] = jobs.shift();
+      now = t;
+      f();
+      await null;
+      await null;
+      await null;
+    }
+    now = until;
+  };
   let begun = false;
   Net.cb.start = () => {
     begun = true;
@@ -150,24 +150,24 @@ async function ride(line, secs, file) {
   }, 5);
   tell({ war: { w: war.w, by: 'you', go } });
   while (!begun) await run(now + 10);
-  let sent = 0,
-    seen = 0,
-    still = 0,
-    stall = 0,
-    stops = 0,
-    back = 0,
-    behind = 0,
-    n = 0,
-    prev = now;
+  let sent = 0;
+  let seen = 0;
+  let still = 0;
+  let stall = 0;
+  let stops = 0;
+  let back = 0;
+  let behind = 0;
+  let n = 0;
+  let prev = now;
   const from = now;
   for (let i = 1; now < from + secs * 1000; i++) {
     // sixty frames a second, a little uneven
     await run(from + (i * 1000) / 60 + rnd() * 2);
     if (i % 97 === 0 && ++sent) Net.send(['go', now]);
-    const dt = (now - prev) / 1000,
-      lerp = Net.drive(s, dt, () => {}),
-      shown = s.t - (1 - lerp) / 30,
-      by = shown - seen;
+    const dt = (now - prev) / 1000;
+    const lerp = Net.drive(s, dt, () => {});
+    const shown = s.t - (1 - lerp) / 30;
+    const by = shown - seen;
     prev = now;
     seen = shown;
     if (i < 180) continue;
@@ -195,8 +195,8 @@ async function ride(line, secs, file) {
 (async () => {
   for (const line in LINES)
     for (const file of [path.join(root, 'src/net.ts'), ...process.argv.slice(2)]) {
-      const r = await ride(line, 600, file),
-        mine = file.startsWith(root + path.sep);
+      const r = await ride(line, 600, file);
+      const mine = file.startsWith(root + path.sep);
       const text = `on a ${line} line the war stops ${r.stops.toFixed(1)} times a minute (${r.still.toFixed(1)} ms a second), jumps back ${r.back} times, and an order takes ${r.lag.toFixed(0)} ms`;
       if (mine)
         ok(

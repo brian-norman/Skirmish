@@ -33,8 +33,8 @@ async function run(b, tag, opts, touch, zoom) {
       },
       [lines, inv],
     );
-    const { width: W, height: H } = p.viewportSize(),
-      at = ([x, y]) => [x * z + W / 2, y * z + H / 2];
+    const { width: W, height: H } = p.viewportSize();
+    const at = ([x, y]) => [x * z + W / 2, y * z + H / 2];
     await p.keyboard.press('Escape');
     await p.click('#t-wall');
     await down(...at(path[0]));
@@ -43,28 +43,28 @@ async function run(b, tag, opts, touch, zoom) {
         await move(...at([0, 1].map((c) => path[i - 1][c] + ((path[i][c] - path[i - 1][c]) * k) / 12)));
     await p.waitForTimeout(80);
     await p.screenshot({ path: `${out}/W-${tag}-${name}.png` });
-    const joins = await p.evaluate(() => __game.view.ghost?.joins.length),
-      seen = await p.evaluate(() =>
-        (__game.view.ghost?.plan || []).filter((w) => !w.why).map((w) => [w.x1, w.y1, w.x2, w.y2].join()),
-      );
+    const joins = await p.evaluate(() => __game.view.ghost?.joins.length);
+    const seen = await p.evaluate(() =>
+      (__game.view.ghost?.plan || []).filter((w) => !w.why).map((w) => [w.x1, w.y1, w.x2, w.y2].join()),
+    );
     await up();
     await p.waitForTimeout(40);
     return p.evaluate(
       ([n, seen, holes, joins]) => {
-        const s = __game.s,
-          now = s.walls.slice(n),
-          all = s.walls,
-          d = (x, y, w) => Sim.segDist(C[0] + x, C[1] + y, w.x1, w.y1, w.x2, w.y2);
+        const s = __game.s;
+        const now = s.walls.slice(n);
+        const all = s.walls;
+        const d = (x, y, w) => Sim.segDist(C[0] + x, C[1] + y, w.x1, w.y1, w.x2, w.y2);
         // nobody gets through between two walls nearer than twice the thickness: at each spot, some new wall and some other one must come that close
         const ends = (w) => [
-            [w.x1, w.y1],
-            [w.x2, w.y2],
-          ],
-          gap = (a, b) =>
-            Math.min(
-              ...ends(a).map((e) => Sim.segDist(...e, b.x1, b.y1, b.x2, b.y2)),
-              ...ends(b).map((e) => Sim.segDist(...e, a.x1, a.y1, a.x2, a.y2)),
-            );
+          [w.x1, w.y1],
+          [w.x2, w.y2],
+        ];
+        const gap = (a, b) =>
+          Math.min(
+            ...ends(a).map((e) => Sim.segDist(...e, b.x1, b.y1, b.x2, b.y2)),
+            ...ends(b).map((e) => Sim.segDist(...e, a.x1, a.y1, a.x2, a.y2)),
+          );
         const shut = holes.every(([x, y]) => {
           const near = all.filter((w) => d(x, y, w) < 20);
           return near.some(
@@ -82,8 +82,8 @@ async function run(b, tag, opts, touch, zoom) {
       [lines.length, seen, holes, joins],
     );
   }
-  const near = Math.min(26, 16 / zoom),
-    W = [-100, 0, -60, 0];
+  const near = Math.min(26, 16 / zoom);
+  const W = [-100, 0, -60, 0];
   let r; // as far off as a finger would be
   const good = (n, r, count) =>
     ok(`${n}: ${JSON.stringify(r)}`, r.shut && r.same && (count === undefined ? r.n > 0 : r.n === count));

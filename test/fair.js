@@ -42,11 +42,11 @@ if (part === undefined) {
   console.log(JSON.stringify(out));
 }
 function rep(A) {
-  let same = 0,
-    pairs = 0,
-    un = 0,
-    d = [],
-    f = [];
+  let same = 0;
+  let pairs = 0;
+  let un = 0;
+  let d = [];
+  let f = [];
   for (const r of A) {
     const w = r.map((x) => x[0]);
     un += w.filter((x) => x === null).length;

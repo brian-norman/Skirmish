@@ -2,9 +2,9 @@
 import * as Sim from '../src/sim.ts';
 import * as AI from '../src/ai.ts';
 
-const R = Sim.RULES,
-  H = 1 / 30,
-  hyp = (x, y) => Math.sqrt(x * x + y * y);
+const R = Sim.RULES;
+const H = 1 / 30;
+const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const ok = (good, name) => {
   console.log(good ? 'ok  ' : 'FAIL', name);
   if (!good) process.exitCode = 1;
@@ -16,16 +16,16 @@ const put = (s, o, n, x, y) => {
   return ids;
 };
 const run = (s, secs, stop) => {
-    const all = [];
-    for (let i = 0; i < secs * 30 && s.over === null; i++) {
-      s.ev.length = 0;
-      Sim.step(s, H);
-      all.push(...s.ev);
-      if (stop?.(s)) break;
-    }
-    return all;
-  },
-  base = (s, o) => s.structs.find((b) => b.k === 'base' && b.o === o);
+  const all = [];
+  for (let i = 0; i < secs * 30 && s.over === null; i++) {
+    s.ev.length = 0;
+    Sim.step(s, H);
+    all.push(...s.ev);
+    if (stop?.(s)) break;
+  }
+  return all;
+};
+const base = (s, o) => s.structs.find((b) => b.k === 'base' && b.o === o);
 
 // ---- the wagon ---------------------------------------------------------------------
 const field = (players = 2, teams) => {
@@ -51,11 +51,11 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
   return d;
 };
 {
-  const s = field(),
-    d = wagon(s),
-    b = base(s, 0),
-    x0 = d.x,
-    far = hyp(b.x - d.x, b.y - d.y);
+  const s = field();
+  const d = wagon(s);
+  const b = base(s, 0);
+  const x0 = d.x;
+  const far = hyp(b.x - d.x, b.y - d.y);
   put(s, 0, 6, d.x, d.y);
   run(s, R.wagon.hitch - 0.5);
   ok(d.x === x0 && d.cap > 0, 'it stands still while they hitch up');
@@ -73,8 +73,8 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
   );
 }
 {
-  const s = field(),
-    d = wagon(s);
+  const s = field();
+  const d = wagon(s);
   put(s, 0, 4, d.x, d.y);
   run(s, 8);
   const at = d.x;
@@ -85,12 +85,12 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
   ok(!s.drops.length, 'and is gone after a while');
 }
 {
-  const s = field(),
-    d = wagon(s);
+  const s = field();
+  const d = wagon(s);
   put(s, 0, 4, d.x, d.y);
   run(s, 8);
-  const x = d.x,
-    was = hyp(base(s, 1).x - d.x, base(s, 1).y - d.y);
+  const x = d.x;
+  const was = hyp(base(s, 1).x - d.x, base(s, 1).y - d.y);
   put(s, 1, 4, d.x + 50, d.y);
   run(s, 0.4);
   const x1 = d.x;
@@ -105,12 +105,12 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
   );
 }
 {
-  const s = field(),
-    d = wagon(s),
-    all = put(s, 0, 8, d.x, d.y);
+  const s = field();
+  const d = wagon(s);
+  const all = put(s, 0, 8, d.x, d.y);
   run(s, 8);
-  const q = Sim.whither(d, 4),
-    at = [q.x, q.y];
+  const q = Sim.whither(d, 4);
+  const at = [q.x, q.y];
   run(s, 4);
   ok(hyp(d.x - at[0], d.y - at[1]) < 8, 'where it will be can be told in advance');
   Sim.order(s, 0, all, d.x + 300, d.y);
@@ -118,8 +118,8 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
   ok(d.capBy === -1, 'troops sent elsewhere leave it behind');
 }
 {
-  const s = field(4, [0, 0, 1, 1]),
-    d = wagon(s);
+  const s = field(4, [0, 0, 1, 1]);
+  const d = wagon(s);
   put(s, 0, 3, d.x - 20, d.y);
   run(s, 5);
   put(s, 1, 3, d.x + 20, d.y);
@@ -130,8 +130,8 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
   ok(d.capBy === 1 && d.cap === 1, 'and one goes on when the other falls');
 }
 {
-  const s = field(),
-    d = wagon(s);
+  const s = field();
+  const d = wagon(s);
   put(s, 0, 6, d.x, d.y);
   run(s, 8);
   const c = JSON.parse(JSON.stringify(s));
@@ -141,38 +141,38 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
 }
 {
   const road = (n, o, teams) => {
-      const s = field(teams ? 4 : 2, teams),
-        d = wagon(s),
-        b = base(s, 0),
-        l = hyp(b.x - d.x, b.y - d.y),
-        u = (b.x - d.x) / l,
-        v = (b.y - d.y) / l,
-        x = d.x + u * 90,
-        y = d.y + v * 90;
-      put(s, 0, n, d.x, d.y);
-      if (o >= 0)
-        s.walls.push({
-          id: s.next++,
-          o,
-          x1: x - v * 20,
-          y1: y + u * 20,
-          x2: x + v * 20,
-          y2: y - u * 20,
-          hp: R.wall.hp,
-        });
-      return { s, d, x, y, u, v };
-    },
-    secs = (r) => {
-      let t = 0;
-      while ((r.d.x - r.x) * r.u + (r.d.y - r.y) * r.v < 25 && t < 120) {
-        run(r.s, 0.1);
-        t += 0.1;
-      }
-      return t;
-    };
-  const free = secs(road(10, -1)),
-    ten = secs(road(10, 1)),
-    four = secs(road(4, 1));
+    const s = field(teams ? 4 : 2, teams);
+    const d = wagon(s);
+    const b = base(s, 0);
+    const l = hyp(b.x - d.x, b.y - d.y);
+    const u = (b.x - d.x) / l;
+    const v = (b.y - d.y) / l;
+    const x = d.x + u * 90;
+    const y = d.y + v * 90;
+    put(s, 0, n, d.x, d.y);
+    if (o >= 0)
+      s.walls.push({
+        id: s.next++,
+        o,
+        x1: x - v * 20,
+        y1: y + u * 20,
+        x2: x + v * 20,
+        y2: y - u * 20,
+        hp: R.wall.hp,
+      });
+    return { s, d, x, y, u, v };
+  };
+  const secs = (r) => {
+    let t = 0;
+    while ((r.d.x - r.x) * r.u + (r.d.y - r.y) * r.v < 25 && t < 120) {
+      run(r.s, 0.1);
+      t += 0.1;
+    }
+    return t;
+  };
+  const free = secs(road(10, -1));
+  const ten = secs(road(10, 1));
+  const four = secs(road(4, 1));
   ok(
     ten > free + 5 && ten < free + 20 && four > ten + 5 && four < 60,
     `a rival wall holds a wagon up for ${(ten - free).toFixed(0)} s with ten beside it, ${(four - free).toFixed(0)} s with four`,
@@ -182,8 +182,8 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
       Math.abs(secs(road(10, 1, [0, 0, 1, 1])) - secs(road(10, -1, [0, 0, 1, 1]))) < 0.5,
     "your own walls and a teammate's let it through",
   );
-  const r = road(6, 1),
-    home = put(r.s, 1, 8, r.d.x + r.v * 200, r.d.y - r.u * 200);
+  const r = road(6, 1);
+  const home = put(r.s, 1, 8, r.d.x + r.v * 200, r.d.y - r.u * 200);
   run(r.s, 14);
   ok(
     r.s.troops.some((t) => home.includes(t.id) && hyp(t.x - t.tx, t.y - t.ty) > 40) ||
@@ -217,10 +217,10 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
   ok(!bad, 'none comes down in the campaign, the first war or with three players');
 }
 {
-  let on = 0,
-    wagons = 0,
-    home = 0,
-    robbed = 0;
+  let on = 0;
+  let wagons = 0;
+  let home = 0;
+  let robbed = 0;
   for (let g = 0; g < 8; g++) {
     const s = Sim.create({ players: 4, seed: 40 + g, human: false });
     while (s.over === null && s.day < 25) {

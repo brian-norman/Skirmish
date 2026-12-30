@@ -3,27 +3,27 @@
 import cp from 'node:child_process';
 import path from 'node:path';
 
-const args = process.argv.slice(2),
-  i = args.indexOf('--vs'),
-  ref = i < 0 ? null : args[i + 1],
-  quick = args.includes('--quick'),
-  wars = quick ? 60 : 160,
-  t0 = Date.now();
+const args = process.argv.slice(2);
+const i = args.indexOf('--vs');
+const ref = i < 0 ? null : args[i + 1];
+const quick = args.includes('--quick');
+const wars = quick ? 60 : 160;
+const t0 = Date.now();
 const run = (title, file, ...a) => {
-    if (title) console.log(`\n=== ${title}\n    node test/${file} ${a.join(' ')}`);
-    const r = cp.spawnSync(process.execPath, [path.join(import.meta.dirname, file), ...a.map(String)], {
-      encoding: 'utf8',
-      maxBuffer: 1e8,
-    });
-    if (title) process.stdout.write(r.stdout);
-    if (r.status && !/FAIL|MISS/.test(r.stdout)) process.stdout.write(r.stderr);
-    return r.stdout;
-  },
-  vs = ref ? ['--vs', ref] : [];
+  if (title) console.log(`\n=== ${title}\n    node test/${file} ${a.join(' ')}`);
+  const r = cp.spawnSync(process.execPath, [path.join(import.meta.dirname, file), ...a.map(String)], {
+    encoding: 'utf8',
+    maxBuffer: 1e8,
+  });
+  if (title) process.stdout.write(r.stdout);
+  if (r.status && !/FAIL|MISS/.test(r.stdout)) process.stdout.write(r.stderr);
+  return r.stdout;
+};
+const vs = ref ? ['--vs', ref] : [];
 run('Speed', 'speed.js', ...(ref ? [ref] : []));
-const card = run('Short, dramatic, fair, varied', 'lab.js', '2,4', '--wars', wars, ...vs),
-  skill = run('Does the better computer win?', 'lab.js', '2,4', '--suite', 'skill', '--wars', wars),
-  cast = run('Is every rival somebody?', 'cast.js', 4, wars);
+const card = run('Short, dramatic, fair, varied', 'lab.js', '2,4', '--wars', wars, ...vs);
+const skill = run('Does the better computer win?', 'lab.js', '2,4', '--suite', 'skill', '--wars', wars);
+const cast = run('Is every rival somebody?', 'cast.js', 4, wars);
 if (ref)
   run(
     'Is the computer cleverer?',
@@ -39,13 +39,13 @@ if (ref)
 const aims = ref ? run('', 'lab.js', '2,4', '--wars', wars) : ''; // a comparison does not say what misses its aim. These wars are kept, so asking is free
 let who = '';
 const lines = [card, aims, skill, cast]
-    .join('\n')
-    .split('\n')
-    .map((l) => {
-      who = (/^(?:skill, )?(\d players)/.exec(l) || [, who])[1];
-      return [who, l];
-    }),
-  pick = (re) => lines.filter((l) => re.test(l[1])).map((l) => `  ${l[0]}  ${l[1].trim()}`);
+  .join('\n')
+  .split('\n')
+  .map((l) => {
+    who = (/^(?:skill, )?(\d players)/.exec(l) || [, who])[1];
+    return [who, l];
+  });
+const pick = (re) => lines.filter((l) => re.test(l[1])).map((l) => `  ${l[0]}  ${l[1].trim()}`);
 console.log(`\n=== In short (${((Date.now() - t0) / 60000).toFixed(0)} min)`);
 for (const [say, re] of ref
   ? [

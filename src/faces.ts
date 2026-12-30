@@ -2,13 +2,13 @@
 // Portraits of the campaign's characters, in the style of the map: flat colours, one thick ink line, and a simple shape each
 // (the Magpie is a triangle, the Mason a square, the Beekeeper a dome, the Major a wide hat over a moustache, the Duchess an oval in long waves under a tiara, the Postmaster a letter box).
 // They know each other, and it shows: the twins share a nose, and the Magpie and the Duchess a pair of earrings. Middle of the face is 0, 0. Faces.svg(id, colour, mood).
-const INK = '#1d1d1b',
-  PAPER = '#ffffff',
-  GOLD = '#f5b50a';
+const INK = '#1d1d1b';
+const PAPER = '#ffffff';
+const GOLD = '#f5b50a';
 const path = (d, fill = 'none', w = 9, line = INK) =>
-    `<path d="${d}" fill="${fill}" stroke="${w ? line : 'none'}" stroke-width="${w}"/>`,
-  dot = (x, y, r, fill = INK, w = 0) =>
-    `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${w ? INK : 'none'}" stroke-width="${w}"/>`;
+  `<path d="${d}" fill="${fill}" stroke="${w ? line : 'none'}" stroke-width="${w}"/>`;
+const dot = (x, y, r, fill = INK, w = 0) =>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${w ? INK : 'none'}" stroke-width="${w}"/>`;
 
 // What the twins have: bright eyes with a coloured iris under one bold lid, and lips. k is -1 for the eye on the left and 1 for the right, low how far the lid has come down, lash how long.
 const both = (f) => f(-1) + f(1);
@@ -70,14 +70,14 @@ const HEADS = {
   magpie: {
     near: [-96, -128, 192],
     draw(own, mood) {
-      const skin = '#f6d0b3',
-        shade = '#d9977a',
-        sheen = '#4a5590',
-        lip = '#d9596a',
-        rim = '#8a2f3f',
-        cross = mood === 'cross',
-        glad = mood === 'glad',
-        d = glad ? 2 : 1;
+      const skin = '#f6d0b3';
+      const shade = '#d9977a';
+      const sheen = '#4a5590';
+      const lip = '#d9596a';
+      const rim = '#8a2f3f';
+      const cross = mood === 'cross';
+      const glad = mood === 'glad';
+      const d = glad ? 2 : 1;
       return (
         path(
           'M-60 30Q-71 -8 -67 -44Q-78 -48 -86 -62Q-70 -62 -62 -74Q-62 -94 -76 -110Q-50 -110 -36 -101Q-26 -122 -8 -134Q-7 -120 2 -110Q18 -124 42 -124Q34 -114 36 -104Q58 -106 78 -92Q66 -88 65 -76Q78 -66 88 -46Q76 -49 68 -43Q71 -8 60 30Q52 26 46 14H-46Q-52 26 -60 30Z',
@@ -133,9 +133,9 @@ const HEADS = {
   mason: {
     near: [-92, -104, 184],
     draw(own, mood) {
-      const skin = '#b5764f',
-        stone = '#e7e3d8',
-        line = '#a9a496';
+      const skin = '#b5764f';
+      const stone = '#e7e3d8';
+      const line = '#a9a496';
       return (
         path('M-106 134V124Q-102 104 -66 100H66Q102 104 106 124V134Z', '#5f6670') +
         path('M-26 76V104Q0 122 26 104V76Z', skin, 8) +
@@ -168,11 +168,11 @@ const HEADS = {
   bees: {
     near: [-100, -112, 200],
     draw(own, mood) {
-      const skin = '#b5764f',
-        straw = '#ecd9a0',
-        mesh = '#c9c5ba',
-        hair = '#4a2a1c',
-        shine = '#7d4c30';
+      const skin = '#b5764f';
+      const straw = '#ecd9a0';
+      const mesh = '#c9c5ba';
+      const hair = '#4a2a1c';
+      const shine = '#7d4c30';
       return (
         path('M-86 -38Q-106 50 -84 112H84Q106 50 86 -38Z', '#efece2') +
         path('M-94 -4H94M-96 32H96M-94 68H94', 'none', 4, mesh) +
@@ -210,9 +210,9 @@ const HEADS = {
   major: {
     near: [-104, -118, 208],
     draw(own, mood) {
-      const skin = '#eeb193',
-        hair = '#f1efe8',
-        up = { calm: 0, glad: -10, cross: 8 }[mood];
+      const skin = '#eeb193';
+      const hair = '#f1efe8';
+      const up = { calm: 0, glad: -10, cross: 8 }[mood];
       return (
         path('M-108 134V116Q-100 92 -60 92H60Q100 92 108 116V134Z', own) +
         path('M-24 92L0 116L24 92', PAPER, 8) +
@@ -256,10 +256,11 @@ const HEADS = {
   post: {
     near: [-104, -114, 208],
     draw(own, mood) {
-      const skin = '#8d5b3c',
-        hair = '#d9d5cb',
-        brow = { calm: 0, glad: -5, cross: 5 }[mood],
-        lens = (x) => path(`M${x - 19} 2H${x + 19}Q${x + 19} 24 ${x} 24Q${x - 19} 24 ${x - 19} 2Z`, PAPER, 6);
+      const skin = '#8d5b3c';
+      const hair = '#d9d5cb';
+      const brow = { calm: 0, glad: -5, cross: 5 }[mood];
+      const lens = (x) =>
+        path(`M${x - 19} 2H${x + 19}Q${x + 19} 24 ${x} 24Q${x - 19} 24 ${x - 19} 2Z`, PAPER, 6);
       return (
         path('M-100 134V122Q-94 98 -48 94H48Q94 98 100 122V134Z', own) +
         path('M-18 94L0 114L18 94Z', PAPER, 7) +
@@ -293,15 +294,15 @@ const HEADS = {
   duchess: {
     near: [-98, -126, 196],
     draw(own, mood) {
-      const skin = '#fbe0cd',
-        shade = '#e2a78c',
-        hair = '#8f4526',
-        shine = '#c97a45',
-        lip = '#e0405a',
-        rim = '#8e2138',
-        cross = mood === 'cross',
-        glad = mood === 'glad',
-        d = glad ? 2 : 0;
+      const skin = '#fbe0cd';
+      const shade = '#e2a78c';
+      const hair = '#8f4526';
+      const shine = '#c97a45';
+      const lip = '#e0405a';
+      const rim = '#8e2138';
+      const cross = mood === 'cross';
+      const glad = mood === 'glad';
+      const d = glad ? 2 : 0;
       return (
         path(
           'M0 -114Q58 -114 69 -62Q75 -34 65 -12Q57 8 75 28Q91 48 77 70Q69 84 81 100Q62 120 41 104Q30 96 16 92H-16Q-30 96 -41 104Q-62 120 -81 100Q-69 84 -77 70Q-91 48 -75 28Q-57 8 -65 -12Q-75 -34 -69 -62Q-58 -114 0 -114Z',
@@ -371,8 +372,8 @@ const HEADS = {
 const cache = {};
 function svg(id, own = '#888888', mood = 'calm', near = false) {
   // near: cropped square, for small sizes
-  const H = HEADS[id],
-    [x, y, w] = H.near;
+  const H = HEADS[id];
+  const [x, y, w] = H.near;
   return (cache[id + own + mood + near] ||=
     `<svg viewBox="${near ? [x, y, w, w].join(' ') : '-112 -150 224 280'}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${H.draw(own, mood)}</svg>`);
 }

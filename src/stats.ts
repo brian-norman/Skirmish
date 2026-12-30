@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Tells the server (worker/stats.ts) when a war starts and how it ends. Anonymous: a random number
 // stands for this browser, and nothing about the person is sent. A report that fails is forgotten.
-const KEY = 'skirmish.player',
-  make = () =>
-    Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+const KEY = 'skirmish.player';
+const make = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 let me = null;
 function player() {
   if (me) return me;
@@ -74,15 +74,15 @@ export const Stats = {
       if (e.k === 'out' && e.who === me && !e.gave && e.by >= 0) m.beat = kind(s.players[e.by]);
     const left = s.players.filter((p) => p.alive && p.id !== me);
     if (!m.two && s.players.length > 2 && s.players[me].alive && left.length === 1 && m.foes === 1) {
-      const last = left[0].id,
-        n = [0, 0];
+      const last = left[0].id;
+      const n = [0, 0];
       for (const t of s.troops)
         if (t.o === me) n[0]++;
         else if (t.o === last) n[1]++;
       m.two = [m.seconds, ...n].join('.');
     } // the war comes down to two
-    let met = false,
-      dawn = false;
+    let met = false;
+    let dawn = false;
     for (const e of s.ev) {
       if (e.k === 'day') dawn = true;
       if (

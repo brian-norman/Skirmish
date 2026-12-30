@@ -4,8 +4,8 @@ import * as AI from '../src/ai.ts';
 
 const N = +process.env.N || 160;
 for (const kv of (process.env.SET || '').split(',').filter(Boolean)) {
-  const [k, v] = kv.split('='),
-    [x, y] = k.split('.');
+  const [k, v] = kv.split('=');
+  const [x, y] = k.split('.');
   Sim.RULES[x][y] = +v;
 } // SET=charge.run=60,troop.turn=2
 const ok = (good, name) => {
@@ -22,11 +22,11 @@ const flat = (s) => {
 };
 // groups: [owner, count, x, y, then] ; then = [x, y] to run at, or null to stand still
 function fight(name, groups, want, land = {}) {
-  let won = 0,
-    kept = 0;
+  let won = 0;
+  let kept = 0;
   for (let g = 0; g < N; g++) {
-    const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false }),
-      proto = s.troops[0];
+    const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false });
+    const proto = s.troops[0];
     s.nextDrop = 1e9;
     s.walls = [];
     s.structs = [];
@@ -37,11 +37,11 @@ function fight(name, groups, want, land = {}) {
     for (const [o, n, x, y, to, face = 0] of groups) {
       const ids = [];
       for (let i = 0; i < n; i++) {
-        const a = i * 2.39996,
-          r = Math.sqrt(i * 58),
-          X = x + Math.cos(a) * r,
-          Y = y + Math.sin(a) * r,
-          t = { ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, a: face };
+        const a = i * 2.39996;
+        const r = Math.sqrt(i * 58);
+        const X = x + Math.cos(a) * r;
+        const Y = y + Math.sin(a) * r;
+        const t = { ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, a: face };
         s.troops.push(t);
         ids.push(t.id);
       }
@@ -51,19 +51,19 @@ function fight(name, groups, want, land = {}) {
       Sim.step(s, 1 / 30);
       s.ev.length = 0;
     }
-    const a = Sim.troopCount(s, 0),
-      b = Sim.troopCount(s, 1);
+    const a = Sim.troopCount(s, 0);
+    const b = Sim.troopCount(s, 1);
     if (a && !b) {
       won++;
       kept += a;
     } else if (a && b) won += 0.5;
   }
-  const pc = Math.round((won / N) * 100),
-    good = pc >= want[0] && pc <= want[1];
+  const pc = Math.round((won / N) * 100);
+  const good = pc >= want[0] && pc <= want[1];
   ok(good, `${name}: ${pc}% (want ${want.join('-')}), keeps ${(kept / Math.max(1, won)).toFixed(1)}`);
 }
-const C = [700, 550],
-  W = Math.PI; // the defender stands at C and faces west
+const C = [700, 550];
+const W = Math.PI; // the defender stands at C and faces west
 fight(
   '20 walk up to 20, no run-up',
   [
@@ -208,13 +208,13 @@ fight(
 
 // A river is a line worth holding: those waiting on the bank stay out of it, and whoever wades up to them has no extra die.
 const river = {
-    river: [
-      [560, -100],
-      [560, 500],
-      [560, 1400],
-    ],
-  },
-  bank = [608, 550];
+  river: [
+    [560, -100],
+    [560, 500],
+    [560, 1400],
+  ],
+};
+const bank = [608, 550];
 fight(
   '26 wade at 20 on the bank',
   [
@@ -235,8 +235,8 @@ fight(
 );
 {
   const scene = (theirs, to, post, seed = 7) => {
-    const s = Sim.create({ players: 2, seed, human: false }),
-      proto = s.troops[0];
+    const s = Sim.create({ players: 2, seed, human: false });
+    const proto = s.troops[0];
     flat(s);
     Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [] }, river);
     if (post)
@@ -252,18 +252,18 @@ fight(
       });
     const put = (o, n, x, y) =>
       Array.from({ length: n }, (_, i) => {
-        const X = x + (i % 2) * 13,
-          Y = y + (i >> 1) * 13,
-          id = s.next++;
+        const X = x + (i % 2) * 13;
+        const Y = y + (i >> 1) * 13;
+        const id = s.next++;
         s.troops.push({ ...proto, id, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y });
         return id;
       });
     put(1, 12, 625, 510);
     const ids = put(0, 6, ...theirs);
     if (to) Sim.order(s, 0, ids, ...to);
-    let wet = 0,
-      dice = 0,
-      coming = 0;
+    let wet = 0;
+    let dice = 0;
+    let coming = 0;
     for (let k = 0; k < 900; k++) {
       Sim.step(s, 1 / 30);
       if (s.troops.some((t) => t.o === 0 && Sim.inWater(s, t.x, t.y) && t.moving)) coming++;
@@ -293,27 +293,27 @@ fight(
 
 // Climbing is slow and coming down is fast, but only up and down the slope.
 {
-  const H = Sim.RULES.hill,
-    R = 95,
-    walk = (x1, y1, x2, y2, hills) => {
-      const s = Sim.create({ players: 2, seed: 7, human: false }),
-        t = { ...s.troops[0], x: x1, y: y1, px: x1, py: y1, tx: x1, ty: y1, run: 0 };
-      flat(s);
-      Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [t], hills });
-      Sim.order(s, 0, [t.id], x2, y2);
-      let n = 0;
-      while (t.moving && n < 900) {
-        Sim.step(s, 1 / 30);
-        n++;
-      }
-      return { secs: n / 30 };
-    };
-  const [x, y] = C,
-    hill = [[x, y, R]],
-    none = walk(x - R, y, x - R * 0.4, y, []).secs,
-    up = walk(x - R, y, x - R * 0.4, y, hill).secs,
-    down = walk(x - R * 0.4, y, x - R, y, hill).secs,
-    near = (a, b) => Math.abs(a - b) < 0.1;
+  const H = Sim.RULES.hill;
+  const R = 95;
+  const walk = (x1, y1, x2, y2, hills) => {
+    const s = Sim.create({ players: 2, seed: 7, human: false });
+    const t = { ...s.troops[0], x: x1, y: y1, px: x1, py: y1, tx: x1, ty: y1, run: 0 };
+    flat(s);
+    Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [t], hills });
+    Sim.order(s, 0, [t.id], x2, y2);
+    let n = 0;
+    while (t.moving && n < 900) {
+      Sim.step(s, 1 / 30);
+      n++;
+    }
+    return { secs: n / 30 };
+  };
+  const [x, y] = C;
+  const hill = [[x, y, R]];
+  const none = walk(x - R, y, x - R * 0.4, y, []).secs;
+  const up = walk(x - R, y, x - R * 0.4, y, hill).secs;
+  const down = walk(x - R * 0.4, y, x - R, y, hill).secs;
+  const near = (a, b) => Math.abs(a - b) < 0.1;
   ok(
     near(up, none / H.up) && near(down, none / H.down),
     `climbing takes ${up.toFixed(1)} s, coming down ${down.toFixed(1)}, the same way on the flat ${none.toFixed(1)}`,
@@ -330,29 +330,29 @@ fight(
 {
   const crowd = (s, proto, o, n, x, y) =>
     Array.from({ length: n }, (_, i) => {
-      const a = i * 2.39996,
-        r = Math.sqrt(i * 58),
-        X = x + Math.cos(a) * r,
-        Y = y + Math.sin(a) * r,
-        id = s.next++;
+      const a = i * 2.39996;
+      const r = Math.sqrt(i * 58);
+      const X = x + Math.cos(a) * r;
+      const Y = y + Math.sin(a) * r;
+      const id = s.next++;
       s.troops.push({ ...proto, id, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, a: W / 2 });
       return id;
     });
-  let won = 0,
-    most = 0;
+  let won = 0;
+  let most = 0;
   for (let g = 0; g < N; g++) {
-    const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false }),
-      proto = s.troops[0];
+    const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false });
+    const proto = s.troops[0];
     flat(s);
     Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [], woods: [[...C, 80]] });
-    const us = crowd(s, proto, 0, 16, ...C),
-      them = crowd(s, proto, 1, 20, 350, 680);
+    const us = crowd(s, proto, 0, 16, ...C);
+    const them = crowd(s, proto, 1, 20, 350, 680);
     Sim.order(s, 1, them, 1050, 680);
     let out = false;
     for (let k = 0; k < 2400 && Sim.troopCount(s, 0) && Sim.troopCount(s, 1); k++) {
-      const f = s.troops.filter((t) => t.o === 1),
-        x = f.reduce((n, t) => n + t.x, 0) / f.length,
-        y = f.reduce((n, t) => n + t.y, 0) / f.length;
+      const f = s.troops.filter((t) => t.o === 1);
+      const x = f.reduce((n, t) => n + t.x, 0) / f.length;
+      const y = f.reduce((n, t) => n + t.y, 0) / f.length;
       out ||= x > C[0];
       if (out && k % 20 === 0) Sim.order(s, 0, us, f.some((t) => t.moving) ? x + 25 : x, y);
       Sim.step(s, 1 / 30);
@@ -372,8 +372,8 @@ fight(
     ['c', [0, 1]],
   ])
     for (let g = 0; g < 300; g++) {
-      const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false }),
-        proto = s.troops[0];
+      const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false });
+      const proto = s.troops[0];
       flat(s);
       Object.assign(s, { nextDrop: 1e9, walls: [], hills: [[...C, 95]] });
       s.structs = castles.map((o) => ({
@@ -425,14 +425,23 @@ function idle(name, foes, at, check) {
   const b = s.structs.find((q) => q.o === 0);
   s.structs = s.structs.filter((q) => q.k === 'base');
   s.structs.find((q) => q.o === 1).spawn = b.spawn = -1e6;
-  const dir = b.x < s.w / 2 ? 1 : -1,
-    post = { id: s.next++, k: 'barracks', o: 0, x: b.x + dir * 200, y: b.y, spawn: -1e6, capBy: -1, cap: 0 };
+  const dir = b.x < s.w / 2 ? 1 : -1;
+  const post = {
+    id: s.next++,
+    k: 'barracks',
+    o: 0,
+    x: b.x + dir * 200,
+    y: b.y,
+    spawn: -1e6,
+    capBy: -1,
+    cap: 0,
+  };
   s.structs.push(post);
   const proto = s.troops[0];
   s.troops = s.troops.filter((t) => t.o === 0);
   for (let i = 0; i < foes; i++) {
-    const x = b.x + dir * (at + 120) + (i % 4) * 13,
-      y = b.y + (i >> 2) * 13;
+    const x = b.x + dir * (at + 120) + (i % 4) * 13;
+    const y = b.y + (i >> 2) * 13;
     s.troops.push({ ...proto, id: s.next++, o: 1, x, y, px: x, py: y, tx: x, ty: y });
   }
   Sim.order(
@@ -476,15 +485,15 @@ idle(
     flat(s);
     s.structs = s.structs.filter((q) => q.k === 'base');
     for (const b of s.structs) b.spawn = -1e6;
-    const x = s.w / 2,
-      y = s.h / 2,
-      proto = s.troops[0];
+    const x = s.w / 2;
+    const y = s.h / 2;
+    const proto = s.troops[0];
     s.walls = [];
     s.troops = [];
     const put = (o, n, X, Y) => {
       for (let i = 0; i < n; i++) {
-        const a = X + (i % 4) * 13,
-          b = Y + (i >> 2) * 13;
+        const a = X + (i % 4) * 13;
+        const b = Y + (i >> 2) * 13;
         s.troops.push({ ...proto, id: s.next++, o, x: a, y: b, px: a, py: b, tx: a, ty: b });
       }
     };
@@ -513,8 +522,8 @@ idle(
       },
     };
   };
-  const has = (s, id) => s.walls.some((w) => w.id === id),
-    a = scene(false);
+  const has = (s, id) => s.walls.some((w) => w.id === id);
+  const a = scene(false);
   a.run(32);
   ok(
     !has(a.s, a.near) && has(a.s, a.far) && has(a.s, a.own),
@@ -549,8 +558,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   s.nextDrop = 1e9;
   s.walls = [];
   flat(s);
-  const x = s.w / 2,
-    y = s.h / 2;
+  const x = s.w / 2;
+  const y = s.h / 2;
   s.structs = s.structs.filter((b) => b.k === 'base');
   s.drops.push({ id: s.next++, k, x, y, at: 0, capBy: -1, cap: 0 });
   let i = 0;
@@ -559,8 +568,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
       t.x = t.tx = x + (i % 4) * 12;
       t.y = t.ty = y + (i++ >> 2) * 12;
     }
-  const was = [0, 1, 2].map((p) => Sim.troopCount(s, p)),
-    secs = Sim.RULES.supply.open + 0.3;
+  const was = [0, 1, 2].map((p) => Sim.troopCount(s, p));
+  const secs = Sim.RULES.supply.open + 0.3;
   let open = null;
   for (let n = 0; n < secs * 30; n++) {
     s.ev.length = 0;
@@ -582,8 +591,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     `crate: ${k}`,
   );
   if (k === 'strike') {
-    const b = s.structs.find((q) => q.o === 1),
-      before = Sim.troopCount(s, 1);
+    const b = s.structs.find((q) => q.o === 1);
+    const before = Sim.troopCount(s, 1);
     ok(
       Sim.apply(s, 0, ['put', 'strike', b.x, b.y]) && !Sim.apply(s, 0, ['put', 'strike', b.x, b.y]),
       'one airstrike can be used once',
@@ -612,8 +621,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 
 // Forests hide people, bridges are dry, and old wars without either still load.
 {
-  const s = Sim.create({ players: 2, seed: 7, human: false }),
-    proto = s.troops[0];
+  const s = Sim.create({ players: 2, seed: 7, human: false });
+  const proto = s.troops[0];
   flat(s);
   s.nextDrop = 1e9;
   s.walls = [];
@@ -621,12 +630,12 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   s.troops = [];
   s.woods = [[600, 500, 60]];
   const put = (o, x, y) => {
-      const t = { ...proto, id: s.next++, o, x, y, px: x, py: y, tx: x, ty: y, moving: false };
-      s.troops.push(t);
-      return t;
-    },
-    a = put(0, 600, 500),
-    b = put(1, 600, 400);
+    const t = { ...proto, id: s.next++, o, x, y, px: x, py: y, tx: x, ty: y, moving: false };
+    s.troops.push(t);
+    return t;
+  };
+  const a = put(0, 600, 500);
+  const b = put(1, 600, 400);
   Sim.step(s, 1 / 30);
   ok(
     Sim.hidden(s, a, 1) && !Sim.hidden(s, a, 0) && !Sim.hidden(s, b, 0),
@@ -643,8 +652,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 }
 {
   const cross = (bridges) => {
-    const s = Sim.create({ players: 2, seed: 7, human: false }),
-      proto = s.troops[0];
+    const s = Sim.create({ players: 2, seed: 7, human: false });
+    const proto = s.troops[0];
     flat(s);
     s.nextDrop = 1e9;
     s.walls = [];
@@ -657,13 +666,13 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     ];
     s.bridges = bridges;
     for (let i = 0; i < 30; i++) {
-      const x = 450 + (i % 6) * 13,
-        y = 500 + ((i / 6) | 0) * 13;
+      const x = 450 + (i % 6) * 13;
+      const y = 500 + ((i / 6) | 0) * 13;
       s.troops.push({ ...proto, id: s.next++, o: 0, x, y, px: x, py: y, tx: x, ty: y });
     }
     Sim.apply(s, 0, ['go', 950, 530, '*']);
-    let secs = 0,
-      wet = 0;
+    let secs = 0;
+    let wet = 0;
     while (s.troops.some((t) => t.x < 760) && secs < 60) {
       Sim.step(s, 1 / 30);
       secs += 1 / 30;
@@ -672,9 +681,9 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     }
     return { secs, wet: wet / 30 };
   };
-  const wade = cross([]),
-    dry = cross([[700, 600, 1, 0]]),
-    far = cross([[700, 1000, 1, 0]]);
+  const wade = cross([]);
+  const dry = cross([[700, 600, 1, 0]]);
+  const far = cross([[700, 1000, 1, 0]]);
   console.log(
     `     wading ${wade.secs.toFixed(1)} s, by bridge ${dry.secs.toFixed(1)} s with ${dry.wet.toFixed(1)} s each in the water`,
   );
@@ -703,8 +712,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 // Whoever mends (only ever in the campaign) gets broken walls back at dawn, unless a rival stands in the gap. Everyone else loses them for good.
 {
   const night = (mends, guard) => {
-    const s = Sim.create({ players: 2, seed: 7, human: false }),
-      proto = s.troops[0];
+    const s = Sim.create({ players: 2, seed: 7, human: false });
+    const proto = s.troops[0];
     flat(s);
     s.nextDrop = 1e9;
     s.walls = [];
@@ -715,10 +724,10 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     s.players[1].mends = mends;
     s.players[1].inv.wall = 9;
     s.players[0].inv.strike = 1;
-    const x = s.w / 2,
-      y = s.h / 2,
-      put = (X) =>
-        s.troops.push({ ...proto, id: s.next++, o: 0, x: X, y, px: X, py: y, tx: X, ty: y, moving: false });
+    const x = s.w / 2;
+    const y = s.h / 2;
+    const put = (X) =>
+      s.troops.push({ ...proto, id: s.next++, o: 0, x: X, y, px: X, py: y, tx: X, ty: y, moving: false });
     Sim.placeWall(s, 1, { x1: x, y1: y - 20, x2: x, y2: y + 20 });
     const far = Sim.placeWall(s, 1, { x1: x + 300, y1: y - 20, x2: x + 300, y2: y + 20 });
     far.hp = 9;
@@ -738,9 +747,9 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
       rubble: s.players[1].rubble?.length || 0,
     };
   };
-  const a = night(true),
-    b = night(true, true),
-    c = night(false);
+  const a = night(true);
+  const b = night(true, true);
+  const c = night(false);
   ok(a.down === 1 && a.up === 2 && a.hp === 80 && a.told && !a.rubble, 'walls that mend are whole at dawn');
   ok(b.up === 1 && b.rubble === 1, 'but not where a rival stands in the gap');
   ok(c.up === 1 && c.hp === 9, 'and nobody else gets theirs back');
@@ -749,14 +758,14 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 // Quick fingers open a crate in half the time. A hoard stays shut for its owner, never expires, and opens for a rival once the guards are gone.
 {
   const open = (o, how) => {
-    const s = Sim.create({ players: 2, seed: 7, human: false }),
-      proto = s.troops[0];
+    const s = Sim.create({ players: 2, seed: 7, human: false });
+    const proto = s.troops[0];
     flat(s);
     s.nextDrop = 1e9;
     s.walls = [];
     for (const b of s.structs) b.spawn = -1e6;
-    const x = s.w / 2,
-      y = s.h / 2;
+    const x = s.w / 2;
+    const y = s.h / 2;
     s.troops = [{ ...proto, id: s.next++, o, x, y, px: x, py: y, tx: x, ty: y, moving: false }];
     if (how === 'quick') s.players[o].quick = true;
     s.drops = [
@@ -768,8 +777,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     }
     return 0;
   };
-  const slow = open(0),
-    quick = open(0, 'quick');
+  const slow = open(0);
+  const quick = open(0, 'quick');
   ok(
     quick > 3 && Math.abs(slow / quick - 2) < 0.1,
     `quick fingers open a crate in ${quick.toFixed(1)} s, others in ${slow.toFixed(1)} s`,
@@ -780,29 +789,29 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 
 // The crown and the last stand.
 {
-  const s = Sim.create({ players: 3, seed: 5, human: false }),
-    proto = s.troops[0],
-    C = Sim.RULES.crown,
-    S = Sim.RULES.stand;
+  const s = Sim.create({ players: 3, seed: 5, human: false });
+  const proto = s.troops[0];
+  const C = Sim.RULES.crown;
+  const S = Sim.RULES.stand;
   s.nextDrop = 1e9;
   flat(s);
   for (const b of s.structs) b.spawn = -1e6;
-  const base = (o) => s.structs.find((b) => b.k === 'base' && b.o === o),
-    add = (o, n, x, y) => {
-      for (let i = 0; i < n; i++) {
-        const X = x + (i % 8) * 13,
-          Y = y + (i >> 3) * 13;
-        s.troops.push({ ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, moving: false });
-      }
-    },
-    seen = [],
-    run = (secs) => {
-      for (let n = 0; n < secs * 30; n++) {
-        s.ev.length = 0;
-        Sim.step(s, 1 / 30);
-        seen.push(...s.ev.filter((e) => /crown|stand|take/.test(e.k)));
-      }
-    };
+  const base = (o) => s.structs.find((b) => b.k === 'base' && b.o === o);
+  const add = (o, n, x, y) => {
+    for (let i = 0; i < n; i++) {
+      const X = x + (i % 8) * 13;
+      const Y = y + (i >> 3) * 13;
+      s.troops.push({ ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, moving: false });
+    }
+  };
+  const seen = [];
+  const run = (secs) => {
+    for (let n = 0; n < secs * 30; n++) {
+      s.ev.length = 0;
+      Sim.step(s, 1 / 30);
+      seen.push(...s.ev.filter((e) => /crown|stand|take/.test(e.k)));
+    }
+  };
   run(5);
   ok(s.crown === -1 && !s.players.some((p) => p.stand), 'an even start has no crown and no last stand');
   s.t = C.from;
@@ -823,8 +832,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     post.o === 1 && Sim.troopCount(s, 1) === was + C.barracks,
     'taking a building from the crown brings troops',
   );
-  const gate = () => s.walls.filter((w) => w.o === 2).length,
-    full = gate();
+  const gate = () => s.walls.filter((w) => w.o === 2).length;
+  const full = gate();
   s.walls = s.walls.filter((w) => w.o !== 2 || w.id % 2);
   const holed = gate();
   Sim.mendGate(s, 2);
@@ -837,29 +846,29 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 
 // A duel has a crown too, and whoever is behind in it trains faster, up to a limit. Neither goes for two left of three, two teams or the campaign.
 {
-  const C = Sim.RULES.crown,
-    most = Sim.RULES.behind.most,
-    war = (extra, set, players = 2, teams = null) => {
-      const s = Sim.create({ players, seed: 7, human: false, teams }),
-        proto = s.troops[0];
-      flat(s);
-      s.nextDrop = 1e9;
-      s.t = C.from;
-      for (const b of s.structs) b.spawn = 0;
-      const b = s.structs.find((q) => q.k === 'base' && q.o === 0);
-      for (let i = 0; i < extra; i++) {
-        const x = b.x + (i % 8) * 13 - 50,
-          y = b.y + (i >> 3) * 13 - 50;
-        s.troops.push({ ...proto, id: s.next++, o: 0, x, y, px: x, py: y, tx: x, ty: y, moving: false });
-      }
-      set?.(s);
-      for (let n = 0; n < 31; n++) Sim.step(s, 1 / 30);
-      return s;
-    },
-    spurs = (s) => s.players.map((p) => p.spur).join();
-  const even = war(0),
-    near = war(2),
-    far = war(30);
+  const C = Sim.RULES.crown;
+  const most = Sim.RULES.behind.most;
+  const war = (extra, set, players = 2, teams = null) => {
+    const s = Sim.create({ players, seed: 7, human: false, teams });
+    const proto = s.troops[0];
+    flat(s);
+    s.nextDrop = 1e9;
+    s.t = C.from;
+    for (const b of s.structs) b.spawn = 0;
+    const b = s.structs.find((q) => q.k === 'base' && q.o === 0);
+    for (let i = 0; i < extra; i++) {
+      const x = b.x + (i % 8) * 13 - 50;
+      const y = b.y + (i >> 3) * 13 - 50;
+      s.troops.push({ ...proto, id: s.next++, o: 0, x, y, px: x, py: y, tx: x, ty: y, moving: false });
+    }
+    set?.(s);
+    for (let n = 0; n < 31; n++) Sim.step(s, 1 / 30);
+    return s;
+  };
+  const spurs = (s) => s.players.map((p) => p.spur).join();
+  const even = war(0);
+  const near = war(2);
+  const far = war(30);
   ok(even.crown === -1 && spurs(even) === '1,1', 'an even duel has no crown and spurs nobody');
   ok(
     near.crown === -1 && near.players[1].spur > 1 && near.players[1].spur < most,
@@ -870,9 +879,9 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     'the stronger of two is crowned, and the help has a limit',
   );
   {
-    const s = far,
-      b = s.structs.find((q) => q.k === 'base' && q.o === 1),
-      was = b.spawn;
+    const s = far;
+    const b = s.structs.find((q) => q.k === 'base' && q.o === 1);
+    const was = b.spawn;
     Sim.step(s, 1 / 30);
     ok(
       Math.abs((b.spawn - was) * 30 * Sim.RULES.base.spawnHours * Sim.HOUR - most) < 1e-6,
@@ -910,45 +919,45 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 // The hard computer builds under its castle, and leaves a few at an outpost while a third side could walk in. The campaign's rivals do neither.
 {
   const post = (players, level, seed, mind) => {
-      const s = Sim.create({ players, seed, human: false, shape: 'plains', climate: 'meadow' }),
-        b = s.structs.find((q) => q.k === 'base' && q.o === 0),
-        x = b.x + (b.x < s.w / 2 ? 230 : -230),
-        y = b.y;
-      flat(s);
-      s.nextDrop = 1e9;
-      for (const p of s.players) p.ai = p.id === 0;
-      if (mind) {
-        s.players[0].mind = mind;
-        s.mission = { id: 'x' };
-      }
-      s.structs = s.structs.filter((q) => q.k === 'base');
-      s.structs.push({ id: s.next++, k: 'castle', o: 0, x, y, spawn: 0, capBy: -1, cap: 0 });
-      s.players[0].inv = { barracks: 1, castle: 0, wall: 0, strike: 0 };
-      for (let n = 0; n < 30 * 9; n++) {
-        s.ev.length = 0;
-        Sim.step(s, 1 / 30);
-        AI.step(s, 1 / 30, level);
-      }
-      const k = s.structs.find((q) => q.k === 'barracks' && q.o === 0);
-      return {
-        built: !!k,
-        under: k && Math.hypot(k.x - x, k.y - y) < Sim.RULES.castle.aura,
-        guards: s.troops.filter((t) => t.o === 0 && Math.hypot(t.tx - x, t.ty - y) < 90).length,
-      };
-    },
-    all = (...a) => [1, 2, 3, 4, 5, 6, 7, 8].map((g) => post(a[0], a[1], g, a[2]));
-  const hard = all(3, 'hard'),
-    duel = all(2, 'hard'),
-    mason = all(3, 'hard', 'mason'),
-    n = (r, f) => r.filter(f).length,
-    few = AI.LEVELS.hard.keep;
+    const s = Sim.create({ players, seed, human: false, shape: 'plains', climate: 'meadow' });
+    const b = s.structs.find((q) => q.k === 'base' && q.o === 0);
+    const x = b.x + (b.x < s.w / 2 ? 230 : -230);
+    const y = b.y;
+    flat(s);
+    s.nextDrop = 1e9;
+    for (const p of s.players) p.ai = p.id === 0;
+    if (mind) {
+      s.players[0].mind = mind;
+      s.mission = { id: 'x' };
+    }
+    s.structs = s.structs.filter((q) => q.k === 'base');
+    s.structs.push({ id: s.next++, k: 'castle', o: 0, x, y, spawn: 0, capBy: -1, cap: 0 });
+    s.players[0].inv = { barracks: 1, castle: 0, wall: 0, strike: 0 };
+    for (let n = 0; n < 30 * 9; n++) {
+      s.ev.length = 0;
+      Sim.step(s, 1 / 30);
+      AI.step(s, 1 / 30, level);
+    }
+    const k = s.structs.find((q) => q.k === 'barracks' && q.o === 0);
+    return {
+      built: !!k,
+      under: k && Math.hypot(k.x - x, k.y - y) < Sim.RULES.castle.aura,
+      guards: s.troops.filter((t) => t.o === 0 && Math.hypot(t.tx - x, t.ty - y) < 90).length,
+    };
+  };
+  const all = (...a) => [1, 2, 3, 4, 5, 6, 7, 8].map((g) => post(a[0], a[1], g, a[2]));
+  const hard = all(3, 'hard');
+  const duel = all(2, 'hard');
+  const mason = all(3, 'hard', 'mason');
+  const n = (r, f) => r.filter(f).length;
+  const few = AI.LEVELS.hard.keep;
   const often = (level) => {
-      let k = 0;
-      for (let g = 1; g <= 40; g++) k += !!post(3, level, g).under;
-      return k;
-    },
-    strict = often('hard'),
-    loose = often('normal'); // now and then chance puts one elsewhere, so many wars
+    let k = 0;
+    for (let g = 1; g <= 40; g++) k += !!post(3, level, g).under;
+    return k;
+  };
+  const strict = often('hard');
+  const loose = often('normal'); // now and then chance puts one elsewhere, so many wars
   ok(
     hard.every((r) => r.built) && strict >= 32 && loose < strict * 0.8,
     `the hard computer builds under its castle (${strict} of 40, normal ${loose})`,
@@ -964,8 +973,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 {
   const scene = (tally) => {
     AI.MINDS.trial = { ...AI.LEVELS.hard, tally, guard: 0, keep: 0, temper: false };
-    const s = Sim.create({ players: 3, seed: 5, human: false, shape: 'plains', climate: 'meadow' }),
-      proto = s.troops[0];
+    const s = Sim.create({ players: 3, seed: 5, human: false, shape: 'plains', climate: 'meadow' });
+    const proto = s.troops[0];
     flat(s);
     s.nextDrop = 1e9;
     s.walls = [];
@@ -975,15 +984,15 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
       p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
     }
     s.players[0].mind = 'trial';
-    const b = s.structs.find((q) => q.k === 'base' && q.o === 0),
-      dir = b.x < s.w / 2 ? 1 : -1;
+    const b = s.structs.find((q) => q.k === 'base' && q.o === 0);
+    const dir = b.x < s.w / 2 ? 1 : -1;
     s.structs = [b];
     b.spawn = -1e6;
     const put = (o, n, x, y) => {
       const ids = [];
       for (let i = 0; i < n; i++) {
-        const X = x + (i % 6) * 13,
-          Y = y + ((i / 6) | 0) * 13;
+        const X = x + (i % 6) * 13;
+        const Y = y + ((i / 6) | 0) * 13;
         s.troops.push({ ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, moving: false });
         ids.push(s.next - 1);
       }
@@ -1004,20 +1013,20 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     };
   };
   const sent = (tally) => {
-    const { s, b, dir, put, go } = scene(tally),
-      x = b.x + dir * 420;
+    const { s, b, dir, put, go } = scene(tally);
+    const x = b.x + dir * 420;
     s.structs.push({ id: s.next++, k: 'barracks', o: 0, x, y: b.y, spawn: -1e6, capBy: -1, cap: 0 });
     put(0, 40, b.x - 30, b.y - 40);
     put(1, 5, x + dir * 110, b.y);
     go(5);
     return s.troops.filter((t) => t.o === 0 && t.moving && Math.hypot(t.tx - x, t.ty - b.y) < 40).length;
   };
-  const a = sent(true),
-    b = sent(false);
+  const a = sent(true);
+  const b = sent(false);
   ok(a >= 5 && a <= 12 && b > a * 1.5, `the hard computer sends ${a} against five raiders, not ${b}`);
   const crate = (tally, k = 'reinforce', n = 24) => {
-    const { s, b, dir, put, go } = scene(tally),
-      x = b.x + dir * 300;
+    const { s, b, dir, put, go } = scene(tally);
+    const x = b.x + dir * 300;
     s.drops.push({ id: s.next++, k, x, y: b.y, at: 0, capBy: -1, cap: 0 });
     put(0, k === 'siege' ? 30 : 12, b.x, b.y + 50);
     Sim.order(s, 1, put(1, n, x + dir * 260, b.y), x, b.y);
@@ -1035,16 +1044,16 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 // Everyone is offered the same two things at dawn, the ones announced the day before. The dead get nothing, and choosing leaves the others' offers alone.
 {
   const dawn = (s) => {
-      s.t = (s.day + 1) * Sim.RULES.daySeconds;
-      s.ev.length = 0;
-      Sim.step(s, 1 / 30);
-    },
-    seen = {};
-  let same = true,
-    told = true,
-    own = true,
-    dead = true,
-    marked = true;
+    s.t = (s.day + 1) * Sim.RULES.daySeconds;
+    s.ev.length = 0;
+    Sim.step(s, 1 / 30);
+  };
+  const seen = {};
+  let same = true;
+  let told = true;
+  let own = true;
+  let dead = true;
+  let marked = true;
   for (let seed = 1; seed <= 40; seed++) {
     const s = Sim.create({ players: 4, seed, human: false });
     s.nextDrop = 1e9;
@@ -1053,15 +1062,15 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     let next = null;
     for (let d = 0; d < 10; d++) {
       dawn(s);
-      const [a, b, c, x] = s.players.map((p) => p.offer),
-        pair = a.join();
+      const [a, b, c, x] = s.players.map((p) => p.offer);
+      const pair = a.join();
       seen[pair] = (seen[pair] || 0) + 1;
       same &&= a.length === 2 && a[0] !== a[1] && b.join() === pair && c.join() === pair;
       told &&= !next || next === pair;
       dead &&= x === null;
       next = s.morrow.join();
-      const m = Sim.mark(s),
-        was = s.morrow;
+      const m = Sim.mark(s);
+      const was = s.morrow;
       s.morrow = [...was].reverse();
       marked &&= Sim.mark(s) !== m;
       s.morrow = was;
@@ -1070,22 +1079,22 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
         !s.players[0].offer && b.join() === pair && s.players[1].offer === b && s.morrow.join() === next;
     }
   }
-  const n = Object.values(seen).reduce((a, b) => a + b),
-    air = Object.entries(seen).reduce((t, [k, v]) => t + (/strike/.test(k) ? v : 0), 0) / n;
+  const n = Object.values(seen).reduce((a, b) => a + b);
+  const air = Object.entries(seen).reduce((t, [k, v]) => t + (/strike/.test(k) ? v : 0), 0) / n;
   ok(same, 'everyone alive is offered the same two things at dawn');
   ok(told, 'and they are the two announced the day before');
   ok(own && dead, 'each has their own copy, and the dead get none');
   ok(marked, 'players who disagree about tomorrow notice');
   ok(air > 0.17 && air < 0.33, `an airstrike is on offer ${Math.round(air * 100)}% of days`);
   const load = () => {
-      const s = JSON.parse(JSON.stringify(Sim.create({ players: 4, seed: 3 })));
-      s.t = 50;
-      s.day = 1;
-      delete s.morrow;
-      return Sim.fit(s);
-    },
-    a = load(),
-    b = load();
+    const s = JSON.parse(JSON.stringify(Sim.create({ players: 4, seed: 3 })));
+    s.t = 50;
+    s.day = 1;
+    delete s.morrow;
+    return Sim.fit(s);
+  };
+  const a = load();
+  const b = load();
   const blank = a.morrow === null;
   for (const s of [a, b]) {
     dawn(s);
@@ -1098,8 +1107,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
       Sim.mark(a) === Sim.mark(b),
     'a war saved before tomorrow was announced carries on',
   );
-  const c = JSON.parse(JSON.stringify(a)),
-    next = a.morrow.join();
+  const c = JSON.parse(JSON.stringify(a));
+  const next = a.morrow.join();
   Sim.fit(c);
   dawn(c);
   ok(c.players[0].offer.join() === next, 'and a new save keeps what was announced');
@@ -1107,37 +1116,37 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 
 // Before the endgame, walls lose a third of their strength at dawn. Those round a base of their own side stand, and the campaign's never wear.
 {
-  const D = Sim.RULES.daySeconds,
-    W = Sim.RULES.wall,
-    nights = (n, set, teams) => {
-      const s = Sim.create({ players: teams ? 4 : 2, seed: 7, human: false, teams });
-      flat(s);
-      s.nextDrop = 1e9;
-      s.troops = [];
-      for (const b of s.structs) b.spawn = -1e6;
-      const gate = s.walls.length,
-        open = Sim.addWall(s, 0, s.w / 2 - 20, s.h / 2, s.w / 2 + 20, s.h / 2).id;
-      set?.(s);
-      const broke = [];
-      for (let i = 0; i < n; i++) {
-        s.t = (s.day + 1) * D - 0.01;
-        s.ev.length = 0;
-        for (let k = 0; k < 6; k++) Sim.step(s, 1 / 30);
-        broke.push(s.ev.filter((e) => e.k === 'break').length);
-      }
-      return {
-        s,
-        gate,
-        broke,
-        open: s.walls.find((w) => w.id === open),
-        whole: s.walls.filter((w) => w.hp === W.hp).length,
-      };
+  const D = Sim.RULES.daySeconds;
+  const W = Sim.RULES.wall;
+  const nights = (n, set, teams) => {
+    const s = Sim.create({ players: teams ? 4 : 2, seed: 7, human: false, teams });
+    flat(s);
+    s.nextDrop = 1e9;
+    s.troops = [];
+    for (const b of s.structs) b.spawn = -1e6;
+    const gate = s.walls.length;
+    const open = Sim.addWall(s, 0, s.w / 2 - 20, s.h / 2, s.w / 2 + 20, s.h / 2).id;
+    set?.(s);
+    const broke = [];
+    for (let i = 0; i < n; i++) {
+      s.t = (s.day + 1) * D - 0.01;
+      s.ev.length = 0;
+      for (let k = 0; k < 6; k++) Sim.step(s, 1 / 30);
+      broke.push(s.ev.filter((e) => e.k === 'break').length);
+    }
+    return {
+      s,
+      gate,
+      broke,
+      open: s.walls.find((w) => w.id === open),
+      whole: s.walls.filter((w) => w.hp === W.hp).length,
     };
-  const a = nights(2),
-    b = nights(3),
-    m = nights(3, (s) => {
-      s.mission = { id: 'x' };
-    });
+  };
+  const a = nights(2);
+  const b = nights(3);
+  const m = nights(3, (s) => {
+    s.mission = { id: 'x' };
+  });
   ok(
     a.open?.hp === W.hp - 2 * W.wear && a.whole === a.gate,
     'a wall in the open wears at dawn, and walls round a base do not',
@@ -1167,41 +1176,41 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 }
 // The endgame: two sides left, faster takeovers, crumbling walls, a siege crate at every dawn, and giving up.
 {
-  const F = Sim.RULES.final,
-    D = Sim.RULES.daySeconds,
-    proto = Sim.create({ players: 2, seed: 7 }).troops[0],
-    stage = (players, day, teams) => {
-      const s = Sim.create({ players, seed: 7, human: false, teams });
-      flat(s);
-      s.nextDrop = 1e9;
-      s.troops = [];
-      s.day = day;
-      s.t = day * D + 1;
-      for (const b of s.structs) b.spawn = -1e6;
-      return s;
-    };
+  const F = Sim.RULES.final;
+  const D = Sim.RULES.daySeconds;
+  const proto = Sim.create({ players: 2, seed: 7 }).troops[0];
+  const stage = (players, day, teams) => {
+    const s = Sim.create({ players, seed: 7, human: false, teams });
+    flat(s);
+    s.nextDrop = 1e9;
+    s.troops = [];
+    s.day = day;
+    s.t = day * D + 1;
+    for (const b of s.structs) b.spawn = -1e6;
+    return s;
+  };
   const put = (s, o, n, x, y) => {
-      for (let i = 0; i < n; i++) {
-        const X = x + (i % 5) * 12,
-          Y = y + ((i / 5) | 0) * 12;
-        s.troops.push({ ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, moving: false });
-      }
-    },
-    run = (s, secs, each) => {
-      const all = [];
-      for (let i = 0; i < secs * 30 && s.over === null; i++) {
-        s.ev.length = 0;
-        Sim.step(s, 1 / 30);
-        all.push(...s.ev);
-        if (each?.()) break;
-      }
-      return all;
-    };
-  const early = stage(2, F.from - 1),
-    three = stage(3, F.late - 1),
-    two = stage(2, F.from),
-    mission = stage(2, F.from + 3),
-    sides = stage(4, F.from, [0, 0, 1, 1]);
+    for (let i = 0; i < n; i++) {
+      const X = x + (i % 5) * 12;
+      const Y = y + ((i / 5) | 0) * 12;
+      s.troops.push({ ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, moving: false });
+    }
+  };
+  const run = (s, secs, each) => {
+    const all = [];
+    for (let i = 0; i < secs * 30 && s.over === null; i++) {
+      s.ev.length = 0;
+      Sim.step(s, 1 / 30);
+      all.push(...s.ev);
+      if (each?.()) break;
+    }
+    return all;
+  };
+  const early = stage(2, F.from - 1);
+  const three = stage(3, F.late - 1);
+  const two = stage(2, F.from);
+  const mission = stage(2, F.from + 3);
+  const sides = stage(4, F.from, [0, 0, 1, 1]);
   mission.mission = { id: 'x' };
   for (const s of [early, three, mission, sides]) run(s, 2);
   const told = run(two, 2).filter((e) => e.k === 'final').length;
@@ -1215,13 +1224,13 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   );
   {
     const long = [3, 5, 8].map((n) => {
-      const s = stage(n, F.late),
-        told = run(s, 2).filter((e) => e.k === 'final').length;
+      const s = stage(n, F.late);
+      const told = run(s, 2).filter((e) => e.k === 'final').length;
       return told === 1 && s.final !== null && s.players.every((p) => p.alive);
     });
     ok(long.every(Boolean), 'a stand-off between more sides gets its endgame in time');
-    let near = 0,
-      all = 0;
+    let near = 0;
+    let all = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const s = Sim.create({ players: 3 + (seed % 2), seed, human: false });
       s.final = s.t;
@@ -1255,28 +1264,28 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     );
   }
   const take = (final, siege) => {
-      const s = stage(2, 1),
-        b = s.structs.find((q) => q.k === 'base' && q.o === 1);
-      if (final) {
-        s.final = s.t;
-        s.siegeAt = 1e9;
-      }
-      if (siege) s.players[0].siege = 1e9;
-      s.walls = [];
-      b.spawn = 0;
-      put(s, 0, 40, b.x - 30, b.y - 40);
-      let secs = 0,
-        born = 0;
-      for (const e of run(s, 30, () => {
-        secs += 1 / 30;
-        return b.o === 0;
-      }))
-        born += e.k === 'spawn' && e.id === b.id;
-      return { secs, born };
-    },
-    slow = take(false),
-    fast = take(true),
-    power = take(true, true);
+    const s = stage(2, 1);
+    const b = s.structs.find((q) => q.k === 'base' && q.o === 1);
+    if (final) {
+      s.final = s.t;
+      s.siegeAt = 1e9;
+    }
+    if (siege) s.players[0].siege = 1e9;
+    s.walls = [];
+    b.spawn = 0;
+    put(s, 0, 40, b.x - 30, b.y - 40);
+    let secs = 0;
+    let born = 0;
+    for (const e of run(s, 30, () => {
+      secs += 1 / 30;
+      return b.o === 0;
+    }))
+      born += e.k === 'spawn' && e.id === b.id;
+    return { secs, born };
+  };
+  const slow = take(false);
+  const fast = take(true);
+  const power = take(true, true);
   ok(
     Math.abs(slow.secs / fast.secs - F.capture) < 0.1 && !slow.born && !fast.born,
     `a base falls in ${fast.secs.toFixed(1)} s instead of ${slow.secs.toFixed(1)}, and trains nobody meanwhile, in the endgame or before`,
@@ -1286,8 +1295,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     'and no faster to siege power, or nobody could come home in time',
   );
   {
-    const s = stage(3, 1),
-      b = s.structs.find((q) => q.k === 'base' && q.o === 1);
+    const s = stage(3, 1);
+    const b = s.structs.find((q) => q.k === 'base' && q.o === 1);
     s.walls = [];
     put(s, 2, 40, b.x - 30, b.y - 40);
     run(s, 30, () => !s.players[1].alive);
@@ -1306,23 +1315,23 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   {
     const s = stage(2, F.from);
     run(s, 1.1);
-    const inv = s.players[0].inv.wall,
-      was = s.walls.length,
-      dawn = () => {
-        s.t = (s.day + 1) * D - 0.01;
-        return run(s, 0.1);
-      };
+    const inv = s.players[0].inv.wall;
+    const was = s.walls.length;
+    const dawn = () => {
+      s.t = (s.day + 1) * D - 0.01;
+      return run(s, 0.1);
+    };
     dawn();
-    const half = s.walls.length === was && s.walls.every((w) => w.hp === Sim.RULES.wall.hp - F.wear),
-      fell = dawn().filter((e) => e.k === 'break').length;
+    const half = s.walls.length === was && s.walls.every((w) => w.hp === Sim.RULES.wall.hp - F.wear);
+    const fell = dawn().filter((e) => e.k === 'break').length;
     ok(
       half && fell === was && !s.walls.length && s.players[0].inv.wall === inv,
       'walls crumble in two dawns, and nobody is given more',
     );
   }
-  let fair = 0,
-    n = 0,
-    dry = true;
+  let fair = 0;
+  let n = 0;
+  let dry = true;
   for (let seed = 1; seed <= 40; seed++) {
     const s = Sim.create({ players: 2 + (seed % 3), seed, human: false });
     for (const p of s.players)
@@ -1354,18 +1363,18 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     `a siege crate lands where both sides can reach it, about equally far in ${fair} of ${n} countries`,
   );
   {
-    const s = stage(2, F.from),
-      told = run(s, 6).filter((e) => e.k === 'drop'),
-      d = s.drops[0];
+    const s = stage(2, F.from);
+    const told = run(s, 6).filter((e) => e.k === 'drop');
+    const d = s.drops[0];
     ok(
       told.length === 1 && told[0].kind === 'siege' && d.at - s.t > F.fall - 3,
       'it is announced well ahead',
     );
     put(s, 0, 5, d.x - 20, d.y - 10);
     s.t = d.at;
-    const was = Sim.troopCount(s, 0),
-      t0 = s.t,
-      open = run(s, 30, () => !s.drops.length).find((e) => e.k === 'open');
+    const was = Sim.troopCount(s, 0);
+    const t0 = s.t;
+    const open = run(s, 30, () => !s.drops.length).find((e) => e.k === 'open');
     ok(
       open?.o === 0 &&
         Math.abs(s.t - t0 - F.open) < 0.2 &&
@@ -1388,22 +1397,22 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   }
   {
     const hits = (siege) => {
-        const s = stage(2, 1);
-        s.walls = [];
-        const w = Sim.addWall(s, 1, 700, 480, 700, 520);
-        if (siege) s.players[0].siege = 1e9;
-        put(s, 0, 1, 680, 500);
-        Sim.order(s, 0, [s.troops[0].id], 760, 500);
-        s.walls.push(...[440, 400, 520, 560].map((y) => ({ ...w, id: s.next++, y1: y, y2: y + 40 })));
-        let secs = 0;
-        run(s, 90, () => {
-          secs += 1 / 30;
-          return s.walls.length < 5;
-        });
-        return secs;
-      },
-      a = hits(false),
-      b = hits(true);
+      const s = stage(2, 1);
+      s.walls = [];
+      const w = Sim.addWall(s, 1, 700, 480, 700, 520);
+      if (siege) s.players[0].siege = 1e9;
+      put(s, 0, 1, 680, 500);
+      Sim.order(s, 0, [s.troops[0].id], 760, 500);
+      s.walls.push(...[440, 400, 520, 560].map((y) => ({ ...w, id: s.next++, y1: y, y2: y + 40 })));
+      let secs = 0;
+      run(s, 90, () => {
+        secs += 1 / 30;
+        return s.walls.length < 5;
+      });
+      return secs;
+    };
+    const a = hits(false);
+    const b = hits(true);
     ok(a / b > 3 && a / b < 5, `siege power breaks a wall in ${b.toFixed(0)} s instead of ${a.toFixed(0)}`);
   }
   {
@@ -1439,8 +1448,8 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     delete s.final;
     delete s.siegeAt;
     Sim.fit(s);
-    const blank = s.final === null,
-      a = Sim.mark(s);
+    const blank = s.final === null;
+    const a = Sim.mark(s);
     s.final = 1;
     ok(
       blank && Sim.mark(s) !== a,

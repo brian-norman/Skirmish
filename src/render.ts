@@ -4,8 +4,8 @@ import * as Campaign from './campaign.ts';
 import * as Sim from './sim.ts';
 import * as Lesson from './tutorial.ts';
 
-const { RULES } = Sim,
-  TAU = Math.PI * 2;
+const { RULES } = Sim;
+const TAU = Math.PI * 2;
 
 // Player colours, in the flat inks of a transit map. `on` is the text colour that reads on top.
 const LINES = [
@@ -103,9 +103,9 @@ function absorb(s, view) {
     // Weight: how hard the ground shakes, less when it is somebody else's trouble off screen.
     if (view.me === null || view.calm || e.x === undefined) continue;
     const seen =
-        Math.abs(e.x - view.cam.x) < view.W / 2 / view.cam.z + 80 &&
-        Math.abs(e.y - view.cam.y) < view.H / 2 / view.cam.z + 80,
-      mine = e.o === view.me || e.was === view.me;
+      Math.abs(e.x - view.cam.x) < view.W / 2 / view.cam.z + 80 &&
+      Math.abs(e.y - view.cam.y) < view.H / 2 / view.cam.z + 80;
+    const mine = e.o === view.me || e.was === view.me;
     const hit =
       e.k === 'out'
         ? 16
@@ -122,14 +122,14 @@ function absorb(s, view) {
     if ((e.k === 'take' && e.b === 'base' && seen) || e.k === 'out') burst(e, e.k === 'out' ? 54 : 30, now);
   }
 }
-let quake = 0,
-  was = 0;
+let quake = 0;
+let was = 0;
 // Little movements that belong to the picture, not the war: arriving, hopping to an order, lunging in a duel.
-let born = new WeakMap(),
-  hops = new WeakMap();
-const lunge = new Map(),
-  rattle = new Map(),
-  beat = new Map();
+let born = new WeakMap();
+let hops = new WeakMap();
+const lunge = new Map();
+const rattle = new Map();
+const beat = new Map();
 const shoreside = new WeakMap(); // castles whose reach ends at the shore
 const back = (u) => 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; // overshoots a little, then settles
 const age = (o, now) => {
@@ -142,8 +142,8 @@ function hop(list, now) {
 }
 function burst(e, n, now) {
   for (let i = 0; i < n && fx.length < 420; i++) {
-    const a = Math.random() * TAU,
-      v = 90 + Math.random() * (n > 40 ? 420 : 230);
+    const a = Math.random() * TAU;
+    const v = 90 + Math.random() * (n > 40 ? 420 : 230);
     fx.push({
       k: 'bit',
       x: e.x,
@@ -259,8 +259,8 @@ const INKED = Object.fromEntries(
   ]),
 );
 const icon = (k) => {
-  const p = PIECES[k],
-    part = (c) => (p[c] ? `<path class="${c}" d="${p[c]}"/>` : ''); // coloured in style.css
+  const p = PIECES[k];
+  const part = (c) => (p[c] ? `<path class="${c}" d="${p[c]}"/>` : ''); // coloured in style.css
   return `<svg class="piece${p.size ? ' fine' : ''}" viewBox="-26 -26 52 52" aria-hidden="true"><g transform="rotate(${p.turn || 0})">${['body', 'gap', 'line', 'shine'].map(part).join('')}</g></svg>`;
 };
 // What is in a crate, as a small picture. `aim` marks where an airstrike will land.
@@ -351,8 +351,8 @@ function prize(g, k, x, y, r, c) {
 const GOLD = '#ffd34d';
 // The same picture by itself, for the rules page
 const contents = (k) => {
-  const c = document.createElement('canvas'),
-    g = c.getContext('2d');
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d');
   c.width = c.height = 96;
   prize(g, k, 48, 48, 30, '#1d1d1b');
   return c;
@@ -452,8 +452,8 @@ const PRIZE = {
 const color = (s, o, P) => (o < 0 ? P.none : LINES[s.players[o].color].c);
 
 function building(g, k, x, y, fill, P, scale = 1) {
-  const { body, gap, line } = INKED[k],
-    n = PIECES[k].size || 1;
+  const { body, gap, line } = INKED[k];
+  const n = PIECES[k].size || 1;
   scale *= n; // bigger, with ink as thick as everyone's
   g.save();
   g.translate(x, y);
@@ -472,8 +472,8 @@ function building(g, k, x, y, fill, P, scale = 1) {
 }
 // A tower going up inside its scaffolding. k: how much of it stands
 function site(g, { at: [x, y], k }, fill, P) {
-  const { size } = PIECES.tower,
-    top = 22 - 47 * k;
+  const { size } = PIECES.tower;
+  const top = 22 - 47 * k;
   g.save();
   g.translate(x, y);
   g.scale(size, size);
@@ -561,8 +561,8 @@ const chance = (a, b) => {
 function terraces(hills) {
   if (relief?.of === hills && relief.n === hills.length) return relief;
   const K = RULES.hill.rings;
-  const deep = (r) => Math.max(6, Math.min(13, r * 0.1)),
-    steps = K.map((k) => ({ rings: hills.map(([x, y, r]) => [x, y, r * k, deep(r)]), cracks: [] }));
+  const deep = (r) => Math.max(6, Math.min(13, r * 0.1));
+  const steps = K.map((k) => ({ rings: hills.map(([x, y, r]) => [x, y, r * k, deep(r)]), cracks: [] }));
   for (const { rings, cracks } of steps)
     for (const [x, y, R, h] of rings)
       for (let u = -R + 5, i = 0; u < R - 3; u += 7 + 8 * chance(x + i, y + R), i++)
@@ -573,20 +573,20 @@ function terraces(hills) {
           h * (0.4 + 0.6 * chance(y, i)),
         ]);
   // Grass, clear of every edge and rock face
-  const tufts = [],
-    free = (u, v, d) =>
-      hills.every(([x, y, r]) =>
-        K.every((k) => {
-          const h = deep(r),
-            q = (Math.max(-1, Math.min(1, (v - y) / h)) * h) / 2;
-          return Math.abs(Math.hypot(u - x, v - y) - r * k - Math.max(0, q)) > d;
-        }),
-      );
+  const tufts = [];
+  const free = (u, v, d) =>
+    hills.every(([x, y, r]) =>
+      K.every((k) => {
+        const h = deep(r);
+        const q = (Math.max(-1, Math.min(1, (v - y) / h)) * h) / 2;
+        return Math.abs(Math.hypot(u - x, v - y) - r * k - Math.max(0, q)) > d;
+      }),
+    );
   for (const [x, y, r] of hills)
     for (let i = 0, d; (d = 15 * Math.sqrt(i + 0.5)) < r - 8; i++) {
-      const a = i * 2.4 + x,
-        u = x + Math.cos(a) * d,
-        v = y + Math.sin(a) * d;
+      const a = i * 2.4 + x;
+      const u = x + Math.cos(a) * d;
+      const v = y + Math.sin(a) * d;
       if (chance(u, v) < 0.62 && free(u, v, 7) && !tufts.some((q) => Math.hypot(q[0] - u, q[1] - v) < 17))
         tufts.push([u, v]);
     }
@@ -628,10 +628,10 @@ function trees(woods) {
   const inside = (u, v, d) => woods.some(([x, y, r]) => Math.hypot(u - x, v - y) < r - d);
   for (const [x, y, r] of woods)
     for (let i = 0, d; (d = 9.5 * Math.sqrt(i + 0.3)) < r; i++) {
-      const a = i * 2.4 + x,
-        u = x + Math.cos(a) * d,
-        v = y + Math.sin(a) * d,
-        k = 0.8 + 0.45 * chance(u, v);
+      const a = i * 2.4 + x;
+      const u = x + Math.cos(a) * d;
+      const v = y + Math.sin(a) * d;
+      const k = 0.8 + 0.45 * chance(u, v);
       if (
         inside(u, v, 5) &&
         inside(u, v - 17 * k, 1) &&
@@ -649,22 +649,22 @@ const SOFT = 8;
 function tint(g, s, P) {
   const of = [P, s.woods, s.hills, s.lakes, s.woods.length, s.hills.length, s.lakes.length];
   if (!regions || of.some((v, i) => v !== regions.of[i])) {
-    const c = document.createElement('canvas'),
-      w = (c.width = Math.ceil(s.w / SOFT)),
-      h = (c.height = Math.ceil(s.h / SOFT)),
-      q = c.getContext('2d', { alpha: false }),
-      pic = q.createImageData(w, h),
-      moss = new Float32Array(w * h),
-      heath = new Float32Array(w * h);
+    const c = document.createElement('canvas');
+    const w = (c.width = Math.ceil(s.w / SOFT));
+    const h = (c.height = Math.ceil(s.h / SOFT));
+    const q = c.getContext('2d', { alpha: false });
+    const pic = q.createImageData(w, h);
+    const moss = new Float32Array(w * h);
+    const heath = new Float32Array(w * h);
     regions = { of, c };
     const ponds = s.lakes
       .map((l) => {
-        const xs = l.map((p) => p[0]),
-          ys = l.map((p) => p[1]),
-          a = Math.min(...xs),
-          b = Math.max(...xs),
-          c = Math.min(...ys),
-          d = Math.max(...ys);
+        const xs = l.map((p) => p[0]);
+        const ys = l.map((p) => p[1]);
+        const a = Math.min(...xs);
+        const b = Math.max(...xs);
+        const c = Math.min(...ys);
+        const d = Math.max(...ys);
         return [(a + b) / 2, (c + d) / 2, Math.max(b - a, d - c) / 2];
       })
       .filter((c) => c[2] < 130);
@@ -675,18 +675,18 @@ function tint(g, s, P) {
     ])
       for (let i = Math.max(0, Math.floor((x - r) / SOFT)); i < Math.min(w, (x + r) / SOFT); i++)
         for (let j = Math.max(0, Math.floor((y - r) / SOFT)); j < Math.min(h, (y + r) / SOFT); j++) {
-          const u = (i + 0.5) * SOFT - x,
-            v = (j + 0.5) * SOFT - y,
-            d = 1 - (u * u + v * v) / (r * r);
+          const u = (i + 0.5) * SOFT - x;
+          const v = (j + 0.5) * SOFT - y;
+          const d = 1 - (u * u + v * v) / (r * r);
           if (d > 0) on[j * w + i] += 0.12 * d * d;
         }
-    const rgb = [1, 3, 5].map((i) => parseInt(P.land.slice(i, i + 2), 16)),
-      M = P.moss.split(','),
-      H = P.heath.split(',');
+    const rgb = [1, 3, 5].map((i) => parseInt(P.land.slice(i, i + 2), 16));
+    const M = P.moss.split(',');
+    const H = P.heath.split(',');
     for (let i = 0; i < w * h; i++) {
-      const all = 1 + 1.4 * (moss[i] + heath[i]),
-        m = moss[i] / all,
-        n = heath[i] / all;
+      const all = 1 + 1.4 * (moss[i] + heath[i]);
+      const m = moss[i] / all;
+      const n = heath[i] / all;
       for (let k = 0; k < 3; k++)
         pic.data[i * 4 + k] = Math.round(rgb[k] * (1 - m - n) + M[k] * m + H[k] * n);
       pic.data[i * 4 + 3] = 255;
@@ -697,10 +697,10 @@ function tint(g, s, P) {
 }
 // `box` is the part of the map to draw: what lies outside it is left out.
 function land(g, s, P, z, [x0, y0, x1, y1]) {
-  const near = z > 0.45,
-    by = (l, d) => l.filter((q) => q[0] > x0 - d && q[0] < x1 + d && q[1] > y0 - d && q[1] < y1 + d),
-    round = (l) =>
-      l.filter(([x, y, r]) => x + r > x0 - 24 && x - r < x1 + 24 && y + r > y0 - 24 && y - r < y1 + 24); // from far off the small things cannot be seen, and cost time
+  const near = z > 0.45;
+  const by = (l, d) => l.filter((q) => q[0] > x0 - d && q[0] < x1 + d && q[1] > y0 - d && q[1] < y1 + d);
+  const round = (l) =>
+    l.filter(([x, y, r]) => x + r > x0 - 24 && x - r < x1 + 24 && y + r > y0 - 24 && y - r < y1 + 24); // from far off the small things cannot be seen, and cost time
   const ring = (x, y, r) => {
     g.moveTo(x + r, y);
     g.arc(x, y, r, 0, TAU);
@@ -759,18 +759,18 @@ function land(g, s, P, z, [x0, y0, x1, y1]) {
   }
   const woods = round(s.woods);
   if (woods.length) {
-    const firs = by(trees(s.woods).all, 26),
-      all = (part, c) => {
-        g.fillStyle = c;
-        g.beginPath();
-        for (const [u, v, k] of firs) {
-          FIR[part].forEach(([a, b], i) =>
-            i ? g.lineTo(u + a * k, v + b * k) : g.moveTo(u + a * k, v + b * k),
-          );
-          g.closePath();
-        }
-        g.fill();
-      };
+    const firs = by(trees(s.woods).all, 26);
+    const all = (part, c) => {
+      g.fillStyle = c;
+      g.beginPath();
+      for (const [u, v, k] of firs) {
+        FIR[part].forEach(([a, b], i) =>
+          i ? g.lineTo(u + a * k, v + b * k) : g.moveTo(u + a * k, v + b * k),
+        );
+        g.closePath();
+      }
+      g.fill();
+    };
     g.strokeStyle = P.copse;
     g.lineWidth = 2.4;
     g.beginPath();
@@ -790,8 +790,8 @@ function land(g, s, P, z, [x0, y0, x1, y1]) {
 }
 // An outline with its corners rounded off, for coasts and lakes.
 function outline(g, v) {
-  const n = v.length,
-    m = (i) => [(v[i % n][0] + v[(i + 1) % n][0]) / 2, (v[i % n][1] + v[(i + 1) % n][1]) / 2];
+  const n = v.length;
+  const m = (i) => [(v[i % n][0] + v[(i + 1) % n][0]) / 2, (v[i % n][1] + v[(i + 1) % n][1]) / 2];
   g.moveTo(...m(0));
   for (let i = 1; i <= n; i++) g.quadraticCurveTo(...v[i % n], ...m(i));
   g.closePath();
@@ -804,13 +804,13 @@ const trace = (g, v) => {
 };
 function bridge(g, [x, y, ux, uy], P) {
   // planks on beams, a little above the water
-  const { half: h, wide: w } = RULES.bridge,
-    put = (dx, dy, f) => {
-      g.save();
-      g.transform(ux, uy, -uy, ux, x + dx, y + dy);
-      f();
-      g.restore();
-    };
+  const { half: h, wide: w } = RULES.bridge;
+  const put = (dx, dy, f) => {
+    g.save();
+    g.transform(ux, uy, -uy, ux, x + dx, y + dy);
+    f();
+    g.restore();
+  };
   g.globalAlpha = P.shade * 1.6;
   g.fillStyle = '#000';
   put(6, 14, () => g.fillRect(8 - h, -w, h * 2 - 16, w * 2));
@@ -850,19 +850,19 @@ function ripples(g, s, x0, y0, x1, y1) {
   };
   g.beginPath();
   for (let i = 1, v = s.river; i < v.length - 1; i++) {
-    const a = i > 1 ? [(v[i - 1][0] + v[i][0]) / 2, (v[i - 1][1] + v[i][1]) / 2] : v[0],
-      c = [(v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2],
-      n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / 30));
+    const a = i > 1 ? [(v[i - 1][0] + v[i][0]) / 2, (v[i - 1][1] + v[i][1]) / 2] : v[0];
+    const c = [(v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2];
+    const n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / 30));
     for (let j = 0; j < n; j++) {
-      const u = (j + 0.5) / n,
-        w = 1 - u,
-        dx = w * (v[i][0] - a[0]) + u * (c[0] - v[i][0]),
-        dy = w * (v[i][1] - a[1]) + u * (c[1] - v[i][1]),
-        l = Math.hypot(dx, dy) || 1,
-        off = (chance(i, j) - 0.5) * RULES.river.width * 0.66,
-        len = 3 + 1.8 * chance(j, i),
-        x = w * w * a[0] + 2 * w * u * v[i][0] + u * u * c[0] - (dy / l) * off,
-        y = w * w * a[1] + 2 * w * u * v[i][1] + u * u * c[1] + (dx / l) * off;
+      const u = (j + 0.5) / n;
+      const w = 1 - u;
+      const dx = w * (v[i][0] - a[0]) + u * (c[0] - v[i][0]);
+      const dy = w * (v[i][1] - a[1]) + u * (c[1] - v[i][1]);
+      const l = Math.hypot(dx, dy) || 1;
+      const off = (chance(i, j) - 0.5) * RULES.river.width * 0.66;
+      const len = 3 + 1.8 * chance(j, i);
+      const x = w * w * a[0] + 2 * w * u * v[i][0] + u * u * c[0] - (dy / l) * off;
+      const y = w * w * a[1] + 2 * w * u * v[i][1] + u * u * c[1] + (dx / l) * off;
       if (x > x0 && x < x1 && y > y0 && y < y1 && chance(j + 5, i) < 0.75 && !Sim.deep(s, x, y))
         wave(x, y, (dx / l) * len, (dy / l) * len);
     }
@@ -870,8 +870,8 @@ function ripples(g, s, x0, y0, x1, y1) {
   if (s.coast.length || s.lakes.length)
     for (let i = Math.floor(x0 / 74); i * 74 < x1; i++)
       for (let j = Math.floor(y0 / 58); j * 58 < y1; j++) {
-        const x = (i + 0.2 + 0.6 * chance(i, j)) * 74,
-          y = (j + 0.2 + 0.6 * chance(j, i + 7)) * 58;
+        const x = (i + 0.2 + 0.6 * chance(i, j)) * 74;
+        const y = (j + 0.2 + 0.6 * chance(j, i + 7)) * 58;
         if (chance(i + 3, j) < 0.6 && Sim.deep(s, x, y) && Sim.shoreDist(s, x, y) > 34) wave(x, y, 5.5, 0);
       }
   g.stroke();
@@ -883,14 +883,14 @@ let joins = null;
 function seams(g, s, P) {
   if (s.lakes.length < 2) return;
   if (joins?.of !== s.lakes || joins.n !== s.lakes.length) {
-    const seam = new Path2D(),
-      rim = new Path2D();
+    const seam = new Path2D();
+    const rim = new Path2D();
     joins = { of: s.lakes, n: s.lakes.length, seam, rim };
     for (const l of s.lakes)
       l.forEach(([x, y], i) => {
-        const [u, v] = l[(i + 1) % l.length],
-          n = Math.ceil(Math.hypot(u - x, v - y) / 12),
-          at = (q) => [x + ((u - x) * q) / n, y + ((v - y) * q) / n];
+        const [u, v] = l[(i + 1) % l.length];
+        const n = Math.ceil(Math.hypot(u - x, v - y) / 12);
+        const at = (q) => [x + ((u - x) * q) / n, y + ((v - y) * q) / n];
         for (let j = 0; j < n; j++) {
           const to = s.lakes.some((o) => o !== l && Sim.inside(o, ...at(j + 0.5))) ? seam : rim;
           to.moveTo(...at(j));
@@ -908,43 +908,43 @@ function seams(g, s, P) {
 }
 const sheet = document.createElement('canvas');
 function paint(c, s, P, ox, oy, k, z) {
-  const g = c.getContext('2d', { alpha: false }),
-    w = c.width,
-    h = c.height,
-    near = z > 0.45,
-    pad = Math.ceil(15 * k) + 2,
-    W = w + pad * 2,
-    H = h + pad * 2,
-    box = [ox / k - 12, oy / k - 12, (ox + w) / k + 12, (oy + h) / k + 12],
-    world = (g, p = 0) => {
-      g.setTransform(k, 0, 0, k, p - ox, p - oy);
-      g.lineCap = g.lineJoin = 'round';
-    },
-    plain = (g) => g.setTransform(1, 0, 0, 1, 0, 0);
+  const g = c.getContext('2d', { alpha: false });
+  const w = c.width;
+  const h = c.height;
+  const near = z > 0.45;
+  const pad = Math.ceil(15 * k) + 2;
+  const W = w + pad * 2;
+  const H = h + pad * 2;
+  const box = [ox / k - 12, oy / k - 12, (ox + w) / k + 12, (oy + h) / k + 12];
+  const world = (g, p = 0) => {
+    g.setTransform(k, 0, 0, k, p - ox, p - oy);
+    g.lineCap = g.lineJoin = 'round';
+  };
+  const plain = (g) => g.setTransform(1, 0, 0, 1, 0, 0);
   const edge = (g) => {
-      g.beginPath();
-      s.coast.length ? outline(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46);
-    },
-    stream = (g, c, n) => {
-      if (!s.river.length) return;
-      g.beginPath();
-      trace(g, s.river);
-      g.strokeStyle = c;
-      g.lineWidth = RULES.river.width * n;
-      g.lineCap = 'butt';
-      g.stroke();
-      g.lineCap = 'round';
-    },
-    lakes = (g) => {
-      g.beginPath();
-      for (const l of s.lakes) outline(g, l);
-    };
+    g.beginPath();
+    s.coast.length ? outline(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46);
+  };
+  const stream = (g, c, n) => {
+    if (!s.river.length) return;
+    g.beginPath();
+    trace(g, s.river);
+    g.strokeStyle = c;
+    g.lineWidth = RULES.river.width * n;
+    g.lineCap = 'butt';
+    g.stroke();
+    g.lineCap = 'round';
+  };
+  const lakes = (g) => {
+    g.beginPath();
+    for (const l of s.lakes) outline(g, l);
+  };
   // Most pieces are nothing but land, or nothing but what lies round it, and are done with far less work
-  const X = (ox + w / 2) / k,
-    Y = (oy + h / 2) / k,
-    m = 50,
-    off = box[0] > s.w + m || box[1] > s.h + m || box[2] < -m || box[3] < -m,
-    brim = s.coast.length ? 0 : box[0] < m || box[1] < m || box[2] > s.w - m || box[3] > s.h - m;
+  const X = (ox + w / 2) / k;
+  const Y = (oy + h / 2) / k;
+  const m = 50;
+  const off = box[0] > s.w + m || box[1] > s.h + m || box[2] < -m || box[3] < -m;
+  const brim = s.coast.length ? 0 : box[0] < m || box[1] < m || box[2] > s.w - m || box[3] > s.h - m;
   const close = (v, d, loop) =>
     v.some((b, i) => {
       const a = v[i || (loop ? v.length : 1) - 1];
@@ -956,11 +956,11 @@ function paint(c, s, P, ox, oy, k, z) {
       );
     });
   const dry =
-      !close(s.coast, m, true) &&
-      !close(s.river, m + RULES.river.width, false) &&
-      !s.lakes.some((l) => close(l, m, true)),
-    under = Sim.deep(s, X, Y),
-    out = s.coast.length ? dry && under && !s.lakes.some((l) => Sim.inside(l, X, Y)) : off;
+    !close(s.coast, m, true) &&
+    !close(s.river, m + RULES.river.width, false) &&
+    !s.lakes.some((l) => close(l, m, true));
+  const under = Sim.deep(s, X, Y);
+  const out = s.coast.length ? dry && under && !s.lakes.some((l) => Sim.inside(l, X, Y)) : off;
   plain(g);
   if (dry && !brim && !under && !out) {
     g.fillStyle = P.land;
@@ -1012,10 +1012,10 @@ function paint(c, s, P, ox, oy, k, z) {
     sheet.width = W;
     sheet.height = H;
   }
-  const q = sheet.getContext('2d'),
-    only = (m) => {
-      q.globalCompositeOperation = m;
-    };
+  const q = sheet.getContext('2d');
+  const only = (m) => {
+    q.globalCompositeOperation = m;
+  };
   plain(q);
   only('copy');
   q.fillStyle = 'transparent';
@@ -1032,13 +1032,13 @@ function paint(c, s, P, ox, oy, k, z) {
     q.fill();
   }
   const dye = (c) => {
-      plain(q);
-      only('source-in');
-      q.fillStyle = c;
-      q.fillRect(0, 0, W, H);
-    },
-    lay = (dx, dy) => g.drawImage(sheet, dx - pad, dy - pad),
-    px = (n) => Math.max(1, Math.round(n * k));
+    plain(q);
+    only('source-in');
+    q.fillStyle = c;
+    q.fillRect(0, 0, W, H);
+  };
+  const lay = (dx, dy) => g.drawImage(sheet, dx - pad, dy - pad);
+  const px = (n) => Math.max(1, Math.round(n * k));
   plain(g);
   if (s.coast.length || s.river.length || s.lakes.length) {
     g.globalAlpha = P.shade;
@@ -1072,21 +1072,21 @@ function paint(c, s, P, ox, oy, k, z) {
 // ones cover the screen. No spot is drawn twice in a frame if it can be helped: on a big screen that is most of the work.
 const TILE = 256;
 let scene = null;
-const spare = [],
-  flare = document.createElement('canvas');
+const spare = [];
+const flare = document.createElement('canvas');
 const save = (c) => {
-    if (c && spare.length < 64) spare.push(c);
-  },
-  douse = (set) => {
-    for (const l of set.lit.values()) save(l.c);
-    set.lit.clear();
-  },
-  drop = (set) => {
-    if (set) {
-      for (const c of set.tiles.values()) save(c);
-      douse(set);
-    }
-  };
+  if (c && spare.length < 64) spare.push(c);
+};
+const douse = (set) => {
+  for (const l of set.lit.values()) save(l.c);
+  set.lit.clear();
+};
+const drop = (set) => {
+  if (set) {
+    for (const c of set.tiles.values()) save(c);
+    douse(set);
+  }
+};
 function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
   const {
     cam: { x, y, z },
@@ -1095,40 +1095,43 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
     dpr,
     now,
   } = view;
-  const k = dpr * z,
-    of = [
-      P,
-      dpr,
-      s.w,
-      s.h,
-      s.wade,
-      s.coast,
-      s.river,
-      s.lakes,
-      s.lakes.length,
-      s.bridges,
-      s.bridges.length,
-      s.woods,
-      s.woods.length,
-      s.hills,
-      s.hills.length,
-    ],
-    w = W * dpr,
-    h = H * dpr,
-    edge = 20 * dpr,
-    afresh = !scene || of.some((v, i) => v !== scene.of[i]);
-  const set = () => ({ k, z, tiles: new Map(), lit: new Map() }),
-    key = (i, j) => i * 4096 + j,
-    canvas = (w, h) => {
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      return c;
-    };
+  const k = dpr * z;
+  const of = [
+    P,
+    dpr,
+    s.w,
+    s.h,
+    s.wade,
+    s.coast,
+    s.river,
+    s.lakes,
+    s.lakes.length,
+    s.bridges,
+    s.bridges.length,
+    s.woods,
+    s.woods.length,
+    s.hills,
+    s.hills.length,
+  ];
+  const w = W * dpr;
+  const h = H * dpr;
+  const edge = 20 * dpr;
+  const afresh = !scene || of.some((v, i) => v !== scene.of[i]);
+  const set = () => ({ k, z, tiles: new Map(), lit: new Map() });
+  const key = (i, j) => i * 4096 + j;
+  const canvas = (w, h) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  };
   if (afresh) {
-    const far = 120,
-      q = Math.min(2, Math.sqrt(Math.max(2.5e6, Math.min(5e6, w * h)) / ((s.w + far * 2) * (s.h + far * 2)))),
-      c = canvas(Math.ceil((s.w + far * 2) * q), Math.ceil((s.h + far * 2) * q));
+    const far = 120;
+    const q = Math.min(
+      2,
+      Math.sqrt(Math.max(2.5e6, Math.min(5e6, w * h)) / ((s.w + far * 2) * (s.h + far * 2))),
+    );
+    const c = canvas(Math.ceil((s.w + far * 2) * q), Math.ceil((s.h + far * 2) * q));
     paint(c, s, P, -far * q, -far * q, q, z);
     drop(scene?.tiles);
     drop(scene?.last);
@@ -1140,11 +1143,11 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
   }
   // The tiles of a set on the screen, or up to `more` pixels beyond it, and which of them are still to be painted
   const seen = (t, more) => {
-    const r = k / t.k,
-      a = (w / 2 + more) / r,
-      b = (h / 2 + more) / r,
-      X = x * t.k,
-      Y = y * t.k;
+    const r = k / t.k;
+    const a = (w / 2 + more) / r;
+    const b = (h / 2 + more) / r;
+    const X = x * t.k;
+    const Y = y * t.k;
     return [
       Math.floor((X - a) / TILE),
       Math.floor((Y - b) / TILE),
@@ -1153,13 +1156,13 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
     ];
   };
   const wants = (t, more = edge) => {
-    const [a, b, c, d] = seen(t, more),
-      out = [];
+    const [a, b, c, d] = seen(t, more);
+    const out = [];
     for (let i = a; i < c; i++) for (let j = b; j < d; j++) if (!t.tiles.has(key(i, j))) out.push([i, j]);
     return out;
   };
-  const f = k / scene.tiles.k,
-    rest = now - scene.moved >= 0.15;
+  const f = k / scene.tiles.k;
+  const rest = now - scene.moved >= 0.15;
   if (f !== 1 && (rest || (f > 1.6 && !wants(scene.tiles).length))) {
     if (!scene.last || !wants(scene.tiles).length) {
       drop(scene.last);
@@ -1167,30 +1170,30 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
     } else drop(scene.tiles);
     scene.tiles = set();
   }
-  const T = scene.tiles,
-    u = (x * T.k) / TILE - 0.5,
-    v = (y * T.k) / TILE - 0.5,
-    away = ([i, j]) => (i - u) * (i - u) + (j - v) * (j - v),
-    from = performance.now();
-  let todo = f < 1 && !rest ? [] : wants(T),
-    n = todo.length; // on the way out they would be of no use a moment later
+  const T = scene.tiles;
+  const u = (x * T.k) / TILE - 0.5;
+  const v = (y * T.k) / TILE - 0.5;
+  const away = ([i, j]) => (i - u) * (i - u) + (j - v) * (j - v);
+  const from = performance.now();
+  let todo = f < 1 && !rest ? [] : wants(T);
+  let n = todo.length; // on the way out they would be of no use a moment later
   if (!n && rest) {
     todo = wants(T, TILE * 1.5);
     n = 1;
   } // with nothing else to do, those just out of sight
   if (n < todo.length || !afresh) todo.sort((a, b) => away(a) - away(b));
-  const dark = night > 0 || soon,
-    glow = dark && lights(s),
-    light = (i, j) => {
-      const q = key(i, j),
-        old = T.lit.get(q),
-        h = glow.near(i, j, T.k);
-      if (old?.h === h) return false;
-      const c = old?.c || spare.pop() || canvas(TILE, TILE);
-      stamp(c, T.tiles.get(q), s, view, P, i, j, T.k, glow);
-      T.lit.set(q, { c, h });
-      return true;
-    };
+  const dark = night > 0 || soon;
+  const glow = dark && lights(s);
+  const light = (i, j) => {
+    const q = key(i, j);
+    const old = T.lit.get(q);
+    const h = glow.near(i, j, T.k);
+    if (old?.h === h) return false;
+    const c = old?.c || spare.pop() || canvas(TILE, TILE);
+    stamp(c, T.tiles.get(q), s, view, P, i, j, T.k, glow);
+    T.lit.set(q, { c, h });
+    return true;
+  };
   if (!dark && T.lit.size) douse(T);
   for (const [i, j] of todo.slice(0, n)) {
     const c = spare.pop() || canvas(TILE, TILE);
@@ -1201,8 +1204,8 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
   }
   const [a, b, c, d] = seen(T, TILE * 3);
   for (const [q, pic] of T.tiles) {
-    const i = Math.round(q / 4096),
-      j = q - i * 4096;
+    const i = Math.round(q / 4096);
+    const j = q - i * 4096;
     if (i < a || i >= c || j < b || j >= d) {
       T.tiles.delete(q);
       save(pic);
@@ -1215,15 +1218,15 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
     scene.last = null;
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  const ox = w / 2 - x * k + jx * dpr,
-    oy = h / 2 - y * k + jy * dpr;
+  const ox = w / 2 - x * k + jx * dpr;
+  const oy = h / 2 - y * k + jy * dpr;
   // Where a square goes: whole pixels, or a line would show between two of them
   const at = (t, i, j) => {
-    const r = k / t.k,
-      X = r === 1 ? Math.round(ox) : ox,
-      Y = r === 1 ? Math.round(oy) : oy,
-      u = Math.round(X + i * TILE * r),
-      v = Math.round(Y + j * TILE * r);
+    const r = k / t.k;
+    const X = r === 1 ? Math.round(ox) : ox;
+    const Y = r === 1 ? Math.round(oy) : oy;
+    const u = Math.round(X + i * TILE * r);
+    const v = Math.round(Y + j * TILE * r);
     return [u, v, Math.round(X + (i + 1) * TILE * r) - u, Math.round(Y + (j + 1) * TILE * r) - v];
   };
   const lay = (t) => {
@@ -1236,24 +1239,24 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
   };
   // Only what the picture holds is asked of it: past its edges some browsers stretch what there is over the whole of the place
   const under = (x, y, w, h) => {
-    const { c, q, far } = scene.wide,
-      r = q / k,
-      X = ox - far * k,
-      Y = oy - far * k,
-      l = Math.max(x, X),
-      t = Math.max(y, Y),
-      W = Math.min(x + w, X + c.width / r) - l,
-      H = Math.min(y + h, Y + c.height / r) - t;
+    const { c, q, far } = scene.wide;
+    const r = q / k;
+    const X = ox - far * k;
+    const Y = oy - far * k;
+    const l = Math.max(x, X);
+    const t = Math.max(y, Y);
+    const W = Math.min(x + w, X + c.width / r) - l;
+    const H = Math.min(y + h, Y + c.height / r) - t;
     g.fillStyle = s.coast.length ? P.water : P.off;
     g.fillRect(x, y, w, h);
     if (W > 0 && H > 0) {
-      const a = Math.max(0, (l - X) * r),
-        b = Math.max(0, (t - Y) * r);
+      const a = Math.max(0, (l - X) * r);
+      const b = Math.max(0, (t - Y) * r);
       g.drawImage(c, a, b, Math.min(c.width - a, W * r), Math.min(c.height - b, H * r), l, t, W, H);
     }
   };
-  const top = scene.last || T,
-    bare = wants(top);
+  const top = scene.last || T;
+  const bare = wants(top);
   if (!bare.length) {
     const blaze = flashes.reduce((n, [, , r]) => n + 4 * r * r * k * k, 0) > (w * h) / 5; // explosions over much of the screen are cheaper with all of it in one go
     if (!dark || top !== T || k !== T.k || blaze) {
@@ -1261,8 +1264,8 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
       return false;
     }
     // By night: the tiles as they are lit, made ready in the hour before, a few to a frame. A change of light may take a few frames too, but no tile is ever without
-    const [a, b, c, d] = seen(T, edge),
-      all = [];
+    const [a, b, c, d] = seen(T, edge);
+    const all = [];
     for (let i = a; i < c; i++) for (let j = b; j < d; j++) all.push([i, j]);
     let made = 0;
     for (const [i, j] of all)
@@ -1282,13 +1285,13 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
     g.globalAlpha = 1;
     // Where something blows up the plain ground shows through
     for (const [X, Y, R] of flashes) {
-      const n = R * k,
-        u = ox + X * k - n,
-        v = oy + Y * k - n,
-        l = Math.max(0, Math.floor(u)),
-        t = Math.max(0, Math.floor(v)),
-        p = Math.min(w, Math.ceil(u + n * 2)) - l,
-        q = Math.min(h, Math.ceil(v + n * 2)) - t;
+      const n = R * k;
+      const u = ox + X * k - n;
+      const v = oy + Y * k - n;
+      const l = Math.max(0, Math.floor(u));
+      const t = Math.max(0, Math.floor(v));
+      const p = Math.min(w, Math.ceil(u + n * 2)) - l;
+      const q = Math.min(h, Math.ceil(v + n * 2)) - t;
       if (p <= 0 || q <= 0) continue;
       if (flare.width < p || flare.height < q) {
         flare.width = Math.max(flare.width, p);
@@ -1322,25 +1325,25 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
     return false;
   } // far enough off for the small picture to do
   // `wide` round the block of tiles there is, and in the gaps in it
-  let x0 = 1e9,
-    y0 = 1e9,
-    x1 = -1e9,
-    y1 = -1e9;
+  let x0 = 1e9;
+  let y0 = 1e9;
+  let x1 = -1e9;
+  let y1 = -1e9;
   for (const q of top.tiles.keys()) {
-    const i = Math.round(q / 4096),
-      j = q - i * 4096;
+    const i = Math.round(q / 4096);
+    const j = q - i * 4096;
     x0 = Math.min(x0, i);
     y0 = Math.min(y0, j);
     x1 = Math.max(x1, i);
     y1 = Math.max(y1, j);
   }
-  const [l, t] = at(top, x0, y0),
-    [r, m, dx, dy] = at(top, x1, y1),
-    in_ = (v, most) => Math.max(0, Math.min(most, v)),
-    L = in_(l, w),
-    R = Math.max(L, in_(r + dx, w)),
-    A = in_(t, h),
-    B = Math.max(A, in_(m + dy, h));
+  const [l, t] = at(top, x0, y0);
+  const [r, m, dx, dy] = at(top, x1, y1);
+  const in_ = (v, most) => Math.max(0, Math.min(most, v));
+  const L = in_(l, w);
+  const R = Math.max(L, in_(r + dx, w));
+  const A = in_(t, h);
+  const B = Math.max(A, in_(m + dy, h));
   for (const [x, y, a, b] of [
     [0, 0, w, A],
     [0, B, w, h - B],
@@ -1356,12 +1359,12 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
 
 // The light: how deep the night is and how red the sky, 0 to 1. It is dark from hour RULES.evening until the new day.
 const sky = (s) => {
-  const F = RULES.evening,
-    h = ((s.t / RULES.daySeconds) % 1) * 24,
-    up = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a)));
+  const F = RULES.evening;
+  const h = ((s.t / RULES.daySeconds) % 1) * 24;
+  const up = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a)));
   if (s.scripted && !s.mission) return { night: 0, red: 0, soon: false };
-  const first = s.t < RULES.daySeconds,
-    night = h < 2 ? (first ? 0 : 0.55 * (1 - up(0, 2))) : h < 23 ? up(F - 2, F) : 1 - 0.45 * up(23, 24);
+  const first = s.t < RULES.daySeconds;
+  const night = h < 2 ? (first ? 0 : 0.55 * (1 - up(0, 2))) : h < 23 ? up(F - 2, F) : 1 - 0.45 * up(23, 24);
   return {
     night,
     soon: !night && h > F - 3,
@@ -1370,24 +1373,24 @@ const sky = (s) => {
 };
 const spot = (stops, c = document.createElement('canvas')) => {
   c.width = c.height = 128;
-  const g = c.getContext('2d'),
-    r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   for (const [k, v] of stops) r.addColorStop(k, v);
   g.fillStyle = r;
   g.fillRect(0, 0, 128, 128);
   return c;
 };
 const HOLE = spot([
-    [0, '#000'],
-    [0.72, 'rgba(0,0,0,.92)'],
-    [1, 'rgba(0,0,0,0)'],
-  ]),
-  LAMP = spot([
-    [0, 'rgba(255,196,84,.5)'],
-    [0.7, 'rgba(255,196,84,.2)'],
-    [1, 'rgba(255,196,84,0)'],
-  ]),
-  shade = document.createElement('canvas');
+  [0, '#000'],
+  [0.72, 'rgba(0,0,0,.92)'],
+  [1, 'rgba(0,0,0,0)'],
+]);
+const LAMP = spot([
+  [0, 'rgba(255,196,84,.5)'],
+  [0.7, 'rgba(255,196,84,.2)'],
+  [1, 'rgba(255,196,84,0)'],
+]);
+const shade = document.createElement('canvas');
 // Night lies over the ground only, so troops and buildings keep their colours. Buildings somebody owns, crates and explosions give light.
 // Darkness with lamps in it on a small picture, as soft edges need few pixels. lamps: [x, y, r] in its own pixels
 function darken(c, w, h, lamps, dark, night) {
@@ -1431,13 +1434,13 @@ function lights(s) {
   };
 }
 // A tile as it looks in the middle of the night: at dusk and dawn it is laid over the plain one, more or less of it. The darkness is a pixel wider all round, or the tiles would not meet.
-const CELL = 8,
-  gloom = document.createElement('canvas');
+const CELL = 8;
+const gloom = document.createElement('canvas');
 gloom.width = gloom.height = TILE / CELL + 2;
 function stamp(c, pic, s, view, P, i, j, k, { all }) {
-  const g = c.getContext('2d', { alpha: false }),
-    n = gloom.width,
-    t = TILE / k;
+  const g = c.getContext('2d', { alpha: false });
+  const n = gloom.width;
+  const t = TILE / k;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.drawImage(pic, 0, 0);
   g.setTransform(k, 0, 0, k, -i * TILE, -j * TILE);
@@ -1458,10 +1461,10 @@ function stamp(c, pic, s, view, P, i, j, k, { all }) {
 }
 // The same over the whole screen, while zooming or before the tiles are ready
 function dusk(g, s, { cam, W, H, dpr, night: dark }, night, flashes) {
-  const k = 0.25,
-    w = Math.ceil(W * k),
-    h = Math.ceil(H * k),
-    z = cam.z * k;
+  const k = 0.25;
+  const w = Math.ceil(W * k);
+  const h = Math.ceil(H * k);
+  const z = cam.z * k;
   if (shade.width !== w || shade.height !== h) {
     shade.width = w;
     shade.height = h;
@@ -1513,33 +1516,33 @@ function reach(g, s, view, P, [x0, y0, x1, y1] = [-1e9, -1e9, 1e9, 1e9]) {
 }
 // view: {cam:{x,y,z}, W,H,dpr, now, lerp, night, me, sel:Set, gather, ghost, pings, calm}
 function draw(g, s, view) {
-  const P = view.night ? NIGHT : DAY,
-    { cam, W, H, dpr, now } = view,
-    z = cam.z;
+  const P = view.night ? NIGHT : DAY;
+  const { cam, W, H, dpr, now } = view;
+  const z = cam.z;
   absorb(s, view);
   quake *= Math.exp(-Math.min(0.1, now - was) * 5.5);
   was = now;
   if (quake < 0.2) quake = 0;
-  const jx = quake * Math.sin(now * 61),
-    jy = quake * Math.sin(now * 47 + 2);
-  const { night, red, soon } = sky(s),
-    flashes = night
-      ? fx
-          .filter((e) => e.k === 'boom' && now - e.t < e.d)
-          .map((e) => [e.x, e.y, RULES.strike.r * 4 * (1 - (now - e.t) / e.d)])
-      : [],
-    lit = ground(g, s, view, P, jx, jy, { night, soon }, flashes);
+  const jx = quake * Math.sin(now * 61);
+  const jy = quake * Math.sin(now * 47 + 2);
+  const { night, red, soon } = sky(s);
+  const flashes = night
+    ? fx
+        .filter((e) => e.k === 'boom' && now - e.t < e.d)
+        .map((e) => [e.x, e.y, RULES.strike.r * 4 * (1 - (now - e.t) / e.d)])
+    : [];
+  const lit = ground(g, s, view, P, jx, jy, { night, soon }, flashes);
   g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + jx), dpr * (H / 2 - cam.y * z + jy));
   g.lineCap = 'round';
   g.lineJoin = 'round';
-  const C = (o) => color(s, o, P),
-    look = (b) => (s.mission && Campaign.look(s, b)) || b.k;
-  const far = Math.max(1, Math.min(1.8, 0.42 / z)),
-    big = (k) => (PIECES[k].size ? far : 1); // on a map seen from far off, the campaign's own places stand out
+  const C = (o) => color(s, o, P);
+  const look = (b) => (s.mission && Campaign.look(s, b)) || b.k;
+  const far = Math.max(1, Math.min(1.8, 0.42 / z));
+  const big = (k) => (PIECES[k].size ? far : 1); // on a map seen from far off, the campaign's own places stand out
 
-  const mx = (W / 2 + quake) / z,
-    my = (H / 2 + quake) / z,
-    on = (x, y, d) => Math.abs(x - cam.x) < mx + d && Math.abs(y - cam.y) < my + d; // is it on the screen, if it reaches d far?
+  const mx = (W / 2 + quake) / z;
+  const my = (H / 2 + quake) / z;
+  const on = (x, y, d) => Math.abs(x - cam.x) < mx + d && Math.abs(y - cam.y) < my + d; // is it on the screen, if it reaches d far?
   if (!lit) {
     reach(g, s, view, P, [cam.x - mx, cam.y - my, cam.x + mx, cam.y + my]);
     if (night) dusk(g, s, view, night, flashes);
@@ -1556,8 +1559,8 @@ function draw(g, s, view) {
     if (p.stand)
       for (const b of s.structs)
         if (b.k === 'base' && b.o === p.id) {
-          const R = RULES.stand.aura,
-            k = view.calm ? 0.5 : 0.5 + 0.5 * Math.sin(now * 4);
+          const R = RULES.stand.aura;
+          const k = view.calm ? 0.5 : 0.5 + 0.5 * Math.sin(now * 4);
           g.globalAlpha = 0.12;
           g.fillStyle = C(p.id);
           g.beginPath();
@@ -1618,10 +1621,10 @@ function draw(g, s, view) {
       const sh = rattle.has(w.id) ? Math.sin(now * 90 + w.id) * 1.8 : 0;
       const k = (pass ? Math.max(0.06, w.hp / RULES.wall.hp) : 1) * (u < 1 ? Math.max(0.05, back(u)) : 1);
       if (!pass && w.hp >= RULES.wall.hp) continue;
-      const mx = (w.x1 + w.x2) / 2 + sh,
-        my = (w.y1 + w.y2) / 2 - sh,
-        dx = ((w.x2 - w.x1) / 2) * k,
-        dy = ((w.y2 - w.y1) / 2) * k;
+      const mx = (w.x1 + w.x2) / 2 + sh;
+      const my = (w.y1 + w.y2) / 2 - sh;
+      const dx = ((w.x2 - w.x1) / 2) * k;
+      const dy = ((w.y2 - w.y1) / 2) * k;
       g.globalAlpha = pass ? 1 : 0.28;
       g.strokeStyle = C(w.o);
       g.lineWidth = 8;
@@ -1659,10 +1662,10 @@ function draw(g, s, view) {
   }
   // Supply drops on the ground: a ring to hold, with a dial like any other takeover
   for (const d of s.drops || []) {
-    const huge = d.k === 'siege',
-      R = Sim.ringOf(d),
-      landed = s.t >= d.at,
-      c = d.capBy >= 0 && !d.mixed ? C(d.capBy) : d.own >= 0 ? C(d.own) : P.ink;
+    const huge = d.k === 'siege';
+    const R = Sim.ringOf(d);
+    const landed = s.t >= d.at;
+    const c = d.capBy >= 0 && !d.mixed ? C(d.capBy) : d.own >= 0 ? C(d.own) : P.ink;
     g.globalAlpha = landed ? 0.1 : 0.05;
     g.fillStyle = c;
     g.beginPath();
@@ -1712,8 +1715,8 @@ function draw(g, s, view) {
       g.lineCap = 'round';
     }
     g.globalAlpha = 1;
-    const as = look(d),
-      at = PIECES[as]?.label;
+    const as = look(d);
+    const at = PIECES[as]?.label;
     if (landed && as === d.k) crate(g, d, d.x, d.y, P, 0);
     else if (landed) {
       const size = PIECES[as].size * far;
@@ -1724,8 +1727,8 @@ function draw(g, s, view) {
   // Takeover dial: fills clockwise from twelve in the attacker's colour
   for (const b of s.structs)
     if (b.capBy >= 0) {
-      const R = RULES[b.k].r + 19,
-        c = C(b.capBy);
+      const R = RULES[b.k].r + 19;
+      const c = C(b.capBy);
       g.setLineDash([3, 9]);
       g.lineWidth = 2;
       g.strokeStyle = c;
@@ -1751,8 +1754,8 @@ function draw(g, s, view) {
   g.globalAlpha = P.shade * 1.3;
   for (const b of s.structs)
     if (on(b.x, b.y, 130)) {
-      const k = look(b),
-        n = (PIECES[k].size || 1) * big(k);
+      const k = look(b);
+      const n = (PIECES[k].size || 1) * big(k);
       g.save();
       g.translate(b.x + 7, b.y + 10);
       g.scale(n, n);
@@ -1765,10 +1768,10 @@ function draw(g, s, view) {
   for (const b of s.structs) {
     const old = age(b, now);
     if (!on(b.x, b.y, 130)) continue;
-    const f = fx.find((e) => e.id === b.id && e.k === 'take'),
-      q = f && !view.calm ? 1 + 0.3 * Math.sin(Math.min(1, (now - f.t) / f.d) * Math.PI) : 1;
-    const u = view.calm ? 1 : Math.min(1, old / 0.38),
-      v = beat.has(b.id) ? Math.sin(((now - beat.get(b.id)) / 0.3) * Math.PI) * 0.07 : 0;
+    const f = fx.find((e) => e.id === b.id && e.k === 'take');
+    const q = f && !view.calm ? 1 + 0.3 * Math.sin(Math.min(1, (now - f.t) / f.d) * Math.PI) : 1;
+    const u = view.calm ? 1 : Math.min(1, old / 0.38);
+    const v = beat.has(b.id) ? Math.sin(((now - beat.get(b.id)) / 0.3) * Math.PI) * 0.07 : 0;
     if (mate(b.o)) {
       g.save();
       g.translate(b.x, b.y - (u < 1 ? 34 * (1 - u) ** 2 : 0));
@@ -1796,13 +1799,13 @@ function draw(g, s, view) {
 
   // Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
   // Rivals in a forest are left out until one of ours is close. Someone watching, or already beaten, sees everything.
-  const spy = view.me !== null && s.over === null && s.players[view.me].alive,
-    L = view.lerp,
-    sides = s.players.map(() => []),
-    troops = [];
+  const spy = view.me !== null && s.over === null && s.players[view.me].alive;
+  const L = view.lerp;
+  const sides = s.players.map(() => []);
+  const troops = [];
   for (const t of s.troops) {
-    let x = t.px + (t.x - t.px) * L,
-      y = t.py + (t.y - t.py) * L;
+    let x = t.px + (t.x - t.px) * L;
+    let y = t.py + (t.y - t.py) * L;
     if (!on(x, y, 30)) {
       age(t, now);
       continue;
@@ -1810,15 +1813,15 @@ function draw(g, s, view) {
     if (spy && Sim.hidden(s, t, view.me)) continue;
     const l = lunge.size && lunge.get(t.id);
     if (l) {
-      const u = (now - l[0]) / 0.26,
-        push = u < 0.35 ? (6 * u) / 0.35 : (6 * (1 - u)) / 0.65;
+      const u = (now - l[0]) / 0.26;
+      const push = u < 0.35 ? (6 * u) / 0.35 : (6 * (1 - u)) / 0.65;
       x += push * l[1];
       y += push * l[2];
     }
     let r = 1;
     if (!view.calm) {
-      const a = age(t, now),
-        h = now - (hops.get(t) ?? -9);
+      const a = age(t, now);
+      const h = now - (hops.get(t) ?? -9);
       r =
         (a < 0.28 ? Math.max(0.05, back(a / 0.28)) : 1) *
         (h > 0 && h < 0.24 ? 1 + 0.38 * Math.sin((h / 0.24) * Math.PI) : 1);
@@ -1862,8 +1865,8 @@ function draw(g, s, view) {
       for (const { t, x, y } of sides[p.id])
         if ((t.x !== t.px || t.y !== t.py) && Sim.charging(s, t)) {
           any = true;
-          const c = Math.cos(t.a),
-            q = Math.sin(t.a);
+          const c = Math.cos(t.a);
+          const q = Math.sin(t.a);
           g.moveTo(x - c * 8, y - q * 8);
           g.lineTo(x - c * 17, y - q * 17);
         }
@@ -1887,9 +1890,9 @@ function draw(g, s, view) {
 
   // Airstrikes on their way in, for everyone to see
   for (const m of s.bombs || []) {
-    const u = Math.max(0, (m.at - s.t) / RULES.strike.delay),
-      R = RULES.strike.r,
-      c = C(m.o);
+    const u = Math.max(0, (m.at - s.t) / RULES.strike.delay);
+    const R = RULES.strike.r;
+    const c = C(m.o);
     g.globalAlpha = 0.16;
     g.fillStyle = c;
     g.beginPath();
@@ -1916,8 +1919,8 @@ function draw(g, s, view) {
     g.stroke();
   }
   // Your last order: a streak from the troops to the spot, and a mark that stays until they get there
-  const T = view.trail,
-    O = view.goal;
+  const T = view.trail;
+  const O = view.goal;
   if (O) {
     g.globalAlpha = 0.75;
     g.strokeStyle = C(view.me);
@@ -1932,10 +1935,10 @@ function draw(g, s, view) {
     g.globalAlpha = 1;
   }
   if (T && now - T.t < 0.5 && !view.calm) {
-    const u = (now - T.t) / 0.5,
-      a = 1 - (1 - Math.min(1, u * 1.6)) ** 3,
-      b = Math.max(0, u * 1.5 - 0.5),
-      at = (k) => [T.x0 + (T.x - T.x0) * k, T.y0 + (T.y - T.y0) * k];
+    const u = (now - T.t) / 0.5;
+    const a = 1 - (1 - Math.min(1, u * 1.6)) ** 3;
+    const b = Math.max(0, u * 1.5 - 0.5);
+    const at = (k) => [T.x0 + (T.x - T.x0) * k, T.y0 + (T.y - T.y0) * k];
     g.globalAlpha = 0.55 * (1 - u);
     g.strokeStyle = C(view.me);
     g.lineWidth = 10 * (1 - u) + 2;
@@ -1948,8 +1951,8 @@ function draw(g, s, view) {
   // Effects
   let dice = 0;
   for (let i = fx.length - 1; i >= 0; i--) {
-    const e = fx[i],
-      u = (now - e.t) / e.d;
+    const e = fx[i];
+    const u = (now - e.t) / e.d;
     if (u >= 1 || u < 0) {
       fx.splice(i, 1);
       continue;
@@ -1959,8 +1962,8 @@ function draw(g, s, view) {
       if (z < 0.6 || ++dice > 26) continue;
       g.globalAlpha = u > 0.7 ? (1 - u) / 0.3 : 1;
       const y = e.y - 25 - (view.calm ? 0 : Math.sin(Math.min(1, u * 2.4) * Math.PI) * 4);
-      const A = LINES[s.players[e.a[0]].color],
-        B = LINES[s.players[e.b[0]].color];
+      const A = LINES[s.players[e.a[0]].color];
+      const B = LINES[s.players[e.b[0]].color];
       for (const [n, side, L] of [
         [e.a[2], -1, A],
         [e.b[2], 1, B],
@@ -1974,8 +1977,8 @@ function draw(g, s, view) {
           g.fill();
           g.stroke();
         } // the extra dice, stacked behind
-      const fade = g.globalAlpha,
-        win = view.calm ? 0 : Math.max(0, Math.sin(Math.min(1, u * 2.2) * Math.PI)) * 0.3; // the winning die jumps, the losing one dims, and one that wins a tie for two reasons has a golden edge
+      const fade = g.globalAlpha;
+      const win = view.calm ? 0 : Math.max(0, Math.sin(Math.min(1, u * 2.2) * Math.PI)) * 0.3; // the winning die jumps, the losing one dims, and one that wins a tie for two reasons has a golden edge
       [
         [e.a, -8, A],
         [e.b, 8, B],
@@ -2027,8 +2030,8 @@ function draw(g, s, view) {
       g.arc(e.x, e.y, 26 - 18 * u, 0, TAU);
       g.stroke();
     } else if (e.k === 'boom') {
-      const R = RULES.strike.r,
-        q = 1 - (1 - u) ** 3;
+      const R = RULES.strike.r;
+      const q = 1 - (1 - u) ** 3;
       g.globalAlpha = (1 - u) * 0.75;
       g.fillStyle = C(e.o);
       g.beginPath();
@@ -2048,8 +2051,8 @@ function draw(g, s, view) {
       g.arc(e.x, e.y, 20 + u * 200, 0, TAU);
       g.stroke();
       g.globalAlpha = u > 0.75 ? (1 - u) * 4 : 1;
-      const K = LINES[s.players[e.o].color],
-        h = view.calm ? 0 : 26 * (1 - (1 - u) ** 2);
+      const K = LINES[s.players[e.o].color];
+      const h = view.calm ? 0 : 26 * (1 - (1 - u) ** 2);
       g.save();
       g.translate(e.x, e.y - 24 - h);
       g.scale(1 / Math.min(1, z), 1 / Math.min(1, z));
@@ -2151,8 +2154,8 @@ function draw(g, s, view) {
   // Something about to be built
   const G = view.ghost;
   if (G && G.k !== 'wall' && G.x !== undefined) {
-    const R = RULES[G.k],
-      c = G.why ? P.no : C(view.me);
+    const R = RULES[G.k];
+    const c = G.why ? P.no : C(view.me);
     if (G.k === 'strike') {
       g.globalAlpha = 0.22;
       g.fillStyle = c;
@@ -2209,22 +2212,22 @@ function draw(g, s, view) {
 
   // Screen-space overlays
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const sx = (x) => (x - cam.x) * z + W / 2,
-    sy = (y) => (y - cam.y) * z + H / 2;
+  const sx = (x) => (x - cam.x) * z + W / 2;
+  const sy = (y) => (y - cam.y) * z + H / 2;
   // Online, people's names in their colours: on their bases, or on their troops when no base of theirs is in sight. Computers have none.
   if (view.names)
     for (const p of s.players) {
       const name = view.names[p.id];
       if (!name || p.id === view.me || !p.alive) continue;
-      const homes = s.structs.filter((b) => b.k === 'base' && b.o === p.id && on(b.x, b.y, 0)),
-        k = W <= 640 ? 0.66 : Math.max(0.72, Math.min(1, z / 0.7)),
-        at = (x, y) => {
-          g.save();
-          g.translate(x, y);
-          g.scale(k, k);
-          label(g, name, 0, 0, LINES[p.color].c, LINES[p.color].on, 0);
-          g.restore();
-        };
+      const homes = s.structs.filter((b) => b.k === 'base' && b.o === p.id && on(b.x, b.y, 0));
+      const k = W <= 640 ? 0.66 : Math.max(0.72, Math.min(1, z / 0.7));
+      const at = (x, y) => {
+        g.save();
+        g.translate(x, y);
+        g.scale(k, k);
+        label(g, name, 0, 0, LINES[p.color].c, LINES[p.color].on, 0);
+        g.restore();
+      };
       for (const b of homes) at(sx(b.x), sy(b.y + RULES.base.r + 8) + 16 * k);
       const q = homes.length
         ? null
@@ -2257,9 +2260,9 @@ function draw(g, s, view) {
     g.lineWidth = 3;
     g.strokeStyle = C(view.me);
     g.stroke();
-    const n = view.sel.size,
-      pop = view.calm ? 0 : Math.max(0, 1 - (now - (q.t || 0)) / 0.16) * 0.28,
-      ly = Math.max(26 + (view.top || 0), Math.min(q.sy - q.r - 20, q.sy - 74));
+    const n = view.sel.size;
+    const pop = view.calm ? 0 : Math.max(0, 1 - (now - (q.t || 0)) / 0.16) * 0.28;
+    const ly = Math.max(26 + (view.top || 0), Math.min(q.sy - q.r - 20, q.sy - 74));
     g.save();
     g.translate(q.sx, ly);
     g.scale(1.25 + pop, 1.25 + pop);
@@ -2280,24 +2283,24 @@ function draw(g, s, view) {
     }
   if (view.duel) {
     // the tutorial's slow fight: two troops, with dice big enough to read
-    const d = view.duel,
-      R = Lesson.ROLL,
-      since = d.t - Lesson.WAIT,
-      met = d.t >= Lesson.MEET,
-      far = view.calm ? 0 : Math.max(0, 1 - d.t / Lesson.MEET) * 44,
-      shown = since >= R,
-      X = sx(d.x) + (d.up ? (d.up[d.n] ? -58 : 58) : 0),
-      Y = sy(d.y),
-      best = d.rounds[d.n].map((r) => Math.max(...r)),
-      win = best[0] > best[1] ? 0 : 1;
+    const d = view.duel;
+    const R = Lesson.ROLL;
+    const since = d.t - Lesson.WAIT;
+    const met = d.t >= Lesson.MEET;
+    const far = view.calm ? 0 : Math.max(0, 1 - d.t / Lesson.MEET) * 44;
+    const shown = since >= R;
+    const X = sx(d.x) + (d.up ? (d.up[d.n] ? -58 : 58) : 0);
+    const Y = sy(d.y);
+    const best = d.rounds[d.n].map((r) => Math.max(...r));
+    const win = best[0] > best[1] ? 0 : 1;
     d.rounds[d.n].forEach((dice, i) => {
-      const L = LINES[s.players[i ? 1 - view.me : view.me].color],
-        x = X + (i ? 58 + far : -58 - far),
-        out = shown && i !== win,
-        hop =
-          shown && i === win && !view.calm
-            ? Math.max(0, Math.sin(Math.min(1, (since - R) * 2.5) * Math.PI)) * 12
-            : 0;
+      const L = LINES[s.players[i ? 1 - view.me : view.me].color];
+      const x = X + (i ? 58 + far : -58 - far);
+      const out = shown && i !== win;
+      const hop =
+        shown && i === win && !view.calm
+          ? Math.max(0, Math.sin(Math.min(1, (since - R) * 2.5) * Math.PI)) * 12
+          : 0;
       g.globalAlpha = out ? Math.max(0.12, 1 - (since - R) * 1.4) : 1;
       g.fillStyle = L.c;
       g.strokeStyle = P.ink;
@@ -2308,16 +2311,10 @@ function draw(g, s, view) {
       g.stroke();
       if (met)
         dice.forEach((n, j) => {
-          const lost = shown && (i !== win || n !== best[i]),
-            pip =
-              since < 0
-                ? 0
-                : shown
-                  ? n
-                  : view.calm
-                    ? 0
-                    : 1 + ((Math.floor(now * 13) * 5 + i * 3 + j * 2) % 6),
-            w = dice.length > 1 ? 3 : 3.6;
+          const lost = shown && (i !== win || n !== best[i]);
+          const pip =
+            since < 0 ? 0 : shown ? n : view.calm ? 0 : 1 + ((Math.floor(now * 13) * 5 + i * 3 + j * 2) % 6);
+          const w = dice.length > 1 ? 3 : 3.6;
           g.save();
           g.globalAlpha = lost ? 0.35 : 1;
           g.translate(x + (j - (dice.length - 1) / 2) * 50, Y - 30 - hop);
@@ -2343,8 +2340,8 @@ function draw(g, s, view) {
   // How long until a siege crate lands
   for (const d of s.drops || [])
     if (d.k === 'siege' && s.t < d.at) {
-      const x = sx(d.x),
-        y = sy(d.y + Sim.ringOf(d)) + 22;
+      const x = sx(d.x);
+      const y = sy(d.y + Sim.ringOf(d)) + 22;
       if (x > -40 && x < W + 40 && y > 0 && y < H)
         label(g, `Siege crate ${Math.ceil(d.at - s.t)}`, x, y, P.ink, P.land, 0);
     }
@@ -2352,12 +2349,12 @@ function draw(g, s, view) {
   if (view.me !== null)
     for (const d of s.drops || []) {
       if (d.own >= 0 && !d.band?.length) continue; // a hoard is for finding
-      const x = sx(d.x),
-        y = sy(d.y);
+      const x = sx(d.x);
+      const y = sy(d.y);
       if (x > -20 && x < W + 20 && y > -20 && y < H + 20) continue;
-      const ex = Math.max(34, Math.min(W - 34, x)),
-        ey = Math.max(150, Math.min(H - 160, y)),
-        a = Math.atan2(y - ey, x - ex);
+      const ex = Math.max(34, Math.min(W - 34, x));
+      const ey = Math.max(150, Math.min(H - 160, y));
+      const a = Math.atan2(y - ey, x - ex);
       g.fillStyle = P.ink;
       g.beginPath();
       g.arc(ex, ey, 20, 0, TAU);
@@ -2380,12 +2377,12 @@ function draw(g, s, view) {
   if (view.me !== null)
     for (const b of s.structs)
       if ((b.o === view.me || (b.k === 'base' && mate(b.o))) && b.capBy >= 0) {
-        const x = sx(b.x),
-          y = sy(b.y);
+        const x = sx(b.x);
+        const y = sy(b.y);
         if (x > 0 && x < W && y > 0 && y < H) continue;
-        const ex = Math.max(34, Math.min(W - 34, x)),
-          ey = Math.max(120, Math.min(H - 130, y)),
-          c = C(b.capBy);
+        const ex = Math.max(34, Math.min(W - 34, x));
+        const ey = Math.max(120, Math.min(H - 130, y));
+        const c = C(b.capBy);
         g.fillStyle = P.paper;
         g.beginPath();
         g.arc(ex, ey, 21, 0, TAU);
@@ -2403,8 +2400,8 @@ const flags = new Map();
 function bearer(o, list) {
   const old = list.find((q) => q.t.id === flags.get(o));
   if (old) return old;
-  let best = null,
-    most = -1;
+  let best = null;
+  let most = -1;
   for (let i = 0, step = Math.ceil(list.length / 24); i < list.length; i += step) {
     const a = list[i];
     let n = 0;

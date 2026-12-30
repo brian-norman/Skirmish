@@ -8,8 +8,8 @@ if (!lv)
   for (const l of ['easy', 'normal', 'hard'])
     cp.spawn(process.execPath, [import.meta.filename, l], { stdio: 'inherit' });
 else {
-  const d = [],
-    t0 = Date.now();
+  const d = [];
+  const t0 = Date.now();
   for (let g = 0; g < 8 && Date.now() - t0 < 40000; g++) {
     const s = Sim.create({ players: 4, seed: 300 + g * 31 });
     while (s.players[0].alive && s.over === null && s.day < 20) {

@@ -4,40 +4,40 @@
 // (CUES) comes up only when there is something to use it on, once each. Everything it remembers is in s.coach, as plain data, so that it is saved with the war.
 import * as Sim from './sim.ts';
 
-const { RULES, sin, cos } = Sim,
-  hyp = (x, y) => Math.sqrt(x * x + y * y),
-  ME = 0,
-  FOE = 1,
-  DAY = RULES.daySeconds;
-const WIDE = 1400,
-  HIGH = 1000; // lying down. Standing up, for a phone, it is turned so that you start at the bottom
-const REST = 10,
-  AGAIN = 30; // seconds of quiet between prompts, and before the same one may come back
+const { RULES, sin, cos } = Sim;
+const hyp = (x, y) => Math.sqrt(x * x + y * y);
+const ME = 0;
+const FOE = 1;
+const DAY = RULES.daySeconds;
+const WIDE = 1400;
+const HIGH = 1000; // lying down. Standing up, for a phone, it is turned so that you start at the bottom
+const REST = 10;
+const AGAIN = 30; // seconds of quiet between prompts, and before the same one may come back
 const CALM = [0.7, 0.7, 0.85]; // how fast the first days go by
 const QUIET = 70; // seconds of war before the first crate
-const FIRST = 2,
-  VISIT = 0.4,
-  BAND = 5,
-  MORE = 3; // from this day (0 is the first) the rival comes once a day at this time, with so many, and so many more each day
+const FIRST = 2;
+const VISIT = 0.4;
+const BAND = 5;
+const MORE = 3; // from this day (0 is the first) the rival comes once a day at this time, with so many, and so many more each day
 
 function build({ portrait = false, colors = [0, 1], seed = 1, again = false } = {}) {
   // again: they have played this one before, so go straight to the war
-  const on = (x, y) => (portrait ? [y, WIDE - x] : [x, y]),
-    s = Sim.blank({ players: 2, w: portrait ? HIGH : WIDE, h: portrait ? WIDE : HIGH, seed, colors }),
-    G = RULES.gate,
-    turn = (Math.PI * 2) / G.segments;
-  const post = on(540, 700),
-    spot = on(250, 850),
-    hill = (x, y) => [...on(x, y), 82],
-    wood = (x, y) =>
-      [
-        [0, 0, 52],
-        [44, 12, 38],
-        [-42, 14, 36],
-      ].map(([u, v, r]) => {
-        const [X, Y] = on(x + u, y + v);
-        return [X, Y, r];
-      });
+  const on = (x, y) => (portrait ? [y, WIDE - x] : [x, y]);
+  const s = Sim.blank({ players: 2, w: portrait ? HIGH : WIDE, h: portrait ? WIDE : HIGH, seed, colors });
+  const G = RULES.gate;
+  const turn = (Math.PI * 2) / G.segments;
+  const post = on(540, 700);
+  const spot = on(250, 850);
+  const hill = (x, y) => [...on(x, y), 82];
+  const wood = (x, y) =>
+    [
+      [0, 0, 52],
+      [44, 12, 38],
+      [-42, 14, 36],
+    ].map(([u, v, r]) => {
+      const [X, Y] = on(x + u, y + v);
+      return [X, Y, r];
+    });
   s.hills = [hill(440, 370), hill(960, 630)];
   s.woods = [...wood(700, 810), ...wood(700, 190)]; // the same ground for both, turned half way round
   [on(240, 600), on(1160, 400)].forEach(([x, y], o) => {
@@ -75,18 +75,18 @@ function build({ portrait = false, colors = [0, 1], seed = 1, again = false } = 
 }
 
 const near = ([x, y], r) => [
-    [x - r, y - r],
-    [x + r, y + r],
-  ],
-  at = (b) => [b.x, b.y];
-const home = (s, o) => s.structs.find((b) => b.k === 'base' && b.o === o),
-  mine = (s) => s.troops.filter((t) => t.o === ME),
-  foes = (s) => s.troops.filter((t) => t.o === FOE);
+  [x - r, y - r],
+  [x + r, y + r],
+];
+const at = (b) => [b.x, b.y];
+const home = (s, o) => s.structs.find((b) => b.k === 'base' && b.o === o);
+const mine = (s) => s.troops.filter((t) => t.o === ME);
+const foes = (s) => s.troops.filter((t) => t.o === FOE);
 const heading = (s, [x, y], r, n = 1) => mine(s).filter((t) => hyp(t.tx - x, t.ty - y) < r).length >= n;
 const post = (s) =>
   s.structs.find((b) => b.k === 'barracks' && b.x === s.coach.post[0] && b.y === s.coach.post[1]);
-const dist = (a, b) => hyp(a.x - b.x, a.y - b.y),
-  closest = (list, to) => list.reduce((m, b) => (!m || dist(b, to) < dist(m, to) ? b : m), null);
+const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
+const closest = (list, to) => list.reduce((m, b) => (!m || dist(b, to) < dist(m, to) ? b : m), null);
 const pick = (e) => (e.sel ? 'Tap' : 'Select all your troops, then tap');
 const name = (b) => (b.k === 'base' ? 'base' : b.k);
 
@@ -159,19 +159,19 @@ const raiders = (s) =>
   });
 // Where a wall would stop them: a straight line across their way, in front of what they are after
 function across(s) {
-  const band = raiders(s),
-    b = target(s, band[0]),
-    n = band.length,
-    dx = band.reduce((q, t) => q + t.x, 0) / n - b.x,
-    dy = band.reduce((q, t) => q + t.y, 0) / n - b.y,
-    d = hyp(dx, dy),
-    u = dx / d,
-    v = dy / d,
-    L = RULES.wall.length;
+  const band = raiders(s);
+  const b = target(s, band[0]);
+  const n = band.length;
+  const dx = band.reduce((q, t) => q + t.x, 0) / n - b.x;
+  const dy = band.reduce((q, t) => q + t.y, 0) / n - b.y;
+  const d = hyp(dx, dy);
+  const u = dx / d;
+  const v = dy / d;
+  const L = RULES.wall.length;
   for (let r = b.k === 'base' ? RULES.gate.radius + 40 : 90; r < d - 60; r += 15) {
-    const x = b.x + u * r,
-      y = b.y + v * r,
-      p = (k) => [x - v * k * L, y + u * k * L]; // k: pieces from the middle
+    const x = b.x + u * r;
+    const y = b.y + v * r;
+    const p = (k) => [x - v * k * L, y + u * k * L]; // k: pieces from the middle
     if (
       [-1.5, -0.5, 0.5].every(
         (k) => !Sim.wallBlockedAt(s, ME, { x1: p(k)[0], y1: p(k)[1], x2: p(k + 1)[0], y2: p(k + 1)[1] }),
@@ -183,15 +183,15 @@ function across(s) {
 }
 // Open ground for a building, near what you have. A castle goes on the side the rival comes from.
 function ground(s, k) {
-  const foe = home(s, FOE),
-    own = s.structs.filter((b) => b.o === ME),
-    b = k === 'castle' ? closest(own, foe) : home(s, ME);
-  let best = null,
-    score = 1e9;
+  const foe = home(s, FOE);
+  const own = s.structs.filter((b) => b.o === ME);
+  const b = k === 'castle' ? closest(own, foe) : home(s, ME);
+  let best = null;
+  let score = 1e9;
   for (let r = 50; r < 260; r += 15)
     for (let i = 0; i < 16; i++) {
-      const x = b.x + cos((i * Math.PI) / 8) * r,
-        y = b.y + sin((i * Math.PI) / 8) * r;
+      const x = b.x + cos((i * Math.PI) / 8) * r;
+      const y = b.y + sin((i * Math.PI) / 8) * r;
       if (Sim.blockedAt(s, ME, k, x, y)) continue;
       const q = r + hyp(x - foe.x, y - foe.y) * (k === 'castle' ? 0.5 : -0.3);
       if (q < score) {
@@ -201,31 +201,31 @@ function ground(s, k) {
     }
   return best;
 }
-const attacked = (s) => s.structs.find((b) => b.o === ME && b.capBy === FOE),
-  falling = (s) => s.structs.find((b) => b.k === 'base' && b.o === FOE && b.capBy === ME);
-const crate = (s) => s.drops.find((d) => d.k !== 'siege'),
-  grey = (s) =>
-    closest(
-      s.structs.filter((b) => b.o < 0 && b.capBy < 0),
-      home(s, ME),
-    ),
-  idle = (s) => mine(s).filter((t) => !t.moving).length;
-const siege = (s) => s.drops.find((d) => d.k === 'siege'),
-  sieging = (s, o) => s.players[o].siege > s.t;
+const attacked = (s) => s.structs.find((b) => b.o === ME && b.capBy === FOE);
+const falling = (s) => s.structs.find((b) => b.k === 'base' && b.o === FOE && b.capBy === ME);
+const crate = (s) => s.drops.find((d) => d.k !== 'siege');
+const grey = (s) =>
+  closest(
+    s.structs.filter((b) => b.o < 0 && b.capBy < 0),
+    home(s, ME),
+  );
+const idle = (s) => mine(s).filter((t) => !t.moving).length;
+const siege = (s) => s.drops.find((d) => d.k === 'siege');
+const sieging = (s, o) => s.players[o].siege > s.t;
 // Can everyone you have take their base? A few more than they have is not enough: you arrive in a long line, at a gate, their barracks go on training, and a castle or a
 // last stand gives them an extra die. Measured by first.js, which sends everybody once when told to. The endgame makes it easier, and siege power easier still.
 function strong(s) {
-  const b = home(s, FOE),
-    held =
-      s.players[FOE].stand ||
-      s.structs.some((c) => c.k === 'castle' && c.o === FOE && dist(c, b) < RULES.castle.aura),
-    [times, more] = sieging(s, ME) ? [1.2, 6] : s.final !== null ? [2, 10] : [2.2, 22];
+  const b = home(s, FOE);
+  const held =
+    s.players[FOE].stand ||
+    s.structs.some((c) => c.k === 'castle' && c.o === FOE && dist(c, b) < RULES.castle.aura);
+  const [times, more] = sieging(s, ME) ? [1.2, 6] : s.final !== null ? [2, 10] : [2.2, 22];
   return mine(s).length >= foes(s).length * times * (held ? 1.4 : 1) + more;
 }
 // A building of theirs, away from their base, with few people about
 const weak = (s) => {
-  const b = home(s, FOE),
-    free = idle(s);
+  const b = home(s, FOE);
+  const free = idle(s);
   return closest(
     s.structs.filter(
       (q) =>
@@ -239,12 +239,12 @@ const weak = (s) => {
   );
 };
 const summit = (s) =>
-    closest(
-      s.hills.map((h) => ({ x: h[0], y: h[1] })),
-      home(s, ME),
-    ),
-  has = (k) => (s) => s.players[ME].inv[k] > 0,
-  used = (k) => (e) => e.s.players[ME].inv[k] < e.s.coach.n[k];
+  closest(
+    s.hills.map((h) => ({ x: h[0], y: h[1] })),
+    home(s, ME),
+  );
+const has = (k) => (s) => s.players[ME].inv[k] > 0;
+const used = (k) => (e) => e.s.players[ME].inv[k] < e.s.coach.n[k];
 
 // In order of importance. when: is there something to use it on? find: what to point at, kept in s.coach.at. now: too urgent to wait its turn.
 // again: it may come back, as the war goes on. most: seconds it stays when nothing comes of it. pace: slows the war down meanwhile. look: the camera goes there by itself. note: the line in NOTES (main.ts) it makes needless.
@@ -430,14 +430,14 @@ const CUES = [
 
 const learning = (s) => !!s.coach && s.coach.i < BASICS.length;
 const rest = (s) => {
-    s.coach.rest = s.t + REST;
-  },
-  on = (s) => {
-    const q = s.coach;
-    q.i++;
-    q.well = false;
-    if (!learning(s)) rest(s);
-  }; // on to the next of the basics, or to the war
+  s.coach.rest = s.t + REST;
+};
+const on = (s) => {
+  const q = s.coach;
+  q.i++;
+  q.well = false;
+  if (!learning(s)) rest(s);
+}; // on to the next of the basics, or to the war
 const praise = (b) => ({
   id: b.id + 'Well',
   next: true,
@@ -457,13 +457,13 @@ function next(s, e) {
     return q.well ? praise(b) : b || null;
   }
   if (!home(s, ME) || !home(s, FOE)) return null;
-  const cue = CUES.find((c) => c.id === q.now),
-    end = () => {
-      q.told[q.now] = s.t;
-      q.now = null;
-      rest(s);
-    },
-    fresh = (c) => q.told[c.id] === undefined || (c.again && s.t > q.told[c.id] + AGAIN);
+  const cue = CUES.find((c) => c.id === q.now);
+  const end = () => {
+    q.told[q.now] = s.t;
+    q.now = null;
+    rest(s);
+  };
+  const fresh = (c) => q.told[c.id] === undefined || (c.again && s.t > q.told[c.id] + AGAIN);
   if (cue && !e.unread && (cue.done(e) || s.t - q.from > (cue.most || 20))) {
     end();
     return null;
@@ -492,9 +492,9 @@ function skip(s) {
 }
 // The screen fills up as things are needed: false is not there yet.
 function screen(s) {
-  const q = s.coach,
-    i = learning(s) ? q.i : BASICS.length,
-    more = i === BASICS.length && (s.day > 0 || q.now === 'raid' || q.told.raid !== undefined);
+  const q = s.coach;
+  const i = learning(s) ? q.i : BASICS.length;
+  const more = i === BASICS.length && (s.day > 0 || q.now === 'raid' || q.told.raid !== undefined);
   return { all: i > 0, barracks: i > 2, powers: i > 3, date: i > 4, castle: more, wall: more };
 }
 const pace = (s) =>
@@ -518,22 +518,22 @@ function step(s) {
     s.players[ME].offer = ['barracks', 'castle'];
   }
   if (s.day >= FIRST && s.day > (q.visit || 0) && s.t > Math.max((s.day + VISIT) * DAY, q.free + 20)) {
-    const b = home(s, FOE),
-      to =
-        b &&
-        closest(
-          s.structs.filter((x) => x.o === ME),
-          b,
-        );
+    const b = home(s, FOE);
+    const to =
+      b &&
+      closest(
+        s.structs.filter((x) => x.o === ME),
+        b,
+      );
     if (!to) return;
     if (mine(s).some((t) => dist(t, b) < 260)) {
       q.visit = s.day;
       return;
     } // you are at their door
     const idle = foes(s)
-        .filter((t) => !t.moving)
-        .sort((a, c) => dist(a, to) - dist(c, to) || a.id - c.id),
-      n = Math.min(BAND + MORE * (s.day - FIRST), idle.length - 6); // somebody stays at home
+      .filter((t) => !t.moving)
+      .sort((a, c) => dist(a, to) - dist(c, to) || a.id - c.id);
+    const n = Math.min(BAND + MORE * (s.day - FIRST), idle.length - 6); // somebody stays at home
     if (n >= BAND) {
       q.visit = s.day;
       Sim.order(

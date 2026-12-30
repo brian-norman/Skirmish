@@ -3,9 +3,9 @@ import { DESK, PHONE, browse, open, hand, onScreen } from './page.js';
 
 const out = process.argv[2] || '.';
 async function run(b, tag, opts, touch) {
-  const { p, errs, T, get } = await open(b, tag, opts),
-    box = p.viewportSize(),
-    toScreen = (x, y) => onScreen(p, x, y);
+  const { p, errs, T, get } = await open(b, tag, opts);
+  const box = p.viewportSize();
+  const toScreen = (x, y) => onScreen(p, x, y);
   p.on(
     'console',
     (m) => m.type() === 'error' && !/Failed to load|ERR_/.test(m.text()) && errs.push(m.text()),
@@ -61,16 +61,16 @@ async function run(b, tag, opts, touch) {
   await p.waitForTimeout(500);
   // the whole map first, then home
   const zoom = () =>
-      p.evaluate(() => {
-        const { cam, s } = __game,
-          b = s.structs.find((b) => b.k === 'base' && b.o === 0);
-        return {
-          z: cam.z,
-          whole: s.w * cam.z <= innerWidth + 1 && s.h * cam.z <= innerHeight + 1,
-          home: Math.hypot(b.x - cam.x, b.y - cam.y) < 1,
-        };
-      }),
-    wide = await zoom();
+    p.evaluate(() => {
+      const { cam, s } = __game;
+      const b = s.structs.find((b) => b.k === 'base' && b.o === 0);
+      return {
+        z: cam.z,
+        whole: s.w * cam.z <= innerWidth + 1 && s.h * cam.z <= innerHeight + 1,
+        home: Math.hypot(b.x - cam.x, b.y - cam.y) < 1,
+      };
+    });
+  const wide = await zoom();
   T('it opens on the whole map', wide.whole && !wide.home);
   await p.screenshot({ path: `${out}/${tag}-1open.png` });
   await p.waitForFunction(() => !__game.opening, null, { timeout: 9000 });
@@ -78,10 +78,10 @@ async function run(b, tag, opts, touch) {
   T('then zooms in on your base', near.home && near.z > wide.z);
   const { down, move, up } = await hand(p, touch);
   const base = await get(() => {
-      const b = __game.s.structs[0];
-      return [b.x, b.y];
-    }),
-    c = await toScreen(...base);
+    const b = __game.s.structs[0];
+    return [b.x, b.y];
+  });
+  const c = await toScreen(...base);
   // the rules, during a war: it waits until they are closed
   await p.click('#moreBtn');
   await p.click('#rulesBtn');
@@ -180,15 +180,15 @@ async function run(b, tag, opts, touch) {
     __game.cam.y = b.y;
   });
   const spot = await get(() => {
-    const s = __game.s,
-      b = s.structs[0],
-      c = __game.cam;
+    const s = __game.s;
+    const b = s.structs[0];
+    const c = __game.cam;
     for (let r = 60; r < 330; r += 12)
       for (let a = 0; a < 6.28; a += 0.2) {
-        const x = b.x + Math.cos(a) * r,
-          y = b.y + Math.sin(a) * r,
-          X = (x - c.x) * c.z + innerWidth / 2,
-          Y = (y - c.y) * c.z + innerHeight / 2;
+        const x = b.x + Math.cos(a) * r;
+        const y = b.y + Math.sin(a) * r;
+        const X = (x - c.x) * c.z + innerWidth / 2;
+        const Y = (y - c.y) * c.z + innerHeight / 2;
         if (
           X > 40 &&
           X < innerWidth - 40 &&
@@ -203,8 +203,8 @@ async function run(b, tag, opts, touch) {
     const b = await p.locator('#t-' + k).boundingBox();
     return [b.x + b.width / 2, b.y + b.height / 2];
   };
-  const lift = touch ? 56 : 0,
-    t1 = await tb('barracks');
+  const lift = touch ? 56 : 0;
+  const t1 = await tb('barracks');
   await down(...t1);
   await move(t1[0], t1[1] - 30);
   await move(c[0], c[1] + lift);
@@ -220,11 +220,11 @@ async function run(b, tag, opts, touch) {
   );
   // leaving the page pauses, and says so on return
   const leave = (hidden) =>
-      p.evaluate((h) => {
-        Object.defineProperty(document, 'hidden', { value: h, configurable: true });
-        document.dispatchEvent(new Event('visibilitychange'));
-      }, hidden),
-    shown = () => p.isVisible('#paused');
+    p.evaluate((h) => {
+      Object.defineProperty(document, 'hidden', { value: h, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  const shown = () => p.isVisible('#paused');
   await leave(true);
   await leave(false);
   T('coming back shows the paused popup', await shown());
@@ -269,19 +269,19 @@ async function run(b, tag, opts, touch) {
   // draw walls: tap the tray, then drag on the map
   const t2 = await tb('wall');
   touch ? await p.touchscreen.tap(...t2) : await p.mouse.click(...t2);
-  const w0 = await get(() => __game.s.walls.filter((w) => w.o === 0).length),
-    z = await get(() => __game.cam.z);
+  const w0 = await get(() => __game.s.walls.filter((w) => w.o === 0).length);
+  const z = await get(() => __game.cam.z);
   const line = await get(() => {
-    const s = __game.s,
-      b = s.structs[0],
-      c = __game.cam;
+    const s = __game.s;
+    const b = s.structs[0];
+    const c = __game.cam;
     for (let r = 180; r < 330; r += 15)
       for (let a = 0; a < 6.28; a += 0.15) {
-        const x = b.x + Math.cos(a) * r,
-          y = b.y + Math.sin(a) * r,
-          L = (i) => ({ x1: x + i * 40, y1: y, x2: x + i * 40 + 40, y2: y }),
-          X = (x - c.x) * c.z + innerWidth / 2,
-          Y = (y - c.y) * c.z + innerHeight / 2;
+        const x = b.x + Math.cos(a) * r;
+        const y = b.y + Math.sin(a) * r;
+        const L = (i) => ({ x1: x + i * 40, y1: y, x2: x + i * 40 + 40, y2: y });
+        const X = (x - c.x) * c.z + innerWidth / 2;
+        const Y = (y - c.y) * c.z + innerHeight / 2;
         if (
           X > 50 &&
           X + 135 * c.z < innerWidth - 50 &&
@@ -303,28 +303,27 @@ async function run(b, tag, opts, touch) {
     await up();
     T('walls drawn', (await get(() => __game.s.walls.filter((w) => w.o === 0).length)) === w0 + 3);
     // one line, and the tray lets go, so the next press is for troops again
-    const armed = () => get(() => document.querySelector('#t-wall').getAttribute('aria-pressed') === 'true'),
-      count = () => get(() => __game.s.walls.filter((w) => w.o === 0).length),
-      arm = async () => {
-        touch ? await p.touchscreen.tap(...t2) : await p.mouse.click(...t2);
-        await p.waitForTimeout(60);
-      };
+    const armed = () => get(() => document.querySelector('#t-wall').getAttribute('aria-pressed') === 'true');
+    const count = () => get(() => __game.s.walls.filter((w) => w.o === 0).length);
+    const arm = async () => {
+      touch ? await p.touchscreen.tap(...t2) : await p.mouse.click(...t2);
+      await p.waitForTimeout(60);
+    };
     const pull = async (a, b) => {
-        await down(...a);
-        for (let i = 1; i <= 8; i++)
-          await move(a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8);
-        await up();
-        await p.waitForTimeout(60);
-      },
-      tap = async (x, y) => {
-        await down(x, y);
-        await up();
-        await p.waitForTimeout(60);
-      };
+      await down(...a);
+      for (let i = 1; i <= 8; i++) await move(a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8);
+      await up();
+      await p.waitForTimeout(60);
+    };
+    const tap = async (x, y) => {
+      await down(x, y);
+      await up();
+      await p.waitForTimeout(60);
+    };
     await p.waitForTimeout(60);
     T('walls are put away after one line', !(await armed()));
-    const w1 = await count(),
-      c0 = await get(() => [__game.cam.x, __game.cam.y]);
+    const w1 = await count();
+    const c0 = await get(() => [__game.cam.x, __game.cam.y]);
     await pull(line, [line[0] + 60, line[1] + 60]);
     T('so the next drag moves the map', (await count()) === w1 && (await get(() => __game.cam.x)) !== c0[0]);
     await p.waitForTimeout(1300);
@@ -357,13 +356,13 @@ async function run(b, tag, opts, touch) {
     });
     await arm();
     const spare = await get(() => {
-      const s = __game.s,
-        c = __game.cam,
-        on = (t) => [(t.x - c.x) * c.z + innerWidth / 2, (t.y - c.y) * c.z + innerHeight / 2],
-        t = s.troops
-          .filter((t) => t.o === 0)
-          .map(on)
-          .find(([x, y]) => x > 50 && x < innerWidth - 50 && y > 150 && y < innerHeight - 220);
+      const s = __game.s;
+      const c = __game.cam;
+      const on = (t) => [(t.x - c.x) * c.z + innerWidth / 2, (t.y - c.y) * c.z + innerHeight / 2];
+      const t = s.troops
+        .filter((t) => t.o === 0)
+        .map(on)
+        .find(([x, y]) => x > 50 && x < innerWidth - 50 && y > 150 && y < innerHeight - 220);
       return t;
     });
     await tap(...spare);
@@ -375,12 +374,12 @@ async function run(b, tag, opts, touch) {
       __game.view.sel = new Set();
     });
     const bare = await get(() => {
-      const s = __game.s,
-        c = __game.cam;
+      const s = __game.s;
+      const c = __game.cam;
       for (let y = 160; y < innerHeight - 230; y += 20)
         for (let x = 60; x < innerWidth - 60; x += 20) {
-          const X = (x - innerWidth / 2) / c.z + c.x,
-            Y = (y - innerHeight / 2) / c.z + c.y;
+          const X = (x - innerWidth / 2) / c.z + c.x;
+          const Y = (y - innerHeight / 2) / c.z + c.y;
           if (s.troops.every((t) => Math.hypot(t.x - X, t.y - Y) > 90)) return [x, y];
         }
     });
@@ -415,8 +414,8 @@ async function run(b, tag, opts, touch) {
   T(
     'a fought war that is still on',
     await get(() => {
-      const s = __game.s,
-        was = JSON.stringify(s);
+      const s = __game.s;
+      const was = JSON.stringify(s);
       let tries = 0;
       do {
         Object.assign(s, JSON.parse(was));
@@ -472,8 +471,8 @@ async function run(b, tag, opts, touch) {
   T('resume after reload: ' + day, await get(() => __game.s.day >= 3));
   // winning
   await get(() => {
-    const s = __game.s,
-      one = s.troops.find((t) => t.o === 0) || s.troops[0];
+    const s = __game.s;
+    const one = s.troops.find((t) => t.o === 0) || s.troops[0];
     /* I may have a base and nobody left */ for (const b of s.structs)
       if (b.k === 'base' && b.o !== 0) {
         b.cap = 0.999;

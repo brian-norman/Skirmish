@@ -10,21 +10,21 @@ import * as AI from '../src/ai.ts';
 import * as C from '../src/campaign.ts';
 import farm from './farm.js';
 
-const N = +process.argv[2] || 8,
-  sweep = process.argv[4],
-  only = process.argv[3],
-  hyp = Math.hypot,
-  H = 1 / 30;
-const mine = (s) => s.troops.filter((t) => t.o === 0),
-  go = (s, ts, x, y) =>
-    ts.length &&
-    Sim.order(
-      s,
-      0,
-      ts.map((t) => t.id),
-      x,
-      y,
-    );
+const N = +process.argv[2] || 8;
+const sweep = process.argv[4];
+const only = process.argv[3];
+const hyp = Math.hypot;
+const H = 1 / 30;
+const mine = (s) => s.troops.filter((t) => t.o === 0);
+const go = (s, ts, x, y) =>
+  ts.length &&
+  Sim.order(
+    s,
+    0,
+    ts.map((t) => t.id),
+    x,
+    y,
+  );
 const near = (s, o, x, y, r) => s.troops.filter((t) => t.o === o && hyp(t.x - x, t.y - y) < r);
 function put(s, k, x, y) {
   for (let r = 0; r < 260; r += 14)
@@ -44,9 +44,9 @@ function bot(s, kind) {
   const b = s.structs.find((q) => q.k === 'base' && q.o === 0);
   if (!b) return;
   put(s, 'barracks', b.x + 170, b.y);
-  const id = s.mission.id,
-    free = mine(s).filter((t) => !t.moving),
-    room = Sim.housing(s, 0);
+  const id = s.mission.id;
+  const free = mine(s).filter((t) => !t.moving);
+  const room = Sim.housing(s, 0);
   const post = s.structs
     .filter((q) => q.o < 0)
     .sort((u, v) => hyp(u.x - b.x, u.y - b.y) - hyp(v.x - b.x, v.y - b.y))[0]; // free posts first
@@ -65,18 +65,18 @@ function bot(s, kind) {
     return;
   }
   const rest = free.filter((t) => !s.structs.some((q) => q.capBy === 0 && hyp(q.x - t.x, q.y - t.y) < 90));
-  let at,
-    need = 12,
-    from;
+  let at;
+  let need = 12;
+  let from;
   if (id === 'hill') {
     at = [800, 550];
     need = near(s, 1, ...at, 130).length * 1.5 + 6;
     from = [800, 330];
     if (kind === 'keen' && near(s, 0, ...at, 90).length > 8) put(s, 'castle', ...at);
   } else if (id === 'bridge') {
-    const own = (q) => s.structs.some((v) => v.o === 0 && v.x === q[0]),
-      n = [700, 525],
-      f = [1015, 525];
+    const own = (q) => s.structs.some((v) => v.o === 0 && v.x === q[0]);
+    const n = [700, 525];
+    const f = [1015, 525];
     at = own(n) ? f : n;
     if (kind === 'keen') at = own(f) ? n : f;
     need = kind === 'keen' ? 26 : 24;
@@ -96,8 +96,8 @@ function bot(s, kind) {
     if (kind === 'keen' && !q) from = [1200, 700];
     if (!q && s.day < 4) return;
   }
-  const there = rest.filter((t) => hyp(t.x - at[0], t.y - at[1]) < 60),
-    crew = rest.filter((t) => !there.includes(t));
+  const there = rest.filter((t) => hyp(t.x - at[0], t.y - at[1]) < 60);
+  const crew = rest.filter((t) => !there.includes(t));
   if (kind === 'keen' && from) {
     const set = crew.filter((t) => hyp(t.x - from[0], t.y - from[1]) < 110);
     if (set.length < need)
@@ -132,9 +132,9 @@ function fetch(s, kind, free, share) {
   for (const d of [...s.drops].filter((d) => !(d.own >= 0)).sort((u, v) => u.at - v.at)) {
     if (kind === 'plain' && s.t < d.at) continue;
     const here = mine(s).filter(
-        (t) => hyp(t.tx - d.x, t.ty - d.y) < 70 || hyp(t.x - d.x, t.y - d.y) < 60,
-      ).length,
-      want = kind === 'keen' ? Math.max(9, near(s, 1, d.x, d.y, 200).length * 1.5 + 4) : 9;
+      (t) => hyp(t.tx - d.x, t.ty - d.y) < 70 || hyp(t.x - d.x, t.y - d.y) < 60,
+    ).length;
+    const want = kind === 'keen' ? Math.max(9, near(s, 1, d.x, d.y, 200).length * 1.5 + 4) : 9;
     if (here < want)
       go(
         s,
@@ -159,10 +159,10 @@ function rob(s, kind, free, share) {
           free.reduce((m, t) => Math.min(m, hyp(t.x - q.x, t.y - q.y)), 1e9) / Sim.RULES.troop.speed,
         );
     const here = mine(s).filter(
-        (t) => hyp(t.tx - q.x, t.ty - q.y) < 110 || hyp(t.x - d.x, t.y - d.y) < 60,
-      ).length,
-      foes = near(s, 1, d.x, d.y, 130).length,
-      want = kind === 'keen' ? Math.max(10, foes * 1.4 + 4) : 14;
+      (t) => hyp(t.tx - q.x, t.ty - q.y) < 110 || hyp(t.x - d.x, t.y - d.y) < 60,
+    ).length;
+    const foes = near(s, 1, d.x, d.y, 130).length;
+    const want = kind === 'keen' ? Math.max(10, foes * 1.4 + 4) : 14;
     if (kind === 'keen' && foes && free.length + here < want) continue;
     if (kind === 'keen' && foes > 6 && far < 260) Sim.place(s, 0, 'strike', q.x, q.y);
     if (here < want)
@@ -176,48 +176,48 @@ function rob(s, kind, free, share) {
 }
 // March on a place once enough are free: keen waits for the odds, plain only for a crowd
 function storm(s, kind, crew, at, least) {
-  const foes = near(s, 1, ...at, 150).length,
-    there = crew.filter((t) => hyp(t.x - at[0], t.y - at[1]) < 60),
-    rest = crew.filter((t) => !there.includes(t));
+  const foes = near(s, 1, ...at, 150).length;
+  const there = crew.filter((t) => hyp(t.x - at[0], t.y - at[1]) < 60);
+  const rest = crew.filter((t) => !there.includes(t));
   if (there.length > 5 && !foes) return;
   if (crew.length >= (kind === 'keen' ? Math.max(least, foes * 1.5 + 6) : least)) {
     if (s.players[0].inv.strike && foes > 4) Sim.place(s, 0, 'strike', ...at);
     go(s, rest, ...at);
   }
 }
-const taking = (s) => (t) => !s.structs.some((q) => q.capBy === 0 && hyp(q.x - t.x, q.y - t.y) < 90),
-  mineAt = (s) => (q) => s.structs.some((v) => v.x === q[0] && v.y === q[1] && Sim.ally(s, v.o, 0));
+const taking = (s) => (t) => !s.structs.some((q) => q.capBy === 0 && hyp(q.x - t.x, q.y - t.y) < 90);
+const mineAt = (s) => (q) => s.structs.some((v) => v.x === q[0] && v.y === q[1] && Sim.ally(s, v.o, 0));
 const HIVE = [
-    [930, 650],
-    [930, 230],
-    [1240, 790],
-    [1450, 230],
-    [1510, 600],
-  ],
-  CAMPS = [
-    [560, 620],
-    [1120, 830],
-    [1500, 330],
-  ];
+  [930, 650],
+  [930, 230],
+  [1240, 790],
+  [1450, 230],
+  [1510, 600],
+];
+const CAMPS = [
+  [560, 620],
+  [1120, 830],
+  [1500, 330],
+];
 const PLANS = {
   honey(s, kind, free, b, post) {
     claim(s, free, post);
-    const own = HIVE.filter(mineAt(s)),
-      h = ((s.t / 45) % 1) * 24,
-      at = HIVE.find((q) => !own.includes(q)),
-      crew = free
-        .filter(taking(s))
-        .filter(
-          (t) => !own.some((q) => hyp(q[0] - t.x, q[1] - t.y) < 80 && near(s, 0, ...q, 80).indexOf(t) < 4),
-        );
+    const own = HIVE.filter(mineAt(s));
+    const h = ((s.t / 45) % 1) * 24;
+    const at = HIVE.find((q) => !own.includes(q));
+    const crew = free
+      .filter(taking(s))
+      .filter(
+        (t) => !own.some((q) => hyp(q[0] - t.x, q[1] - t.y) < 80 && near(s, 0, ...q, 80).indexOf(t) < 4),
+      );
     if (!at) return;
     storm(s, kind, crew, at, kind === 'plain' ? 26 : h > Sim.RULES.evening - 2 && h < 22 ? 16 : 32);
   }, // a small party by night, a big one by day
   tea(s, kind, free, b, post) {
     const d = s.drops.find((d) => d.own === 0);
     if (!d) return;
-    const by = near(s, 0, d.x, d.y, 60).length,
-      foes = near(s, 1, d.x, d.y, 260);
+    const by = near(s, 0, d.x, d.y, 60).length;
+    const foes = near(s, 1, d.x, d.y, 260);
     if (by >= (kind === 'keen' ? 14 : 9)) claim(s, free, post);
     if (kind === 'keen' && foes.length > 8 && hyp(foes[0].x - d.x, foes[0].y - d.y) > 140)
       Sim.place(s, 0, 'strike', foes[0].x, foes[0].y);
@@ -225,15 +225,15 @@ const PLANS = {
   },
   stones(s, kind, free, b) {
     const Q = [
-        [450, 480],
-        [1120, 800],
-        [1210, 290],
-      ],
-      loose = free.filter((t) => !Q.some((q) => hyp(t.x - q[0], t.y - q[1]) < 90));
+      [450, 480],
+      [1120, 800],
+      [1210, 290],
+    ];
+    const loose = free.filter((t) => !Q.some((q) => hyp(t.x - q[0], t.y - q[1]) < 90));
     for (const q of Q) {
-      const here = mine(s).filter((t) => hyp(t.tx - q[0], t.ty - q[1]) < 80).length,
-        foes = near(s, 1, ...q, 170).length,
-        want = Math.max(kind === 'keen' ? 9 : 7, kind === 'keen' ? foes * 1.5 + 3 : 0);
+      const here = mine(s).filter((t) => hyp(t.tx - q[0], t.ty - q[1]) < 80).length;
+      const foes = near(s, 1, ...q, 170).length;
+      const want = Math.max(kind === 'keen' ? 9 : 7, kind === 'keen' ? foes * 1.5 + 3 : 0);
       if (here < want) go(s, loose.sort(by(...q)).splice(0, Math.ceil(want - here)), ...q);
     }
   },
@@ -247,18 +247,18 @@ const PLANS = {
   },
   crowning(s, kind, free, b, post) {
     const Q = C.find('crowning')
-        .marks({ ...s, t: 0 })
-        .filter((m) => m.r)
-        .map((m) => m.at),
-      own = Q.filter(mineAt(s)),
-      n = kind === 'keen' ? 5 : 4,
-      crew = free
-        .filter(taking(s))
-        .filter(
-          (t) => !own.some((q) => hyp(t.x - q[0], t.y - q[1]) < 80 && near(s, 0, ...q, 80).indexOf(t) < n),
-        );
-    const x = crew.reduce((m, t) => m + t.x, 0) / (crew.length || 1),
-      y = crew.reduce((m, t) => m + t.y, 0) / (crew.length || 1);
+      .marks({ ...s, t: 0 })
+      .filter((m) => m.r)
+      .map((m) => m.at);
+    const own = Q.filter(mineAt(s));
+    const n = kind === 'keen' ? 5 : 4;
+    const crew = free
+      .filter(taking(s))
+      .filter(
+        (t) => !own.some((q) => hyp(t.x - q[0], t.y - q[1]) < 80 && near(s, 0, ...q, 80).indexOf(t) < n),
+      );
+    const x = crew.reduce((m, t) => m + t.x, 0) / (crew.length || 1);
+    const y = crew.reduce((m, t) => m + t.y, 0) / (crew.length || 1);
     const at = Q.filter((q) => !own.includes(q)).sort(
       (u, v) =>
         hyp(u[0] - x, u[1] - y) +
@@ -271,12 +271,14 @@ const PLANS = {
   hammer(s, kind, free, b, post) {
     claim(s, free, post);
     const lock = [
-        [1180, 575],
-        [1180, 245],
-        [1180, 905],
-      ].find((q) => !mineAt(s)(q)) || [1180, 575],
-      d = s.drops.find((d) => d.k === 'siege'),
-      army = mine(s).filter((t) => !s.structs.some((q) => q.capBy === 0 && hyp(q.x - t.x, q.y - t.y) < 90));
+      [1180, 575],
+      [1180, 245],
+      [1180, 905],
+    ].find((q) => !mineAt(s)(q)) || [1180, 575];
+    const d = s.drops.find((d) => d.k === 'siege');
+    const army = mine(s).filter(
+      (t) => !s.structs.some((q) => q.capBy === 0 && hyp(q.x - t.x, q.y - t.y) < 90),
+    );
     if (kind === 'keen') put(s, 'castle', b.x + 80, b.y);
     if (Sim.sieging(s, 0))
       return go(
@@ -301,8 +303,8 @@ const PLANS = {
   },
   tower(s, kind, free, b, post) {
     if (post && kind === 'keen') claim(s, free, post);
-    const z = [800, 550],
-      up = near(s, 0, ...z, 90);
+    const z = [800, 550];
+    const up = near(s, 0, ...z, 90);
     if (up.length > 8) put(s, 'castle', 800, 610);
     if (s.players[0].inv.strike) {
       const c = near(s, 1, 900, 550, 90);
@@ -313,15 +315,15 @@ const PLANS = {
   },
   medal(s, kind, free, b, post) {
     const R = [
-        [1500, 330],
-        [1230, 420],
-        [950, 300],
-        [700, 520],
-        [480, 760],
-        [240, 850],
-      ],
-      M = s.mission,
-      crew = free.filter((t) => !s.structs.some((q) => q.capBy === 0 && hyp(q.x - t.x, q.y - t.y) < 90));
+      [1500, 330],
+      [1230, 420],
+      [950, 300],
+      [700, 520],
+      [480, 760],
+      [240, 850],
+    ];
+    const M = s.mission;
+    const crew = free.filter((t) => !s.structs.some((q) => q.capBy === 0 && hyp(q.x - t.x, q.y - t.y) < 90));
     claim(s, free, post);
     const foe = s.structs
       .filter(
@@ -397,16 +399,16 @@ const PLANS = {
   },
   posts(s, kind, free, b) {
     const doors = [
-        [490, 330],
-        [1240, 390],
-        [830, 1010],
-      ],
-      guard = kind === 'keen' ? 8 : 12;
+      [490, 330],
+      [1240, 390],
+      [830, 1010],
+    ];
+    const guard = kind === 'keen' ? 8 : 12;
     for (const [x, y] of doors) {
-      const own = s.structs.some((q) => q.o === 0 && q.x === x && q.y === y),
-        foes = near(s, 1, x, y, 170).length,
-        here = mine(s).filter((t) => hyp(t.tx - x, t.ty - y) < 80).length,
-        want = kind === 'keen' && (foes || !own) ? Math.max(guard, foes * 1.6 + 4) : guard;
+      const own = s.structs.some((q) => q.o === 0 && q.x === x && q.y === y);
+      const foes = near(s, 1, x, y, 170).length;
+      const here = mine(s).filter((t) => hyp(t.tx - x, t.ty - y) < 80).length;
+      const want = kind === 'keen' && (foes || !own) ? Math.max(guard, foes * 1.6 + 4) : guard;
       if (here < want)
         go(
           s,
@@ -422,10 +424,10 @@ const PLANS = {
   pantry(s, kind, free, b, post) {
     claim(s, free, post);
     if (kind === 'keen') fetch(s, kind, free, 0.5);
-    const home = free.filter((t) => hyp(t.x - b.x, t.y - b.y) < 200).slice(0, kind === 'keen' ? 9 : 4),
-      crew = free.filter(
-        (t) => !home.includes(t) && !s.structs.some((q) => q.capBy === 0 && hyp(q.x - t.x, q.y - t.y) < 90),
-      );
+    const home = free.filter((t) => hyp(t.x - b.x, t.y - b.y) < 200).slice(0, kind === 'keen' ? 9 : 4);
+    const crew = free.filter(
+      (t) => !home.includes(t) && !s.structs.some((q) => q.capBy === 0 && hyp(q.x - t.x, q.y - t.y) < 90),
+    );
     const c =
       crew.length &&
       s.drops
@@ -437,8 +439,8 @@ const PLANS = {
           ),
         )[0];
     if (!c) return;
-    const at = crew.filter((t) => hyp(t.x - c.x, t.y - c.y) < 66),
-      foes = near(s, 1, c.x, c.y, 130).length;
+    const at = crew.filter((t) => hyp(t.x - c.x, t.y - c.y) < 66);
+    const foes = near(s, 1, c.x, c.y, 130).length;
     if (at.length > 3 && !foes) return;
     if (crew.length >= (kind === 'keen' ? foes * 1.6 + 10 : 20)) {
       if (kind === 'keen' && foes > 4) Sim.place(s, 0, 'strike', c.x, c.y);
@@ -447,10 +449,10 @@ const PLANS = {
   },
 };
 function war(id, opts, kind, seed) {
-  const done = Object.fromEntries(C.MISSIONS.slice(0, C.index(id)).map((m) => [m.id, 1])),
-    s = C.build(id, { seed, done, ...opts }),
-    real = C.find(id).real,
-    most = real ? 40 : 16;
+  const done = Object.fromEntries(C.MISSIONS.slice(0, C.index(id)).map((m) => [m.id, 1]));
+  const s = C.build(id, { seed, done, ...opts });
+  const real = C.find(id).real;
+  const most = real ? 40 : 16;
   let peak = 0;
   if (real && kind !== 'idle')
     Object.assign(s.players[0], { ai: true, mind: 'you', sharp: kind === 'keen' ? 1.3 : 0.75 });
@@ -471,12 +473,12 @@ if (farm.hand)
     war(id, how[0] === 'f' ? { form: +how.slice(1) } : { push: +how }, kind, 11 + i * 37),
   );
 else {
-  const list = C.MISSIONS.filter((m) => !only || m.id === only || m.foe === only),
-    tries = sweep
-      ? sweep.split(',').flatMap((p) => ['plain/' + p, 'keen/' + p])
-      : ['idle/f-3', 'plain/f0', 'plain/f-3', 'keen/f0', 'keen/f1.5'];
-  const jobs = [],
-    res = {};
+  const list = C.MISSIONS.filter((m) => !only || m.id === only || m.foe === only);
+  const tries = sweep
+    ? sweep.split(',').flatMap((p) => ['plain/' + p, 'keen/' + p])
+    : ['idle/f-3', 'plain/f0', 'plain/f-3', 'keen/f0', 'keen/f1.5'];
+  const jobs = [];
+  const res = {};
   for (const m of [...list].sort((a, b) => !!b.real - !!a.real))
     for (const t of tries)
       for (let i = 0; i < (t.startsWith('idle') ? Math.min(N, 4) : N); i++)
@@ -488,15 +490,15 @@ else {
 }
 function report(res, list, tries) {
   const say = (ok, t) => {
-      console.log(ok ? 'ok  ' : 'FAIL', t);
-      if (!ok) process.exitCode = 1;
-    },
-    rate = (id, t) => res[`${id}/${t}`].filter((x) => x.win).length / res[`${id}/${t}`].length;
+    console.log(ok ? 'ok  ' : 'FAIL', t);
+    if (!ok) process.exitCode = 1;
+  };
+  const rate = (id, t) => res[`${id}/${t}`].filter((x) => x.win).length / res[`${id}/${t}`].length;
   for (const m of list) {
     console.log(m.id, m.push);
     for (const t of tries) {
-      const r = res[`${m.id}/${t}`],
-        d = r.map((x) => x.day).sort((a, b) => a - b);
+      const r = res[`${m.id}/${t}`];
+      const d = r.map((x) => x.day).sort((a, b) => a - b);
       console.log(
         `  ${t.padEnd(12)} won ${r.filter((x) => x.win).length}/${r.length}  days ${d[0].toFixed(1)} / ${d[d.length >> 1].toFixed(1)} / ${d.at(-1).toFixed(1)}  rival's peak ${Math.max(...r.map((x) => x.peak))}${r.some((x) => x.stuck) ? '  UNFINISHED ' + r.filter((x) => x.stuck).length : ''}`,
       );
@@ -514,8 +516,8 @@ function report(res, list, tries) {
     say(rate(m.id, 'plain/f-3') >= 0.6, `${m.id}: plain play gets through after a few losses`);
   }
   if (only) return;
-  const n = list.length,
-    w = [0, 1, 2].map((i) => mean(list.slice(Math.round((i * n) / 3), Math.round(((i + 1) * n) / 3))));
+  const n = list.length;
+  const w = [0, 1, 2].map((i) => mean(list.slice(Math.round((i * n) / 3), Math.round(((i + 1) * n) / 3))));
   say(
     w[0] > w[1] && w[1] > w[2],
     `the story gets harder as it goes: beginning, middle and end won ${w.map((x) => Math.round(x * 100) + '%').join(', ')}`,

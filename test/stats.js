@@ -11,17 +11,17 @@ import { getPlatformProxy } from 'wrangler';
 
 const root = path.join(import.meta.dirname, '..');
 const ok = (n, v) => {
-    console.log(v ? 'ok  ' : 'FAIL', 'stats:', n);
-    if (!v) process.exitCode = 1;
-  },
-  nap = (ms) => new Promise((r) => setTimeout(r, ms));
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-stats-')),
-  devs = [];
+  console.log(v ? 'ok  ' : 'FAIL', 'stats:', n);
+  if (!v) process.exitCode = 1;
+};
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-stats-'));
+const devs = [];
 let site;
 async function serve(name, more, data) {
   // with the real settings, from a folder of their own
-  const c = new Function('return ' + fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'))(),
-    file = path.join(dir, name);
+  const c = new Function('return ' + fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'))();
+  const file = path.join(dir, name);
   delete c.previews;
   delete c.$schema;
   delete c.d1_databases;
@@ -41,7 +41,8 @@ async function serve(name, more, data) {
 }
 const d1_databases = [{ binding: 'STATS', database_name: 'skirmish-stats', database_id: 'test' }];
 // The same database, for this test to look into. Wrangler is asked for it once, since it takes seconds to start
-let db, close;
+let db;
+let close;
 async function open() {
   const only = path.join(dir, 'db.json');
   fs.writeFileSync(only, JSON.stringify({ name: 'look', compatibility_date: '2025-01-01', d1_databases }));
@@ -74,27 +75,27 @@ const post = async (body, origin = site, to = site) =>
 
 async function reports(post, site) {
   const w = {
-      war: 'aaaaaaaa',
-      player: 'pppppppp',
-      mode: 'solo',
-      people: 1,
-      rivals: 3,
-      level: 'normal',
-      mission: null,
-    },
-    end = { won: true, days: 4, kills: 9, taken: 3 },
-    so = {
-      seconds: 50,
-      played: 60,
-      quiet: 0,
-      foes: 3,
-      map: 'bay,lakes',
-      picks: 'bc',
-      story: 'u.1.2.0,c.1.0.0,c.1.0.0,c.1.0.0',
-      tempers: 'raider,warlord,looter',
-      beat: null,
-      two: '40.30.61',
-    };
+    war: 'aaaaaaaa',
+    player: 'pppppppp',
+    mode: 'solo',
+    people: 1,
+    rivals: 3,
+    level: 'normal',
+    mission: null,
+  };
+  const end = { won: true, days: 4, kills: 9, taken: 3 };
+  const so = {
+    seconds: 50,
+    played: 60,
+    quiet: 0,
+    foes: 3,
+    map: 'bay,lakes',
+    picks: 'bc',
+    story: 'u.1.2.0,c.1.0.0,c.1.0.0,c.1.0.0',
+    tempers: 'raider,warlord,looter',
+    beat: null,
+    two: '40.30.61',
+  };
   ok('a new database makes its own table', (await post(w)) === 204);
   await post({ ...w, end });
   await post({ ...w, end: { ...end, won: false } });
@@ -156,10 +157,10 @@ async function reports(post, site) {
     'two',
   ])
     await ask(`ALTER TABLE wars DROP COLUMN ${c}`);
-  const e = { ...w, war: 'eeeeeeee' },
-    row = async () => (await ask("SELECT * FROM wars WHERE war = 'eeeeeeee'"))[0],
-    put = await post({ ...e, so, device: 'phone' }),
-    was = await row();
+  const e = { ...w, war: 'eeeeeeee' };
+  const row = async () => (await ask("SELECT * FROM wars WHERE war = 'eeeeeeee'"))[0];
+  const put = await post({ ...e, so, device: 'phone' });
+  const was = await row();
   ok(
     'an older table grows the newer columns',
     put === 204 &&
@@ -191,41 +192,41 @@ async function reports(post, site) {
   );
 }
 async function wars() {
-  const b = await chromium.launch(),
-    errs = [],
-    pg = async (person = true, like = { viewport: { width: 760, height: 640 } }) => {
-      const c = await b.newContext(like);
-      if (person)
-        await c.addInitScript(() =>
-          Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }),
-        );
-      const p = await c.newPage();
-      p.on('pageerror', (e) => errs.push(e.message));
-      p.posting = new Set();
-      p.on('request', (q) => {
-        if (/\/stat$/.test(q.url())) {
-          p.posting.add(q);
-          p.fresh = true;
-        }
-      });
-      for (const k of ['requestfinished', 'requestfailed']) p.on(k, (q) => p.posting.delete(q));
-      await p.goto(site);
-      return p;
-    };
+  const b = await chromium.launch();
+  const errs = [];
+  const pg = async (person = true, like = { viewport: { width: 760, height: 640 } }) => {
+    const c = await b.newContext(like);
+    if (person)
+      await c.addInitScript(() =>
+        Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }),
+      );
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errs.push(e.message));
+    p.posting = new Set();
+    p.on('request', (q) => {
+      if (/\/stat$/.test(q.url())) {
+        p.posting.add(q);
+        p.fresh = true;
+      }
+    });
+    for (const k of ['requestfinished', 'requestfailed']) p.on(k, (q) => p.posting.delete(q));
+    await p.goto(site);
+    return p;
+  };
   const sent = async (p) => {
     for (let i = 0; (!p.fresh || p.posting.size) && i < 200; i++) await nap(50);
     p.fresh = false;
   }; // since the last look a report has set out, and all of them have arrived
   const mine = async (p, more = '') => {
-      await sent(p);
-      return ask(
-        `SELECT * FROM wars WHERE player = '${await p.evaluate(() => localStorage.getItem('skirmish.player'))}' ${more} ORDER BY started`,
-      );
-    },
-    over = (p, who) =>
-      p.evaluate((w) => {
-        __game.s.over = w === 'me' ? __game.me : w;
-      }, who);
+    await sent(p);
+    return ask(
+      `SELECT * FROM wars WHERE player = '${await p.evaluate(() => localStorage.getItem('skirmish.player'))}' ${more} ORDER BY started`,
+    );
+  };
+  const over = (p, who) =>
+    p.evaluate((w) => {
+      __game.s.over = w === 'me' ? __game.me : w;
+    }, who);
   const robot = await pg(false);
   await robot.click('#soloBtn');
   await robot.click('#play');
@@ -320,16 +321,16 @@ async function wars() {
   await a.click('#again');
   await nap(200);
   const fate = await a.evaluate(() => {
-    const s = __game.s,
-      me = __game.me,
-      all = s.players.filter((p) => p.id !== me),
-      fall = (who, by) => {
-        const b = s.structs.find((b) => b.k === 'base' && b.o === who);
-        s.players[who].alive = false;
-        s.structs = s.structs.filter((x) => x !== b);
-        s.troops = s.troops.filter((t) => t.o !== who);
-        s.ev.push({ k: 'out', who, by, x: b.x, y: b.y, gave: false });
-      };
+    const s = __game.s;
+    const me = __game.me;
+    const all = s.players.filter((p) => p.id !== me);
+    const fall = (who, by) => {
+      const b = s.structs.find((b) => b.k === 'base' && b.o === who);
+      s.players[who].alive = false;
+      s.structs = s.structs.filter((x) => x !== b);
+      s.troops = s.troops.filter((t) => t.o !== who);
+      s.ev.push({ k: 'out', who, by, x: b.x, y: b.y, gave: false });
+    };
     window.__fall = fall;
     for (const p of all.slice(1)) fall(p.id, all[0].id);
     return { n: s.players.length, first: all[0].id, temper: all[0].temper };
@@ -364,8 +365,8 @@ async function wars() {
     ['iPhone 13 landscape', 'phone'],
     ['iPad Mini', 'tablet'],
   ]) {
-    const { defaultBrowserType, ...like } = devices[name],
-      p = await pg(true, like);
+    const { defaultBrowserType, ...like } = devices[name];
+    const p = await pg(true, like);
     await p.click('#soloBtn');
     await p.click('#play');
     await nap(500);
@@ -374,8 +375,8 @@ async function wars() {
     await p.close();
   }
 
-  const h = await pg(),
-    j = await pg();
+  const h = await pg();
+  const j = await pg();
   await h.click('#friendsBtn');
   await h.fill('#frName', 'Ana');
   await h.click('#frHost:not([disabled])');

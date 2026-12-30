@@ -4,27 +4,27 @@
 // warp(context) before it opens a page, or warp(page) before goto. From then on page.waitForTimeout counts the page's time. A limit given to waitForFunction is still real time.
 const MOST = 90; // ms in one frame. main.ts counts no more than 100
 function clock([speed, MOST]) {
-  const real = performance.now.bind(performance),
-    frame = requestAnimationFrame.bind(self),
-    later = setTimeout.bind(self),
-    forget = clearTimeout.bind(self),
-    stop = clearInterval.bind(self),
-    timers = new Map(),
-    waits = [];
-  let t = real(),
-    at = t,
-    id = 1e9,
-    held = false,
-    calls = new Map();
-  const now = () => (held && !waits.length ? t : t + Math.min(real() - at, MOST)),
-    settle = () => {
-      t = now();
-      at = real();
-    },
-    add = (f, ms, v, every) => {
-      timers.set(++id, { f, v, due: now() + ms, every });
-      return id;
-    };
+  const real = performance.now.bind(performance);
+  const frame = requestAnimationFrame.bind(self);
+  const later = setTimeout.bind(self);
+  const forget = clearTimeout.bind(self);
+  const stop = clearInterval.bind(self);
+  const timers = new Map();
+  const waits = [];
+  let t = real();
+  let at = t;
+  let id = 1e9;
+  let held = false;
+  let calls = new Map();
+  const now = () => (held && !waits.length ? t : t + Math.min(real() - at, MOST));
+  const settle = () => {
+    t = now();
+    at = real();
+  };
+  const add = (f, ms, v, every) => {
+    timers.set(++id, { f, v, due: now() + ms, every });
+    return id;
+  };
   performance.now = now;
   self.requestAnimationFrame = (f) => {
     calls.set(++id, f);

@@ -2,10 +2,10 @@
 // A small practice map and twelve tactics to try on it, for whoever wants them: the first war (coach.ts) teaches how to play. Each step finishes when you have done it.
 import * as Sim from './sim.ts';
 
-const ME = 0,
-  RED = 1,
-  { RULES } = Sim,
-  hyp = Math.hypot;
+const ME = 0;
+const RED = 1;
+const { RULES } = Sim;
+const hyp = Math.hypot;
 let P; // where things are on this map
 function lay(portrait) {
   // also needed on its own, to come back to a saved lesson
@@ -73,8 +73,8 @@ function build(portrait, colors) {
   s.coast = []; // ground is one forest, one hill, one bridge and one lake
   s.lakes = [
     Array.from({ length: 18 }, (_, i) => {
-      const a = (i * Math.PI) / 9,
-        r = P.lake[2] * (1 + 0.06 * Math.cos(3 * a));
+      const a = (i * Math.PI) / 9;
+      const r = P.lake[2] * (1 + 0.06 * Math.cos(3 * a));
       return [Math.round(P.lake[0] + Math.cos(a) * r), Math.round(P.lake[1] + Math.sin(a) * r)];
     }),
   ];
@@ -88,10 +88,10 @@ function build(portrait, colors) {
   s.scripted = true; // the only crate is the one in the lesson
   s.players[RED].ai = false;
   for (const o of [ME, RED]) {
-    const b = s.structs.find((b) => b.k === 'base' && b.o === o),
-      [x, y] = o === ME ? P.me : P.foe,
-      dx = x - b.x,
-      dy = y - b.y;
+    const b = s.structs.find((b) => b.k === 'base' && b.o === o);
+    const [x, y] = o === ME ? P.me : P.foe;
+    const dx = x - b.x;
+    const dy = y - b.y;
     b.x = x;
     b.y = y;
     for (const w of s.walls)
@@ -134,11 +134,11 @@ const near = ([x, y], r) => [
 const heading = (s, [x, y], r) => s.troops.some((t) => t.o === ME && hyp(t.tx - x, t.ty - y) < r);
 // Put troops on the map: a rival squad, or enough of our own that nobody gets stuck.
 function squad(s, o, n, [x, y], face) {
-  const proto = s.troops.find((t) => t.o === ME),
-    out = [];
+  const proto = s.troops.find((t) => t.o === ME);
+  const out = [];
   for (let i = 0; i < n; i++) {
-    const X = x + Math.cos(i * 2.4) * Math.sqrt(i * 58),
-      Y = y + Math.sin(i * 2.4) * Math.sqrt(i * 58);
+    const X = x + Math.cos(i * 2.4) * Math.sqrt(i * 58);
+    const Y = y + Math.sin(i * 2.4) * Math.sqrt(i * 58);
     const t = {
       ...proto,
       id: s.next++,
@@ -207,16 +207,16 @@ const clear = (s) => {
 // Two troops walk up to each other on the map and roll, slowly and by themselves: a learner who had to tap here would think every battle needs it.
 // Nothing here touches the war: render.ts draws s.duel, and `t` is the seconds into this round. Rounds are fixed, [our dice, their dice], so that each
 // shows what it is meant to. On a hill, `up` says who stands at the top in each round.
-const MEET = 1.4,
-  WAIT = 8.2,
-  ROLL = 0.9,
-  SHOW = 9; // they have met, they roll, how long that takes, and how long the outcome stays: both waits leave time to read the card (toRead in main.ts)
+const MEET = 1.4;
+const WAIT = 8.2;
+const ROLL = 0.9;
+const SHOW = 9; // they have met, they roll, how long that takes, and how long the outcome stays: both waits leave time to read the card (toRead in main.ts)
 const face = (s, at, rounds, up) => {
   s.duel = { x: at[0], y: at[1], rounds, up, n: 0, t: 0, last: 0, over: false };
 };
 const fight = (s, e) => {
-  const d = s.duel,
-    was = d.t;
+  const d = s.duel;
+  const was = d.t;
   if (d.last && !e.paused) d.t += Math.min(0.1, e.now - d.last);
   d.last = e.now;
   if (d.t > WAIT + ROLL + SHOW) {
@@ -228,8 +228,8 @@ const fight = (s, e) => {
   return was < WAIT && d.t >= WAIT ? 'roll' : false;
 };
 const atop = (s) => {
-  const up = s.troops.filter((t) => t.o === ME && hyp(t.tx - P.hill[0], t.ty - P.hill[1]) < 78),
-    n = up.filter((t) => !t.moving && t.high).length;
+  const up = s.troops.filter((t) => t.o === ME && hyp(t.tx - P.hill[0], t.ty - P.hill[1]) < 78);
+  const n = up.filter((t) => !t.moving && t.high).length;
   return n >= 12 || (n >= 5 && up.every((t) => !t.moving));
 }; // settled on the hill, however many were sent
 const phase = (e) => (e.s.duel.t < WAIT + ROLL ? 'wait' : 'shown');
@@ -518,8 +518,8 @@ function care(s, i) {
     // a raider with nothing to do comes looking for you
     s.hunt = s.t + 4;
     const r = idle[0];
-    let n = null,
-      d = 1e9;
+    let n = null;
+    let d = 1e9;
     for (const t of s.troops)
       if (t.o === ME && hyp(t.x - r.x, t.y - r.y) < d) {
         d = hyp(t.x - r.x, t.y - r.y);
