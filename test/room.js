@@ -64,7 +64,7 @@ export default async ({ min = 40, max = 160, root = path.join(import.meta.dirnam
         net.wires.add(wire);
         let state = 1;
         let note = null;
-        let last = [0, 0];
+        const last = [0, 0];
         const pass = (way, f) => {
           const t = (last[way] = Math.max(last[way], Date.now() + min + Math.random() * (max - min)));
           line[way] = line[way].then(

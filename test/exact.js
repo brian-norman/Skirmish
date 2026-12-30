@@ -71,7 +71,7 @@ console.log(
     [5, 8],
     [8, 42],
   ]) {
-    let a = Sim.create({ players, seed, human: false });
+    const a = Sim.create({ players, seed, human: false });
     let b = null;
     if (players === 2) {
       a.day = Sim.RULES.final.from;

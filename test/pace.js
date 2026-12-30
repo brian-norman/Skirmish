@@ -38,7 +38,7 @@ async function ride(line, secs, file) {
   const rnd = dice(11);
   let now = 0;
   let words;
-  let last = [0, 0];
+  const last = [0, 0];
   const jobs = [];
   const at = (t, f) => {
     let i = jobs.length;

@@ -100,7 +100,7 @@ async function reports(post, site) {
   await post({ ...w, end });
   await post({ ...w, end: { ...end, won: false } });
   await post(w);
-  let r = await ask('SELECT * FROM wars');
+  const r = await ask('SELECT * FROM wars');
   ok(
     'start and end share a row, and the first end stands',
     r.length === 1 && r[0].won === 1 && r[0].days === 4 && r[0].ended >= r[0].started,
