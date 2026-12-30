@@ -1,7 +1,7 @@
 ---
 paths:
-  - "public/campaign.js"
-  - "public/faces.js"
+  - "src/campaign.ts"
+  - "src/faces.ts"
   - "test/campaign.js"
   - "test/missions.js"
 ---
@@ -35,8 +35,8 @@ Solo only: one line of missions (`MISSIONS`), each opened by the one before, in 
 - It is lost when your base falls, whoever else still stands.
 - **Progress must be plain data on `s.mission`,** because functions are looked up again by id after a load. What a script keeps for a friend goes in `own(s, o)`.
 - Several steps can run before `s.ev` is emptied, so never count events. Keep counts in the state (`p.opened`).
-- A saved mission whose id no longer exists is ignored (`under` in `main.js`), so give a mission a new id when its map or meaning changes.
-- The map behind a briefing is the mission's own (`preview` in `main.js`), standing still.
+- A saved mission whose id no longer exists is ignored (`under` in `main.ts`), so give a mission a new id when its map or meaning changes.
+- The map behind a briefing is the mission's own (`preview` in `main.ts`), standing still.
 
 ## Rules of a mission
 
@@ -56,17 +56,17 @@ Solo only: one line of missions (`MISSIONS`), each opened by the one before, in 
 
 A character is five things:
 
-- **A mind** in `MINDS` (`ai.js`), under their id.
-- **A set of pieces** in `SETS` (`songs.js`), under their id.
-- **A `trait`,** explained under "Tricks a player may have" in `sim.js`. `GIFTS` is what friends teach you.
+- **A mind** in `MINDS` (`ai.ts`), under their id.
+- **A set of pieces** in `SETS` (`songs.ts`), under their id.
+- **A `trait`,** explained under "Tricks a player may have" in `sim.ts`. `GIFTS` is what friends teach you.
 - **A way of moving:** `raid`, `flock`, `swarm`, `column` or `heist`.
-- **A face** in `HEADS` (`faces.js`), built from one simple shape in flat colours with a thick ink line, like the buildings on the map. `Faces.svg(id, colour, mood)` draws it, `calm`, `glad` or `cross`. It must still be recognisable at 44 px. The Duchess and the Magpie are opposites on purpose: she is regal, like a princess, and the Magpie is the scruffy rebel next door. Colours are fixed (`hue`); whoever's colour the player has taken wears `SPARE`.
+- **A face** in `HEADS` (`faces.ts`), built from one simple shape in flat colours with a thick ink line, like the buildings on the map. `Faces.svg(id, colour, mood)` draws it, `calm`, `glad` or `cross`. It must still be recognisable at 44 px. The Duchess and the Magpie are opposites on purpose: she is regal, like a princess, and the Magpie is the scruffy rebel next door. Colours are fixed (`hue`); whoever's colour the player has taken wears `SPARE`.
 
 ## Difficulty
 
 It is never chosen: the comment above `STEP` explains `push` and `form`.
 
-- **Where push goes:** into the foe's numbers, training and wits (`sharp`, see `honed` in `ai.js`; friends always think like `normal`). It is fixed when a mission is built and kept in `s.mission.push`.
+- **Where push goes:** into the foe's numbers, training and wits (`sharp`, see `honed` in `ai.ts`; friends always think like `normal`). It is fixed when a mission is built and kept in `s.mission.push`.
 - **Setting it:** the numbers do not rise in order, because the same push is harsher on some maps. Set one so that the bots in `missions.js` win a little less often than in the mission before. `missions.js 8 masterpiece 1.4,1.8,2.2` tries values, with the gifts a player would have by then.
 - **Every mission needs a way to be lost,** or push only makes it longer. A loss shows the mission's `tip`, one or two sentences on how to play it better.
 - **Check any balance change with `missions.js`:** every mission is a gate, so plain play must get through each one after a few losses.

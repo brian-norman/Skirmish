@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Skirmish is a real-time war game: plain HTML, CSS and JavaScript in `public/`, with no bundler or linter, plus one Cloudflare Worker (`worker/relay.mjs`) that serves it and runs online rooms.
+Skirmish is a real-time war game for the browser: `index.html` and TypeScript modules in `src/`, without a framework, which Vite builds into one page, one script and one stylesheet. One Cloudflare Worker (`worker/relay.ts`) serves it and runs online rooms.
 
 `README.md` says what each file does. Keep it a short index. Anything worth knowing about one part of the code goes in its page below, and only if the code does not already say it: numbers and rules that are plain from `RULES` and its comments go stale when repeated.
 
@@ -10,29 +10,35 @@ Pages and comments describe the game as it is now. Never record what was tried, 
 
     npm install
     npm run dev                     # game and rooms locally (wrangler dev)
+    npm run build                   # the game as it ships, in dist/. The tests and wrangler do this by themselves
+    npm run typecheck
+    npm run format
     node test/verify.js             # the tests this change needs
     npm test                        # the everyday tests, whatever changed
     node test/<name>.js             # any one test
 
-Every push to `main` goes live; other branches get a preview. Edit `public/`, never `dist/`, which is a copy made by the build.
+Every push to `main` goes live; other branches get a preview. Edit `src/`, `index.html` and `public/` (pictures, served as they are), never `dist/`, which the build makes.
 
 To check a change, use the `verify` skill. To play the running game and take screenshots, use `run-skirmish`. To improve the engine, the rules or the computer in general, use `improve-sim`.
 
 ## How it fits together
 
-- **The simulation is the centre.** `Sim.create()` returns a plain JSON state `s`, and `Sim.step(s, 1/30)` advances it. All balance numbers are in `RULES` at the top of `sim.js`.
+- **The simulation is the centre.** `Sim.create()` returns a plain JSON state `s`, and `Sim.step(s, 1/30)` advances it. All balance numbers are in `RULES` at the top of `sim.ts`.
 - **Everyone uses the same commands**, whether from a finger, the network or the AI. People's go through `Sim.apply(s, pid, cmd)`, which must treat its input as untrusted.
 - **Online play is lockstep.** Every browser runs the same simulation and only commands travel. The server keeps the clock and never waits for a player.
-- **Everything else reacts to events.** The simulation pushes them with `emit(s, kind, data)` into `s.ev`. `render.js`, `music.js` and `main.js` read them each frame, then `main.js` empties the list.
-- **Scripts are plain globals** (`Sim`, `AI`, `Render`…), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `coach.js`, `campaign.js`, `songs.js` and `faces.js` also export through `module.exports`, so tests can run them in Node.
+- **Everything else reacts to events.** The simulation pushes them with `emit(s, kind, data)` into `s.ev`. `render.ts`, `music.ts` and `main.ts` read them each frame, then `main.ts` empties the list.
+- **Every file is a module** and imports what it uses, by its real name (`./sim.ts`). Most export their functions and are used as `import * as Sim from './sim.ts'`. Those with a state of their own to look at (`Music`, `Net`, `Relay`, `Stats`) export one object. `main.ts` starts everything.
+- **`debug.ts` puts the modules and `__game` on `globalThis`** for the tests and the console. The game itself never reads them there.
+- **Node runs the `.ts` files as they are,** by leaving the types out, so tests and tools need no build. Use only types that can be left out: no enums, namespaces or parameter properties. What the tests load in Node (`sim`, `ai`, `campaign`, `coach`, `faces`, `songs`, `tutorial`) must not touch the page while it loads.
+- **`// @ts-nocheck`** at the top of a file means that its types are not checked yet.
 
 ## Never break these
 
-- **Repeatable:** in `sim.js` and `ai.js`, no `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos` and `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
+- **Repeatable:** players' browsers must agree to the last bit (`test/engines.js` tries the built game in several). In `sim.ts` and `ai.ts`, no `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos` and `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
 - **Plain data:** the state must survive `JSON.stringify` and go on exactly alike afterwards, AI timers included. It is saved, cloned, and handed to returning players.
 - **New state** that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.
 - **Rivals:** never write `t.o !== pid` to mean a rival. Ask `Sim.ally(s, a, b)`, which is also true for the same player.
-- **Readers only read:** drawing, sound and menus never change the state. Motion that is only for show lives in `render.js`.
+- **Readers only read:** drawing, sound and menus never change the state. Motion that is only for show lives in `render.ts`.
 - **Fair seats:** when picking from the terrain take the nearest, not the first, or seat 0 gains an edge.
 - **Reduced motion:** `view.calm` must switch off shake, slow motion, vibration and decorative movement.
 - **Privacy:** never send names, room codes or anything else about a person with the statistics.
@@ -43,29 +49,29 @@ Each page has the rules and reasons for one part. Claude Code loads it by itself
 
 | Part | Page |
 | --- | --- |
-| Rules, terrain, walls, teams, endgame (`sim.js`) | [simulation](.claude/rules/simulation.md) |
-| Computer players (`ai.js`) | [computer](.claude/rules/computer.md) |
-| Rooms and the relay (`net.js`, `worker/relay.mjs`, `worker/war.mjs`) | [online](.claude/rules/online.md) |
-| The map and the pieces (`render.js`) | [drawing](.claude/rules/drawing.md) |
-| Music and sounds (`music.js`, `songs.js`) | [sound](.claude/rules/sound.md) |
-| Input, menus, the rules page (`main.js`, `guide.js`) | [interface](.claude/rules/interface.md) |
-| The first war and the practice map (`coach.js`, `tutorial.js`) | [learning](.claude/rules/learning.md) |
-| Missions and characters (`campaign.js`, `faces.js`) | [campaign](.claude/rules/campaign.md) |
-| Anonymous statistics (`stats.js`, `worker/stats.mjs`) | [stats](.claude/rules/stats.md) |
-| Build, deploy and hosting (`worker/build.js`, `wrangler.jsonc`) | [deploying](.claude/rules/deploying.md) |
+| Rules, terrain, walls, teams, endgame (`sim.ts`) | [simulation](.claude/rules/simulation.md) |
+| Computer players (`ai.ts`) | [computer](.claude/rules/computer.md) |
+| Rooms and the relay (`net.ts`, `worker/relay.ts`, `worker/war.ts`) | [online](.claude/rules/online.md) |
+| The map and the pieces (`render.ts`) | [drawing](.claude/rules/drawing.md) |
+| Music and sounds (`music.ts`, `songs.ts`) | [sound](.claude/rules/sound.md) |
+| Input, menus, the rules page (`main.ts`, `guide.ts`) | [interface](.claude/rules/interface.md) |
+| The first war and the practice map (`coach.ts`, `tutorial.ts`) | [learning](.claude/rules/learning.md) |
+| Missions and characters (`campaign.ts`, `faces.ts`) | [campaign](.claude/rules/campaign.md) |
+| Anonymous statistics (`stats.ts`, `worker/stats.ts`) | [stats](.claude/rules/stats.md) |
+| Build, deploy and hosting (`tools/build.js`, `vite.config.ts`, `wrangler.jsonc`) | [deploying](.claude/rules/deploying.md) |
 | Tests (`test/`) | [testing](.claude/rules/testing.md) |
 | How to judge a change (`test/lab.js`) | [measuring](.claude/rules/measuring.md) |
 
 ## Before you push
 
-Use the `verify` skill. `node test/verify.js` picks the tests that the changed files need and runs them side by side; GitHub only runs `npm test`. A new test, or a new file in `public/` or `worker/`, needs its line in the lists at the top of that script.
+Use the `verify` skill. `node test/verify.js` picks the tests that the changed files need and runs them side by side; GitHub only runs `npm test`. A new test, or a new file in `src/` or `worker/`, needs its line in the lists at the top of that script.
 
 ## Adding a mechanic
 
 It should get all of these. `npm test` fails without the first:
 
 - a plan built on it in `strategies.js`, and one for each common mix with older ones
-- a sound, in `music.js`
-- a line on the rules page (`guide.js`)
-- a cue in `coach.js` if a first war is likely to meet it, otherwise a line in `NOTES` (`main.js`)
+- a sound, in `music.ts`
+- a line on the rules page (`guide.ts`)
+- a cue in `coach.ts` if a first war is likely to meet it, otherwise a line in `NOTES` (`main.ts`)
 - a campaign mission where it is met alone

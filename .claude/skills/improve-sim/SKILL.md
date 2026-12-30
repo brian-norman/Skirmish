@@ -1,6 +1,6 @@
 ---
 name: improve-sim
-description: Improve Skirmish's simulation or computer players, one measured change at a time. Use when asked to make the engine faster, the rules more realistic, simpler or more fun, the AI cleverer, or wars more varied, or to tune or balance anything in sim.js or ai.js.
+description: Improve Skirmish's simulation or computer players, one measured change at a time. Use when asked to make the engine faster, the rules more realistic, simpler or more fun, the AI cleverer, or wars more varied, or to tune or balance anything in sim.ts or ai.ts.
 ---
 
 The loop: **measure, pick one weakness, try something, compare, keep or drop, check, write it down.** Nothing stays without a number. Work in the repository root.
@@ -30,7 +30,7 @@ git worktree add --detach /tmp/try HEAD
 | Idea | Try it with |
 | --- | --- |
 | Another value for a rule | `node test/lab.js 2,4 --set crown.lead=1.4` |
-| A rule that does not exist | `node test/lab.js 2,4 --mod idea.js` (see the first lines of `lab.js`), or edit the worktree and use `--vs HEAD` |
+| A rule that does not exist | `node test/lab.js 2,4 --mod idea.mjs` (see the first lines of `lab.js`), or edit the worktree and use `--vs HEAD` |
 | No longer having a rule | `--set stand.on=false`: if nothing gets worse, the game is better without it |
 | A habit of the computer | a setting in `LEVELS`, then `node test/brains.js 2,4 --vs now --level hard --set hard.wing=0` to see what it is worth |
 | Better numbers for the computer | `node test/tune.js hard --minutes 15`, which searches by itself and prints what to keep |
@@ -56,7 +56,7 @@ node test/improve.js --vs origin/main
 
 ## 6. Write it down
 
-A changed rule needs its line corrected wherever it is told: `guide.js`, `coach.js`, `NOTES` in `main.js` and its page in `.claude/rules/`. A new one needs everything under *Adding a mechanic* in `CLAUDE.md`. Then look at it in the real game with the `run-skirmish` skill: the lab can show that a change does harm, but only playing shows that it is fun.
+A changed rule needs its line corrected wherever it is told: `guide.ts`, `coach.ts`, `NOTES` in `main.ts` and its page in `.claude/rules/`. A new one needs everything under *Adding a mechanic* in `CLAUDE.md`. Then look at it in the real game with the `run-skirmish` skill: the lab can show that a change does harm, but only playing shows that it is fun.
 
 Commit one idea at a time, with its numbers in the message.
 

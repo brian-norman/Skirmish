@@ -1,6 +1,6 @@
 ---
 paths:
-  - "public/sim.js"
+  - "src/sim.ts"
   - "test/fights.js"
   - "test/cargo.js"
   - "test/maps.js"
@@ -9,13 +9,13 @@ paths:
 
 # The simulation
 
-What each rule does is in the comments in `RULES`, and as players read it, in `public/guide.js`.
+What each rule does is in the comments in `RULES`, and as players read it, in `src/guide.ts`.
 
 ## Trying things out
 
 - Any rule with an `on` can be switched off, and so can `neutrals`, `water.lakes` and `water.coast`, for example with `lab.js --set`.
 - `Sim.create({ shape, climate })` asks for a kind of map (`SHAPES`, `CLIMATES`), and `Sim.create({ teams: [0, 0, 1, 1] })` for teams.
-- To add a building, add it to `RULES`, and `blockedAt` handles the rest of placement. Give it an entry in `PIECES` (`render.js`) and a card in `KIT` (`main.js`).
+- To add a building, add it to `RULES`, and `blockedAt` handles the rest of placement. Give it an entry in `PIECES` (`render.ts`) and a card in `KIT` (`main.ts`).
 
 ## Ground
 

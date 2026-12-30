@@ -1,6 +1,6 @@
 ---
 paths:
-  - "public/render.js"
+  - "src/render.ts"
 ---
 
 # Drawing
