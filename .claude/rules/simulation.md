@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/sim.ts"
+  - "src/sim/**"
   - "test/fights.js"
   - "test/cargo.js"
   - "test/maps.js"
@@ -10,6 +11,12 @@ paths:
 # The simulation
 
 What each rule does is in the comments in `RULES`, and as players read it, in `src/guide.ts`.
+
+## Types
+
+- `src/sim/types.ts` says what each field of the state means. A new field, command (`Command`) or event (`EventMap`) starts there, also when another module owns it.
+- Mark a field `?` if any saved war can lack it. `fit` takes a `SavedState`, and what it fills in is listed there.
+- Ids are tagged numbers (`PlayerId`, `TeamId`, `TroopId`…): plain numbers fit them all, but one kind does not fit another.
 
 ## Trying things out
 

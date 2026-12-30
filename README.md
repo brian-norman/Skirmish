@@ -34,6 +34,7 @@ Every push to `main` goes live. To host a copy of your own, see [deploying](.cla
 | In `src/` | |
 | --- | --- |
 | `sim.ts` | The whole game as plain data. All balance numbers are in `RULES` at the top |
+| `sim/types.ts` | What everything in that data means, field by field, and the commands and events. Types only |
 | `ai.ts` | The computer players |
 | `main.ts`, `render.ts` | Input, menus and saving; drawing |
 | `songs.ts`, `music.ts` | The music as data; playing it, and every other sound |
