@@ -210,7 +210,7 @@ function report() {
   for (const e of s.ev) {
     if (e.k === 'crown' && e.o >= 0) note('crown'); else if (e.k === 'duel' && (e.a[0] === ME || e.b[0] === ME)) { note('dice'); if (e.trump && (e.w ? e.b : e.a)[0] === ME) note('twice'); } else if (e.k === 'hit' && e.o !== ME && s.troops.some(t => t.id === e.by && t.o === ME)) note('walls');
     if (e.k === 'say') news(e.text, e.o, e.big, !e.big, e.mood, s.mission && e.who);
-    else if (e.k === 'join') note('team');
+    else if (e.k === 'join' || e.k === 'betray') { if (e.k === 'join') note('team'); if (e.x !== undefined && !press && !pinch && !intro) { fling = null; glide = { x: e.x, y: e.y, z: Math.min(cam.z, Math.max(fitZ(), 0.62)) }; } } // somebody changes sides: look there
     else if (e.k === 'mend') news(e.o === ME ? `Dawn. ${e.n} of your walls stand again` : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`, e.o);
     else if (e.k === 'final') { news('The endgame', -1, true); news('Faster takeovers, and no wall lasts'); note('final'); }
     else if (e.k === 'spent') news(e.o === ME ? 'Your siege power is spent' : `${called(e.o)}'s siege power is spent`, e.o);
@@ -683,6 +683,7 @@ function weigh() {
     if (e.k === 'out' || e.k === 'take' && e.b === 'base' && mine) { buzz(e.was === ME ? [50, 50, 90] : [30, 40, 60]); if (!net && !view.calm && !lesson) slowTill = view.now + 0.4; }
     else if (e.k === 'boom') { if (Math.hypot(e.x - cam.x, e.y - cam.y) * cam.z < Math.max(W, H)) buzz(45); }
     else if (e.k === 'take' && mine) buzz(e.o === ME ? 25 : [20, 40, 20]); else if (e.k === 'open' && e.o === ME) buzz([15, 40, 25]);
+    else if (e.k === 'betray' || e.k === 'join' && e.x !== undefined) { buzz([30, 50, 90]); if (!view.calm) slowTill = view.now + 0.4; }
     else if (e.k === 'final' || e.k === 'drop' && e.kind === 'siege') buzz([30, 50, 30]);
     else if (e.k === 'stand' && e.on && e.o === ME) buzz([40, 60, 40, 60, 40]);
   }

@@ -10,44 +10,48 @@ const ME = 0, FOE = 1;
 // color: whoever's colour the player has taken wears SPARE. trait: a rule of their own. temper: how they play when a mission is `real`, one of TEMPERS in
 // ai.js each, so whoever has played the campaign knows six of the seven kinds of rival of an ordinary war. lore: what people say about them, from the
 // start or once a mission is won, and where they stand. Everyone knew each other before you came:
-//   The Mason built the Duchess's palace and was never paid. The Beekeeper is the Mason's twin (same nose); the Mason once walled the
-//   orchard in two and they have not spoken since. The Magpie was the Duchess's maid, and wears one of her earrings; she wears the other.
-//   The Magpie also has the Major's missing medal.
-//   What it is all about: the Duchess invited everybody, every week, for six years, and nobody came. The Magpie took the invitations to the
-//   post, and kept the stamps, because they were shiny. The Postmaster sent them all back. So she drops crates, which do bring people out, and
-//   wants the whole valley. It is hinted at in `tea`, `parcels` and the banter, found out in `mail` and owned up to in `masterpiece`.
+//   The Duchess is lovely to everyone, and means it. She invited everybody, every week, for six years, and nobody came. The Magpie, her
+//   maid, took the invitations to the post, and kept the stamps, because they were shiny. The Postmaster sent them all back. So she drops
+//   crates, which do bring people out, and has made up her mind to have the whole valley: then nobody can stay away.
+//   The Magpie had your house before you, and the chair at tea, and the guard, until the Duchess wanted the house back. They each wear
+//   one of the same pair of earrings, and the Magpie has the medal the Duchess once pinned on the Major.
+//   The Mason built her palace and was never paid. She had them wall the orchard in two as well, and the Beekeeper, their twin (same nose),
+//   has not spoken to them since. The Major has led her army for thirty years, for a pension that is always coming.
+// Her favours all clear the way for that army, and that is what brings each of them into the story: the Mason's tower would have seen it (`hill`), it needs
+// the Mason's bridge (`stones`), the Beekeeper has heard its boots (`honey`), the Postmaster knows her wax (`parcels`), and the Major leads it (`bridge`).
+// The Beekeeper cannot warn the Mason, as they do not speak, until the fair (`king`): too late, as you take the bridge for her.
 const SPARE = 7, CAST = {
   duchess: { name: 'The Duchess', short: 'Duchess', color: 5, trait: { mends: true }, temper: 'engineer', lore: [
-    ['', 'friend', 'Lent you a house. Asks for very little, so far.'], ['tea', 'friend', 'Gives parties. Says the invitations went out.'], ['bridge', 'foe', 'Wants the whole valley in one colour. Hers.'], ['mail', 'foe', 'Wrote to everybody, every week, for six years.'], ['masterpiece', 'neighbour', 'Rents a room above the bakery. Complains about the walls.'], ['friday', 'friend', 'Has visitors. Complains about the crumbs.']] },
+    ['', 'friend', 'Lent you a house, and left a cake. Asks for very little, so far.'], ['tea', 'friend', 'Keeps a chair for you. Says the invitations all went out.'], ['hill', 'friend', 'Owes the Mason for one palace. Changes the subject beautifully.'], ['king', 'friend', 'Was last to leave her own fair. You helped her tidy up.'], ['bridge', 'foe', 'Smiled the whole time. Wants the whole valley under her roof.'], ['mail', 'foe', 'Wrote to everybody, every week, for six years. Thinks nobody answered.'], ['masterpiece', 'neighbour', 'Rents a room above the bakery. Complains about the walls.'], ['friday', 'friend', 'Has visitors. Complains about the crumbs.']] },
   magpie: { name: 'The Magpie', short: 'Magpie', color: 4, trait: { quick: true }, temper: 'raider', lore: [
-    ['', 'foe', 'Steals anything that shines. That is not their earring.'], ['tea', 'foe', 'Was at the party too. Left with the teapot.'], ['siege', 'friend', 'Used to dust for the Duchess. Left by the window.'], ['mail', 'friend', 'Went very quiet about some stamps.'], ['medal', 'friend', 'Gave the medal back. Kept the ribbon.'], ['masterpiece', 'friend', 'Returned the stamps, and every spoon but one.']] },
+    ['', 'foe', 'Steals anything that shines. That is not her earring.'], ['posts', 'foe', 'Was the Duchess\'s maid. Had your house before you did.'], ['tea', 'foe', 'Had your chair, too. Left the party with the teapot.'], ['parcels', 'foe', 'Says it goes: the chair, the guard, the door.'], ['bridge', 'foe', 'Was right about the guard.'], ['siege', 'friend', 'Was put out of the same house as you. Went back for it.'], ['mail', 'friend', 'Used to take the palace letters to the post. Went very quiet.'], ['medal', 'friend', 'Gave the medal back. Kept the ribbon.'], ['masterpiece', 'friend', 'Returned the stamps, and every spoon but one.']] },
   mason: { name: 'The Mason', short: 'Mason', color: 6, trait: { mends: true }, temper: 'warden', lore: [
-    ['', 'foe', 'Has never once been late. Has never once been paid, either.'], ['stones', 'neighbour', 'Shook your hand. It still hurts.'], ['honey', 'neighbour', 'Has a twin over the wall. Built the wall.'], ['bridge', 'foe', 'Does not want to talk about the bridge.'], ['tower', 'friend', 'Built the palace. Still waiting for the money.'], ['orchard', 'friend', 'Speaks to their twin again. Mostly about walls.'], ['hammer', 'friend', 'Was locked in for a week. Fixed the draught.'], ['masterpiece', 'friend', 'Is making a table. It seats five.'], ['friday', 'friend', 'Made the table longer. It seats seven.']] },
+    ['', 'foe', 'Built the Duchess\'s palace. Has never once been late, or paid.'], ['stones', 'neighbour', 'Was promised the money for one more bridge. Shook your hand. It still hurts.'], ['honey', 'neighbour', 'Has a twin over the wall. Built the wall.'], ['king', 'neighbour', 'Has heard who the bridge is for. Went to fetch a hammer.'], ['bridge', 'foe', 'Tried to pull it down in time. You were in the way.'], ['tower', 'friend', 'Forgave you for the hill. Is still scraping off the jam.'], ['orchard', 'friend', 'Speaks to their twin again. Mostly about walls.'], ['hammer', 'friend', 'Was locked in for a week. Fixed the draught.'], ['masterpiece', 'friend', 'Is making a table. It seats five.'], ['friday', 'friend', 'Made the table longer. It seats seven.']] },
   bees: { name: 'The Beekeeper', short: 'Bees', color: 2, trait: { pace: 1.5 }, temper: 'builder', lore: [
-    ['', 'foe', 'Tells the bees everything. The bees tell everyone.'], ['honey', 'neighbour', 'Sends you honey. Asks after the Mason, quietly.'], ['orchard', 'friend', 'Has the Mason over on Sundays. Hides the good chairs.'], ['masterpiece', 'friend', 'Put a hive on the Mason\'s roof. It was a present.']] },
+    ['', 'foe', 'The Mason\'s twin. The bees hear everything, and tell them.'], ['honey', 'neighbour', 'Heard boots behind the palace. Cannot tell the Mason: they do not speak.'], ['king', 'neighbour', 'Told the Mason about the boots. First words in years.'], ['orchard', 'friend', 'Has the Mason over on Sundays. Hides the good chairs.'], ['masterpiece', 'friend', 'Put a hive on the Mason\'s roof. It was a present.']] },
   post: { name: 'The Postmaster', short: 'Post', color: 1, trait: { hauls: true }, temper: 'looter', lore: [
-    ['', 'neighbour', 'Reads only the outside of a letter. Learns a lot.'], ['siege', 'neighbour', 'Brought your eviction. Was sorry. Needed a signature.'], ['mail', 'friend', 'Sent back six years of invitations. Rules are rules.'], ['masterpiece', 'friend', 'Has bought one stamp. It took a while to choose.'], ['friday', 'friend', 'Wrote back to the Duchess. Said yes.']] },
+    ['', 'neighbour', 'Sends the Duchess\'s letters back every week. No stamp, no post.'], ['parcels', 'neighbour', 'Knows whose wax that is. Reads only the outside.'], ['siege', 'neighbour', 'Brought your eviction. Was sorry. It did have a stamp.'], ['mail', 'friend', 'Sent back six years of invitations. Never asked where the stamps went.'], ['masterpiece', 'friend', 'Has bought one stamp. It took a while to choose.'], ['friday', 'friend', 'Wrote back to the Duchess. Said yes.']] },
   major: { name: 'The Major', short: 'Major', color: 3, trait: {}, temper: 'warlord', lore: [
-    ['', 'friend', 'Has lost one medal and every map.'], ['bridge', 'foe', 'Is evicting you. Keeps getting the wrong house.'], ['parade', 'foe', 'Was sacked by the Duchess. By letter.'], ['medal', 'friend', 'Found the medal. Lost the map again.'], ['masterpiece', 'friend', 'Leads a parade every Tuesday. It goes round and round.']] },
+    ['', 'friend', 'Thirty years in her army. Has lost one medal and every map.'], ['bridge', 'foe', 'Is evicting you. Keeps getting the wrong house.'], ['parade', 'foe', 'Was sacked by the Duchess. By letter.'], ['medal', 'friend', 'Found the medal. Lost the map again.'], ['masterpiece', 'friend', 'Leads a parade every Tuesday. It goes round and round.']] },
 };
 // What any two of them say to each other when they meet on a map: one exchange a mission, drawn by chance, so another go may bring
 // another. The names are in alphabetical order. Rare pairs are the fun of it.
 const BANTER = {
-  'bees+duchess': [[['duchess', 'Your honey is far too dear.'], ['bees', 'The bees set the price.']], [['bees', 'The bees dislike your perfume.'], ['duchess', 'It is your honey, dear.', 'glad']]],
-  'bees+magpie': [[['magpie', 'Why are they staring at me?'], ['bees', 'They like shiny things too.', 'glad']], [['bees', 'The bees know what you took.'], ['magpie', 'Which time?', 'glad']]],
-  'bees+major': [[['major', 'How many troops, Beekeeper?'], ['bees', 'Forty thousand.']], [['bees', 'One is on your hat.'], ['major', 'Then give it a rank!', 'glad']]],
+  'bees+duchess': [[['duchess', 'Your honey is far too dear.'], ['bees', 'The bees set the price.']], [['bees', 'The bees dislike your perfume.'], ['duchess', 'It is your honey, dear.', 'glad']], [['duchess', 'You used to bring me honey cake.'], ['bees', 'You used to ask.']]],
+  'bees+magpie': [[['magpie', 'Why are they staring at me?'], ['bees', 'They like shiny things too.', 'glad']], [['bees', 'The bees know what you took.'], ['magpie', 'Which time?', 'glad']], [['bees', 'The bees liked you in that house.'], ['magpie', 'They were my only visitors.']]],
+  'bees+major': [[['major', 'How many troops, Beekeeper?'], ['bees', 'Forty thousand.']], [['bees', 'One is on your hat.'], ['major', 'Then give it a rank!', 'glad']], [['bees', 'Your boots woke the bees.'], ['major', 'Those were secret boots!', 'cross']]],
   'bees+mason': [[['bees', 'You look thin.'], ['mason', 'I am four bricks wide.']], [['mason', 'Your fence leans.'], ['bees', 'So do you.', 'glad']], [['bees', 'Mother would have liked this.'], ['mason', 'She would have moved it left.', 'glad']]],
-  'bees+post': [[['post', 'One parcel. It is humming.'], ['bees', 'That is my cousin.', 'glad']], [['bees', 'The bees read your letters.'], ['post', 'Only the outside, I hope.', 'cross']]],
-  'duchess+magpie': [[['duchess', 'You have my earring.', 'cross'], ['magpie', 'You have the other one.', 'glad']], [['magpie', 'Your silver wants polishing.'], ['duchess', 'You took the polish.', 'cross']]],
-  'duchess+major': [[['duchess', 'Not that way, Major.', 'cross'], ['major', 'Quite right! Which way?']], [['major', 'About my pension…'], ['duchess', 'After the war, dear.', 'glad']]],
-  'duchess+mason': [[['mason', 'About my bill.'], ['duchess', 'What bill, dear?', 'glad']], [['duchess', 'Your stairs creak.', 'cross'], ['mason', 'They are waiting to be paid.']]],
-  'duchess+post': [[['duchess', 'Any replies today?'], ['post', 'None, Your Grace.']], [['post', 'You still owe me postage.'], ['duchess', 'Put it with the Mason\'s bill.', 'glad']]],
-  'magpie+major': [[['major', 'Have we met?'], ['magpie', 'Often. Nice watch.', 'glad']], [['magpie', 'What time is it, Major?', 'glad'], ['major', 'I had a watch this morning!', 'cross']]],
-  'magpie+mason': [[['mason', 'That is my trowel.', 'cross'], ['magpie', 'It looked lonely.', 'glad']], [['magpie', 'Nice wall. Any windows?'], ['mason', 'Not for you.']]],
-  'magpie+post': [[['post', 'Somebody has been peeling off stamps.', 'cross'], ['magpie', 'How awful. The gold ones?']], [['magpie', 'Anything valuable in that bag?', 'glad'], ['post', 'Words.']]],
-  'major+mason': [[['major', 'Splendid wall!', 'glad'], ['mason', 'That is a door.']], [['mason', 'You are standing in wet cement.'], ['major', 'So that is why we hold!', 'glad']]],
-  'major+post': [[['major', 'A letter for me? Splendid!', 'glad'], ['post', 'It is a bill.']], [['post', 'This address is wrong, Major.'], ['major', 'I live there on Thursdays!']]],
-  'mason+post': [[['post', 'Your letter box is bricked up.'], ['mason', 'I know.']], [['mason', 'From the Duchess? Is it a cheque?'], ['post', 'It is a calendar.']]],
+  'bees+post': [[['post', 'One parcel. It is humming.'], ['bees', 'That is my cousin.', 'glad']], [['bees', 'The bees read your letters.'], ['post', 'Only the outside, I hope.', 'cross']], [['bees', 'Anything from my twin?'], ['post', 'They asked me the same.', 'glad']]],
+  'duchess+magpie': [[['duchess', 'You have my earring.', 'cross'], ['magpie', 'You have the other one.', 'glad']], [['magpie', 'Your silver wants polishing.'], ['duchess', 'You took the polish.', 'cross']], [['magpie', 'Who dusts now?', 'glad'], ['duchess', 'Nobody does it like you, dear.']]],
+  'duchess+major': [[['duchess', 'Not that way, Major.', 'cross'], ['major', 'Quite right! Which way?']], [['major', 'About my pension…'], ['duchess', 'After the war, dear.', 'glad']], [['major', 'Thirty years in your service!', 'glad'], ['duchess', 'Is it? You never said, dear.', 'glad']]],
+  'duchess+mason': [[['mason', 'About my bill.'], ['duchess', 'What bill, dear?', 'glad']], [['duchess', 'Your stairs creak.', 'cross'], ['mason', 'They are waiting to be paid.']], [['duchess', 'It is a beautiful palace, you know.', 'glad'], ['mason', 'I know. I was there.']]],
+  'duchess+post': [[['duchess', 'Any replies today?'], ['post', 'None, Your Grace.']], [['post', 'You still owe me postage.'], ['duchess', 'Put it with the Mason\'s bill.', 'glad']], [['duchess', 'Did nobody open even one?'], ['post', 'They never got that far.']]],
+  'magpie+major': [[['major', 'Have we met?'], ['magpie', 'Often. Nice watch.', 'glad']], [['magpie', 'What time is it, Major?', 'glad'], ['major', 'I had a watch this morning!', 'cross']], [['major', 'You used to bring my tea!', 'glad'], ['magpie', 'You used to have a medal.', 'glad']]],
+  'magpie+mason': [[['mason', 'That is my trowel.', 'cross'], ['magpie', 'It looked lonely.', 'glad']], [['magpie', 'Nice wall. Any windows?'], ['mason', 'Not for you.']], [['mason', 'You left by my best window.'], ['magpie', 'Lovely window. Very wide.', 'glad']]],
+  'magpie+post': [[['post', 'Somebody has been peeling off stamps.', 'cross'], ['magpie', 'How awful. The gold ones?']], [['magpie', 'Anything valuable in that bag?', 'glad'], ['post', 'Words.']], [['post', 'You used to bring the palace letters.'], ['magpie', 'Did I? Long time ago.']]],
+  'major+mason': [[['major', 'Splendid wall!', 'glad'], ['mason', 'That is a door.']], [['mason', 'You are standing in wet cement.'], ['major', 'So that is why we hold!', 'glad']], [['major', 'You built my barracks!', 'glad'], ['mason', 'You marched out through the wall.']]],
+  'major+post': [[['major', 'A letter for me? Splendid!', 'glad'], ['post', 'It is a bill.']], [['post', 'This address is wrong, Major.'], ['major', 'I live there on Thursdays!']], [['post', 'Same pension letter as last year.'], ['major', 'Any day now, then!', 'glad']]],
+  'mason+post': [[['post', 'Your letter box is bricked up.'], ['mason', 'I know.']], [['mason', 'From the Duchess? Is it a cheque?'], ['post', 'It is a calendar.']], [['mason', 'I wrote to my twin once.'], ['post', 'You sent a brick. It arrived.']]],
 };
 const hue = (who, mine) => CAST[who].color === mine ? SPARE : CAST[who].color;
 // What friends teach you, from the mission after the one that wins them over
@@ -213,9 +217,10 @@ const PAL = 2; // the first friend's number
 const HILL = [800, 550], HOLD = 4, TOWER = 3, top = arc(...HILL, 128, 115, 245);
 const NEAR = [700, 525], FAR = [1015, 525], DAWN = 6;
 const KEEP = [1480, 540], JOINT = 4, GUARD = 3, MENDED = 6;
+const HER = PAL + 1, CROSS = 22, AMBUSH = [[1040, 230], [1230, 960]]; // the Duchess in `bridge`, how many seconds she takes to turn on you, and where her army waits
 const RACE = 7, FAIR = [[620, 420], [890, 640], [560, 690], [960, 400], [760, 300], [745, 760], [1080, 590], [420, 470]];
 // The valley where you live, in 'posts' and again in 'siege'
-const HOUSE = [850, 600], NEST = [1500, 1040], DOORS = [[490, 330], [1240, 390], [830, 1010]], SHUT = 5, SACK = 1.7, FRIDAY = 4, CHARGES = [16, 32, 40, 56, 64, 80, 88].map(h => h / 24);
+const HOUSE = [850, 600], NEST = [1500, 1040], DOORS = [[490, 330], [1240, 390], [830, 1010]], YARD = [965, 940], STAND = [955, 635], LOOT = 16, SHUT = 5, SACK = 1.7, FRIDAY = 4, CHARGES = [16, 32, 40, 56, 64, 80, 88].map(h => h / 24);
 function valley(s) {
   s.river = [[-120, 770], [160, 800], [420, 835], [650, 840], [840, 825], [1050, 845], [1300, 880], [1520, 860], [1820, 890]]; s.bridges = [[840, 825, 0, 1], [330, 823, 0, 1]];
   s.hills = [[1090, 620, 80], [610, 560, 80]]; s.woods = [...grove(330, 440, 55), ...grove(1390, 300, 55), ...grove(1010, 1080, 52), ...grove(620, 1070, 45)];
@@ -244,9 +249,21 @@ const MANOR = [[540, 830], [500, 560], [860, 900], [800, 590], [640, 250], [1210
 const LOCKS = [[1180, 575], [1180, 245], [1180, 905]], RUST = 7;
 const SPIRE = 3, RAZE = 2.5, STORM = [16, 32, 40, 56, 64, 80, 88, 104, 112, 128, 136, 152, 160].map(h => h / 24);
 const SQUAD = 20, ROAD = [[1500, 330], [1230, 420], [950, 300], [700, 520], [480, 760], [240, 850]], HUNT = [58, 68, 80, 94, 108, 122, 136, 150, 164, 178].map(h => h / 24);
+// The end of `bridge`. The war is won, and for these few seconds you can only watch what you won it for.
+function crossing(s) {
+  const M = s.mission, t = s.t - M.turned; tell(s, 'done', 'duchess', 'Both ends! Oh, well done, dear!', 'glad'); if (t > 4) tell(s, 'late', 'mason', 'Too late, then. Look behind me.');
+  if (t > 6.5) once(s, 'army', () => { // the boots the bees heard, out of the trees on the far side
+    s.players[HER].team = s.players[PAL].team = HER; M.tune = 'duchess'; s.ev.push({ k: 'betray', o: HER, x: (NEAR[0] + FAR[0]) / 2 + 60, y: 420 }); say(s, 'Her army is crossing your bridge', HER, true);
+    AMBUSH.forEach((p, i) => { const from = s.next; crowd(s, HER, 40, ...p); Sim.order(s, HER, s.troops.filter(q => q.id >= from).map(q => q.id), ...i ? FAR : NEAR); }); });
+  if (t > 10) once(s, 'back', () => { // and the twelve she lent you go back to her, where they stand
+    const all = s.troops.filter(q => q.o === ME).sort((a, b) => hyp(a.x - FAR[0], a.y - FAR[1]) - hyp(b.x - FAR[0], b.y - FAR[1]) || a.id - b.id); for (const q of all.slice(0, Math.min(12, all.length >> 1))) { Object.assign(q, { o: HER, moving: false, wp: null, tx: q.x, ty: q.y, run: 0 }); s.ev.push({ k: 'turn', x: q.x, y: q.y, o: HER }); }
+    speak(s, 'duchess', 'I will have my guard back now, dear.', 'glad'); });
+  if (t > 14) once(s, 'orders', () => { speak(s, 'major', 'Orders, I am afraid. Which house is yours?'); Sim.order(s, PAL, s.troops.filter(q => q.o === PAL).map(q => q.id), 470, 900); }); // not that one
+  if (t > 18) tell(s, 'house', 'duchess', 'And my house, dear.', 'glad'); if (t > CROSS) end(s, true);
+}
 const MISSIONS = [
   { id: 'crates', push: 0.6, from: 'duchess', foe: 'magpie', name: 'Finders keepers', task: `Open ${RACE} crates before the Magpie`,
-    quote: 'Welcome, dear. Crates keep falling on the common. Do fetch them before that bird does.',
+    quote: 'Welcome, my dear! The house is yours, for as long as you like. Would you fetch me those crates, before that bird does?',
     how: 'Stand in the ring until the dial fills. Set off while the crate is still in the air.',
     tip: 'Only the crate matters. Send everyone near it at once, and be there when it lands.',
     build(color, seed, push) {
@@ -261,7 +278,8 @@ const MISSIONS = [
         const free = FAIR.filter(([x, y]) => !s.drops.some(d => hyp(d.x - x, d.y - y) < 330) && (x !== M.last?.[0] || y !== M.last?.[1])), spot = M.n < 3 ? FAIR[M.n] : free[Math.floor(Sim.rnd(s) * free.length)];
         drop(s, ['reinforce', 'rush', 'strike', 'reinforce', 'turncoat', 'rush'][M.n % 6], spot); M.last = spot; M.n++; M.at = s.t + (M.n > 3 && M.n % 2 ? 3 : 19);
       }
-      if (got[FOE]) tell(s, 'first', 'magpie', 'Finders keepers.', 'glad'); if (got[ME] >= 3) tell(s, 'three', 'magpie', 'You are meant to let me have some.', 'cross'); if (got[ME] >= 5) tell(s, 'five', 'duchess', 'I do love watching you all share.', 'glad');
+      if (s.t > 3) tell(s, 'cake', 'duchess', 'There is a cake on your doorstep, dear.', 'glad'); if (s.t > 40) tell(s, 'stair', 'magpie', 'Nice house. Does the stair still squeak?');
+      if (got[FOE]) tell(s, 'first', 'magpie', 'Finders keepers.', 'glad'); if (got[ME] >= 2) tell(s, 'two', 'duchess', 'Oh, beautifully done, dear!', 'glad'); if (got[ME] >= 3) tell(s, 'three', 'magpie', 'You are meant to let me have some.', 'cross'); if (got[ME] >= 5) tell(s, 'five', 'duchess', 'I do love watching you all share.', 'glad');
       if (got[FOE] === RACE - 1) once(s, 'close', () => say(s, 'The Magpie needs one more crate', FOE, true));
       flock(s, push, { from: 2 }); if (got[ME] >= RACE) end(s, true); else if (got[FOE] >= RACE) end(s, false, 'The Magpie skips off with the last crate.');
     },
@@ -270,8 +288,8 @@ const MISSIONS = [
     won: ['magpie', 'I didn\'t want it anyway. Ever wonder who drops them?', 'cross'] },
 
   { id: 'posts', push: 0.7, from: 'duchess', foe: 'magpie', name: 'Three doors', task: 'Guard three posts until Saturday', piece: 'post', look: looks(['post', DOORS]),
-    quote: 'Three little posts of mine, dear. Do count the spoons.',
-    how: 'The Magpie strips any post they hold, and you lose once their sack is full. They cannot see troops hidden in woods.',
+    quote: 'You have been so good to me, dear. Would you mind my three posts? I trust nobody else with the spoons.',
+    how: 'The Magpie strips any post she holds, and you lose once her sack is full. She cannot see troops hidden in woods.',
     tip: 'Keep a guard at every door, and send help as soon as the Magpie sets out.',
     build(color, seed, push) {
       const s = start('posts', 1700, 1200, color, seed, push); valley(s);
@@ -281,17 +299,17 @@ const MISSIONS = [
     },
     step(s, dt, push) {
       const M = s.mission, lost = DOORS.filter(p => owns(s, FOE, p)).length; M.sack += lost * dt / DAY;
-      if (lost) tell(s, 'lost', 'magpie', 'You weren\'t using it.', 'glad'); if (M.sack > SACK * 0.6) once(s, 'sack', () => say(s, 'The Magpie\'s sack is more than half full', FOE, true));
+      if (s.t > 4) tell(s, 'soup', 'duchess', 'I sent soup, dear. You looked tired.', 'glad'); if (lost) tell(s, 'lost', 'magpie', 'You weren\'t using it.', 'glad'); if (M.sack > SACK * 0.6) once(s, 'sack', () => say(s, 'The Magpie\'s sack is more than half full', FOE, true));
       if (s.day === 2) tell(s, 'maid', 'magpie', 'I dusted those spoons for six years.'); if (s.day === SHUT - 1) once(s, 'last', () => say(s, 'Friday. One more night', ME, true));
       flock(s, push, { from: 0.25, most: 1 + s.day, cap: 34 + s.day * 8, edge: 1.3 });
       if (M.sack >= SACK) end(s, false, 'The sack is full. The Magpie even took the doors.'); else if (s.day >= SHUT) end(s, true);
     },
     goal: s => { const n = DOORS.filter(p => owns(s, ME, p)).length, d = SHUT - s.t / DAY; return { text: `Guard the posts: ${n} of 3, ${left(d)} to go`, k: 1 - d / SHUT, foe: s.mission.sack / SACK, foeText: 'Magpie\'s sack' }; },
     marks: s => [...DOORS.filter(p => s.t < 8 || !owns(s, ME, p)).map(p => ({ at: p, r: 46 })), ...named(s, DOORS, 'Post', 34, () => s.t > 14)],
-    won: ['magpie', 'All that for her spoons? She has hundreds. I counted.'] },
+    won: ['magpie', 'She was this sweet to me, once. Same house, too.'] },
 
   { id: 'tea', push: 1, star: 'duchess', from: 'duchess', foe: 'magpie', pals: ['duchess'], name: 'Tea at four', task: 'Bring the tea trolley to the Duchess by Friday', piece: 'trolley', look: (s, b) => b.id === s.mission.cart && 'trolley',
-    quote: 'I am giving a party, dear. The trolley is at your end. Do bring it, and yourself.',
+    quote: 'I am giving a party, dear, and I want you there most of all. Would you bring the trolley?',
     how: 'Troops beside the trolley walk it along. Never leave it alone with the Magpie.',
     tip: 'Walk with a crowd, not four. A few troops ahead see trouble coming.',
     build(color, seed, push) {
@@ -300,23 +318,23 @@ const MISSIONS = [
       const d = drop(s, 'reinforce', TROLLEY, ME); Object.assign(s.mission, { cart: d.id, leg: 0, went: 0, next: DAY * 0.9 }); crowd(s, ME, 3, ...TROLLEY); return s;
     },
     step(s, dt, push) {
-      const M = s.mission, d = s.drops.find(d => d.id === M.cart), lid = s.day >= COLD; tell(s, 'hello', 'duchess', 'Mind the scones, dear.', 'glad');
+      const M = s.mission, d = s.drops.find(d => d.id === M.cart), lid = s.day >= COLD; tell(s, 'hello', 'duchess', 'Did your invitation not come? How odd, dear.');
       if (!d) return end(s, false, 'The Magpie has the trolley, the teapot and most of the scones.');
       if (d.capBy >= 0 && ally(s, d.capBy, ME)) { d.capBy = -1; d.cap = 0; } if (d.capBy === FOE) tell(s, 'hands', 'magpie', 'Ooh, scones.', 'glad');
       const by = s.troops.filter(t => hyp(t.x - d.x, t.y - d.y) < RULES.supply.r), crew = by.filter(t => t.o === ME && !t.moving);
       if (crew.length > 3 && by.every(t => ally(s, t.o, ME))) { // off it goes, and whoever stands by it goes along
         const [x, y] = TEA[M.leg], k = hyp(x - d.x, y - d.y), v = Math.min(k, 11 * dt), dx = (x - d.x) / (k || 1) * v, dy = (y - d.y) / (k || 1) * v; d.x += dx; d.y += dy; M.went += v; for (const t of crew) { t.tx += dx; t.ty += dy; } if (k < 4) M.leg++;
       }
-      if (M.leg > 1) tell(s, 'half', 'magpie', 'One lump or two? I took both.', 'glad'); if (M.leg > 2) tell(s, 'near', 'duchess', 'I can hear the cups!', 'glad'); if (s.day === COLD - 1) once(s, 'last', () => say(s, 'Thursday. The tea is getting cold', ME, true));
+      if (M.leg > 0) tell(s, 'place', 'duchess', 'I am laying your place, next to mine.', 'glad'); if (M.leg > 1) tell(s, 'half', 'magpie', 'One lump or two? I took both.', 'glad'); if (M.leg > 2) tell(s, 'near', 'duchess', 'I can hear the cups!', 'glad'); if (s.day === COLD - 1) once(s, 'last', () => say(s, 'Thursday. The tea is getting cold', ME, true));
       if (s.t >= M.next) { M.next = s.t + DAY * 0.42; pounce(s, FOE, (5 + s.day * 3) * push, d.x, d.y); } flock(s, push, { from: 1 });
       if (M.leg >= TEA.length) end(s, true); else if (lid) end(s, false, 'Friday. The tea is cold, and so is the Duchess.');
     },
     goal: s => { const M = s.mission, d = COLD - s.t / DAY, all = TEA.reduce((n, p, i) => { const q = TEA[i - 1] || TROLLEY; return n + hyp(p[0] - q[0], p[1] - q[1]); }, 0); return { text: 'Walk the trolley to the Duchess', k: M.went / all, foe: 1 - d / COLD, foeText: `Tea is cold in ${left(d)}` }; },
     marks: s => { const d = s.drops.find(d => d.id === s.mission.cart), p = TEA[s.mission.leg]; return [...d ? [{ at: [d.x, d.y], r: 66 }, ...named(s, [[d.x, d.y]], 'Tea trolley', 40, () => s.t > 14)] : [], ...p ? [{ at: p, r: 30 }] : []]; },
-    won: ['duchess', 'You came! Nobody ever answers my invitations.', 'glad'] },
+    won: ['duchess', 'You came! Nobody ever does. That is your chair now, dear, always.', 'glad'] },
 
   { id: 'hill', push: 1.2, from: 'duchess', foe: 'mason', name: 'The high ground', task: `Hold the hilltop for ${HOLD} days`, piece: 'tower', look: (s, b) => b.o === FOE && b.x === HILL[0] && b.y === HILL[1] && 'tower', site: s => ({ at: HILL, o: FOE, k: 0.25 + 0.75 * s.mission.built / TOWER }),
-    quote: 'The Mason is building a tower, dear. It looks right into my garden.',
+    quote: 'The Mason built my palace, dear, and now a tower to peer over my wall. I should hate us to be watched at tea.',
     how: `Their wall only faces you, so walk round it. If they get ${TOWER} clear days up there, the tower stands.`,
     tip: 'Gather to one side of the wall first. Then climb together, not in dribs and drabs.',
     build(color, seed, push) {
@@ -331,6 +349,7 @@ const MISSIONS = [
       if (z.who === ME) M.held += dt / DAY; else if (z.who === FOE) { M.built += dt / DAY; raise(s, top); }
       z.k = z.who === FOE ? M.built / TOWER : M.held / HOLD;
       if (z.who === ME) once(s, 'taken', () => { say(s, 'The top is yours. Now keep it', ME); speak(s, 'mason', 'I will be back at noon. Sharp.'); });
+      if (M.held > 0.7) tell(s, 'safe', 'duchess', 'I feel safe with you up there, dear.', 'glad'); if (M.held > 1.3) tell(s, 'bill', 'mason', 'Ask her about my bill.', 'cross');
       if (M.held >= HOLD / 2 && was < HOLD / 2) speak(s, 'mason', 'Two sides to every hill.', 'cross');
       if (M.built > TOWER * 0.6) once(s, 'tower', () => { speak(s, 'duchess', 'I can see it from the bath, dear.', 'cross'); say(s, 'The tower is more than half built', FOE, true); });
       if (s.day === 3 && hour(s) > 4) once(s, 'crate', () => drop(s, 'reinforce', [640, 830]));
@@ -343,7 +362,7 @@ const MISSIONS = [
     won: ['mason', 'It was to keep watch. Not on you.', 'cross'] },
 
   { id: 'stones', push: 1.4, star: 'mason', from: 'mason', foe: 'magpie', pals: ['mason'], name: 'A hand with the stones', task: 'Hold the quarries until the bridge is built', piece: 'quarry', look: looks(['quarry', QUARRY]),
-    quote: 'The Duchess wants a bridge. The Magpie wants my stones. Give me a hand?',
+    quote: 'The Duchess will pay me at last, for one more bridge. For picnics, she says. The Magpie wants my stones. Give me a hand?',
     how: 'Each quarry you hold sends stone, so take all three. Be done by Saturday.',
     tip: 'Three quarries, three guards. Move whoever stands idle at home.',
     build(color, seed, push) {
@@ -354,6 +373,7 @@ const MISSIONS = [
       const M = s.mission, n = QUARRY.filter(p => ours(s, p)).length; M.stone += n * dt / DAY; tell(s, 'hello', 'mason', 'Nine o\'clock. We begin.');
       if (n === 3) tell(s, 'three', 'mason', 'Three quarries. You are quick.', 'glad'); if (QUARRY.some(p => owns(s, FOE, p))) tell(s, 'lost', 'magpie', 'It is only a rock. Or forty.', 'glad');
       if (M.stone > STONE / 4) tell(s, 'quarter', 'mason', 'Measure twice. Get wet once.'); if (M.stone > STONE / 2) tell(s, 'half', 'mason', 'Half a bridge is a pier.', 'glad'); if (M.stone > STONE * 0.75) tell(s, 'twin', 'mason', 'My twin keeps bees. I keep walls.');
+      if (s.t > DAY) tell(s, 'chair', 'magpie', 'Got the chair yet? I had that chair.');
       if (s.day === MARKET - 1) once(s, 'last', () => say(s, 'Friday. The Duchess wants her bridge at dawn', FOE, true));
       flock(s, push, { from: 0.5, most: 1 + (s.day >> 1), cap: 13 + s.day * 5, edge: 1.3 }); if (M.stone >= STONE) { s.bridges = [[860, 525, 1, 0], ...s.bridges]; end(s, true); } else if (s.day >= MARKET) end(s, false, 'Saturday, and it is still a pier.');
     },
@@ -362,7 +382,7 @@ const MISSIONS = [
     won: ['mason', 'That will stand a hundred years. Good hands, you have.', 'glad'] },
 
   { id: 'honey', push: 1.2, from: 'duchess', foe: 'bees', name: 'Bedtime for bees', task: `Hold ${HIVES} of the 5 hives at once`, piece: 'hive', look: looks(['hive', HIVE]),
-    quote: 'I should like some honey, dear. All of it.',
+    quote: 'The Mason\'s twin will sell me no more honey, dear, and tells such stories about me! Would you fetch it? All of it?',
     how: 'By day the whole swarm flies out at you. By night it sleeps. Be done before Saturday.',
     tip: 'Gather beside a hive at dusk, strike in the dark, and leave a few behind.',
     build(color, seed, push) {
@@ -374,17 +394,17 @@ const MISSIONS = [
       const M = s.mission, n = HIVE.filter(p => ours(s, p)).length, up = awake(s);
       tell(s, 'hello', 'bees', 'The bees heard you coming.');
       if (!up && s.t > DAY * 0.5 && M.night !== s.day) { M.night = s.day; if (hour(s) > 12) M.said.includes('shh') ? say(s, 'Dusk. The swarm goes to sleep') : tell(s, 'shh', 'bees', 'Shh. Bedtime.'); }
-      if (n) tell(s, 'one', 'bees', 'That one was called Gerald.', 'cross'); if (n === HIVES - 1) tell(s, 'most', 'duchess', 'Is there toast, dear?', 'glad');
+      if (n) tell(s, 'one', 'bees', 'That one was called Gerald.', 'cross'); if (n === HIVES - 1) tell(s, 'most', 'duchess', 'I am cutting your toast, dear!', 'glad'); if (s.t > DAY * 0.4) tell(s, 'jars', 'bees', 'Forty jars a week. For one lady?'); if (s.t > DAY * 1.2) tell(s, 'boots', 'bees', 'The bees hear boots behind the palace.');
       if (count(s, ME, 730, 420, 90) > 3) tell(s, 'wall', 'bees', 'My twin built that wall. We don\'t talk.');
       if (s.day === BREAKFAST - 1) once(s, 'last', () => say(s, 'Friday. The honey is sold at dawn', FOE, true));
       swarm(s, FOE, HIVE, Math.round(6 * push)); if (n >= HIVES) end(s, true); else if (s.day >= BREAKFAST) end(s, false, 'Saturday. The honey is sold, and the bees look smug.');
     },
     goal: s => { const n = HIVE.filter(p => ours(s, p)).length, d = BREAKFAST - s.t / DAY; return { text: `Hold the hives: ${n} of ${HIVES}`, k: n / HIVES, foe: 1 - d / BREAKFAST, foeText: `Swarm ${awake(s) ? 'awake' : 'asleep'}, ${left(d)} to go` }; },
     marks: s => [...s.t < 8 ? HIVE.map(p => ({ at: p, r: 46 })) : [], ...named(s, HIVE, 'Hive', 35)],
-    won: ['bees', 'Take a jar. Ask my twin how they are. Don\'t say I asked.'] },
+    won: ['bees', 'Take it, then. But who is that bridge for? I would ask my twin, if we spoke.'] },
 
   { id: 'parcels', push: 1, star: 'post', from: 'post', foe: 'magpie', tune: 'post', name: 'Sign here', task: `Get ${PARCELS} wagons home before the Magpie does`, piece: 'wagon',
-    quote: 'Parcels for you. No sender, no stamp. They fell out of the sky, but I still need a signature.',
+    quote: 'You know the Duchess? I send her letters back. No stamps. Now parcels are falling. Sign?',
     how: 'Too heavy to open. Stand by a wagon and your troops walk it home. Chase off a crew, and it is yours.',
     tip: 'Let the Magpie do the work: wait by the dots, and rob them near your side.',
     build(color, seed, push) {
@@ -397,15 +417,15 @@ const MISSIONS = [
       if (s.t >= M.at && wagons < 2) { const free = DROPS.filter(p => !s.drops.some(d => hyp(d.x - p[0], d.y - p[1]) < 330) && (p[0] !== M.last?.[0] || p[1] !== M.last?.[1])), spot = M.n < 2 ? DROPS[M.n] : free[Math.floor(Sim.rnd(s) * free.length)]; drop(s, 'wagon', spot); M.last = spot; M.n++; M.at = s.t + (M.n % 2 ? 14 : 24); }
       for (const d of s.drops) if (d.capBy < 0 && s.t > d.at) d.left = s.t; // nobody loses the Postmaster's parcels
       if (s.t > 3) tell(s, 'hello', 'post', 'Fragile. That means do not.'); if (s.drops.some(d => d.had === FOE)) tell(s, 'horse', 'magpie', 'I am only minding it.', 'glad'); if (s.drops.some(d => d.capBy === ME && d.cap >= 1)) tell(s, 'sign', 'post', 'Sign here. And here. And here.');
-      if (got[ME] > 1) tell(s, 'nice', 'post', 'Usually people shut the door.', 'glad'); if (got[FOE] > 1) tell(s, 'loss', 'post', 'That one was not addressed to you.', 'cross'); if (got[FOE] === PARCELS - 1) once(s, 'close', () => say(s, 'The Magpie needs one more wagon', FOE, true));
+      if (got[ME] > 1) tell(s, 'nice', 'post', 'A whole sack, every week. Rules are rules.'); if (got[ME] > 2) tell(s, 'any', 'duchess', 'Any letters for me, dear? No? Never mind.'); if (s.t > DAY) tell(s, 'next', 'magpie', 'First the chair. Then her guard. Then the door.'); if (got[FOE] > 1) tell(s, 'loss', 'post', 'That one was not addressed to you.', 'cross'); if (got[FOE] === PARCELS - 1) once(s, 'close', () => say(s, 'The Magpie needs one more wagon', FOE, true));
       heist(s, FOE, push); flock(s, push, { from: 1.5, most: 1, cap: 8 + s.day * 3 }); if (got[ME] >= PARCELS) end(s, true); else if (got[FOE] >= PARCELS) end(s, false, 'The Magpie signs for the last one. With your name.');
     },
     goal: s => { const [a, b] = s.players.map(p => p.opened || 0); return { text: `Bring wagons home: ${a} of ${PARCELS}`, k: a / PARCELS, foe: b / PARCELS, foeText: `Magpie: ${b} of ${PARCELS}` }; },
     marks: () => [],
-    won: ['post', 'All signed for. I wonder who sends them. I only see the outside.'] },
+    won: ['post', 'All signed for. Funny, though. That is the wax on her letters.'] },
 
   { id: 'king', push: 0.5, star: 'duchess', real: true, tune: 'duchess', from: 'duchess', foe: 'magpie', rivals: ['mason', 'bees', 'post'], name: 'King of the fair', task: `Wear the paper crown for ${REIGN} days in all`, piece: 'crown',
-    quote: 'The summer fair, dear! The strongest wears the crown. I made it myself. Well, I watched.',
+    quote: 'A summer fair, dear! They never come for tea, but they will come for a crown. I do hope you win it.',
     how: 'Everyone for themselves. Take a building from whoever wears the crown, and troops join you at once.',
     tip: 'Take the grey posts early. Rob the crown when it is close, and guard your posts once it is yours.',
     build(color, seed, push) {
@@ -414,17 +434,17 @@ const MISSIONS = [
       posts(s, -1, [[1200, 960], [1420, 560], [900, 330], [380, 560], [600, 960]]); s.mission.worn = [0, 0, 0, 0, 0]; return s;
     },
     step(s, dt) {
-      const M = s.mission, w = M.worn, o = s.crown; if (s.t > 4) tell(s, 'hello', 'duchess', 'Do play nicely!', 'glad'); if (s.t > 11) tell(s, 'twin', 'bees', 'Tell the Mason I waved.'); if (s.t > 17) tell(s, 'twin2', 'mason', 'I saw. I was busy.'); if (s.t > 28) tell(s, 'round', 'post', 'I am only here to deliver the crown.');
-      if (o >= 0) { w[o] += dt / DAY; if (o === ME) tell(s, 'mine', 'duchess', 'It suits you, dear. Hold still.', 'glad'); else tell(s, 'theirs' + o, s.players[o].mind, { magpie: 'It is not even real gold!', mason: 'It is not level.', bees: 'The bees think it is a flower.', post: 'Nobody signed for this.' }[s.players[o].mind]); }
+      const M = s.mission, w = M.worn, o = s.crown; if (s.t > 4) tell(s, 'hello', 'duchess', 'Do play nicely!', 'glad'); if (s.t > 11) tell(s, 'round', 'post', 'Your letters came back again, Your Grace.'); if (s.t > 15) tell(s, 'round2', 'duchess', 'All of them? They must be so busy.'); if (s.t > 27) tell(s, 'twin', 'bees', 'Tell my twin: boots, behind the palace.', 'cross'); if (s.t > 31) tell(s, 'twin2', 'mason', 'Boots? Then what did I build?', 'cross');
+      if (o >= 0) { w[o] += dt / DAY; if (o === ME) tell(s, 'mine', 'duchess', 'It suits you, dear. Mine will be gold.', 'glad'); else tell(s, 'theirs' + o, s.players[o].mind, { magpie: 'It is not even real gold!', mason: 'It is not level.', bees: 'The bees think it is a flower.', post: 'Nobody signed for this.' }[s.players[o].mind]); }
       const top = w.indexOf(Math.max(...w)); if (w[top] > REIGN * 0.75) once(s, 'close' + top, () => say(s, top === ME ? 'Half a day more, and the fair is yours' : `${s.players[top].name} is nearly king of the fair`, top, true));
       if (w[top] >= REIGN) end(s, top === ME, `${s.players[top].name} is king of the fair, and waves at you. For an hour.`);
     },
     goal: s => { const w = s.mission.worn, b = w.slice(1).reduce((m, v, i, a) => v > a[m] ? i : m, 0) + 1; return { text: `Wear the crown: ${Math.min(REIGN, w[ME]).toFixed(1)} of ${REIGN} days`, k: w[ME] / REIGN, foe: w[b] / REIGN, foeText: w[b] ? `${s.players[b].short}: ${w[b].toFixed(1)} days` : 'Nobody else has worn it yet' }; },
     marks: () => [],
-    won: ['duchess', 'A lovely fair! That one is only paper, of course. Mine will be gold.', 'glad'] },
+    won: ['duchess', 'They came for the crown, and then they all went home. Only you stayed, dear.'] },
 
-  { id: 'bridge', push: 1.1, from: 'duchess', foe: 'mason', pals: ['major'], name: 'Before dawn', task: 'Take both ends of the bridge before Sunday',
-    quote: 'The Mason wants to pull my bridge down again, dear. I have sent the Major to help.',
+  { id: 'bridge', push: 1.1, from: 'duchess', foe: 'mason', pals: ['major', 'duchess'], name: 'Before dawn', task: 'Take both ends of the bridge before Sunday',
+    quote: 'The Mason wants our bridge down, dear! Take my Major, and twelve of my own guard.',
     how: 'Hold both ends at the same time. There is an old footbridge up north. Nobody can wade the flood.',
     tip: 'Gather a big party for each end. Leave guards behind on the first.',
     build(color, seed, push) {
@@ -433,19 +453,19 @@ const MISSIONS = [
       Sim.addStruct(s, 'barracks', FOE, ...NEAR); Sim.addStruct(s, 'castle', FOE, ...FAR);
       for (const [o, x, y] of [[-1, 520, 220], [-1, 470, 900]]) Sim.addStruct(s, 'barracks', o, x, y);
       wall(s, FOE, arc(...NEAR, 92, 105, 255)); wall(s, FOE, arc(...FAR, 84, 115, 245)); crowd(s, FOE, 8 * push, ...NEAR); crowd(s, FOE, 11 * push, ...FAR); crowd(s, FOE, 3, 955, 105);
-      return s;
+      s.players[HER].ai = false; return s; // on your side, with nobody on the map: hers are among yours
     },
     step(s, dt, push) {
-      const near = ours(s, NEAR), far = ours(s, FAR); tell(s, 'hello', 'major', 'The Major, at your service! Who are we fighting?', 'glad'); if (s.t > 8) tell(s, 'sorry', 'mason', 'You. Of all people.', 'cross');
-      raid(s, () => ({ n: 9 + s.day * 2, x: s.day ? NEAR[0] : 620, y: s.day ? NEAR[1] : 760, meet: [330, 400] }), { o: PAL }); if (s.t > DAY * 0.7) tell(s, 'wood', 'major', 'We have taken the wood! Was it the wood?', 'glad');
+      if (s.mission.turned) return crossing(s); const near = ours(s, NEAR), far = ours(s, FAR); tell(s, 'hello', 'major', 'The Major, at your service! Who are we fighting?', 'glad'); if (s.t > 8) tell(s, 'sorry', 'mason', 'You. Of all people.', 'cross');
+      raid(s, () => ({ n: 9 + s.day * 2, x: s.day ? NEAR[0] : 620, y: s.day ? NEAR[1] : 760, meet: [330, 400] }), { o: PAL }); if (s.t > 16) tell(s, 'pension', 'major', 'Thirty years with the Duchess! Pension any day.', 'glad'); if (s.t > DAY * 0.7) tell(s, 'wood', 'major', 'We have taken the wood! Was it the wood?', 'glad');
       if (near) tell(s, 'near', 'mason', 'Half a bridge is a pier.', 'cross'); if (far) tell(s, 'far', 'mason', 'Who left the footbridge standing?', 'cross');
-      if (s.day === 2) tell(s, 'why', 'mason', 'Ask her who wants to cross it.'); if (s.day === DAWN - 1) once(s, 'last', () => say(s, 'Saturday. The bridge comes down at dawn', FOE, true));
+      if (s.t > DAY) tell(s, 'guard', 'magpie', 'Is that her guard? Oh dear.'); if (s.t > DAY * 1.3) tell(s, 'picnics', 'mason', 'She told me it was for picnics.', 'cross'); if (s.day === 2) tell(s, 'why', 'mason', 'Ask her who wants to cross it.'); if (s.day === DAWN - 1) once(s, 'last', () => say(s, 'Saturday. The bridge comes down at dawn', FOE, true));
       raid(s, () => { const [x, y] = near ? NEAR : FAR; return { n: (6 + s.day * 3) * push, x, y, meet: [1230, 540], keep: near || far ? [] : [[...NEAR, 150], [...FAR, 150]] }; });
-      if (near && far) end(s, true); else if (s.day >= DAWN) { s.bridges.shift(); end(s, false, 'Dawn on Sunday. The Mason takes out one stone, and the bridge follows it.'); }
+      if (near && far) { if (!s.players[HER]) return end(s, true); Object.assign(s.mission, { turned: s.t, chat: 1, reply: null }); } else if (s.day >= DAWN) { s.bridges.shift(); end(s, false, 'Dawn on Sunday. The Mason takes out one stone, and the bridge follows it.'); }
     },
-    goal: s => { const n = ours(s, NEAR) + ours(s, FAR), d = DAWN - s.t / DAY; return { text: `Take both ends of the bridge: ${n} of 2`, k: n / 2, foe: 1 - d / DAWN, foeText: `Bridge falls in ${left(d)}` }; },
-    marks: s => [NEAR, FAR].filter(p => !ours(s, p)).map(p => ({ at: p, r: 42 })),
-    won: ['duchess', 'Thank you, dear. Now my army can cross. Do pack your things.', 'glad'] },
+    goal: s => { if (s.mission.turned) return { text: 'Both ends are yours', k: 1, foe: (s.t - s.mission.turned) / CROSS, foeText: s.mission.said.includes('army') ? 'The Duchess is crossing' : 'It is very quiet' }; const n = ours(s, NEAR) + ours(s, FAR), d = DAWN - s.t / DAY; return { text: `Take both ends of the bridge: ${n} of 2`, k: n / 2, foe: 1 - d / DAWN, foeText: `Bridge falls in ${left(d)}` }; },
+    marks: s => s.mission.turned ? [] : [NEAR, FAR].filter(p => !ours(s, p)).map(p => ({ at: p, r: 42 })),
+    won: ['duchess', 'Once the whole valley is mine, nobody can stay away. Do pack your things, dear.', 'glad'], prize: 'First the chair. Then her guard. Somebody did say what comes next.' },
 
   { id: 'siege', push: 1.35, from: 'major', foe: 'major', pals: ['magpie'], name: 'Notice to quit', task: 'Keep your base until Friday', look: looks(['post', DOORS]),
     quote: 'You are evicted, by order of the Duchess! Whoever you are.',
@@ -458,16 +478,19 @@ const MISSIONS = [
     },
     step(s, dt, push) {
       const h = home(s, ME), n = CHARGES.length;
-      tell(s, 'hello', 'major', 'Chaaarge! Is this the right house?'); if (s.t > 14) tell(s, 'dear', 'duchess', 'Nothing personal, dear. I need the room.', 'glad');
+      tell(s, 'hello', 'major', 'Chaaarge! Is this the right house?'); if (s.t > 14) tell(s, 'dear', 'duchess', 'I did so love having you, dear.', 'glad');
       const ids = column(s, CHARGES, i => [(16 + i * 10) * push, 1640, 400]); if (ids && h) { Sim.order(s, FOE, ids, h.x, h.y); say(s, s.mission.sent < n ? 'The Major charges' : 'The Major\'s last charge', FOE, s.mission.sent === n); }
-      if (s.t > 22) tell(s, 'sign', 'post', 'Sign here. I am sorry. It is an eviction.'); s.scripted = s.day < 1; // from now on whoever is far outnumbered at home makes a last stand
-      if (s.day >= 1) once(s, 'join', () => { s.players[PAL].team = ME; s.ev.push({ k: 'join', o: PAL }); speak(s, 'magpie', 'They took my spoons. Budge up.', 'cross'); });
-      if (s.t > DAY * 1.2) tell(s, 'medal', 'major', 'You! Thief! Where is my medal?', 'cross'); if (s.t > DAY * 1.2 + 6) tell(s, 'which', 'magpie', 'Which one?', 'glad'); if (s.day === 3) tell(s, 'pension', 'major', 'I was promised a pension for this.');
-      if (s.day >= 1) flock(s, 1, { o: PAL, keep: 8 }); if (s.day >= FRIDAY) end(s, true);
+      if (s.t > 22) tell(s, 'sign', 'post', 'An eviction. I am sorry. She stamped this one.'); s.scripted = s.day < 1; // from now on whoever is far outnumbered at home makes a last stand
+      // The Magpie seems to come for what is left, and waits across the river, out of reach. Then the Major charges, and she goes for him instead
+      const P = own(s, PAL), turn = CHARGES[1] * DAY + 4; if (s.t > DAY * 0.8) once(s, 'door', () => { const from = s.next; crowd(s, PAL, LOOT, ...NEST); P.band = s.troops.filter(t => t.id >= from).map(t => t.id); Sim.order(s, PAL, P.band, ...YARD); speak(s, 'magpie', 'Evicted? Then I am having the doors.', 'glad'); say(s, 'The Magpie is coming to your back door', PAL, true); });
+      if (s.t > turn) once(s, 'join', () => { s.players[PAL].team = ME; Object.assign(s.mission, { tune: 'magpie', chat: 1 }); s.ev.push({ k: 'join', o: PAL, x: 960, y: 720 }); say(s, 'The Magpie turns on the Major!', PAL, true); speak(s, 'magpie', 'She did this to me. Same house!', 'cross'); Sim.order(s, PAL, P.band || [], ...STAND); });
+      if (s.t > turn + 5) tell(s, 'budge', 'magpie', 'Not this time. Budge up.', 'glad'); if (s.day === 2) tell(s, 'cold', 'duchess', 'Do give up, dear. Your soup is cold.', 'glad');
+      if (s.t > DAY * 1.9) tell(s, 'medal', 'major', 'You! Thief! Where is my medal?', 'cross'); if (s.t > DAY * 1.9 + 6) tell(s, 'which', 'magpie', 'Which one?', 'glad'); if (s.day === 3) tell(s, 'pension', 'major', 'I was promised a pension for this.');
+      if (ally(s, PAL, ME)) flock(s, 1, { o: PAL, keep: 8 }); if (s.day >= FRIDAY) end(s, true);
     },
     goal: s => { const d = FRIDAY - s.t / DAY, i = s.mission.sent || 0, b = home(s, ME), q = CHARGES[i]; return { text: `Keep your base: ${left(d)} to go`, k: 1 - d / FRIDAY, foe: b?.cap || (q ? 1 - Math.min(1, (q - s.t / DAY) * 2) : 0), foeText: b?.cap ? 'They are in your base!' : q ? `Next charge at ${q % 1 < 0.5 ? 'eight' : 'four'}` : 'No more charges' }; },
     marks: () => [],
-    won: ['magpie', 'I do doors, windows and pantries. Hers is lovely.', 'glad'], prize: 'The Magpie joins you. Crates now open twice as fast for you.' },
+    won: ['magpie', 'The chair, the guard, the door. Nobody stayed for me. Shall we rob her pantry?', 'glad'], prize: 'The Magpie joins you. Crates now open twice as fast for you.' },
 
   { id: 'pantry', push: 1.6, star: 'magpie', from: 'magpie', foe: 'major', pals: ['magpie'], name: 'The pantry', task: 'Empty the Duchess\'s pantry before Monday', piece: 'jar', look: (s, d) => d.own === FOE && (d.id === s.mission.run ? 'cart' : 'jar'),
     quote: 'I used to dust in there. There is one door she never let me open.',
@@ -512,7 +535,7 @@ const MISSIONS = [
     step(s, dt, push) {
       const M = s.mission, z = M.zone, at = f => s.troops.some(t => f(ally(s, t.o, ME)) && hyp(t.x - z.x, t.y - z.y) < z.r), us = at(v => v), them = at(v => !v); z.who = us && !them ? ME : them && !us ? FOE : -1; z.mixed = us && them;
       if (z.who === ME) M.held += dt / DAY; else if (z.who === FOE) M.built += dt / DAY; z.k = z.who === FOE ? M.built / RAZE : M.held / SPIRE;
-      tell(s, 'hello', 'mason', 'You took this hill from me once.', 'cross'); if (s.t > 5) tell(s, 'jam', 'magpie', 'We brought your trowel back.', 'glad'); if (s.t > 10) tell(s, 'jam2', 'mason', 'There is jam on it.');
+      tell(s, 'hello', 'mason', 'You took this hill from me once.', 'cross'); if (s.t > 5) tell(s, 'jam', 'magpie', 'We brought your trowel back.', 'glad'); if (s.t > 10) tell(s, 'jam2', 'mason', 'There is jam on it.'); if (M.held > 0.8) tell(s, 'saw', 'mason', 'From here I would have seen her army.');
       if (M.held > SPIRE / 2) tell(s, 'half', 'mason', 'You hold a hill well.', 'glad'); if (s.day === 2) tell(s, 'hill', 'major', 'Who keeps putting hills here?', 'cross'); if (M.built > RAZE * 0.6) once(s, 'warn', () => say(s, 'The Major is pulling it down', FOE, true));
       const ids = column(s, STORM, i => [(10 + i * 4) * push, 1480, 560]); if (ids) { Sim.order(s, FOE, ids, ...HILL); say(s, 'The Major charges the hill'); }
       if (M.held > 0.1 && s.n % 90 === 0) { const mason = s.troops.filter(t => t.o === PAL && !t.moving), up = mason.filter(t => hyp(t.tx - z.x, t.ty - z.y) < z.r).length; if (z.who === ME && up < 6) pounce(s, PAL, 6, z.x, z.y, 10); } // the builders come up once it is safe
@@ -535,7 +558,7 @@ const MISSIONS = [
     step(s, dt, push) {
       const M = s.mission, held = CAMPS.filter(p => !ours(s, p)), n = CAMPS.length - held.length, h = hour(s), twin = [PAL, PAL + 1];
       tell(s, 'hello', 'bees', 'The bees say hello to my twin.'); if (s.t > 6) tell(s, 'back', 'mason', 'Tell the bees I am busy.');
-      if (n) tell(s, 'one', 'mason', 'Tidy work.'); if (n > 1) tell(s, 'two', 'bees', 'The bees heard my twin say thank you.', 'glad'); if (s.day === 2) tell(s, 'lost', 'major', 'Which twin is which?');
+      if (n) tell(s, 'one', 'mason', 'Tidy work.'); if (n > 1) tell(s, 'two', 'bees', 'The bees heard my twin say thank you.', 'glad'); if (s.day === 2) tell(s, 'lost', 'major', 'Which twin is which?'); if (s.t > DAY * 0.6) tell(s, 'wall', 'mason', 'She ordered that wall. I only built it.'); if (s.t > DAY * 0.6 + 5) tell(s, 'wall2', 'bees', 'You could have said no.', 'cross');
       // Every camp gets fresh troops at nine, who set off at noon
       if (h >= 9 && M.muster !== s.day) { M.muster = s.day; const from = s.next; for (const [x, y] of held) crowd(s, FOE, (5 + s.day * 4 + s.day * s.day) * push, x, y - 30); M.band = s.troops.filter(t => t.id >= from).map(t => t.id); }
       if (h >= 12 && M.band?.length) { const band = s.troops.filter(t => M.band.includes(t.id) && t.o === FOE), near = t => hyp(t.x - 380, t.y - 330) < hyp(t.x - APIARY[0], t.y - APIARY[1]); M.band = []; for (const o of twin) { const b = home(s, o); if (b) Sim.order(s, FOE, band.filter(t => near(t) === (o === PAL)).map(t => t.id), b.x, b.y); } }
@@ -546,7 +569,7 @@ const MISSIONS = [
     won: ['mason', 'The wall can come down.” The Beekeeper nods. “Leave the bit with bees in.', 'glad'], prize: 'The Beekeeper joins you. Your troops now train faster.' },
 
   { id: 'mail', push: 1.95, star: 'post', from: 'post', foe: 'duchess', pals: ['post'], tune: 'post', name: 'Return to sender', task: `Rob ${ROBBED} mail coaches before ${SAFE} reach the Duchess`, piece: 'coach', look: (s, d) => d.k === 'wagon' && 'coach',
-    quote: 'The Duchess is opening other people\'s letters. Nobody opens a letter. Stop those coaches.',
+    quote: 'The Duchess opens every letter now, hoping for a reply. That is not done. Stop them.',
     how: 'The dots show where a coach is going. Beat its guard, stand by it, and it comes home with you instead.',
     tip: 'Hide in the trees beside the road, let them walk past, and hit them from behind.',
     build(color, seed, push) {
@@ -558,7 +581,7 @@ const MISSIONS = [
       const M = s.mission, i = M.sent, us = s.players.reduce((n, p) => n + (ally(s, p.id, ME) ? p.opened || 0 : 0), 0), them = s.players[FOE].opened || 0, n = COACHES.length; tell(s, 'hello', 'post', 'Neither rain nor snow. This is worse.', 'cross');
       if (i < n && s.t / DAY >= COACHES[i]) { M.sent++; const [x, y] = DEPOTS[[0, 2, 1][i % 3]], d = drop(s, 'wagon', [x, y], FOE); delete d.own; Object.assign(d, { capBy: FOE, cap: 1, had: FOE, v: 1 }); crowd(s, FOE, (8 + i * 4) * push, x, y); say(s, `A coach sets out from the ${['west', 'south', 'north'][i % 3]}`); }
       for (const d of s.drops) if (d.capBy < 0) d.left = s.t; // they do not vanish
-      if (us) tell(s, 'one', 'duchess', 'That was addressed to me! Well, to somebody.', 'cross'); if (us > 1) tell(s, 'two', 'post', 'All of these have been steamed open.', 'cross'); if (us > 2) tell(s, 'bag', 'post', 'What is in the old bag at the bottom?'); if (them === SAFE - 1) once(s, 'close', () => say(s, 'One more coach, and the Duchess has them all', FOE, true));
+      if (us) tell(s, 'one', 'duchess', 'That was addressed to me! Well, to somebody.', 'cross'); if (us > 1) tell(s, 'two', 'post', 'All of these have been steamed open.', 'cross'); if (us > 2) tell(s, 'bag', 'post', 'What is in the old bag at the bottom?'); if (us > 3) tell(s, 'please', 'duchess', 'Not that bag, dear. Please.'); if (them === SAFE - 1) once(s, 'close', () => say(s, 'One more coach, and the Duchess has them all', FOE, true));
       heist(s, FOE, push, { keep: 12, cap: 10 + s.day * 5 }); heist(s, PAL, 1, { keep: 7, cap: 9 + s.day * 3 }); if (s.day > 1) raid(s, () => { const [b] = s.structs.filter(b => ally(s, b.o, ME)).sort((a, c) => c.x - a.x || a.id - c.id); return b && { n: (5 + s.day * 4) * push, x: b.x, y: b.y, meet: [1380, 460], home: 14 }; });
       if (us >= ROBBED) end(s, true); else if (them >= SAFE) end(s, false, 'The last coach rolls in. The Duchess puts the kettle on, for the steam.');
     },
@@ -623,7 +646,7 @@ const MISSIONS = [
       MANOR.forEach((p, i) => { posts(s, FOE, [p], (4 + i * 1.6) * push); if (i > 2) { const a = Math.round(atan2(1010 - p[1], 230 - p[0]) / TAU * 360); wall(s, FOE, arc(...p, 88, a - 75, a + 75)); } }); Sim.addStruct(s, 'castle', FOE, 1420, 640); Object.assign(s.players[ME].inv, { strike: 1 }); return s;
     },
     step(s, dt, push) {
-      const M = s.mission, mine = MANOR.filter(p => ours(s, p)), n = mine.length, far = p => hyp(p[0] - 1640, p[1] - 300); tell(s, 'hello', 'duchess', 'Do stand up straight, everyone.'); if (n) tell(s, 'one', 'duchess', 'That was my summer house!', 'cross'); if (n > 2) tell(s, 'three', 'magpie', 'Is the crown heavy? Asking for me.', 'glad'); if (n > 4) tell(s, 'five', 'duchess', 'Who is going to clap?', 'cross');
+      const M = s.mission, mine = MANOR.filter(p => ours(s, p)), n = mine.length, far = p => hyp(p[0] - 1640, p[1] - 300); tell(s, 'hello', 'duchess', 'Do stand up straight, everyone.'); if (n) tell(s, 'one', 'duchess', 'That was my summer house!', 'cross'); if (n > 2) tell(s, 'three', 'magpie', 'Is the crown heavy? Asking for me.', 'glad'); if (n > 4) tell(s, 'five', 'duchess', 'Who is going to clap? You used to, dear.');
       if (s.day === 2) tell(s, 'pillow', 'major', 'I still have the cushion.', 'glad'); if (s.day === SUNDAY - 1) once(s, 'last', () => say(s, 'Saturday. She is trying on the robe', FOE, true));
       raid(s, () => { const [p] = [...mine].sort((a, b) => far(a) - far(b)), b = home(s, ME), at = p || (s.day > 1 && b && [b.x, b.y]); return at && { n: (8 + s.day * 6) * push, x: at[0], y: at[1], meet: [1330, 560], home: 12 }; }, { at: 5, go: 8 });
       raid(s, () => { const p = [...mine].sort((a, b) => far(a) - far(b))[1]; return p && s.day > 0 && { n: (4 + s.day * 5) * push, x: p[0], y: p[1], meet: [1330, 560], home: 12 }; }, { at: 16, go: 19, M: M.eve ||= {} });
@@ -673,7 +696,7 @@ const MISSIONS = [
     },
     step(s, dt, push) {
       const M = s.mission, OLD = PAL + 3, at = b => hyp(b.x - KEEP[0], b.y - KEEP[1]), charge = s.troops.reduce((n, t) => n + (t.o === ME && hyp(t.x - KEEP[0], t.y - KEEP[1]) < 560), 0) > 8; // friends go for the palace itself only beside you
-      tell(s, 'hello', 'duchess', 'Visitors! Do wipe your feet, dears.', 'glad'); if (s.day === 1) tell(s, 'key', 'magpie', 'I still have a key. Wrong door, though.'); if (s.t > DAY * 2.2) tell(s, 'stamps', 'magpie', 'About those stamps. They were very shiny.'); if (s.t > DAY * 2.2 + 4) tell(s, 'stamps2', 'duchess', 'You said they had all been posted!', 'cross');
+      tell(s, 'hello', 'duchess', 'Visitors! Do wipe your feet, dears.', 'glad'); if (s.day === 1) tell(s, 'key', 'magpie', 'I still have a key. Wrong door, though.'); if (s.t > DAY * 2.2) tell(s, 'stamps', 'magpie', 'About those stamps. They were very shiny.'); if (s.t > DAY * 2.2 + 4) tell(s, 'stamps2', 'duchess', 'You said they had all been posted!', 'cross'); if (s.t > DAY * 2.2 + 8) tell(s, 'stamps3', 'post', 'I should have asked who they were from.');
       if (s.ev.some(e => e.k === 'mend' && e.o === FOE)) tell(s, 'mend', 'duchess', 'The Mason builds so well. I must pay them.', 'glad'); if (count(s, ME, ...KEEP, 128) > 5) tell(s, 'inside', 'duchess', 'You might at least have knocked.', 'cross');
       if (s.day >= 2 && hour(s) > 14) once(s, 'major', () => { crowd(s, OLD, 18, 110, 760); speak(s, 'major', 'Reinforcements! Is this the palace?', 'glad'); }); if (s.day >= 3) tell(s, 'right', 'duchess', 'Major! For once, the right house.', 'cross');
       if (s.n % 30 === 0 && hour(s) >= 12 && hour(s) < 13) Sim.order(s, OLD, s.troops.filter(t => t.o === OLD && !t.moving).map(t => t.id), ...charge ? KEEP : [800, 860]);
@@ -694,7 +717,7 @@ const MISSIONS = [
     },
     goal: s => { const d = JOINT - s.t / DAY, e = MENDED - s.t / DAY; return { text: 'Take the Duchess\'s palace', k: s.structs.find(b => b.x === KEEP[0] && b.y === KEEP[1])?.cap || 0, foe: 1 - e / MENDED, foeText: d > 0 ? `The weak joint gives in ${left(d)}` : `The gap is mended in ${left(e)}` }; },
     marks: s => named(s, [KEEP], 'Palace', 52),
-    won: ['duchess', 'I only wanted everyone to visit, dear.'], prize: 'Nobody says anything. Then the Magpie turns out a pocket, and there are the stamps.' },
+    won: ['duchess', 'I only wanted everyone to visit. You were the only one who ever did, dear.'], prize: 'Nobody says anything. Then the Magpie turns out a pocket, and there are the stamps.' },
   { id: 'friday', push: 0.55, real: true, star: 'duchess', tune: 'duchess', from: 'duchess', foe: 'duchess', rivals: ['magpie', 'mason', 'bees', 'post', 'major'], name: 'Fridays at four', task: 'Be the last one standing', piece: 'trolley',
     quote: 'You are all invited, dears. In writing, with a stamp. Do bring your troops.',
     how: `Everyone for themselves, with everything there is: castles, wagons, the crown, and from Day ${RULES.final.late + 1} the hammer.`,
@@ -703,7 +726,7 @@ const MISSIONS = [
       const M = find('friday'), cast = [M.foe, ...M.rivals], s = Sim.create({ players: 7, seed: 5, shape: 'mere', climate: 'mixed', colors: [color, ...cast.map(c => hue(c, color))] }); s.mission = { id: 'friday', said: [] }; s.rng = seed | 0; return enlist(s, M, cast, push);
     },
     step(s) {
-      const out = s.players.filter(p => !p.alive).length; if (s.t > 4) tell(s, 'hello', 'duchess', 'You all came!', 'glad'); if (s.t > 10) tell(s, 'jam', 'magpie', 'I brought back the teapot.', 'glad'); if (s.t > 18) tell(s, 'lost', 'major', 'Is this the right house?'); if (s.t > DAY) tell(s, 'letter', 'post', 'A letter for the Duchess. From me.'); if (s.t > DAY + 4) tell(s, 'letter2', 'duchess', 'A reply! With a stamp!', 'glad');
+      const out = s.players.filter(p => !p.alive).length; if (s.t > 4) tell(s, 'hello', 'duchess', 'You all came!', 'glad'); if (s.t > 10) tell(s, 'jam', 'magpie', 'I brought back the teapot.', 'glad'); if (s.t > 14) tell(s, 'chair', 'duchess', 'Same chair, dear. I kept it.', 'glad'); if (s.t > 18) tell(s, 'lost', 'major', 'Is this the right house?'); if (s.t > DAY) tell(s, 'letter', 'post', 'A letter for the Duchess. From me.'); if (s.t > DAY + 4) tell(s, 'letter2', 'duchess', 'A reply! With a stamp!', 'glad');
       if (out > 1) tell(s, 'out', 'duchess', 'There is cake for whoever is out.', 'glad'); if (s.final !== null) tell(s, 'final', 'mason', 'Mind the hammer. It is on loan.');
     },
     goal: s => { const all = s.players.slice(1), on = all.filter(p => p.alive), top = [...on].sort((a, b) => Sim.strength(s, b.id) - Sim.strength(s, a.id))[0], might = top ? Sim.strength(s, top.id) : 0, sum = s.players.reduce((n, p) => n + (p.alive ? Sim.strength(s, p.id) : 0), 0); return { text: `Be the last one standing: ${on.length} to go`, k: 1 - on.length / all.length, foe: might / (sum || 1), foeText: top ? `Strongest rival: ${top.short}` : 'Nobody else is left' }; },
@@ -726,15 +749,15 @@ function build(id, { color = 0, seed = 1, done = {}, form = 0, push = find(id).p
   const s = find(id).build(color, seed, push); s.mission.push = push; for (const m in GIFTS) if (done[m] && index(m) < index(id)) Object.assign(s.players[ME], GIFTS[m]); return s;
 }
 function step(s, dt) {
-  if (s.over !== null) return; const M = of(s); if (!s.players[ME].alive) return end(s, false); // friends do not fight on without you
+  if (s.over !== null) return; const M = of(s); if (!s.players[ME].alive) return end(s, !!s.mission.turned); // friends do not fight on without you, but a bridge once taken is won
   if (M.pals && s.players[PAL].team === ME) once(s, 'join', () => s.ev.push({ k: 'join', o: PAL }));
-  chat(s); if (M.foe === 'mason') leave(s); M.step(s, dt, s.mission.push || 1); // a mission saved before it had its own push
+  chat(s); if (M.foe === 'mason' && !s.mission.turned) leave(s); M.step(s, dt, s.mission.push || 1); // a mission saved before it had its own push
 }
 // The Mason has no use for other people's buildings: takes them from you, leaves them empty and goes home.
 function leave(s) {
   const M = s.mission; M.own ||= s.structs.filter(b => b.o === FOE).map(b => b.id);
   for (const e of [...s.ev]) if (e.k === 'take' && e.o === FOE && !M.own.includes(e.id)) { const b = s.structs.find(q => q.id === e.id); if (b) { b.o = Sim.NOBODY; b.spawn = 0; } if (home(s)) Sim.order(s, FOE, s.troops.filter(t => t.o === FOE && hyp(t.x - e.x, t.y - e.y) < 130).map(t => t.id), home(s).x, home(s).y + 60); tell(s, 'shoddy', 'mason', 'Shoddy work. Leave it.'); }
 }
-const Campaign = { chapter, tune: s => of(s).tune || s.players[FOE].mind, MISSIONS, CAST, BANTER, quote, form, build, step, find, of, open, next, people, hue, index, goal: s => of(s).goal(s), look: (s, b) => of(s).look?.(s, b), site: s => !s.structs.some(b => b.x === HILL[0] && b.y === HILL[1] && of(s).look?.(s, b)) && of(s).site?.(s), marks: s => of(s).marks(s) };
+const Campaign = { chapter, tune: s => s.mission.tune || of(s).tune || s.players[FOE].mind, MISSIONS, CAST, BANTER, quote, form, build, step, find, of, open, next, people, hue, index, goal: s => of(s).goal(s), look: (s, b) => of(s).look?.(s, b), site: s => !s.structs.some(b => b.x === HILL[0] && b.y === HILL[1] && of(s).look?.(s, b)) && of(s).site?.(s), marks: s => of(s).marks(s) };
 if (typeof module !== 'undefined') module.exports = Campaign; else root.Campaign = Campaign;
 })(typeof self !== 'undefined' ? self : globalThis);

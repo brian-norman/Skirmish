@@ -12,7 +12,10 @@ Solo only: one line of missions (`MISSIONS`), each opened by the one before, in 
 
 ## The story
 
-- It is one story, so keep the order: you meet the neighbours, the Duchess turns on you in `bridge`, you make friends one by one, and it ends in her palace and a last war of all against all.
+- It is one story, so keep the order: the Duchess is lovely to you while you clear her army's way, she turns on you in `bridge`, those she used before you become your friends one by one, and it ends in her palace and a last war of all against all.
+- **Nobody just turns up.** Whoever arrives does so because the plot needs them, already has a history with somebody you know, and leaves a clue behind. The comment above `CAST` says what brings each one.
+- **She is sweet in every line,** also when she takes your house. Never let her sneer at you: the others give the warnings, and she gives the presents.
+- **What is planted must be picked up:** the house, the chair and the guard were the Magpie's first (`posts`, `stones`, `parcels`), and all three count in `bridge` and `siege`. "For picnics" (`stones`) comes back in `bridge`, and the boots (`honey`, `king`) turn out to be her army. Change one end and you change the other.
 - People arrive one at a time and are given time before anything dramatic happens to them. Never bring in two new people at once.
 - **Every element is met alone before it is mixed with others:** crates in `crates`, woods and guards in `posts`, hills in `hill`, a river in flood in `stones`, wagons in `parcels` and `mail`, the crown in `king` and `crowning`, last stands in `siege`, siege crates and crumbling walls in `hammer`.
 
@@ -22,12 +25,13 @@ Solo only: one line of missions (`MISSIONS`), each opened by the one before, in 
 - `test/campaign.js` fails a briefing that is too long, or one whose `how` is hidden until you scroll. On a phone the line of missions slides sideways to leave room for it.
 - Hint at the past in jokes and in the drawings, never in paragraphs.
 - A new character needs lines in `BANTER` with everyone.
+- **Changing sides is a scene, not a line.** `betray` and `join` events with an `x` and `y` turn the camera there, and `s.mission.tune` changes the music. `crossing` is the one in `bridge`: the war is won by then, so nothing in it can lose it.
 - `speak` makes anyone talk, on the map or not. `say` is a plain notice.
 
 ## How a mission runs
 
 - It is saved in its own slot. `Campaign.step` runs after `AI.step`, scripts everyone but you, and ends the war by setting `s.over`.
-- Player 0 is you, 1 is the foe (`foe`), 2 and up are friends (`pals`) on your team, or `rivals` out for themselves. The Magpie changes sides during `siege`, so ask `ally`.
+- Player 0 is you, 1 is the foe (`foe`), 2 and up are friends (`pals`) on your team, or `rivals` out for themselves. The Magpie changes sides during `siege`, and the Duchess and the Major at the end of `bridge`, so ask `ally`.
 - It is lost when your base falls, whoever else still stands.
 - **Progress must be plain data on `s.mission`,** because functions are looked up again by id after a load. What a script keeps for a friend goes in `own(s, o)`.
 - Several steps can run before `s.ev` is emptied, so never count events. Keep counts in the state (`p.opened`).
@@ -56,7 +60,7 @@ A character is five things:
 - **A set of pieces** in `SETS` (`songs.js`), under their id.
 - **A `trait`,** explained under "Tricks a player may have" in `sim.js`. `GIFTS` is what friends teach you.
 - **A way of moving:** `raid`, `flock`, `swarm`, `column` or `heist`.
-- **A face** in `HEADS` (`faces.js`), built from one simple shape in flat colours with a thick ink line, like the buildings on the map. `Faces.svg(id, colour, mood)` draws it, `calm`, `glad` or `cross`. It must still be recognisable at 44 px. Colours are fixed (`hue`); whoever's colour the player has taken wears `SPARE`.
+- **A face** in `HEADS` (`faces.js`), built from one simple shape in flat colours with a thick ink line, like the buildings on the map. `Faces.svg(id, colour, mood)` draws it, `calm`, `glad` or `cross`. It must still be recognisable at 44 px. The Duchess and the Magpie are opposites on purpose: she is regal, like a princess, and the Magpie is the scruffy rebel next door. Colours are fixed (`hue`); whoever's colour the player has taken wears `SPARE`.
 
 ## Difficulty
 

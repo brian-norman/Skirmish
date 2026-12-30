@@ -282,6 +282,7 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
     else if (e.k === 'mend') play('accent', 'mend', e.n);
     else if (e.k === 'say') { if (e.who) play('accent', 'say', e.who); }
     else if (e.k === 'join') play('accent', 'held');
+    else if (e.k === 'betray') play('accent', 'robbed', 'turncoat');
     else if (e.k === 'out') play('accent', 'out');
     else if (e.k === 'take') { if (e.b === 'base') play('accent', 'base'); if (own(e.o)) play('accent', 'rise', e.b); else if (own(e.was)) play('accent', 'fall'); if (e.prize && own(e.o)) play('accent', 'prize'); }
   }
