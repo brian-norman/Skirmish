@@ -15,8 +15,9 @@ With online rooms, on this computer:
     npm install
     npm run dev                     # then open http://localhost:8787
 
-The tests take a few minutes, and also need [Playwright](https://playwright.dev):
+The tests take a few minutes, and need the browser of [Playwright](https://playwright.dev), once:
 
+    npx playwright install chromium
     npm test
 
 Every push to `main` goes live. To host a copy of your own, see [deploying](.claude/rules/deploying.md).

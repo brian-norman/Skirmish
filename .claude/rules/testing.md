@@ -5,7 +5,7 @@ paths:
 
 # Testing
 
-The first lines of each script say what it checks and what it takes. Those that need a browser `require('playwright')`, which is not in `package.json`.
+The first lines of each script say what it checks and what it takes. Those that need a browser `require('playwright')`, whose Chromium comes with `npx playwright install chromium`.
 
 - **Exit codes:** the checks print `ok` / `FAIL` lines and exit non-zero on failure. `lab` (except `lab.js check`), `balance`, `bias`, `fair`, `idle`, `brains`, `speed`, `frames`, `tune` and `improve` only print numbers to judge, so exit code 0 from them says nothing.
 - **`fights.js`** can try other rule values without editing them: `SET=charge.run=60,troop.turn=2 node test/fights.js`.

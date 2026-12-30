@@ -2,12 +2,16 @@
   "name": "skirmish",
   "private": true,
   "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "node test/verify.js --only mixed exact clock pace teams maps cargo relay stats lab"
   },
   "devDependencies": {
+    "playwright": "1.66.1",
     "wrangler": "4.173.1"
   }
 }
