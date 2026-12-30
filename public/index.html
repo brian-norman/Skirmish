@@ -37,7 +37,6 @@
     <div class="hint" id="hint" hidden><span id="hintText"></span><button id="hintX" aria-label="Hide tips">×</button></div>
     <div class="row"><button class="pill dark" id="selChip" hidden></button><button class="pill" id="allBtn">Select all</button></div>
     <div class="tray" id="tray"></div>
-    <div class="reel" id="reel" role="group" aria-label="Replay" hidden><button type="button" id="reelGo" aria-label="Pause"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="halt" d="M4 3h4v14H4zM12 3h4v14h-4z"/><path class="play" d="M5 2l12 8-12 8z"/></svg></button><input type="range" id="reelAt" min="0" step="1" value="0" aria-label="Moment of the war"><button type="button" id="reelFast">1×</button><button type="button" id="reelEnd">Done</button></div>
   </div>
 </div>
 
@@ -55,7 +54,7 @@
 
 <div class="veil end" id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden><div>
   <div class="face" id="endFace" hidden></div><h2 id="endTitle"></h2><p id="endText"></p><p id="endPrize"></p><p class="rank" id="rank"></p>
-  <div class="row"><button class="go" id="again">Play again</button><button class="pill" id="rewatch" type="button" hidden>Watch replay</button><button class="pill" id="watch">Keep watching</button><button class="pill" id="toMenu">Menu</button></div></div></div>
+  <div class="row"><button class="go" id="again">Play again</button><button class="pill" id="watch">Keep watching</button><button class="pill" id="toMenu">Menu</button></div></div></div>
 
 <form class="menu" id="menu">
   <button class="snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg></button>
@@ -130,7 +129,6 @@
 <script src="campaign.js"></script>
 <script src="relay-client.js"></script>
 <script src="net.js"></script>
-<script src="replay.js"></script>
 <script src="stats.js"></script>
 <script src="main.js"></script>
 </body>

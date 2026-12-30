@@ -93,20 +93,14 @@ function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.s
 // ---- the war --------------------------------------------------------------------------
 function play(go) {
   const seat = go.seats.findIndex(x => x[0] === self()); if (seat < 0) return quit('started'); if (host) say({ set: { closed: 1 } });
-  P = make(go, seat); phase = 'play'; cb.start({ seat, go, teams: teams(go), seats: people(go) });
-}
-// The war as it begins, the same in every browser and in a replay.
-function world(go) {
-  const used = go.seats.map(x => x[1]), colors = [...used, ...Array.from({ length: COLORS }, (_, i) => i).filter(i => !used.includes(i))].slice(0, used.length + go.bots);
-  const s = root.Sim.create({ players: colors.length, seed: go.seed, colors, human: false, teams: teams(go) }); used.forEach((_, i) => { s.players[i].ai = false; }); root.Sim.fit(s); root.AI.meet(s); return s;
+  P = make(go, seat); phase = 'play'; cb.start({ seat, seed: go.seed, level: go.level, bots: go.bots, teams: teams(go), seats: people(go) });
 }
 const people = go => go.seats.map(x => ({ color: x[1], name: clean(x[2]) }));
 const idOf = go => go.seats.map(x => x[0]).join('').slice(0, 16) + go.seed.toString(36).padStart(6, '0'); // the same for everyone in the war
 // recv: the last turn received, at: the last one played. hist: the commands of all turns after floor. q: my commands that have no turn yet.
-// tape: every command this war was made of, for a replay, or null if part of it is missing; turns: how long it lasted; taped: letters in the tape.
 // live: turns are coming in. pad: how many turns to stay behind the clock, more on a jittery line. low: the fewest that were in hand lately, wait: for how long before pad may shrink.
 function make(go, seat) {
-  const t = now(); return { id: idOf(go), go, seat, s: null, live: false, asked: -1e9, said: -1e9, turnAt: t, back: null, cold: null, lost: 0, ended: 0, falls: [], fed: {}, recv: 0, at: 0, sub: 0, acc: 0, floor: 0, hist: [], tape: [], turns: 0, taped: 0, eras: [], q: [], qAt: 0, seq: 0, done: Array(go.seats.length).fill(0), gone: new Set(), mark: null, run: false, pad: 2, eased: t, low: 9, wait: 15, trust: 2.5 };
+  const t = now(); return { id: idOf(go), go, seat, s: null, live: false, asked: -1e9, said: -1e9, turnAt: t, back: null, cold: null, lost: 0, ended: 0, falls: [], fed: {}, recv: 0, at: 0, sub: 0, acc: 0, floor: 0, hist: [], eras: [], q: [], qAt: 0, seq: 0, done: Array(go.seats.length).fill(0), gone: new Set(), mark: null, run: false, pad: 2, eased: t, low: 9, wait: 15, trust: 2.5 };
 }
 const seated = id => P.go.seats.findIndex(x => x[0] === id);
 function hear() { // someone came, went or changed something
@@ -174,13 +168,12 @@ function drive(s, dt, each) {
     if (!P.sub) {
       if (P.at >= P.recv) { P.acc = 1 / 30; break; } P.low = Math.min(P.low, P.recv - P.at);
       if (P.at && P.at % 40 === 0) P.mark = [P.at, root.Sim.mark(s)];
-      P.at++; const on = s.over === null; if (on) P.turns = P.at; for (const h of P.hist) if (h[0] === P.at) { if (on && P.tape) { P.tape.push(h); P.taped += size(h) + 1; } obey(s, h); }
+      P.at++; for (const h of P.hist) if (h[0] === P.at) h[2]?.[0] === 'ai' || h[2]?.[0] === 'me' ? s.players[h[1]] && (s.players[h[1]].ai = h[2][0] === 'ai') : root.Sim.apply(s, h[1], h[2]);
     }
     P.sub = (P.sub + 1) % STEPS; P.acc = rush ? 0 : P.acc - 1 / 30; tick(s, 1 / 30, P.go.level); each(); if (!P) return 1; if (have > 100) s.ev.length = 0; // old news
   }
   return Math.min(1, P.acc * 30);
 }
-function obey(s, [, i, c]) { if (c?.[0] === 'ai' || c?.[0] === 'me') { if (s.players[i]) s.players[i].ai = c[0] === 'ai'; } else root.Sim.apply(s, i, c); }
 // The world holds still each morning until every person has chosen, or time runs out.
 function tick(s, dt, level) {
   const slow = s.players.filter(p => !p.ai && p.alive && p.offer);
@@ -189,8 +182,7 @@ function tick(s, dt, level) {
 }
 // ---- a copy of the war from another player -----------------------------------------------
 // Zipped, as a few letters. P.back is set while we need it: { since, at: last asked or heard, n: number of the request, who: we asked, parts, open: going on with our own }.
-const LETTER = 3800, TAPE = 1e6, POST = 1.5e5, // the longest tape to keep in the browser, and to send: a copy of the war has to arrive soon
-  zips = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+const LETTER = 3800, zips = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
 const post = []; let credit = 20, asked = 0;
 function fall(who) { // what we have is no use any more. who: somebody whose copy is good
   const t = now(); P.falls = P.falls.filter(x => t - x < 60).concat(t); if (P.falls.length > 8) return quit('drift');
@@ -208,10 +200,10 @@ function whole(low) { // what the relay needs to open this war again, with every
   return { w: P.id, go: P.go, seats: P.go.seats.map(x => x[0]), turn: P.recv, low, log, done: P.done, gone: [...P.gone], eras: P.eras };
 }
 function landed() { const cold = P.cold; P.cold = null; cb.back({ state: P.s, seat: P.seat, level: P.go.level, seats: people(P.go), cold: !!cold }); cold?.ok(); }
-const shot = most => ({ s: { ...P.s, ev: [] }, at: P.at, sub: P.sub, recv: P.recv, hist: P.hist.filter(h => h[0] > P.at), eras: P.eras, done: P.done, gone: [...P.gone], tape: P.taped <= most ? P.tape : null });
+const shot = () => ({ s: { ...P.s, ev: [] }, at: P.at, sub: P.sub, recv: P.recv, hist: P.hist.filter(h => h[0] > P.at), eras: P.eras, done: P.done, gone: [...P.gone] });
 async function feed(to, n, zip) { // hand over the war
   const w = P, g = G, t = now(); if (!P.s || !P.live || P.back || t - P.fed[to] < 1.5) return; P.fed[to] = t;
-  zip = zip && zips ? 1 : 0; const raw = new TextEncoder().encode(JSON.stringify(shot(zip ? POST : 0))), bytes = zip ? await through(raw, new CompressionStream('gzip')) : raw; if (P !== w || G !== g || P.fed[to] !== t) return;
+  zip = zip && zips ? 1 : 0; const raw = new TextEncoder().encode(JSON.stringify(shot())), bytes = zip ? await through(raw, new CompressionStream('gzip')) : raw; if (P !== w || G !== g || P.fed[to] !== t) return;
   let bin = ''; for (let k = 0; k < bytes.length; k += 8192) bin += String.fromCharCode(...bytes.subarray(k, k + 8192)); const text = btoa(bin), of = Math.ceil(text.length / LETTER);
   for (let k = post.length; k--;) if (post[k][0] === to) post.splice(k, 1); // an older copy, half sent
   for (let k = 0; k < of; k++) post.push([to, [n, k, of, zip, text.slice(k * LETTER, (k + 1) * LETTER)].join('.')]);
@@ -234,13 +226,11 @@ function sane(o) {
     && s.players.length === n + P.go.bots && !s.teams === !sides && s.players.every((p, i) => p?.id === i && p.team === (sides ? sides[i] : i) && int(p.color, 0, COLORS - 1, -1) >= 0 && int(p.by ?? -1, -1, n + P.go.bots - 1, -2) >= -1 && ['kills', 'lost', 'taken'].every(k => Number.isFinite(p[k])) && ['barracks', 'castle', 'wall'].every(k => Number.isFinite(p.inv?.[k])))
     && big(o.at) && big(o.recv) && o.recv >= o.at && int(o.sub, 0, STEPS - 1, -1) >= 0 && Array.isArray(o.hist) && o.hist.every(Array.isArray) && Array.isArray(o.done) && o.done.length === n && o.done.every(big) && Array.isArray(o.gone) && Array.isArray(o.eras) && o.eras.every(e => Array.isArray(e) && typeof e[0] === 'string' && big(e[1]));
 }
-// A copy without a good tape is still good to play on. Its war just has no replay.
-const reel = o => Array.isArray(o.tape) && o.tape.every((h, i) => Array.isArray(h) && int(h[0], i ? o.tape[i - 1][0] : 1, o.at, 0) && int(h[1], 0, P.go.seats.length - 1, -1) >= 0 && Array.isArray(h[2])) ? o.tape : null;
 function load(o) { // from here the relay can bring us up to date
-  P.s = root.Sim.fit(o.s); P.s.ev = []; Object.assign(P, { at: o.at, sub: o.sub, recv: o.recv, floor: o.at, hist: o.hist, tape: reel(o), turns: o.at, taped: size(o.tape || 0), eras: o.eras, done: o.done, gone: seatsIn(o.gone), acc: 0, run: false, q: [], seq: o.done[P.seat], mark: null, back: null, live: false, asked: -1e9 });
+  P.s = root.Sim.fit(o.s); P.s.ev = []; Object.assign(P, { at: o.at, sub: o.sub, recv: o.recv, floor: o.at, hist: o.hist, eras: o.eras, done: o.done, gone: seatsIn(o.gone), acc: 0, run: false, q: [], seq: o.done[P.seat], mark: null, back: null, live: false, asked: -1e9 });
 }
 // What to keep so that this browser can come back later, even after closing the page. null when there is nothing worth it.
-const ticket = () => phase === 'play' && P.s && !P.cold ? { code, key: G.key, go: P.go, seat: P.seat, shot: shot(TAPE) } : null;
+const ticket = () => phase === 'play' && P.s && !P.cold ? { code, key: G.key, go: P.go, seat: P.seat, shot: shot() } : null;
 async function online() { // leave whatever we were in, and find the server
   if (phase !== 'idle') close(); const mineNow = ++entry; open(); for (let i = 0; status === 'wait' && i < 100; i++) await nap(150); if (mineNow !== entry) throw new Error('left'); if (status !== 'ready') throw new Error('server');
 }
@@ -252,8 +242,7 @@ async function resume(t) {
   return new Promise((ok, no) => { P.cold = { ok, no }; });
 }
 setInterval(beat, 40);
-root.Net = { world, obey, tick, STEPS, get tape() { return P?.tape && P.s && P.s.over !== null ? { go: { ...P.go, seats: P.go.seats.map(x => [x[0], x[1], clean(x[2]), x[3]]) }, seat: P.seat, log: P.tape, turns: P.turns } : null; }, // tape: what a replay needs, once the war is over
-  open, resume, reopen, get ticket() { return ticket(); }, get lodge() { return lodge(); }, get away() { return P?.lost ? now() - P.lost : 0; }, // seconds since we lost touch
+root.Net = { open, resume, reopen, get ticket() { return ticket(); }, get lodge() { return lodge(); }, get away() { return P?.lost ? now() - P.lost : 0; }, // seconds since we lost touch
   create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, cb, SEATS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get hostAway() { return phase === 'lobby' && !host && R.connected() && !peers().some(p => p.peer === boss); }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get warId() { return P && P.id; }, get debug() { return P; } };
 })(self);
