@@ -7,9 +7,10 @@ const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 export class War {
   // o: { w: its name, go: what everyone needs to begin (never looked at), seats: who sits where }, and when it is opened again also where it stood.
+  // over: the seats whose copy of the war has come to its end.
   constructor(o, by, now) {
     const n = o.seats.length; this.w = o.w; this.go = o.go; this.seats = o.seats; this.by = by;
-    this.turn = o.turn || 0; this.done = o.done || Array(n).fill(0); this.gone = new Set(o.gone || []); this.log = o.log || []; this.low = o.low || 0; this.size = 0; // log: [turn, seat, command], of all turns after low
+    this.turn = o.turn || 0; this.done = o.done || Array(n).fill(0); this.gone = new Set(o.gone || []); this.over = new Set(); this.log = o.log || []; this.low = o.low || 0; this.size = 0; // log: [turn, seat, command], of all turns after low
     // Whoever opens a war again may have missed its last moments, so from there on it is another war for those who had not.
     this.eras = [...o.eras || [], [Math.random().toString(36).slice(2, 10), this.turn]].slice(-50); // [name, the turn it began]
     this.heard = Array(n).fill(now); this.next = now + TURN; this.fresh = []; this.marks = new Map(); for (const h of this.log) this.size += JSON.stringify(h).length;

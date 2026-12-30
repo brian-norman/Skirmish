@@ -66,7 +66,7 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); $('inkName').textContent = LINES[c].name; }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = view.names = null; lesson = coach = null; $('paused').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
+function reset() { $('endNote').textContent = ''; more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = view.names = null; lesson = coach = null; $('paused').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
 function toMenu() {
   if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
@@ -359,6 +359,9 @@ const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fill
 const who = () => ({ name: prefs.name || '', color: prefs.color });
 let invite = '';
 function friends(say = '') { toMenu(); $('menu').hidden = true; $('friends').hidden = false; $('friends').scrollTop = 0; Net.open(); room(say); }
+// Back to the room everyone is in, for the same war once more. Without a connection to it, a new one has to do.
+function rematch() { const ok = Net.rematch(who()); if (ok) { net = null; demo = true; } friends(); } // demo: the war is over, so there is nothing left to save
+function asked() { const all = Net.asking, say = all.length ? `${all.length > 1 ? all.slice(0, -1).join(', ') + ' and ' + all.at(-1) + ' want' : all[0] + ' wants'} a rematch` : ''; if ($('endNote').textContent === say) return; if (say) Music.touch('join'); $('endNote').textContent = say; }
 let doing = '', waiting = false, seated = 0; // waiting: at the door of a room without a host, so another code may be tried as well
 function room(say) {
   const here = Net.phase === 'lobby' && Net.view?.seats.length || 0; if (here !== seated) { if (!$('friends').hidden && (here || seated)) Music.touch(here > seated ? 'join' : 'leave'); seated = here; }
@@ -369,7 +372,7 @@ function room(say) {
   if (!inside || !v) return frameDemo();
   $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
   const fair = Net.fair(v); $('frStart').disabled = !fair;
-  $('frSay').textContent = Net.host ? (v.stale ? `${v.stale} has an old copy of the game open, and has to reload the page to join.` : !fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to ${Net.hostAway ? 'come back' : 'start'}.`;
+  $('frSay').textContent = Net.host ? (v.stale ? `${v.stale} has an old copy of the game open, and has to reload the page to join.` : !fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? Net.again ? 'The others can join from their end screen.' : 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to ${Net.hostAway ? 'come back' : 'start'}.`;
   const li = ([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, Object.assign(document.createElement('span'), { textContent: name + (id === Net.me ? ' (you)' : i ? '' : ' (host)') })); return li; };
   const teams = Net.teams(v), mine = v.seats.findIndex(x => x[0] === Net.me), text = t => Object.assign(document.createElement('li'), { textContent: t }), ps = n => n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : [];
   $('frSides').hidden = !teams; $('frSeats').hidden = !!teams; $('frSeats').classList.toggle('many', v.seats.length > 4);
@@ -402,7 +405,7 @@ $('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, pre
 frStops('frModes', 'frMode', [['free', 'Free for all'], ['sides', 'Two teams'], ['coop', 'Us against computers']]);
 $('frModes').onchange = e => Net.setup({ mode: e.target.value }); for (const k of [0, 1]) $('frSide' + k).querySelector('button').onclick = () => Net.pick(k);
 $('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
-Net.cb.change = () => { const t = Net.lodge; if (t) store.set(HSAVE, { ...t, saved: Date.now() }); room(); }; Net.cb.wait = () => { waiting = true; room(WHY.wait); };
+Net.cb.change = () => { const t = Net.lodge; if (t) store.set(HSAVE, { ...t, saved: Date.now() }); else if (Net.phase === 'lobby') store.set(HSAVE, null); room(); }; Net.cb.wait = () => { waiting = true; room(WHY.wait); };
 Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
   const st = Sim.create({ players: colors.length, seed, colors, human: false, teams }); seats.forEach((_, i) => { st.players[i].ai = false; });
@@ -423,6 +426,7 @@ Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
 // Somebody else lost touch or came back. The war goes on either way, so a line says it.
 Net.cb.seat = (i, away) => { if (net && !net.cut && s.players[i]?.alive && s.over === null) news(away ? `A computer plays for ${called(i)}` : `${called(i)} is back`, i); };
 function online() { // things only an online war needs on screen
+  if (ended) asked();
   const lost = s.over === null && $('end').hidden ? Net.away : 0; // for a moment a line says so, after that a page
   if (lost > 5 === $('away').hidden) { $('away').hidden = lost <= 5; if (lost > 5) { rules(false); press = null; view.gather = view.ghost = null; } else if (!lost && s.players[ME].alive) news('You are back in the war', ME); }
   const p = s.players[ME], wait = s.players.some(q => !q.ai && q.alive && q.offer), left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
@@ -461,7 +465,7 @@ function finish(victory) {
   const place = victory ? 1 : p.place; // only where it says more than won or lost
   $('rank').hidden = !place || !!lesson || !!s.teams || !!s.mission || s.players.length < 3; $('rank').innerHTML = `<b>${['1st', '2nd', '3rd'][place - 1] || place + 'th'}</b> of ${s.players.length}`;
   $('again').textContent = lesson ? 'Play for real' : 'Play again';
-  if (net) { $('again').textContent = 'New room'; if (!victory) $('endText').textContent = s.over !== null ? `${net.names[s.over] || LINES[s.players[s.over].color].name} took the whole map.` : s.teams ? 'Your last base has been taken. Your team fights on, and can still win it for you.' : 'Your last base has been taken. The others fight on.'; }
+  if (net) { $('again').textContent = ended ? 'Rematch' : 'New room'; if (!victory) $('endText').textContent = s.over !== null ? `${net.names[s.over] || LINES[s.players[s.over].color].name} took the whole map.` : s.teams ? 'Your last base has been taken. Your team fights on, and can still win it for you.' : 'Your last base has been taken. The others fight on.'; }
   if (s.teams) { if (ended) { $('endTitle').textContent = victory ? 'Your team wins' : 'Your team is beaten'; $('endText').textContent = victory ? (p.alive ? 'Every base on the map is in your hands.' : 'You fell, but your team took every base on the map.') : `${sideOf(s.over)} took the whole map.`; } else $('endTitle').textContent = 'You are out'; }
   if (p.gave && !victory) { $('endTitle').textContent = 'You conceded'; if (!ended) $('endText').textContent = s.teams ? 'Your team fights on, and can still win it for you.' : 'The others fight on.'; else if (!s.teams) $('endText').textContent = `The map goes to ${called(s.over)}.`; }
   if (lesson) { prefs.tips = 99; prefs.learnt = 2; store.set(PREF, prefs); $('endTitle').textContent = 'You are ready'; $('endText').textContent = 'You have used every trick in the game. Now try them on somebody who fights back.'; if (!prefs.wars) $('again').textContent = 'Play an easy war'; }
@@ -482,7 +486,7 @@ const showPrefs = () => { for (const k of ['rivals', 'level']) $('menu').element
 const fresh = first => { // someone who has only had the basics meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; showPrefs(); }
   prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); meetRivals(); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
-$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut) rejoin(away()); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
+$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut) rejoin(away()); else if (net && s.over !== null) rematch(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
 
 // ---- menu ----------------------------------------------------------------------------
 $('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${l.c};--t:${l.on}" aria-label="${l.name}">`).join('');
@@ -734,7 +738,7 @@ function frame() {
     if (!lesson && !endShown && now > lookAt) { lookAt = now + 0.4; meet(); }
     if (coach && !$('lesson').hidden) tipAt = now; else if (notes.length) { if (now - tipAt > 11) { notes.shift(); tip(); } } else if (prefs.tips >= 4 && now - tipAt > 14) did(prefs.tips);
     if (!endShown && !net?.cut && (!s.players[ME].alive || s.over !== null)) finish(victory());
-    else if (endShown && s.over !== null && ($('end').hidden || s.teams && !ended) && !net?.cut) finish(victory());
+    else if (endShown && s.over !== null && ($('end').hidden || (net || s.teams) && !ended) && !net?.cut) finish(victory());
     if (now - saveAt > 5) { saveAt = now; save(); }
     if (s.ev.length) weigh();
   }

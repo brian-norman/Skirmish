@@ -2,7 +2,7 @@
 // node test/relay.js [screenshot dir] [part]     part: only attack, turns, screens or one of CASES, which are cases of net.js
 const cp = require('child_process'), fs = require('fs'), net = require('net'), os = require('os'), path = require('path'), { chromium } = require('playwright'), out = process.argv[2] || '.', only = process.argv[3], root = path.join(__dirname, '..');
 const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'relay:', n); if (!v) process.exitCode = 1; }, nap = ms => new Promise(r => setTimeout(r, ms));
-const CASES = ['codes', 'blip', 'war', 'hostLeaves', 'morning', 'dropout', 'reload', 'alone', 'asleep', 'eight'];
+const CASES = ['codes', 'blip', 'war', 'hostLeaves', 'morning', 'dropout', 'reload', 'alone', 'asleep', 'eight', 'rematch'];
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' };
 const free = () => new Promise(r => { const q = net.createServer().listen(0, '127.0.0.1', () => { const { port } = q.address(); q.close(() => r(port)); }); });
 async function serve() { // a local relay for each part, because one address may only open 40 connections a minute

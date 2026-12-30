@@ -2,7 +2,7 @@
 // Once a war begins it also keeps its clock (war.mjs), so that no player's phone has to.
 // It knows nothing about the game, stores nothing and logs nothing. (Anonymous numbers about wars go to stats.mjs.)
 import { DurableObject } from 'cloudflare:workers';
-import { War, TURN, FAR } from './war.mjs';
+import { War, TURN, FAR, AWAY } from './war.mjs';
 import { stat } from './stats.mjs';
 
 const CODE = /^\/relay\/([a-hj-np-z]{4})$/;   // the game's codes leave out I and O
@@ -77,14 +77,16 @@ export class Room extends DurableObject {
   }
 
   // ---- the war -------------------------------------------------------------------------
-  // To the relay: open (begin a war, or go on with one it forgot), sync (send me everything after this turn, and each turn from now on), a (I am here),
+  // To the relay: open (begin a war, or go on with one it forgot), sync (send me everything after this turn, and each turn from now on), a (I am here; with over: and for me the war has ended),
   // c (a command). From it: war (it begins), sync, t (a turn), old (your copy does not fit), need (it forgot the war and you have the most of it), off (you are out of step), none (it forgot the war), no.
   following() { return [...this.on.keys()].some(o => o.readyState === 1); }
-  about(id) { const w = this.war, mine = w?.seats.includes(id); return mine || w && this.following() ? { war: { w: w.w, by: w.by, go: mine ? w.go : null } } : {}; }
+  // Only the players know that a war has ended. Once all who are there say so, it makes room for the next one, but is kept until then for whoever still has to catch up.
+  finished() { const w = this.war, t = Date.now(); return !!w?.over.size && [...this.on].every(([o, i]) => o.readyState !== 1 || w.over.has(i) || t - w.heard[i] > AWAY); }
+  about(id) { if (this.finished()) return {}; const w = this.war, mine = w?.seats.includes(id); return mine || w && this.following() ? { war: { w: w.w, by: w.by, go: mine ? w.go : null } } : {}; }
   play(ws, id, m) {
     const t = Date.now(), say = o => { try { ws.send(JSON.stringify(o)); } catch {} }, w = this.war;
     if (m.open) {
-      if (!War.good(m.open, id)) return; if (w && this.following()) return say(w.w === m.open.w ? { old: 1 } : { no: 1 });
+      if (!War.good(m.open, id)) return; if (w && this.following() && !this.finished()) return say(w.w === m.open.w ? { old: 1 } : { no: 1 });
       const again = m.open.turn > 0 || [...this.claims.values()].some(c => c.w === m.open.w); this.war = new War(m.open, id, t); this.on.clear(); const news = JSON.stringify(this.about(id)), claims = [...this.claims]; this.claims.clear(); clearTimeout(this.timer); this.timer = null; this.run();
       if (again) { this.sync(ws, id, { era: this.war.eras.at(-1)[0], at: this.war.turn }); for (const [o, c] of claims) if (o !== ws) this.sync(o, c.id, c); }
       else for (const o of this.ctx.getWebSockets()) if (o.readyState === 1 && o.deserializeAttachment()?.id) try { o.send(news); } catch {}
@@ -93,6 +95,7 @@ export class Room extends DurableObject {
     if (m.sync) return this.sync(ws, id, m.sync);
     const i = this.on.get(ws); if (i === undefined || !w) return say({ none: 1 });
     w.heard[i] = t; if (!this.timer) { w.wake(t); this.run(); }
+    if (m.over) w.over.add(i); else if (m.a !== undefined) w.over.delete(i);
     if (Array.isArray(m.c)) w.command(i, m.c[0], m.c[1]);
     if (m.me) w.back(i);
     if (Array.isArray(m.k)) { const bad = w.mark(i, m.k[0], m.k[1], [...this.on.values()].filter(k => !w.gone.has(k)).length), good = bad && w.seats[bad.good]; if (bad) for (const [o, k] of this.on) if (bad.off.includes(k)) { this.on.delete(o); try { o.send(JSON.stringify({ off: good })); } catch {} } }

@@ -16,7 +16,7 @@ paths:
 The comments at the top of `net.js`, `relay.mjs` and `war.mjs` say how players keep in step and what the relay does.
 
 - **Nobody waits for anybody.** Phones lose their connection all the time: a lift, a change from Wi-Fi to mobile data, a look at a message. Only the phone it happens to may notice. So nothing in the war may depend on one particular player's browser, and the clock must never stop for one. `net/faults` checks it. The mornings are the one exception, and a rule of the game (`CHOOSE`).
-- **The relay does not know when a war is over.** The clock runs for as long as somebody checks in, so `follow` stops doing that soon after the end.
+- **The relay is only told when a war is over** (`over`), by each player for themselves. The clock runs for as long as somebody checks in, so `follow` stops doing that soon after the end.
 - **A silent line is a dead line.** Browsers can take minutes to report a lost connection. Turns come ten times a second, so `follow` dials again as soon as they stop.
 - **Even before quick.** `drive` stays a few turns behind the clock (`pad`), so that a late one is not seen. An empty hand adds a turn, and one is given up only after a while in which there was always one to spare. The picture may slow down or stand still, but never go back. `pace` measures it.
 - **A host leaves the page to send the code,** and phones then drop the connection. So guests wait for the host, inside the room and at its door (`wait`), before they are told that nobody is there. The page itself may be gone too, so `main.js` keeps what `lodge` gives it, and the menu offers the host *Back to room*: with the same key they are the same person to everyone waiting (`reopen`).
@@ -27,4 +27,5 @@ The comments at the top of `net.js`, `relay.mjs` and `war.mjs` say how players k
 - **Trust nothing:** a state from another player must pass `sane`, because parts of it reach the page.
 - **Teams:** the lobby sends only the mode and each person's side. `Net.teams` works out everyone's team from that, the same in every browser.
 - **Changing the messages:** pages stay open for days, so old and new ones meet in a room. Raise `V` in `net.js` when they can no longer play together.
+- **A rematch** (`rematch`) stays in the room of the war that ended. Whoever is still on the end screen has no seat in it until they ask (`again`), or a computer would soon play for them. The relay refuses a new war while somebody is still in the old one (`finished`), so `start` asks again for a while.
 - **Connection limit:** the relay limits new connections from one address (`JOINS` in `wrangler.jsonc`), which is why every part of `test/relay.js` starts a relay of its own.

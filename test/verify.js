@@ -24,7 +24,7 @@ const WHEN = [ // a changed file, and the tests it needs
   [/^public\/sim\.js$/, 'exact fights cargo maps teams lab missions cast first/botsdesk first/botsphone endgame walls'],
   [/^public\/ai\.js$/, 'exact cargo teams lab missions cast first/botsdesk first/botsphone'],
   [/^public\/coach\.js$/, 'first'], [/^public\/tutorial\.js$/, 'lesson'], [/^public\/campaign\.js$/, 'missions campaign'], [/^public\/faces\.js$/, 'campaign'],
-  [/^public\/(main\.js|index\.html|style\.css)$/, 'play feel walls endgame campaign first/desk first/phone lesson/desk lesson/phone net/codes net/door net/hostBack net/reload stats'],
+  [/^public\/(main\.js|index\.html|style\.css)$/, 'play feel walls endgame campaign first/desk first/phone lesson/desk lesson/phone net/codes net/door net/hostBack net/reload net/rematch stats'],
   [/^public\/render\.js$/, 'play feel walls endgame campaign lesson/desk'], [/^public\/guide\.js$/, 'play'], [/^public\/(music|songs)\.js$/, 'music'],
   [/^public\/(net|relay-client)\.js$/, 'pace net relay'], [/^worker\/(relay|war)\.mjs$/, 'clock pace net relay'], [/^(public\/stats\.js|worker\/(stats\.mjs|queries\.sql))$/, 'stats'],
   [/^(worker\/build\.js|public\/(index\.html|icon\.svg|favicon\.ico|apple-touch-icon\.png))$/, 'mixed'], [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
