@@ -17,7 +17,7 @@ const TESTS = {
   mixed: { ...page, secs: 26, cores: 0.5, args: [] }, music: { ...page, secs: 34, cores: 2.6, args: [] }, play: { ...page, secs: 11, cores: 2.4 }, feel: { ...page, secs: 18, cores: 0.6 }, walls: { ...page, secs: 14, cores: 0.6 }, endgame: { ...page, secs: 8, cores: 2.4 }, campaign: { ...page, secs: 28, cores: 2.4 },
   first: { ...page, secs: 16, parts: ['botsdesk', 'botsphone', 'desk', 'phone'] }, lesson: { ...page, secs: 30, parts: ['fights', 'desk', 'phone', 'wrong'] },
   net: { ...page, secs: 45, cores: 0.55, own, parts: [...read('net.js').matchAll(/async (\w+)\(h\)/g)].map(m => m[1]) },
-  relay: { ...page, secs: 45, cores: 0.55, own, needs: true, parts: ['attack', 'turns', 'screens', ...read('relay.js').match(/CASES = \[(.*?)\]/)[1].match(/\w+/g)] }, stats: { ...page, secs: 24, cores: 1.3, args: [], needs: true },
+  relay: { ...page, secs: 45, cores: 0.55, own, needs: true, parts: ['attack', 'turns', 'screens', ...read('relay.js').match(/CASES = \[([^\]]*)\]/)[1].match(/\w+/g)] }, stats: { ...page, secs: 24, cores: 1.3, args: [], needs: true },
 };
 const pages = Object.keys(TESTS).filter(t => TESTS[t].args?.[0] === OUT && !TESTS[t].needs);
 const WHEN = [ // a changed file, and the tests it needs
