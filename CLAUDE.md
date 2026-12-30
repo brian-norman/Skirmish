@@ -58,7 +58,7 @@ Each page has the rules and reasons for one part. Claude Code loads it by itself
 
 ## Before you push
 
-Use the `verify` skill. `node test/verify.js` picks the tests that the changed files need and runs them side by side; nothing on GitHub does. A new test, or a new file in `public/` or `worker/`, needs its line in the lists at the top of that script.
+Use the `verify` skill. `node test/verify.js` picks the tests that the changed files need and runs them side by side; GitHub only runs `npm test`. A new test, or a new file in `public/` or `worker/`, needs its line in the lists at the top of that script.
 
 ## Adding a mechanic
 

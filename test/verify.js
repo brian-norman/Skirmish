@@ -4,7 +4,7 @@
 //   node test/verify.js --only play feel    just these
 //   node test/verify.js --list              say what would run, and run nothing
 //   node test/verify.js --vs HEAD~1         another commit to compare with than origin/main. Work not yet committed always counts
-// Every log and screenshot goes to a folder of its own outside the repository, named at the end.
+// Every log and screenshot goes to a folder of its own outside the repository, named at the end. VERIFY_OUT=<folder> puts them there instead.
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), root = path.join(__dirname, '..');
 const CORES = os.availableParallelism(), LIMIT = 15 * 60e3;
 
@@ -60,8 +60,15 @@ function choose(argv) {
   return { ...o, names: [...names], files, bare };
 }
 
+function outputFolder() {
+  const chosen = process.env.VERIFY_OUT;
+  if (!chosen) return fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-verify-'));
+  fs.mkdirSync(chosen, { recursive: true });
+  return path.resolve(chosen);
+}
+
 function run(name, dir) {
-  const [t, part] = name.split('/'), T = TESTS[t], out = path.join(dir, name.replace('/', '-')), log = path.join(out, 'log.txt'); fs.mkdirSync(out);
+  const [t, part] = name.split('/'), T = TESTS[t], out = path.join(dir, name.replace('/', '-')), log = path.join(out, 'log.txt'); fs.mkdirSync(out, { recursive: true });
   const args = [...(T.args || []).map(a => a === OUT ? out : a), ...part ? [part] : []], from = Date.now(), fd = fs.openSync(log, 'w');
   return new Promise(done => {
     const p = cp.spawn(process.execPath, [path.join(__dirname, `${t}.js`), ...args], { cwd: root, stdio: ['ignore', fd, fd], timeout: LIMIT }); // to a file, so nothing is lost when a test ends at once
@@ -77,7 +84,7 @@ function run(name, dir) {
   const say = () => { if (bare.length) console.log(`\nNo test for: ${bare.join(', ')}`); const ask = ASK.filter(([re]) => files.some(f => re.test(f))); if (ask.length) console.log(`\nNot run, as only you know whether they apply:\n${ask.map(([, q, a]) => `  ${q} ${a}`).join('\n')}`); };
   if (!only) console.log(`${files.length} files differ from ${vs}`); console.log(names.length ? `Tests: ${names.join(' ')}\n` : 'Nothing here needs a test'); if (list || !names.length) return say();
   if (names.some(n => of(n).needs) && !fs.existsSync(path.join(root, 'node_modules', 'wrangler'))) quit('relay and stats need Wrangler: run npm ci first');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-verify-')), wait = [...names].sort((a, b) => cores(b) - cores(a) || of(b).secs - of(a).secs), got = [], from = Date.now(); let used = 0;
+  const dir = outputFolder(), wait = [...names].sort((a, b) => cores(b) - cores(a) || of(b).secs - of(a).secs), got = [], from = Date.now(); let used = 0;
   await new Promise(end => { const next = () => {
     if (!wait.length && !used) return end();
     for (let i = 0; i < wait.length;) { const n = wait[i], c = cores(n); if (used && used + c > CORES + 1e-9) { i++; continue; } wait.splice(i, 1); used += c;
