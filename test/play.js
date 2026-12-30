@@ -502,7 +502,7 @@ async function run(b, tag, opts, touch) {
     s.troops = s.troops.filter((t) => t.o === 0);
     document.querySelector('#speed [data-v="1"]').click();
   });
-  await p.waitForSelector('#end:not([hidden])', { timeout: 5000 }).catch(async (e) => {
+  await p.waitForSelector('#end:not([hidden])', { timeout: 5000 }).catch(async () => {
     throw new Error(
       tag +
         ' no win: ' +

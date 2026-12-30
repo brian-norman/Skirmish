@@ -242,11 +242,11 @@ async function run(b) {
     }
     await send('touchEnd', []);
   }
-  const [pasts, copies] = await get(() => [pasts, copies]);
+  const [beyond, drawn] = await get(() => [pasts, copies]);
   await p.screenshot({ path: `${out}/F-pinch.png` });
   ok(
-    `pinching out never stretches the map: ${copies} copies, ${pasts} from past the edge`,
-    copies > 0 && !pasts,
+    `pinching out never stretches the map: ${drawn} copies, ${beyond} from past the edge`,
+    drawn > 0 && !beyond,
   );
   ok('no script errors ' + errs, !errs.length);
 }

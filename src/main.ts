@@ -2473,8 +2473,8 @@ function lift(e, cancelled) {
     view.gather = null;
     if (view.sel.size) did(0);
   } else if (p.mode === 'wait' && lesson && Lesson.STEPS[lesson.i].still) {
-  } // a staged fight plays by itself
-  else if (p.mode === 'wait') view.sel.size ? send(p) : touchTroops(p);
+    // a staged fight plays by itself
+  } else if (p.mode === 'wait') view.sel.size ? send(p) : touchTroops(p);
 }
 function send(p) {
   const x = r1(wx(p.x));

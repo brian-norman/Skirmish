@@ -43,7 +43,7 @@ const lines = [card, aims, skill, cast]
   .join('\n')
   .split('\n')
   .map((l) => {
-    who = (/^(?:skill, )?(\d players)/.exec(l) || [, who])[1];
+    who = (/^(?:skill, )?(\d players)/.exec(l) || [null, who])[1];
     return [who, l];
   });
 const pick = (re) => lines.filter((l) => re.test(l[1])).map((l) => `  ${l[0]}  ${l[1].trim()}`);

@@ -14,7 +14,6 @@
 // so asking again is free, and asking for more wars only plays the new ones.
 import fs from 'node:fs';
 import path from 'node:path';
-import cp from 'node:child_process';
 import crypto from 'node:crypto';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import * as M from './metrics.js';
