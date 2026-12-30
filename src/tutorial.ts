@@ -1,6 +1,7 @@
-'use strict';
-// A small practice map and twelve tactics to try on it, for whoever wants them: the first war (coach.js) teaches how to play. Each step finishes when you have done it.
-((root) => {
+// @ts-nocheck
+// A small practice map and twelve tactics to try on it, for whoever wants them: the first war (coach.ts) teaches how to play. Each step finishes when you have done it.
+import * as Sim from './sim.ts';
+
   const ME = 0,
     RED = 1,
     { RULES } = Sim,
@@ -204,12 +205,12 @@
   };
 
   // Two troops walk up to each other on the map and roll, slowly and by themselves: a learner who had to tap here would think every battle needs it.
-  // Nothing here touches the war: render.js draws s.duel, and `t` is the seconds into this round. Rounds are fixed, [our dice, their dice], so that each
+  // Nothing here touches the war: render.ts draws s.duel, and `t` is the seconds into this round. Rounds are fixed, [our dice, their dice], so that each
   // shows what it is meant to. On a hill, `up` says who stands at the top in each round.
   const MEET = 1.4,
     WAIT = 8.2,
     ROLL = 0.9,
-    SHOW = 9; // they have met, they roll, how long that takes, and how long the outcome stays: both waits leave time to read the card (toRead in main.js)
+    SHOW = 9; // they have met, they roll, how long that takes, and how long the outcome stays: both waits leave time to read the card (toRead in main.ts)
   const face = (s, at, rounds, up) => {
     s.duel = { x: at[0], y: at[1], rounds, up, n: 0, t: 0, last: 0, over: false };
   };
@@ -534,5 +535,4 @@
         );
     }
   }
-  root.Lesson = { build, lay, STEPS, MEET, WAIT, ROLL, SHOW, care };
-})(self);
+export { build, lay, STEPS, MEET, WAIT, ROLL, SHOW, care };

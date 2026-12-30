@@ -1,9 +1,9 @@
-// The clock of an online war (worker/war.mjs) by itself, with made-up time. node test/clock.js
+// The clock of an online war (worker/war.ts) by itself, with made-up time. node test/clock.js
 const ok = (n, v) => {
   console.log(v ? 'ok  ' : 'FAIL', 'clock:', n);
   if (!v) process.exitCode = 1;
 };
-import('../worker/war.mjs').then(({ War, AWAY, KEEP }) => {
+import('../worker/war.ts').then(({ War, AWAY, KEEP }) => {
   const go = { seed: 1 },
     make = (o = {}, now = 0) => new War({ w: 'x', go, seats: ['a', 'b', 'c'], ...o }, 'a', now),
     cmds = (l) =>

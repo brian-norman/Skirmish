@@ -1,10 +1,11 @@
 // Is any seat favoured? Mirror duels, split over 4 processes: node test/bias.js
-const Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js'),
-  part = process.argv[2];
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+import cp from 'node:child_process';
+
+const part = process.argv[2];
 if (part === undefined)
-  for (let i = 0; i < 4; i++)
-    require('child_process').spawn(process.execPath, [__filename, i], { stdio: 'inherit' });
+  for (let i = 0; i < 4; i++) cp.spawn(process.execPath, [import.meta.filename, i], { stdio: 'inherit' });
 else {
   const w = [0, 0, 0];
   const t0 = Date.now();

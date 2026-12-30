@@ -1,9 +1,9 @@
-'use strict';
+// @ts-nocheck
 // The first war: a real one, on a small hand-made map against one easy rival, with somebody looking over your shoulder. Five prompts
 // (BASICS) teach picking up, sending, taking and building while the rival sleeps. After that it is a war like any other, and a prompt
 // (CUES) comes up only when there is something to use it on, once each. Everything it remembers is in s.coach, as plain data, so that it is saved with the war.
-((root) => {
-  const Sim = typeof module !== 'undefined' ? require('./sim.js') : root.Sim;
+import * as Sim from './sim.ts';
+
   const { RULES, sin, cos } = Sim,
     hyp = (x, y) => Math.sqrt(x * x + y * y),
     ME = 0,
@@ -92,7 +92,7 @@
 
   // e: {s, sel, busy, looked, touch, foe, wait, unread}. unread: the card explains something, and there was no time to read it yet. view: what the camera should show. tray, all: which button to point at.
   // well: what to say once it is done. That card has a button of its own (next), and nothing goes on until it is pressed, so everybody reads at their own pace.
-  // hand: what the finger on the screen shows (main.js), where the marks and buttons do not tell: hold, or pan.
+  // hand: what the finger on the screen shows (main.ts), where the marks and buttons do not tell: hold, or pan.
   const BASICS = [
     {
       id: 'gather',
@@ -247,7 +247,7 @@
     used = (k) => (e) => e.s.players[ME].inv[k] < e.s.coach.n[k];
 
   // In order of importance. when: is there something to use it on? find: what to point at, kept in s.coach.at. now: too urgent to wait its turn.
-  // again: it may come back, as the war goes on. most: seconds it stays when nothing comes of it. pace: slows the war down meanwhile. look: the camera goes there by itself. note: the line in NOTES (main.js) it makes needless.
+  // again: it may come back, as the war goes on. most: seconds it stays when nothing comes of it. pace: slows the war down meanwhile. look: the camera goes there by itself. note: the line in NOTES (main.ts) it makes needless.
   // still: only explains, but the war stands still for it all the same, until it is waved away or an order is given.
   const CUES = [
     {
@@ -560,7 +560,4 @@
       return 'Dragging moves the map. To pick up troops, hold still beside them until the circle covers them.';
     return '';
   }
-  const Coach = { build, step, next, skip, slip, screen, pace, learning, BASICS, CUES };
-  if (typeof module !== 'undefined') module.exports = Coach;
-  else root.Coach = Coach;
-})(typeof self !== 'undefined' ? self : globalThis);
+export { build, step, next, skip, slip, screen, pace, learning, BASICS, CUES };

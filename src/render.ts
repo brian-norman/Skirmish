@@ -1,6 +1,9 @@
-'use strict';
+// @ts-nocheck
 // Draws a Sim state to a canvas. Reads the state, never changes it.
-((root) => {
+import * as Campaign from './campaign.ts';
+import * as Sim from './sim.ts';
+import * as Lesson from './tutorial.ts';
+
   const { RULES } = Sim,
     TAU = Math.PI * 2;
 
@@ -175,7 +178,7 @@
       shine: 'M-5 4Q-5 -1 -2.5 -4',
       turn: 35,
     }, // a falling bomb
-    // Places and things of the campaign (`look` in campaign.js says what wears which, or shows it beside a task). `size` is how much bigger they are on the map, `label` where the contents are drawn.
+    // Places and things of the campaign (`look` in campaign.ts says what wears which, or shows it beside a task). `size` is how much bigger they are on the map, `label` where the contents are drawn.
     post: {
       size: 1.3,
       body: 'M-15 19V1H-22L0 -21L5 -16V-22H12V-9L22 1H15V19Z',
@@ -2433,13 +2436,7 @@
     g.textBaseline = 'middle';
     g.fillText(text, x, y + 1.5);
   }
-  root.Render = {
-    draw,
-    icon,
-    contents,
-    LINES,
-    hop,
-    clear: () => {
+  function clear() {
       fx.length = 0;
       quake = 0;
       born = new WeakMap();
@@ -2448,6 +2445,5 @@
       rattle.clear();
       beat.clear();
       flags.clear();
-    },
-  };
-})(self);
+  }
+  export { draw, icon, contents, LINES, hop, clear };

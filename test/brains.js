@@ -1,13 +1,14 @@
-// Is the computer cleverer than it was? Some seats at a table are played by ai.js as it is now and the others by another version, under today's rules.
-//   node test/brains.js [players, 2,4] [--vs origin/main or now or an ai.js] [--level hard] [--maps 60] [--set hard.pincer=false,hard.want.castle=1]
+// Is the computer cleverer than it was? Some seats at a table are played by ai.ts as it is now and the others by another version, under today's rules.
+//   node test/brains.js [players, 2,4] [--vs origin/main or now or an ai.ts] [--level hard] [--maps 60] [--set hard.pincer=false,hard.want.castle=1]
 // Half the seats are new (one seat with an odd number of players), and every map is played again with the seats swapped, so two equal versions tie exactly.
 // --set changes LEVELS on the new side only, and with --vs now that is all there is between them: what is this habit worth?
 // Wins are shown against an even share, 1.00×. tune.js uses this to look for better numbers by itself.
-const fs = require('fs'),
-  os = require('os'),
-  path = require('path'),
-  cp = require('child_process'),
-  PUB = path.join(__dirname, '../public');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import cp from 'node:child_process';
+import { NOW, load, passOn, put, sourcesOf } from './versions.js';
+
 const change = (LEVELS, set) => {
   for (const kv of set) {
     const [k, v] = kv.split('='),
@@ -18,11 +19,11 @@ const change = (LEVELS, set) => {
     o[last] = JSON.parse(v);
   }
 };
-function play({ n, level, old: file, set, than = [], from, by, to }) {
+function play({ n, level, old: dir, set, than = [], from, by, to }) {
   // one number for each map: how many wars of the two the new side won, less what an even table would give. And how long they took
-  const Sim = require(path.join(PUB, 'sim.js')),
-    now = require(path.join(PUB, 'ai.js')),
-    old = require(file),
+  const Sim = load(NOW, 'sim'),
+    now = load(NOW, 'ai'),
+    old = load(dir, 'ai'),
     out = [],
     H = 1 / 30;
   change(now.LEVELS, set);
@@ -53,8 +54,11 @@ function play({ n, level, old: file, set, than = [], from, by, to }) {
 }
 const run = (o) =>
   new Promise((done, fail) =>
-    cp.execFile(process.execPath, [__filename, 'play', JSON.stringify(o)], { maxBuffer: 1e8 }, (e, r, err) =>
-      e ? fail(new Error(err || e.message)) : done(JSON.parse(r)),
+    cp.execFile(
+      process.execPath,
+      [import.meta.filename, 'play', JSON.stringify(o)],
+      { maxBuffer: 1e8 },
+      (e, r, err) => (e ? fail(new Error(err || e.message)) : done(JSON.parse(r))),
     ),
   );
 const spread = async (o) =>
@@ -78,29 +82,19 @@ function judge(r) {
     mins: r.flatMap((x) => x.slice(1)).sort((a, b) => a - b)[k],
   };
 }
-// The other version gets a folder of its own, with a sim.js that passes on today's: they play in one war
+// The other version gets a folder of its own, with a sim.ts that passes on today's: they play in one war
 function fetch(ref) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brains-')),
-    src =
-      ref === 'now'
-        ? fs.readFileSync(path.join(PUB, 'ai.js'), 'utf8')
-        : fs.existsSync(ref)
-          ? fs.readFileSync(ref, 'utf8')
-          : cp.execFileSync('git', ['show', `${ref}:public/ai.js`], {
-              cwd: __dirname,
-              encoding: 'utf8',
-              maxBuffer: 1e8,
-            });
-  fs.writeFileSync(path.join(dir, 'ai.js'), src);
-  fs.writeFileSync(
-    path.join(dir, 'sim.js'),
-    `module.exports = require(${JSON.stringify(path.join(PUB, 'sim.js'))});`,
-  );
-  return { file: path.join(dir, 'ai.js'), drop: () => fs.rmSync(dir, { recursive: true }) };
+    ai = fs.existsSync(ref)
+      ? { file: 'ai' + path.extname(ref), text: fs.readFileSync(ref, 'utf8') }
+      : sourcesOf(ref === 'now' ? null : ref, ['ai'])[0];
+  put([ai], dir);
+  passOn(path.join(NOW, 'sim.ts'), path.join(dir, 'sim' + path.extname(ai.file)));
+  return { dir, drop: () => fs.rmSync(dir, { recursive: true }) };
 }
-module.exports = { spread, judge, fetch };
+export { spread, judge, fetch };
 if (process.argv[2] === 'play') process.stdout.write(JSON.stringify(play(JSON.parse(process.argv[3]))));
-else if (require.main === module)
+else if (import.meta.main)
   (async () => {
     const args = process.argv.slice(2),
       opt = (k, d) => {
@@ -114,7 +108,7 @@ else if (require.main === module)
       old = fetch(ref);
     console.log(`now${set.length ? ' with ' + set.join(', ') : ''} against ${ref}, ${level}`);
     for (const n of (args[0] || '2,4').split(',').map(Number)) {
-      const j = judge(await spread({ n, level, set, from: 0, to: maps, old: old.file }));
+      const j = judge(await spread({ n, level, set, from: 0, to: maps, old: old.dir }));
       console.log(
         `  ${n} players, ${2 * maps} wars: the new one wins ${j.share.toFixed(2)}× an even share (could be ${(j.share - j.off).toFixed(2)}–${(j.share + j.off).toFixed(2)}) ${j.share - j.off > 1 ? 'BETTER' : j.share + j.off < 1 ? 'WORSE' : 'same?'}   typical war ${j.mins.toFixed(1)} min`,
       );

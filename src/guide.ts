@@ -1,7 +1,9 @@
-'use strict';
+// @ts-nocheck
 // The rules on one page, to look something up: opened from the menu and from the menu under the clock during a war.
 // The first war and the practice map teach; this only reminds, so keep a line to what somebody would look up. Numbers come from RULES.
-((root) => {
+import * as Render from './render.ts';
+import * as Sim from './sim.ts';
+
   const R = Sim.RULES,
     F = R.final,
     C = R.crown,
@@ -128,7 +130,7 @@
     if (cls) e.className = cls;
     return e;
   };
-  // Fills a box with the page. Pictures are drawn by render.js, so they match the map and the tray.
+  // Fills a box with the page. Pictures are drawn by render.ts, so they match the map and the tray.
   function fill(box) {
     box.replaceChildren(
       ...PAGES.map((p) => {
@@ -155,5 +157,4 @@
       }),
     );
   }
-  root.Guide = { PAGES, WORDS, fill };
-})(self);
+export { PAGES, WORDS, fill };

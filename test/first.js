@@ -1,13 +1,14 @@
 // The first war, with its coach. In Node: somebody who does what the coach says should usually win, and somebody who does nothing should not.
 // Then in a real browser, with mouse and touch: the basics, the prompts after them, leaving and coming back.
 // node test/first.js [screenshot dir] [part]     part: only one of botsdesk, botsphone, desk, phone. All of them take about a minute
-const Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js'),
-  Coach = require('../public/coach.js'),
-  out = process.argv[2] || '.',
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+import * as Coach from '../src/coach.ts';
+import { DESK, PHONE, ok, browse, open, hand, onScreen, threeLines, inSight } from './page.js';
+
+const out = process.argv[2] || '.',
   only = process.argv[3],
   part = (n) => !only || only === n;
-const { DESK, PHONE, ok, browse, open, hand, onScreen, threeLines, inSight } = require('./page.js');
 
 // Told to go for their base: does it fall within a minute if everybody is sent there, once?
 function falls(s) {

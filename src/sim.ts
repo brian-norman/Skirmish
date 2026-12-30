@@ -1,11 +1,10 @@
-'use strict';
+// @ts-nocheck
 // Skirmish simulation. No DOM, no drawing: state in, state out.
 // Everything a player (or AI, or one day a network peer) can do goes through
 // Sim.order, Sim.place, Sim.placeWall and Sim.choose.
-((root) => {
   const RULES = {
     daySeconds: 45, // one lap of the clock at normal speed
-    evening: 16, // from this hour to the new day it is night: a picture (render.js), and bedtime for the Beekeeper (campaign.js)
+    evening: 16, // from this hour to the new day it is night: a picture (render.ts), and bedtime for the Beekeeper (campaign.ts)
     battleTick: 0.5, // seconds between dice rolls
     startTroops: 12,
     startKit: { barracks: 1, castle: 0, wall: 6, strike: 0 },
@@ -732,7 +731,7 @@
   };
 
   // ---- new game --------------------------------------------------------------
-  // An empty map with players and nothing else. create() fills it by chance, campaign.js by hand.
+  // An empty map with players and nothing else. create() fills it by chance, campaign.ts by hand.
   function blank({ players: n, w, h, seed = 1, colors = null, human = true }) {
     const s = {
       v: 1,
@@ -2320,7 +2319,7 @@
       }
     }
   }
-  // Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.js): `drill` shortens the run-up of a charge, `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
+  // Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.ts): `drill` shortens the run-up of a charge, `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
   const charging = (s, t) =>
     t.run >=
     RULES.charge.run *
@@ -3230,7 +3229,7 @@
     return s;
   }
 
-  const Sim = {
+export {
     tale,
     inside,
     whither,
@@ -3287,6 +3286,3 @@
     cross,
     rnd,
   };
-  if (typeof module !== 'undefined') module.exports = Sim;
-  else root.Sim = Sim;
-})(typeof self !== 'undefined' ? self : globalThis);

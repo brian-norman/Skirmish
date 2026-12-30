@@ -1,7 +1,8 @@
 // The wagon, in staged scenes and in whole wars: node test/cargo.js
-const Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js'),
-  R = Sim.RULES,
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+
+const R = Sim.RULES,
   H = 1 / 30,
   hyp = (x, y) => Math.sqrt(x * x + y * y);
 const ok = (good, name) => {

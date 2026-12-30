@@ -1,18 +1,20 @@
 // How long does a frame take in a crowded war? node test/frames.js [commit to compare with, e.g. origin/main]
 // The real page and its own loop, in two late wars of eight, with the camera still, moving and zooming, by day and at night. Each frame counts until its last pixel
 // is drawn. There is no graphics card here, so filling the screen looks dearer than it is on a phone; the worst frame is what people feel as a stutter. Prints, never fails.
-const fs = require('fs'),
-  os = require('os'),
-  path = require('path'),
-  cp = require('child_process'),
-  { chromium } = require('playwright'),
-  serve = require('./serve.js'),
-  ref = process.argv[2],
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import cp from 'node:child_process';
+import { chromium } from 'playwright';
+import serve, { builtGame } from './serve.js';
+import { build } from '../tools/build.js';
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+
+const ref = process.argv[2],
   H = 1 / 30,
   N = 60;
-const Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js'),
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-')),
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-')),
   VIEWS = { phone: [390, 844], desktop: [1440, 900] };
 const wars = [
   [500, 'island'],
@@ -64,6 +66,18 @@ function scene([json, move, hour, N]) {
     ),
   );
 }
+// The game at another commit, ready to be served. One from when it was plain scripts in public/ needs no build.
+async function gameAt(ref) {
+  const from = path.join(tmp, 'then'),
+    to = path.join(tmp, 'dist');
+  fs.mkdirSync(from);
+  cp.execSync(`git archive ${JSON.stringify(ref)} | tar -x -C ${JSON.stringify(from)}`, {
+    cwd: path.join(import.meta.dirname, '..'),
+  });
+  if (!fs.existsSync(path.join(from, 'src'))) return path.join(from, 'public');
+  await build({ root: from, to });
+  return to;
+}
 async function time(dir) {
   const srv = await serve(dir),
     browser = await chromium.launch(),
@@ -100,13 +114,10 @@ async function time(dir) {
   return got;
 }
 (async () => {
-  const now = await time(path.join(__dirname, '../public'));
+  const now = await time(await builtGame());
   let was = null;
   if (ref) {
-    cp.execSync(`git archive ${JSON.stringify(ref)} public | tar -x -C ${JSON.stringify(tmp)}`, {
-      cwd: path.join(__dirname, '..'),
-    });
-    was = await time(path.join(tmp, 'public'));
+    was = await time(await gameAt(ref));
   }
   console.log(
     `milliseconds a frame, in the middle and at worst, with ${wars.map((w) => JSON.parse(w).troops.length).join(' and ')} troops${ref ? `, and before (${ref})` : ''}`,

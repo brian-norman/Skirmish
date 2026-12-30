@@ -1,7 +1,6 @@
-'use strict';
-// Tells the server (worker/stats.mjs) when a war starts and how it ends. Anonymous: a random number
+// @ts-nocheck
+// Tells the server (worker/stats.ts) when a war starts and how it ends. Anonymous: a random number
 // stands for this browser, and nothing about the person is sent. A report that fails is forgotten.
-((root) => {
   const KEY = 'skirmish.player',
     make = () =>
       Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -59,7 +58,7 @@
       story: m.story.join(';').slice(0, 3000),
     };
   }
-  const Stats = {
+  export const Stats = {
     // Called every frame of a war. Keeps count, in the war itself, of what test/metrics.js needs to judge real wars as it does simulated ones.
     // played: real seconds spent on it, dt being 0 while it is paused.
     watch(war, s, me, dt) {
@@ -139,5 +138,3 @@
       send({ ...what, end, so: s && sofar(war, s) });
     },
   };
-  root.Stats = Stats;
-})(self);

@@ -1,6 +1,8 @@
 // Does good play beat bigger numbers? Staged fights on open ground: node test/fights.js
-const Sim = require('../public/sim.js'),
-  N = +process.env.N || 160;
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+
+const N = +process.env.N || 160;
 for (const kv of (process.env.SET || '').split(',').filter(Boolean)) {
   const [k, v] = kv.split('='),
     [x, y] = k.split('.');
@@ -907,8 +909,7 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 
 // The hard computer builds under its castle, and leaves a few at an outpost while a third side could walk in. The campaign's rivals do neither.
 {
-  const AI = require('../public/ai.js'),
-    post = (players, level, seed, mind) => {
+  const post = (players, level, seed, mind) => {
       const s = Sim.create({ players, seed, human: false, shape: 'plains', climate: 'meadow' }),
         b = s.structs.find((q) => q.k === 'base' && q.o === 0),
         x = b.x + (b.x < s.w / 2 ? 230 : -230),
@@ -961,48 +962,47 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
 
 // It counts who is already on the way: a few raiders at an outpost do not empty the base, and a crate that more rivals are making for is left to them.
 {
-  const AI = require('../public/ai.js'),
-    scene = (tally) => {
-      AI.MINDS.trial = { ...AI.LEVELS.hard, tally, guard: 0, keep: 0, temper: false };
-      const s = Sim.create({ players: 3, seed: 5, human: false, shape: 'plains', climate: 'meadow' }),
-        proto = s.troops[0];
-      flat(s);
-      s.nextDrop = 1e9;
-      s.walls = [];
-      s.troops = [];
-      for (const p of s.players) {
-        p.ai = p.id === 0;
-        p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
+  const scene = (tally) => {
+    AI.MINDS.trial = { ...AI.LEVELS.hard, tally, guard: 0, keep: 0, temper: false };
+    const s = Sim.create({ players: 3, seed: 5, human: false, shape: 'plains', climate: 'meadow' }),
+      proto = s.troops[0];
+    flat(s);
+    s.nextDrop = 1e9;
+    s.walls = [];
+    s.troops = [];
+    for (const p of s.players) {
+      p.ai = p.id === 0;
+      p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0 };
+    }
+    s.players[0].mind = 'trial';
+    const b = s.structs.find((q) => q.k === 'base' && q.o === 0),
+      dir = b.x < s.w / 2 ? 1 : -1;
+    s.structs = [b];
+    b.spawn = -1e6;
+    const put = (o, n, x, y) => {
+      const ids = [];
+      for (let i = 0; i < n; i++) {
+        const X = x + (i % 6) * 13,
+          Y = y + ((i / 6) | 0) * 13;
+        s.troops.push({ ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, moving: false });
+        ids.push(s.next - 1);
       }
-      s.players[0].mind = 'trial';
-      const b = s.structs.find((q) => q.k === 'base' && q.o === 0),
-        dir = b.x < s.w / 2 ? 1 : -1;
-      s.structs = [b];
-      b.spawn = -1e6;
-      const put = (o, n, x, y) => {
-        const ids = [];
-        for (let i = 0; i < n; i++) {
-          const X = x + (i % 6) * 13,
-            Y = y + ((i / 6) | 0) * 13;
-          s.troops.push({ ...proto, id: s.next++, o, x: X, y: Y, px: X, py: Y, tx: X, ty: Y, moving: false });
-          ids.push(s.next - 1);
-        }
-        return ids;
-      };
-      return {
-        s,
-        b,
-        dir,
-        put,
-        go(secs) {
-          for (let n = 0; n < 30 * secs; n++) {
-            s.ev.length = 0;
-            Sim.step(s, 1 / 30);
-            AI.step(s, 1 / 30, 'hard');
-          }
-        },
-      };
+      return ids;
     };
+    return {
+      s,
+      b,
+      dir,
+      put,
+      go(secs) {
+        for (let n = 0; n < 30 * secs; n++) {
+          s.ev.length = 0;
+          Sim.step(s, 1 / 30);
+          AI.step(s, 1 / 30, 'hard');
+        }
+      },
+    };
+  };
   const sent = (tally) => {
     const { s, b, dir, put, go } = scene(tally),
       x = b.x + dir * 420;

@@ -1,9 +1,10 @@
+// @ts-nocheck
 // The relay. It introduces the people in a room, passes their latest state to each other, and letters from one to another.
-// Once a war begins it also keeps its clock (war.mjs), so that no player's phone has to.
-// It knows nothing about the game, stores nothing and logs nothing. (Anonymous numbers about wars go to stats.mjs.)
+// Once a war begins it also keeps its clock (war.ts), so that no player's phone has to.
+// It knows nothing about the game, stores nothing and logs nothing. (Anonymous numbers about wars go to stats.ts.)
 import { DurableObject } from 'cloudflare:workers';
-import { War, TURN, FAR, AWAY } from './war.mjs';
-import { stat } from './stats.mjs';
+import { War, TURN, FAR, AWAY } from './war.ts';
+import { stat } from './stats.ts';
 
 const CODE = /^\/relay\/([a-hj-np-z]{4})$/; // the game's codes leave out I and O
 const PEOPLE = 12, // eight players, and room for latecomers to be told it is full

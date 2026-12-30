@@ -1,8 +1,11 @@
 // Several real pages in one room. node test/net.js [screenshot dir] [case]
 // The room is the real one, run in this process behind bad phone networks (room.js). With RELAY=http://... the pages use a running copy of the relay instead, and the cases in FAULTS cannot run.
-const { chromium } = require('playwright'),
-  rooms = require('./room.js'),
-  out = process.argv[2] || '.',
+import { chromium } from 'playwright';
+import rooms from './room.js';
+import cp from 'node:child_process';
+import serve, { builtGame } from './serve.js';
+
+const out = process.argv[2] || '.',
   only = process.argv[3],
   relay = process.env.RELAY;
 const FAULTS = ['faults', 'restart', 'drift'],
@@ -667,16 +670,17 @@ const cases = {
         await h.each(
           p,
           (n) => {
-            const f = Sim.step;
-            Sim.step = (s, dt) => {
+            const f = Net.parts.Sim.step;
+            const step = (s, dt) => {
               if (Net.debug?.at === n) {
                 s.players[2].alive = false;
                 s.final = 1;
                 s.siegeAt = 1e6;
-                Sim.step = f;
+                Net.parts.Sim = { ...Net.parts.Sim, step: f };
               }
               return f(s, dt);
             };
+            Net.parts.Sim = { ...Net.parts.Sim, step };
           },
           n,
         );
@@ -818,7 +822,7 @@ async function run(name) {
       console.log(v ? 'ok  ' : 'FAIL', name + ':', n);
       if (!v) process.exitCode = 1;
     };
-  const srv = relay ? null : await require('./serve.js')(),
+  const srv = relay ? null : await serve(),
     home = relay ? relay + '/' : `http://localhost:${srv.address().port}/`;
   const h = {
     ok,
@@ -975,12 +979,13 @@ async function run(name) {
       // record fingerprints on every page and compare the same turns
       await h.each(ps, () => {
         self.__log = {};
-        const f = Sim.mark;
-        Sim.mark = (s) => {
+        const f = Net.parts.Sim.mark;
+        const mark = (s) => {
           const m = f(s);
           __log[Net.debug.at] = m;
           return m;
         };
+        Net.parts.Sim = { ...Net.parts.Sim, mark };
       });
       await ps[0].waitForTimeout(Math.min(sec * 1000, cap));
       const logs = await h.each(ps, () => __log),
@@ -1028,13 +1033,13 @@ async function run(name) {
 }
 if (only) run(only);
 else {
-  const cp = require('child_process');
+  if (!relay) await builtGame(); // once, for all the cases
   const list = Object.keys(cases).filter((c) => !relay || !FAULTS.includes(c));
   let n = 0;
   const go = () => {
     const c = list.shift();
     if (!c) return;
-    cp.spawn(process.execPath, [__filename, out, c], { stdio: 'inherit' }).on('close', (x) => {
+    cp.spawn(process.execPath, [import.meta.filename, out, c], { stdio: 'inherit' }).on('close', (x) => {
       if (x) process.exitCode = 1;
       go();
     });

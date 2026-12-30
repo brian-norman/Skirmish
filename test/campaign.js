@@ -1,7 +1,8 @@
 // The campaign in a real browser: the story from the first mission to the last, saving, winning, losing. node test/campaign.js [screenshot dir]
 // Whether the missions can be won by playing is test/missions.js.
-const { DESK, PHONE, browse, open } = require('./page.js'),
-  out = process.argv[2];
+import { DESK, PHONE, browse, open } from './page.js';
+
+const out = process.argv[2];
 // Everybody of yours beside player 1's base, which is about to fall
 const last = () => {
   const s = __game.s,

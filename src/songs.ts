@@ -1,7 +1,6 @@
-'use strict';
-// The pieces of music, as plain data. music.js plays them.
+// @ts-nocheck
+// The pieces of music, as plain data. music.ts plays them.
 // All are written on D and moved to the key of the day. Everything counts in sixteenths.
-((root) => {
   // 'D4 6 E4 2 - 8' is a D for six sixteenths, an E for two, and a rest of eight.
   const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const pitch = (p) => {
@@ -288,7 +287,4 @@
     major: ['march', 'drums', 'ride'],
     duchess: ['waltz', 'last', 'watch', 'march'],
   };
-  const Songs = { SONGS, SETS };
-  if (typeof module !== 'undefined') module.exports = Songs;
-  else root.Songs = Songs;
-})(typeof self !== 'undefined' ? self : globalThis);
+export { SONGS, SETS };

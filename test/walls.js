@@ -1,6 +1,7 @@
 // Drawing walls by hand: do lines join up, and is what you see what you get? Mouse and touch. node test/walls.js [screenshot dir]
-const { DESK, PHONE, browse, open, hand } = require('./page.js'),
-  out = process.argv[2] || '.';
+import { DESK, PHONE, browse, open, hand } from './page.js';
+
+const out = process.argv[2] || '.';
 async function run(b, tag, opts, touch, zoom) {
   const { ctx, p, errs, T: ok } = await open(b, `walls ${tag}:`, opts, { fast: false });
   await p.goto('/');

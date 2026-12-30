@@ -1,7 +1,10 @@
 // Plays the practice map start to finish with real input, then everything a learner can get wrong. The first war has a test of its own, first.js.
 // node test/lesson.js [screenshot dir] [part]     part: only one of fights, desk, phone, wrong
-const { DESK, PHONE, ok, browse, open, hand, onScreen, threeLines, inSight } = require('./page.js'),
-  out = process.argv[2] || '.',
+import { DESK, PHONE, ok, browse, open, hand, onScreen, threeLines, inSight } from './page.js';
+import * as Sim from '../src/sim.ts';
+import * as Lesson from '../src/tutorial.ts';
+
+const out = process.argv[2] || '.',
   only = process.argv[3],
   part = (n) => !only || only === n;
 async function run(b, tag, opts, touch) {
@@ -489,10 +492,6 @@ async function wrong(b) {
 }
 // The fights in the lesson are left to the dice, so play them often: each must end, however they fall.
 function fights() {
-  globalThis.self = globalThis;
-  globalThis.Sim = require('../public/sim.js');
-  (0, eval)(require('fs').readFileSync(require('path').join(__dirname, '../public/tutorial.js'), 'utf8'));
-  const { Lesson, Sim } = globalThis;
   for (const portrait of [true, false])
     for (const id of ['charge', 'wood', 'uphill']) {
       let stuck = 0,

@@ -1,6 +1,7 @@
 // The endgame as people see it: the announcement, the siege crate, siege power and giving up. node test/endgame.js [screenshot dir]
-const { DESK, PHONE, browse, open } = require('./page.js'),
-  out = process.argv[2] || '.';
+import { DESK, PHONE, browse, open } from './page.js';
+
+const out = process.argv[2] || '.';
 async function run(b, tag, opts, touch) {
   const { ctx, p, errs, T, get } = await open(b, tag, opts),
     shot = (n) => p.screenshot({ path: `${out}/E-${tag}-${n}.png` }),

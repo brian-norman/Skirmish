@@ -7,14 +7,29 @@
     <meta name="theme-color" content="#f7f6f1" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1c2226" media="(prefers-color-scheme: dark)" />
     <!-- Pictures rather than icon.svg, for the sake of Safari on iPhones. Browsers also ask for these two files by name, so keep the names. -->
-    <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
-    <link rel="icon" href="apple-touch-icon.png" type="image/png" sizes="180x180" />
-    <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/apple-touch-icon.png" type="image/png" sizes="180x180" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;600;700;800&display=swap"
     />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <style>
+      /* Shown while the page loads itself again (the script at the end). Kept here because style.css may be what is missing. */
+      .stale body > * {
+        display: none;
+      }
+      .stale body::after {
+        content: 'Getting the latest version…';
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font-size: 20px;
+        font-weight: 700;
+      }
+    </style>
   </head>
   <body>
     <canvas id="map" aria-label="Battle map"></canvas>
@@ -314,58 +329,44 @@
       </div>
     </section>
 
-    <script>
-      // While an update spreads, a browser can be handed some old files and some new. Every script reports the
-      // build it belongs to; if they do not all match this page, load it again shortly. worker/build.js fills in the
-      // codes for the copy that is served; in public/ there are none, and nothing to check.
+    <script id="freshness">
+      // Every build gives the game's script and styles names of their own. While an update spreads, a browser can be handed
+      // a page from one build and find that the files it names are not there: gone already, or not there yet. So the page
+      // checks that both arrived, and otherwise loads itself again shortly, a few times at most.
       {
-        const mine = '',
-          all = document.scripts,
-          max = 6;
-        let n = 0,
-          stale = false,
-          tries = 0;
-        try {
-          tries = +sessionStorage.getItem('stale') || 0;
-        } catch {}
-        const again = () => {
-          if (!mine || stale || tries >= max) return;
-          stale = true;
+        const MOST_TRIES = 6;
+        const WAIT = 2500;
+        const KEY = 'stale';
+        let started = false;
+        globalThis.gameStarted = () => (started = true); // main.ts calls this once all of it has run
+
+        // The styles count as there when a value they set is.
+        const styled = () => getComputedStyle(document.documentElement).getPropertyValue('--paper') !== '';
+
+        const settled = () => {
           try {
-            sessionStorage.setItem('stale', tries + 1);
+            sessionStorage.removeItem(KEY);
+          } catch {}
+        };
+        const loadAgain = () => {
+          try {
+            const tries = +sessionStorage.getItem(KEY) || 0;
+            if (tries >= MOST_TRIES) return;
+            sessionStorage.setItem(KEY, tries + 1);
           } catch {
-            return;
+            return; // it could not count its tries, and might never stop
           }
           document.documentElement.classList.add('stale');
-          setTimeout(() => location.reload(), 2500);
+          setTimeout(() => location.reload(), WAIT);
         };
-        self.build = (b) => {
-          if (b === mine) n++;
-          else again();
-        };
+
+        // By now a script or stylesheet has either run or failed.
         addEventListener('load', () => {
-          if (n < [...all].filter((x) => /(^|\/)[a-z-]+\.js$/.test(x.getAttribute('src') || '')).length)
-            again();
-          else
-            try {
-              sessionStorage.removeItem('stale');
-            } catch {}
+          if (started && styled()) settled();
+          else loadAgain();
         });
       }
     </script>
-    <script src="sim.js"></script>
-    <script src="ai.js"></script>
-    <script src="render.js"></script>
-    <script src="songs.js"></script>
-    <script src="music.js"></script>
-    <script src="coach.js"></script>
-    <script src="tutorial.js"></script>
-    <script src="guide.js"></script>
-    <script src="faces.js"></script>
-    <script src="campaign.js"></script>
-    <script src="relay-client.js"></script>
-    <script src="net.js"></script>
-    <script src="stats.js"></script>
-    <script src="main.js"></script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,6 +1,7 @@
+// @ts-nocheck
 // The clock of one war. It gives every command a turn, ten turns a second, and waits for nobody: a phone that fell
 // behind asks for what it missed (sync) and runs through it. It cannot play the game and does not know its rules.
-// Kept in memory only. If the server forgets it, the players' own copies open it again (see Room in relay.mjs).
+// Kept in memory only. If the server forgets it, the players' own copies open it again (see Room in relay.ts).
 export const TURN = 100,
   AWAY = 10000, // after this long without a word from somebody, the computer plays for them
   KEEP = 4e6,

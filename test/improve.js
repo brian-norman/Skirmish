@@ -1,8 +1,9 @@
 // One page on how the game is doing, to find what to improve and to judge what was changed: node test/improve.js [--vs origin/main] [--quick]
 // It only runs the other tools, one after the other as each uses every core. .claude/skills/improve-sim says how to work with it. --quick: fewer wars, for a first look.
-const cp = require('child_process'),
-  path = require('path'),
-  args = process.argv.slice(2),
+import cp from 'node:child_process';
+import path from 'node:path';
+
+const args = process.argv.slice(2),
   i = args.indexOf('--vs'),
   ref = i < 0 ? null : args[i + 1],
   quick = args.includes('--quick'),
@@ -10,7 +11,7 @@ const cp = require('child_process'),
   t0 = Date.now();
 const run = (title, file, ...a) => {
     if (title) console.log(`\n=== ${title}\n    node test/${file} ${a.join(' ')}`);
-    const r = cp.spawnSync(process.execPath, [path.join(__dirname, file), ...a.map(String)], {
+    const r = cp.spawnSync(process.execPath, [path.join(import.meta.dirname, file), ...a.map(String)], {
       encoding: 'utf8',
       maxBuffer: 1e8,
     });

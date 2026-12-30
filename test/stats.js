@@ -1,13 +1,15 @@
 // Runs the real Worker with a throwaway D1 database: sends it good and bad reports, plays real wars in a browser,
 // then asks every question in worker/queries.sql.
 // node test/stats.js
-const cp = require('child_process'),
-  fs = require('fs'),
-  os = require('os'),
-  path = require('path'),
-  { chromium, devices } = require('playwright'),
-  worker = require('./worker.js'),
-  root = path.join(__dirname, '..');
+import cp from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium, devices } from 'playwright';
+import worker from './worker.js';
+import { getPlatformProxy } from 'wrangler';
+
+const root = path.join(import.meta.dirname, '..');
 const ok = (n, v) => {
     console.log(v ? 'ok  ' : 'FAIL', 'stats:', n);
     if (!v) process.exitCode = 1;
@@ -28,7 +30,7 @@ async function serve(name, more, data) {
     JSON.stringify({
       ...c,
       main: path.join(root, c.main),
-      build: { ...c.build, watch_dir: path.join(root, c.build.watch_dir) },
+      build: { ...c.build, watch_dir: c.build.watch_dir.map((d) => path.join(root, d)) },
       assets: { ...c.assets, directory: path.join(root, c.assets.directory) },
       ...more,
     }),
@@ -43,7 +45,7 @@ let db, close;
 async function open() {
   const only = path.join(dir, 'db.json');
   fs.writeFileSync(only, JSON.stringify({ name: 'look', compatibility_date: '2025-01-01', d1_databases }));
-  const got = await require('wrangler').getPlatformProxy({
+  const got = await getPlatformProxy({
     configPath: only,
     persist: { path: path.join(dir, 'v3') },
   });
@@ -417,7 +419,7 @@ async function queries() {
   fs.writeFileSync(path.join(dir, 'real.json'), JSON.stringify([{ results: await ask(all.at(-1)) }]));
   const lab = cp.spawnSync(
     process.execPath,
-    [path.join(__dirname, 'lab.js'), '--real', path.join(dir, 'real.json')],
+    [path.join(import.meta.dirname, 'lab.js'), '--real', path.join(dir, 'real.json')],
     { encoding: 'utf8' },
   );
   console.log(lab.stdout + lab.stderr);

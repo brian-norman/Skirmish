@@ -1,13 +1,14 @@
-// The real Room of worker/relay.mjs, run inside the test, behind phone networks that can be made to fail on purpose.
+// The real Room of worker/relay.ts, run inside the test, behind phone networks that can be made to fail on purpose.
 // As on a real connection, messages arrive late but in order, and are never lost without the connection being lost too.
-const mod = require('module'),
-  path = require('path');
+import { registerHooks } from 'node:module';
+import path from 'node:path';
+
 globalThis.WebSocketRequestResponsePair ||= class {
   constructor(a, b) {
     Object.assign(this, { a, b });
   }
 };
-mod.registerHooks({
+registerHooks({
   resolve: (name, ctx, next) =>
     name === 'cloudflare:workers'
       ? {
@@ -16,8 +17,8 @@ mod.registerHooks({
         }
       : next(name, ctx),
 });
-module.exports = async ({ min = 40, max = 160, root = path.join(__dirname, '..') } = {}) => {
-  const { Room } = await import(path.join(root, 'worker/relay.mjs')),
+export default async ({ min = 40, max = 160, root = path.join(import.meta.dirname, '..') } = {}) => {
+  const { Room } = await import(path.join(root, 'worker/relay.ts')),
     rooms = new Map();
   const open = (code) => {
     let r = rooms.get(code);

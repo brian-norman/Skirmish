@@ -3,21 +3,19 @@
 //   node test/golden.js --write    records them, after a change that is meant to alter how wars go
 // Wars of 2 to 8 at every level, in teams, and every mission: on its own, and at each end and the middle of its strength.
 // same.js asks the same of another commit. This needs no old source files, so it also works when those have moved.
-const fs = require('fs');
-const path = require('path');
-const farm = require('./farm.js');
-const { replay, CHECKPOINT_SECONDS } = require('./replay.js');
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import farm from './farm.js';
+import { replay, CHECKPOINT_SECONDS } from './replay.js';
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+import * as Campaign from '../src/campaign.ts';
 
 // The only place that knows where the game is and how to load it.
-function loadGame() {
-  return {
-    Sim: require('../public/sim.js'),
-    AI: require('../public/ai.js'),
-    Campaign: require('../public/campaign.js'),
-  };
-}
+const loadGame = () => ({ Sim, AI, Campaign });
 
-const GOLDEN_FILE = path.join(__dirname, 'golden.json');
+const GOLDEN_FILE = path.join(import.meta.dirname, 'golden.json');
 const LEVELS = ['easy', 'normal', 'hard'];
 const SEEDS_PER_LEVEL = 3;
 const TEAM_SEEDS = 3;
@@ -28,7 +26,7 @@ const TEAMS = [
   [0, 0, 1, 1, 2, 2],
   [0, 0, 0, 0, 1, 1, 1, 1],
 ];
-// The weakest a mission gets after losses, its own strength, and the strongest after wins: `form` in campaign.js.
+// The weakest a mission gets after losses, its own strength, and the strongest after wins: `form` in campaign.ts.
 const FORMS = [-3, 0, 1.5];
 const MISSION_SEED = 7;
 // Enough of a checkpoint's hash to tell when a war went another way. The hash of the whole war is kept in full.
@@ -82,7 +80,7 @@ const allWars = () => {
 
 function record(war) {
   try {
-    const { checkpoints, ...result } = replay(loadGame(), war);
+    const { checkpoints, ...result } = replay(loadGame(), war, createHash('sha256'));
     const short = checkpoints.map((hash) => hash.slice(0, CHECKPOINT_DIGITS));
     return { ...result, checkpoints: short.join(' ') };
   } catch (error) {
@@ -141,13 +139,15 @@ function write(wars, results) {
 
 async function main() {
   const wars = allWars();
-  const results = await farm(__filename, wars);
+  const results = await farm(import.meta.filename, wars);
   if (process.argv.includes('--write')) write(wars, results);
   else check(wars, results);
 }
 
+export { allWars, GOLDEN_FILE };
+
 if (farm.hand) farm.work(record);
-else {
+else if (import.meta.main) {
   main().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;

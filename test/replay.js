@@ -1,12 +1,13 @@
 // Plays one war from start to end and reduces everything that happens in it to a hash, so two versions of the game can be
-// compared exactly. Shared by same.js (against another commit) and golden.js (against the hashes in golden.json).
-const crypto = require('crypto');
+// compared exactly. Shared by same.js (against another commit), and golden.js and engines.js (against the hashes in golden.json).
+// The last of these runs it inside a browser, so nothing here may need Node.
 
 const STEPS_PER_SECOND = 30;
 const STEP_SECONDS = 1 / STEPS_PER_SECOND;
 const FINGERPRINT_EVERY = STEPS_PER_SECOND;
 const WHOLE_STATE_EVERY = 10 * STEPS_PER_SECOND;
 const CHECKPOINT_EVERY = 30 * STEPS_PER_SECOND;
+const CHECKPOINT_SECONDS = CHECKPOINT_EVERY / STEPS_PER_SECOND;
 const PLAYER_ORDERS_EVERY = 3 * STEPS_PER_SECOND;
 const MISSION_LIMIT = 5000;
 const WAR_LIMIT = 30000;
@@ -54,13 +55,12 @@ function begin({ Sim, Campaign }, war) {
   return Sim.create({ players: war.players, seed: war.seed, human: false, teams: war.teams || null });
 }
 
-// game: the modules { Sim, AI, Campaign }.
+// game: the modules { Sim, AI, Campaign }. hash: an empty one, as crypto.createHash('sha256') gives.
 // war: { seed, level } with either { players, teams } or { mission, form, done }. `form` and `done` are explained in
-// campaign.js, and may be left out.
+// campaign.ts, and may be left out.
 // The answer has a hash of all that happened, and one of all that had happened by every 30 seconds of the war.
-function replay(game, war) {
+function replay(game, war, hash) {
   const { Sim, AI, Campaign } = game;
-  const hash = crypto.createHash('sha256');
   const roll = dice(war.seed);
   const state = begin(game, war);
   const limit = war.mission ? MISSION_LIMIT : WAR_LIMIT;
@@ -88,4 +88,4 @@ function replay(game, war) {
   return { steps: state.n, events, hash: hash.digest('hex'), checkpoints };
 }
 
-module.exports = { replay, CHECKPOINT_SECONDS: CHECKPOINT_EVERY / STEPS_PER_SECOND };
+export { replay, CHECKPOINT_SECONDS };

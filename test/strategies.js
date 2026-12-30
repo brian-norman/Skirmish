@@ -4,7 +4,7 @@
 // { id, words,       what a person would say they are doing
 //   uses,            the entries of RULES this plan leans on. It is left out of any game that lacks one of them or has it switched off
 //   shows,           how to tell that the script really does it: a trait from TRAITS that must be clearly above ('strikes') or below ('-first') the average
-//   mind,            laid over the ordinary computer (LEVELS in ai.js). stay: it only defends and opens crates, the plan does the attacking
+//   mind,            laid over the ordinary computer (LEVELS in ai.ts). stay: it only defends and opens crates, the plan does the attacking
 //   keeps,           pieces only the plan may place, so the computer does not put them somewhere random first
 //   pick(k),         which morning card, 0 or 1. Without it: the computer's taste, shifted by mind.want
 //   plan(k, mem),    runs about as often as the computer thinks, and gives orders before it does. k: see kit. mem: an empty object to remember things in
@@ -619,4 +619,4 @@ function watcher(Sim, s) {
       }),
   };
 }
-module.exports = { CATALOG, AMBIENT, TRAITS, playable, kit, watcher };
+export { CATALOG, AMBIENT, TRAITS, playable, kit, watcher };

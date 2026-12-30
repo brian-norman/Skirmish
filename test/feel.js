@@ -1,6 +1,7 @@
 // Does the game answer the hand? A phone, with real touches. node test/feel.js [screenshot dir]
-const { PHONE, browse, open, hand, onScreen } = require('./page.js'),
-  out = process.argv[2] || '.';
+import { PHONE, browse, open, hand, onScreen } from './page.js';
+
+const out = process.argv[2] || '.';
 async function run(b) {
   const { p, errs, T: ok, get } = await open(b, 'feel:', PHONE, { fast: false });
   await p.addInitScript(() => {

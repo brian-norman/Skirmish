@@ -1,9 +1,9 @@
-'use strict';
+// @ts-nocheck
 // The campaign: one story in twenty missions, played in order, with six characters who turn out to be friends or enemies.
 // A mission is an ordinary solo war on a hand-made map with s.mission set. Its progress lives there as plain data, so
 // saving works; the functions here are found again by its id. Players: you, the foe, then any friends (`pals`) on your team, or others out for themselves (`rivals`).
-((root) => {
-  const Sim = typeof module !== 'undefined' ? require('./sim.js') : root.Sim;
+import * as Sim from './sim.ts';
+
   const { RULES, ally, sin, cos, atan2 } = Sim,
     hyp = (x, y) => Math.sqrt(x * x + y * y),
     TAU = Math.PI * 2,
@@ -12,7 +12,7 @@
     FOE = 1;
 
   // color: whoever's colour the player has taken wears SPARE. trait: a rule of their own. temper: how they play when a mission is `real`, one of TEMPERS in
-  // ai.js each, so whoever has played the campaign knows six of the seven kinds of rival of an ordinary war. lore: what people say about them, from the
+  // ai.ts each, so whoever has played the campaign knows six of the seven kinds of rival of an ordinary war. lore: what people say about them, from the
   // start or once a mission is won, and where they stand. Everyone knew each other before you came:
   //   The Duchess is lovely to everyone, and means it. She invited everybody, every week, for six years, and nobody came. The Magpie, her
   //   maid, took the invitations to the post, and kept the stamps, because they were shiny. The Postmaster sent them all back. So she drops
@@ -804,7 +804,7 @@
         send('post', b.id, b.x, b.y, Math.max(6, Math.ceil(n * edge) + 2), wood && [wood[0], wood[1]]);
       }
   }
-  // What a mission calls by a name of its own also looks like it: these are pieces in render.js, worn by whatever stands on these spots.
+  // What a mission calls by a name of its own also looks like it: these are pieces in render.ts, worn by whatever stands on these spots.
   // `named` writes the name on the roof for the first day, until the place is yours; `looks` is for a mission's `look`.
   const looks =
     (...list) =>
@@ -3205,29 +3205,10 @@
         tell(s, 'shoddy', 'mason', 'Shoddy work. Leave it.');
       }
   }
-  const Campaign = {
-    chapter,
-    tune: (s) => s.mission.tune || of(s).tune || s.players[FOE].mind,
-    MISSIONS,
-    CAST,
-    BANTER,
-    quote,
-    form,
-    build,
-    step,
-    find,
-    of,
-    open,
-    next,
-    people,
-    hue,
-    index,
-    goal: (s) => of(s).goal(s),
-    look: (s, b) => of(s).look?.(s, b),
-    site: (s) =>
-      !s.structs.some((b) => b.x === HILL[0] && b.y === HILL[1] && of(s).look?.(s, b)) && of(s).site?.(s),
-    marks: (s) => of(s).marks(s),
-  };
-  if (typeof module !== 'undefined') module.exports = Campaign;
-  else root.Campaign = Campaign;
-})(typeof self !== 'undefined' ? self : globalThis);
+  const tune = (s) => s.mission.tune || of(s).tune || s.players[FOE].mind;
+  const goal = (s) => of(s).goal(s);
+  const look = (s, b) => of(s).look?.(s, b);
+  const site = (s) =>
+      !s.structs.some((b) => b.x === HILL[0] && b.y === HILL[1] && of(s).look?.(s, b)) && of(s).site?.(s);
+  const marks = (s) => of(s).marks(s);
+  export { chapter, tune, MISSIONS, CAST, BANTER, quote, form, build, step, find, of, open, next, people, hue, index, goal, look, site, marks };

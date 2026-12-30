@@ -1,6 +1,7 @@
 // The simulation must be repeatable to the last bit. node test/exact.js
-const Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js');
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+
 let e = 0;
 for (let i = 0; i < 2e5; i++) {
   const x = (Math.random() - 0.5) * 60,

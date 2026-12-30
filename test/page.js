@@ -1,7 +1,8 @@
 // What the tests of one page share: a browser with the game in it, a hand to play with, and how to say what held.
-const { chromium, devices } = require('playwright'),
-  serve = require('./serve.js'),
-  warp = require('./warp.js');
+import { chromium, devices } from 'playwright';
+import serve from './serve.js';
+import warp from './warp.js';
+
 const DESK = { viewport: { width: 1280, height: 800 } },
   PHONE = { ...devices['iPhone 13'], colorScheme: 'light' };
 const ok = (tag, n, v) => {
@@ -10,7 +11,7 @@ const ok = (tag, n, v) => {
 };
 let baseURL;
 
-// Serves public/, opens a browser, and waits for everything that runs(browser) starts. A test that breaks off is a failure, and does not stop the others.
+// Serves the game, opens a browser, and waits for everything that runs(browser) starts. A test that breaks off is a failure, and does not stop the others.
 async function browse(runs, options) {
   const srv = await serve(),
     b = await chromium.launch(options);
@@ -68,4 +69,4 @@ const inSight = (p) =>
     ),
   );
 
-module.exports = { DESK, PHONE, ok, browse, open, hand, onScreen, threeLines, inSight };
+export { DESK, PHONE, ok, browse, open, hand, onScreen, threeLines, inSight };

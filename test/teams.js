@@ -1,7 +1,9 @@
 // Wars in teams: the rules between teammates, then whole wars between computers. node test/teams.js [wars per line-up]
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+import cp from 'node:child_process';
+
 const only = process.argv[3],
-  Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js'),
   R = Sim.RULES,
   N = +process.argv[2] || 6,
   ok = (n, v) => {
@@ -226,11 +228,9 @@ function rules() {
 // Computers against each other: does it end, and is it even?
 if (!only)
   for (const line of ['0011', '010101', '00011', '001122'])
-    require('child_process')
-      .spawn(process.execPath, [__filename, N, line], { stdio: 'inherit' })
-      .on('close', (c) => {
-        if (c) process.exitCode = 1;
-      });
+    cp.spawn(process.execPath, [import.meta.filename, N, line], { stdio: 'inherit' }).on('close', (c) => {
+      if (c) process.exitCode = 1;
+    });
 else {
   const teams = [...only].map(Number);
   const wins = {},

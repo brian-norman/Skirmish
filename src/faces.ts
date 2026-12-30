@@ -1,8 +1,7 @@
-'use strict';
+// @ts-nocheck
 // Portraits of the campaign's characters, in the style of the map: flat colours, one thick ink line, and a simple shape each
 // (the Magpie is a triangle, the Mason a square, the Beekeeper a dome, the Major a wide hat over a moustache, the Duchess an oval in long waves under a tiara, the Postmaster a letter box).
 // They know each other, and it shows: the twins share a nose, and the Magpie and the Duchess a pair of earrings. Middle of the face is 0, 0. Faces.svg(id, colour, mood).
-((root) => {
   const INK = '#1d1d1b',
     PAPER = '#ffffff',
     GOLD = '#f5b50a';
@@ -378,7 +377,4 @@
     return (cache[id + own + mood + near] ||=
       `<svg viewBox="${near ? [x, y, w, w].join(' ') : '-112 -150 224 280'}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${H.draw(own, mood)}</svg>`);
   }
-  const Faces = { svg };
-  if (typeof module !== 'undefined') module.exports = Faces;
-  else root.Faces = Faces;
-})(typeof self !== 'undefined' ? self : globalThis);
+export { svg };

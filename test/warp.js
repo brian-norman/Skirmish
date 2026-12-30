@@ -2,7 +2,7 @@
 // Time moves on frame by frame, so on a busy computer the page runs slower but never skips anything, and a test that waits a second waits for a second of the page's own.
 // While a finger or a button is down it stands still, except while the test waits, and then it passes at its real pace. How long a press takes tells a tap or a drag from a hold, so only the test may decide it, not how busy the computer is.
 // warp(context) before it opens a page, or warp(page) before goto. From then on page.waitForTimeout counts the page's time. A limit given to waitForFunction is still real time.
-const MOST = 90; // ms in one frame. main.js counts no more than 100
+const MOST = 90; // ms in one frame. main.ts counts no more than 100
 function clock([speed, MOST]) {
   const real = performance.now.bind(performance),
     frame = requestAnimationFrame.bind(self),
@@ -95,7 +95,7 @@ async function hurry(p, speed) {
   await cdp.send('Animation.setPlaybackRate', { playbackRate: speed });
   p.waitForTimeout = (ms) => p.evaluate((ms) => __wait(ms), ms);
 }
-module.exports = async (to, speed = 5) => {
+export default async (to, speed = 5) => {
   await to.addInitScript(clock, [speed, MOST]);
   if (!to.newPage) return hurry(to, speed);
   const open = to.newPage.bind(to);

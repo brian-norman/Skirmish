@@ -2,24 +2,27 @@
 //   node test/lab.js                        scorecard for four players
 //   node test/lab.js 2,3,6 --wars 60        other numbers of players, and how many wars of each
 //   node test/lab.js --set crown.lead=1.1   today's game against the same wars with another rule value
-//   node test/lab.js --mod idea.js          or with a rule that does not exist yet: idea.js exports (Sim, AI) => ({ start(s), tick(s), strategies: [] })
+//   node test/lab.js --mod idea.mjs         or with a rule that does not exist yet: export default (Sim, AI) => ({ start(s), tick(s), strategies: [] })
 //   node test/lab.js --vs origin/main              the files as they are now against another commit
 //   node test/lab.js --suite skill          one hard computer among normal ones. Also: styles, cards
 //   node test/lab.js 2,4 --suite strategies every plan in strategies.js against every other: how many are worth playing? --wars is per pair in a duel,
 //                                           tables in all with more players. --only a,b shows just these, and works with --set, --mod and --vs like the scorecard
-//   node test/lab.js --shape mere           only one shape of map (SHAPES in sim.js), with any of the above
+//   node test/lab.js --shape mere           only one shape of map (SHAPES in sim.ts), with any of the above
 //   node test/lab.js --real wars.json       real wars, from the stats database, by the same measures. The end of worker/queries.sql says how to get the file
 //   node test/lab.js check                  tests of the lab itself (part of npm test)
 // Also --level easy|normal|hard and --shapes (length by kind of map). Wars already played with the same rules are kept in test/.lab,
 // so asking again is free, and asking for more wars only plays the new ones.
-const fs = require('fs'),
-  path = require('path'),
-  cp = require('child_process'),
-  crypto = require('crypto'),
-  { Worker, isMainThread, parentPort } = require('worker_threads');
-const M = require('./metrics.js'),
-  P = require('./strategies.js'),
-  HOME = path.join(__dirname, '.lab'),
+import fs from 'node:fs';
+import path from 'node:path';
+import cp from 'node:child_process';
+import crypto from 'node:crypto';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import * as M from './metrics.js';
+import * as P from './strategies.js';
+import os from 'node:os';
+import { load, loadScript, put, sourcesOf } from './versions.js';
+
+const HOME = path.join(import.meta.dirname, '.lab'),
   CAP = 25,
   FORM = 2; // FORM: raise it when the records change
 const WARS = { 2: 96, 3: 60, 4: 48, 5: 36, 6: 24, 7: 16, 8: 12 };
@@ -49,18 +52,18 @@ const minds = (AI) => ({
 
 // ---- playing one war ---------------------------------------------------------
 const loaded = new Map();
-function load(rules) {
+function gameOf(rules) {
   // a copy of the game to itself, so two sets of rules can never leak into each other. `posts`: normal's limit on barracks is not for those laid over it
   if (loaded.has(rules.key)) return loaded.get(rules.key);
-  const Sim = require(path.join(rules.dir, 'sim.js')),
-    AI = require(path.join(rules.dir, 'ai.js'));
+  const Sim = load(rules.dir, 'sim'),
+    AI = load(rules.dir, 'ai');
   for (const [k, v] of rules.set) {
     const q = k.split('.'),
       last = q.pop();
     q.reduce((o, x) => o[x], Sim.RULES)[last] = v;
   }
   for (const [k, m] of Object.entries(minds(AI))) AI.MINDS[k] = { posts: undefined, ...m };
-  const mod = rules.mod ? require(rules.mod)(Sim, AI) : {},
+  const mod = rules.mod ? loadScript(rules.mod)(Sim, AI) : {},
     g = {
       Sim,
       AI,
@@ -72,7 +75,7 @@ function load(rules) {
   return g;
 }
 function play({ rules, n, g, level, suite, table, key }) {
-  const { Sim, AI, mod, plans } = load(rules),
+  const { Sim, AI, mod, plans } = gameOf(rules),
     seed = 500 + g * 31,
     s = Sim.create({ players: n, seed, human: false, shape: rules.shape }),
     seats = table || (suite ? SUITES[suite].seats(n, g) : null),
@@ -189,24 +192,13 @@ function play({ rules, n, g, level, suite, table, key }) {
   r.did = eyes.done();
   return r;
 }
-if (!isMainThread) {
-  parentPort.on('message', (job) => parentPort.postMessage(play(job)));
-  return;
-}
+if (!isMainThread) parentPort.on('message', (job) => parentPort.postMessage(play(job)));
 
 // ---- which rules, and the wars already played with them ---------------------------
 const hash = (...a) => crypto.createHash('sha256').update(a.join('\0')).digest('hex').slice(0, 12);
 function rulesOf({ ref = null, set = '', mod = null, shape = null }) {
-  const [sim, ai] = ['sim.js', 'ai.js'].map((f) =>
-    (ref
-      ? cp.execFileSync('git', ['show', `${ref}:public/${f}`], {
-          cwd: path.join(__dirname, '..'),
-          encoding: 'utf8',
-          maxBuffer: 1e8,
-        })
-      : fs.readFileSync(path.join(__dirname, '../public', f), 'utf8')
-    ).replace(/\nglobalThis\.build[^\n]*/, ''),
-  );
+  const files = sourcesOf(ref, ['sim', 'ai']),
+    [sim, ai] = files.map(({ text }) => text);
   const pairs = set
       .split(',')
       .filter(Boolean)
@@ -226,14 +218,12 @@ function rulesOf({ ref = null, set = '', mod = null, shape = null }) {
       shape || '',
     );
   const dir = path.join(HOME, key);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'sim.js'), sim);
-  fs.writeFileSync(path.join(dir, 'ai.js'), ai);
-  if (!/const AI = \{[^}]*MINDS/.test(ai))
+  put(files, dir);
+  if (!load(dir, 'ai').MINDS)
     throw new Error(
       `${ref || 'this game'} is too old to compare with. If you meant the latest main, use origin/main`,
     );
-  const Sim = require(path.join(dir, 'sim.js'));
+  const Sim = load(dir, 'sim');
   for (const [k] of pairs)
     if (k.split('.').reduce((o, x) => o?.[x], Sim.RULES) === undefined)
       throw new Error(`no rule called ${k}`);
@@ -265,7 +255,7 @@ const sign = (c) =>
         return x < y ? -1 : x > y ? 1 : 0;
       })
       .slice(0, k);
-const fits = (rules, n) => Object.values(load(rules).plans).filter((c) => n >= (c.from || 2)); // the plans there are for so many players
+const fits = (rules, n) => Object.values(gameOf(rules).plans).filter((c) => n >= (c.from || 2)); // the plans there are for so many players
 function tables(rules, n, N, only) {
   const all = fits(rules, n),
     real = all.filter((c) => !c.meant),
@@ -324,8 +314,8 @@ async function wars(sets, note = true) {
   if (all)
     await new Promise((done, fail) => {
       let left = all;
-      for (let i = 0; i < Math.min(all, require('os').availableParallelism()); i++) {
-        const w = new Worker(__filename);
+      for (let i = 0; i < Math.min(all, os.availableParallelism()); i++) {
+        const w = new Worker(import.meta.filename);
         let job;
         const next = () => {
           job = todo.shift();
@@ -504,7 +494,7 @@ function balance(all, q) {
     F = judge(R, q),
     K = F.ids.length,
     ci = M.wobble([R], ([r]) => judge(r, q).v, F.v),
-    plans = load(q.rules).plans,
+    plans = gameOf(q.rules).plans,
     pc = (v) => (100 * v) / n;
   console.log(
     `\nstrategies, ${n} players, ${level}, ${all.length} wars, ${q.rules.name}\n${' '.repeat(33)}now      could be      aim`,
@@ -952,9 +942,9 @@ async function check() {
     `rock, paper, scissors is all viable, with counterplay (${ring.counter.toFixed(0)} points)`,
   );
   ok(ladder.counter < ring.counter / 2, `a plain ladder has little of it (${ladder.counter.toFixed(0)})`);
-  const all = load(now).plans,
+  const all = gameOf(now).plans,
     used = new Set([...P.CATALOG.flatMap((c) => c.uses), ...Object.keys(P.AMBIENT)]),
-    rules = Object.keys(load(now).Sim.RULES),
+    rules = Object.keys(gameOf(now).Sim.RULES),
     lost = rules.filter((k) => !used.has(k)),
     gone = [...used].filter((k) => !rules.includes(k));
   ok(
@@ -977,7 +967,10 @@ async function check() {
     'every strategy can be played, and says how to recognise it',
   );
   const bare = rulesOf({ set: 'crown.on=false' });
-  ok(!load(bare).plans.kingslayer && all.kingslayer, 'a strategy is left out where its rule does not exist');
+  ok(
+    !gameOf(bare).plans.kingslayer && all.kingslayer,
+    'a strategy is left out where its rule does not exist',
+  );
   const t1 = tables(now, 4, 40),
     cut = P.CATALOG.pop(),
     kept = P.CATALOG.splice(1, 1)[0];
@@ -1009,7 +1002,7 @@ async function check() {
 }
 
 // ---- the command line ------------------------------------------------------------
-(async () => {
+async function main() {
   const args = process.argv.slice(2),
     opt = { level: 'normal' };
   let who = [4];
@@ -1040,9 +1033,9 @@ async function check() {
   if (opt.suite && SUITES[opt.suite].n) who = [SUITES[opt.suite].n];
   if (opt.suite === 'strategies') {
     const only = opt.only?.split(','),
-      bad = only?.find((k) => !load(after).plans[k]);
+      bad = only?.find((k) => !gameOf(after).plans[k]);
     if (bad) {
-      console.error(`no strategy called ${bad}. There are: ${Object.keys(load(after).plans).join(', ')}`);
+      console.error(`no strategy called ${bad}. There are: ${Object.keys(gameOf(after).plans).join(', ')}`);
       process.exit(2);
     }
     if (only && who.some((n) => n > 2)) {
@@ -1074,7 +1067,9 @@ async function check() {
     else scorecard(got[i], sets[i]);
     if (opt.shapes) shapes(got[two ? 2 * i + 1 : i]);
   });
-})().catch((e) => {
-  console.error(e.message);
-  process.exit(1);
-});
+}
+if (isMainThread)
+  main().catch((e) => {
+    console.error(e.message);
+    process.exit(1);
+  });

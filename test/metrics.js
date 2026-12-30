@@ -549,7 +549,7 @@ function apart(did) {
   return { z, gap: (a, b) => Math.sqrt(mean(z[a].map((x, i) => (x - z[b][i]) ** 2))) };
 }
 
-module.exports = {
+export {
   USUAL,
   DAY,
   STEP,

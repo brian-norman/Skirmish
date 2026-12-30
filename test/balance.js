@@ -1,14 +1,16 @@
 // Plays AI-only games headlessly, one process per player count.
 //   node test/balance.js [games] [level]
-const Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js');
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+import cp from 'node:child_process';
+
 const N = +process.argv[2] || 4,
   level = process.argv[3] || 'normal',
   only = +process.argv[4],
   CAP = 20;
 if (!only) {
   for (const p of [2, 3, 4, 6, 8])
-    require('child_process').spawn(process.execPath, [__filename, N, level, p], { stdio: 'inherit' });
+    cp.spawn(process.execPath, [import.meta.filename, N, level, p], { stdio: 'inherit' });
 } else {
   const days = [],
     wins = {};

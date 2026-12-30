@@ -1,7 +1,6 @@
-'use strict';
-// The browser's side of worker/relay.mjs: join a room, share a small state, see everyone else's, and follow the clock of a war.
+// @ts-nocheck
+// The browser's side of worker/relay.ts: join a room, share a small state, see everyone else's, and follow the clock of a war.
 // A phone's connection often dies without a word, so nothing here waits long: an open line that says nothing is dropped and dialled again.
-((root) => {
   const GAP = 60,
     now = () => performance.now();
   const secret = Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => (b % 36).toString(36)).join(
@@ -237,7 +236,7 @@
       } catch {}
     }
   }
-  const Relay = {
+  export const Relay = {
     // Resolves to the way into rooms, or to null if this copy of the game has no relay behind it. Fails if there was no telling: no network, or a server in trouble.
     async find() {
       if (!/^https?:$/.test(location.protocol)) return null;
@@ -275,5 +274,3 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) cur?.wake();
   });
-  root.Relay = Relay;
-})(self);

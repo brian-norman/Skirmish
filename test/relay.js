@@ -1,10 +1,12 @@
 // Runs the real relay in Cloudflare's local runtime, attacks it a little, then plays through it.
 // node test/relay.js [screenshot dir] [part]     part: only attack, turns, screens or one of CASES, which are cases of net.js
-const cp = require('child_process'),
-  path = require('path'),
-  { chromium } = require('playwright'),
-  worker = require('./worker.js'),
-  out = process.argv[2] || '.',
+import cp from 'node:child_process';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import worker from './worker.js';
+import serve from './serve.js';
+
+const out = process.argv[2] || '.',
   only = process.argv[3];
 const ok = (n, v) => {
     console.log(v ? 'ok  ' : 'FAIL', 'relay:', n);
@@ -207,7 +209,7 @@ async function screens() {
   await a.waitForFunction(() => document.querySelector('#frSeats').textContent.includes('Ben'));
   ok('and joins the room', true);
   await a.screenshot({ path: `${out}/R-host.png` });
-  const srv = await require('./serve.js')(),
+  const srv = await serve(),
     s = await pg(`http://localhost:${srv.address().port}/`);
   await s.click('#friendsBtn');
   await s.waitForFunction(
@@ -224,7 +226,7 @@ async function screens() {
 const play = (c) =>
   new Promise((r) =>
     cp
-      .spawn(process.execPath, [path.join(__dirname, 'net.js'), out, c], {
+      .spawn(process.execPath, [path.join(import.meta.dirname, 'net.js'), out, c], {
         stdio: 'inherit',
         env: { ...process.env, RELAY: site },
       })
@@ -267,7 +269,7 @@ else {
     go = () => {
       const c = list.shift();
       if (c)
-        cp.spawn(process.execPath, [__filename, out, c], { stdio: 'inherit' }).on('close', (x) => {
+        cp.spawn(process.execPath, [import.meta.filename, out, c], { stdio: 'inherit' }).on('close', (x) => {
           if (x) process.exitCode = 1;
           go();
         });

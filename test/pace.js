@@ -1,9 +1,10 @@
-// How evenly an online war runs on a good and on a bad line: the real net.js and war.mjs, with made-up time and a stand-in for the rules, so ten minutes take a moment.
-// node test/pace.js [another net.js to compare with]
-const fs = require('fs'),
-  path = require('path'),
-  vm = require('vm'),
-  root = path.join(__dirname, '..');
+// How evenly an online war runs on a good and on a bad line: the real net.ts and war.ts, with made-up time and a stand-in for the rules, so ten minutes take a moment.
+// node test/pace.js [the net.ts of another copy of the game, to compare with]
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { War } from '../worker/war.ts';
+
+const root = path.join(import.meta.dirname, '..');
 const ok = (n, v) => {
   console.log(v ? 'ok  ' : 'FAIL', 'pace:', n);
   if (!v) process.exitCode = 1;
@@ -16,9 +17,24 @@ const LINES = {
 };
 const dice = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 
+// net.ts lives by the browser's clock and timers. Here these are made up, so that ten minutes take a moment.
+function pretendBrowser({ now, setTimeout, setInterval }) {
+  Object.defineProperty(globalThis, 'performance', { value: { now }, configurable: true });
+  Date.now = now;
+  Object.assign(globalThis, {
+    setTimeout,
+    setInterval,
+    clearTimeout() {},
+    document: { hidden: false, addEventListener() {} },
+    addEventListener() {},
+  });
+}
+// Every ride gets a net.ts of its own, as if the page had just been opened: a different address makes a new copy.
+let rides = 0;
+const freshNet = async (file) => (await import(`${pathToFileURL(file)}?ride=${++rides}`)).Net;
+
 async function ride(line, secs, file) {
-  const { War } = await import('../worker/war.mjs'),
-    [base, vary, odds, held] = LINES[line],
+  const [base, vary, odds, held] = LINES[line],
     rnd = dice(11);
   let now = 0,
     words,
@@ -102,26 +118,12 @@ async function ride(line, secs, file) {
         s.got.push(now - c[1]);
       },
     },
-    self = {
-      Sim,
-      AI: { step() {}, LEVELS: { normal: 1 } },
-      Relay: { find: async () => ({ connected: () => true, join: async () => G }) },
-    };
-  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    self,
-    performance: { now: () => now },
-    document: { hidden: false },
-    setInterval: every,
-    setTimeout: (f, ms) => at(now + ms, f),
-    clearTimeout() {},
-    console,
-    crypto,
-    TextEncoder,
-    TextDecoder,
-    Date: { now: () => now },
-  });
-  const Net = self.Net,
-    s = { t: 0, over: null, got: [], ev: [], players: [{ ai: false }, { ai: false }] },
+    AI = { step() {}, LEVELS: { normal: 1 } },
+    Relay = { find: async () => ({ connected: () => true, join: async () => G }) };
+  pretendBrowser({ now: () => now, setTimeout: (f, ms) => at(now + ms, f), setInterval: every });
+  const Net = await freshNet(path.resolve(file));
+  Object.assign(Net.parts, { Sim, AI, Relay });
+  const s = { t: 0, over: null, got: [], ev: [], players: [{ ai: false }, { ai: false }] },
     run = async (until) => {
       while (jobs.length && jobs[0][0] <= until) {
         const [t, f] = jobs.shift();
@@ -192,7 +194,7 @@ async function ride(line, secs, file) {
 }
 (async () => {
   for (const line in LINES)
-    for (const file of [path.join(root, 'public/net.js'), ...process.argv.slice(2)]) {
+    for (const file of [path.join(root, 'src/net.ts'), ...process.argv.slice(2)]) {
       const r = await ride(line, 600, file),
         mine = file.startsWith(root + path.sep);
       const text = `on a ${line} line the war stops ${r.stops.toFixed(1)} times a minute (${r.still.toFixed(1)} ms a second), jumps back ${r.back} times, and an order takes ${r.lag.toFixed(0)} ms`;

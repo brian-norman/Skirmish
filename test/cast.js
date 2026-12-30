@@ -1,12 +1,13 @@
-// Is every temper (TEMPERS in ai.js) a real somebody? Each must win its share, and play so differently that a person could tell.
+// Is every temper (TEMPERS in ai.ts) a real somebody? Each must win its share, and play so differently that a person could tell.
 //   node test/cast.js [players, 4] [wars, 160] [level, normal] [raider.guard=0.5,warlord.likes.base=2, to try other numbers]
 // Under each temper: how far it is from the average of all, in the usual gaps between equal computers (USUAL in metrics.js). Beyond 0.5 somebody would notice.
-const farm = require('./farm.js'),
-  Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js'),
-  P = require('./strategies.js'),
-  M = require('./metrics.js'),
-  H = 1 / 30;
+import farm from './farm.js';
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+import * as P from './strategies.js';
+import * as M from './metrics.js';
+
+const H = 1 / 30;
 const set = process.argv.find((a) => a.includes('=')) || '';
 for (const [k, v] of set
   .split(',')
@@ -35,7 +36,7 @@ if (farm.hand)
   });
 else {
   farm(
-    __filename,
+    import.meta.filename,
     Array.from({ length: wars }, (_, g) => g),
   )
     .then((parts) => {

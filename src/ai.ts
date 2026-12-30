@@ -1,7 +1,7 @@
-'use strict';
+// @ts-nocheck
 // Rival players. They only use the same commands a person has.
-((root) => {
-  const Sim = typeof module !== 'undefined' ? require('./sim.js') : root.Sim;
+import * as Sim from './sim.ts';
+
   const { RULES, ally, rnd, sin, cos, atan2 } = Sim,
     hyp = (x, y) => Math.sqrt(x * x + y * y),
     TAU = Math.PI * 2;
@@ -87,7 +87,7 @@
       mission: { ...PLAIN, keep: 0, fort: false },
     },
   };
-  // Campaign characters, foes and friends, have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.js
+  // Campaign characters, foes and friends, have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.ts
   // decides when it marches. shy: gives up anything but its base. want: what it fancies more of in the morning.
   const MINDS = {
     mason: { guard: 10, stay: true, posts: 2, loot: 0, lurk: 0, want: { wall: 1.4, castle: 0.8 } },
@@ -112,7 +112,7 @@
     major: { guard: 8, stay: true, posts: 2, loot: 0, lurk: 0, want: { strike: 1, wall: -1 } },
     duchess: { guard: 14, stay: true, posts: 2, loot: 0, lurk: 0, want: { castle: 0.6 } },
     post: { guard: 8, stay: true, posts: 3, loot: 0, lurk: 0, want: { barracks: 0.6, strike: -0.6 } },
-    // The rival in the first war (coach.js), who only comes when sent
+    // The rival in the first war (coach.ts), who only comes when sent
     novice: { guard: 14, stay: true, posts: 2, loot: 0.3, lurk: 0, want: { castle: -0.6 } },
   };
   // Who the rivals in an ordinary war are. Everyone at a table is somebody else, so no two wars have the same cast. `is` and `way` are what the player reads about
@@ -955,7 +955,4 @@
       march(s, p, L, best.b, closest(best.b.x, best.b.y, Math.ceil(best.n)));
     }
   }
-  const AI = { step, meet, LEVELS, MINDS, TEMPERS };
-  if (typeof module !== 'undefined') module.exports = AI;
-  else root.AI = AI;
-})(typeof self !== 'undefined' ? self : globalThis);
+export { step, meet, LEVELS, MINDS, TEMPERS };

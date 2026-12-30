@@ -1,5 +1,17 @@
-'use strict';
-{
+// @ts-nocheck
+import * as AI from './ai.ts';
+import * as Campaign from './campaign.ts';
+import * as Coach from './coach.ts';
+import { expose } from './debug.ts';
+import * as Faces from './faces.ts';
+import * as Guide from './guide.ts';
+import { Music } from './music.ts';
+import { Net } from './net.ts';
+import * as Render from './render.ts';
+import * as Sim from './sim.ts';
+import { Stats } from './stats.ts';
+import * as Lesson from './tutorial.ts';
+
   const $ = (id) => document.getElementById(id),
     { RULES } = Sim,
     { LINES } = Render;
@@ -92,7 +104,7 @@
   const cam = { x: 0, y: 0, z: 1 };
   let ME = 0,
     net = null,
-    war = null; // net: {names} while playing online. war: what stats.js is told about this one
+    war = null; // net: {names} while playing online. war: what stats.ts is told about this one
   const view = {
     cam,
     sel: new Set(),
@@ -440,7 +452,7 @@
     .join('');
   let last = '',
     hand = '';
-  // Every computer in an ordinary war has a way of its own (TEMPERS in ai.js). Few enough to remember are introduced at the start; tapping a colour at the top tells you again.
+  // Every computer in an ordinary war has a way of its own (TEMPERS in ai.ts). Few enough to remember are introduced at the start; tapping a colour at the top tells you again.
   const nature = (i) => {
     const p = s.players[i];
     return (p.ai && !Sim.tale(s) && !s.coach && !lesson && AI.TEMPERS[p.temper]) || null;
@@ -871,7 +883,7 @@
     }
   }
 
-  // ---- the first war: a real one, with a coach (coach.js) ----------------------------------
+  // ---- the first war: a real one, with a coach (coach.ts) ----------------------------------
   function nudge(...on) {
     for (const el of [...$('tray').children, $('allBtn')]) el.classList.toggle('nudge', on.includes(el));
   }
@@ -2888,7 +2900,7 @@
   addEventListener('hashchange', invited);
   prev = performance.now() / 1000;
   requestAnimationFrame(frame);
-  self.__game = {
+  expose({
     get me() {
       return ME;
     },
@@ -2902,5 +2914,5 @@
     view,
     begin,
     dawn,
-  }; // handy in the console
-}
+  });
+  globalThis.gameStarted?.(); // index.html waits for this, and loads the page again without it

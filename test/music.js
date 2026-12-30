@@ -1,14 +1,16 @@
 // Renders the score offline and measures it. node test/music.js [wav dir]
 // First whole scenes, then every piece quiet and loud, then every single sound by itself.
-const { chromium } = require('playwright'),
-  fs = require('fs'),
-  dir = process.argv[2],
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+import serve from './serve.js';
+
+const dir = process.argv[2],
   bad = (n, why) => {
     console.log('FAIL', n, why);
     process.exitCode = 1;
   };
 (async () => {
-  const srv = await require('./serve.js')(),
+  const srv = await serve(),
     b = await chromium.launch(),
     p = await b.newPage();
   p.on('pageerror', (e) => bad('page', e.message));
@@ -214,8 +216,8 @@ const { chromium } = require('playwright'),
   );
   for (const how in list) console.log(`loudest tenth of a second, dB, ${how}:`, list[how].sort().join(', '));
   // Every name the game asks for must exist
-  const src = ['main.js', 'music.js']
-      .map((f) => fs.readFileSync(`${__dirname}/../public/${f}`, 'utf8'))
+  const src = ['main.ts', 'music.ts']
+      .map((f) => fs.readFileSync(`${import.meta.dirname}/../src/${f}`, 'utf8'))
       .join('\n'),
     known = new Set(Object.values(names).flat());
   let asked = 0;

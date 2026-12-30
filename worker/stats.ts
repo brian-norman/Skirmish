@@ -1,10 +1,11 @@
+// @ts-nocheck
 // Anonymous numbers about wars, kept in a D1 database: one row for each person in each war, written when it
 // starts and filled in when it ends. No names, addresses or room codes. queries.sql reads them back.
 // Without a STATS binding (previews, a copy with no database) reports are dropped. npm run dev uses a local database.
 // Columns added since the first version. A table from before gets them by itself, the first time a report needs one.
 //   gave: conceded. seconds: how long the war had run, in the game's own time. played: real seconds spent on it. quiet: seconds in lulls of 15 or more
 //   foes: rival sides still standing. map: shape,climate. picks: morning cards in pairs of letters, taken then left (b, c, w, s)
-//   device: phone, tablet or desktop, as the browser sees itself (public/stats.js)
+//   device: phone, tablet or desktop, as the browser sees itself (src/stats.ts)
 //   tempers: who each rival was, in the order of the story: a temper, a campaign character or "person". beat: which of them took this person's base
 //   two: when a war of three or more came down to this person and one rival, seconds.own troops.troops of that rival
 //   story: at every dawn, everyone's troops.bases.barracks.castles in base 36, this person first; players split by "," and dawns by ";"

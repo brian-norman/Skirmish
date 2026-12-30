@@ -1,11 +1,17 @@
-'use strict';
+// @ts-nocheck
 // Online play. Everyone runs the same exact simulation; only commands travel.
-// The relay keeps the clock (worker/war.mjs): it puts everyone's commands in order, ten turns a second, and nobody steps
+// The relay keeps the clock (worker/war.ts): it puts everyone's commands in order, ten turns a second, and nobody steps
 // past a turn they have not received. It waits for nobody. A phone that loses its connection stops alone, asks for the turns
 // it missed as soon as it is back (sync), and runs through them; after a while without it the computer plays its colour.
-// Before the war everything rides on presence (see relay-client.js), which always delivers the latest value.
+// Before the war everything rides on presence (see relay-client.ts), which always delivers the latest value.
 // Only a copy of the war that no longer fits, because it is too old or out of step, is replaced by another player's (fall, seek, feed, load).
-((root) => {
+import * as AI from './ai.ts';
+import { Relay } from './relay-client.ts';
+import * as Sim from './sim.ts';
+
+  // What this plays with. Everything here goes through it, so that a test can put something else in the place of a part.
+  const parts = { AI, Relay, Sim };
+
   const STEPS = 3,
     V = 3,
     SEATS = 8,
@@ -49,7 +55,7 @@
     status = 'wait';
     cb.change();
     try {
-      R = await root.Relay.find();
+      R = await parts.Relay.find();
       status = R ? 'ready' : 'none';
       tries = 0;
     } catch {
@@ -164,7 +170,7 @@
     const o = t.opts || {};
     opts = {
       bots: int(o.bots, 0, SEATS - 1, 1),
-      level: Object.hasOwn(root.AI.LEVELS, o.level) ? o.level : 'normal',
+      level: Object.hasOwn(parts.AI.LEVELS, o.level) ? o.level : 'normal',
       mode: MODES.includes(o.mode) ? o.mode : 'free',
     };
     side = int(t.side, 0, 1, null);
@@ -370,7 +376,7 @@
       int(go.bots, 0, SEATS - 1, -1) >= 0 &&
       go.seats.length + go.bots >= 2 &&
       go.seats.length + go.bots <= SEATS &&
-      Object.hasOwn(root.AI.LEVELS, go.level) &&
+      Object.hasOwn(parts.AI.LEVELS, go.level) &&
       go.seats.every(
         (x) => Array.isArray(x) && int(x[1], 0, COLORS - 1, -1) >= 0 && int(x[3], 0, 1, -1) >= 0,
       ) &&
@@ -680,13 +686,13 @@
           break;
         }
         P.low = Math.min(P.low, P.recv - P.at);
-        if (P.at && P.at % 40 === 0) P.mark = [P.at, root.Sim.mark(s)];
+        if (P.at && P.at % 40 === 0) P.mark = [P.at, parts.Sim.mark(s)];
         P.at++;
         for (const h of P.hist)
           if (h[0] === P.at)
             h[2]?.[0] === 'ai' || h[2]?.[0] === 'me'
               ? s.players[h[1]] && (s.players[h[1]].ai = h[2][0] === 'ai')
-              : root.Sim.apply(s, h[1], h[2]);
+              : parts.Sim.apply(s, h[1], h[2]);
       }
       P.sub = (P.sub + 1) % STEPS;
       P.acc = rush ? 0 : P.acc - 1 / 30;
@@ -702,13 +708,13 @@
     const slow = s.players.filter((p) => !p.ai && p.alive && p.offer);
     if (slow.length && s.over === null) {
       s.hold = (s.hold || 0) + dt;
-      root.AI.step(s, 0, level);
+      parts.AI.step(s, 0, level);
       if (s.hold < CHOOSE) return;
-      for (const p of slow) root.Sim.choose(s, p.id, 0);
+      for (const p of slow) parts.Sim.choose(s, p.id, 0);
     }
     s.hold = 0;
-    root.Sim.step(s, dt);
-    root.AI.step(s, dt, level);
+    parts.Sim.step(s, dt);
+    parts.AI.step(s, dt, level);
   }
   // ---- a copy of the war from another player -----------------------------------------------
   // Zipped, as a few letters. P.back is set while we need it: { since, at: last asked or heard, n: number of the request, who: we asked, parts, open: going on with our own }.
@@ -887,7 +893,7 @@
         'bombs',
       ].every((k) => Array.isArray(s[k])) &&
       ['w', 'h', 't', 'n', 'day', 'rng'].every((k) => Number.isFinite(s[k])) &&
-      [s.w, s.h].every((v) => v >= 100 && v <= 20000) && // sim.js sets memory aside by the size of the map
+      [s.w, s.h].every((v) => v >= 100 && v <= 20000) && // sim.ts sets memory aside by the size of the map
       s.players.length === n + P.go.bots &&
       !s.teams === !sides &&
       s.players.every(
@@ -915,7 +921,7 @@
   }
   function load(o) {
     // from here the relay can bring us up to date
-    P.s = root.Sim.fit(o.s);
+    P.s = parts.Sim.fit(o.s);
     P.s.ev = [];
     Object.assign(P, {
       at: o.at,
@@ -969,7 +975,8 @@
     });
   }
   setInterval(beat, 40);
-  root.Net = {
+  export const Net = {
+    parts,
     open,
     resume,
     reopen,
@@ -1031,4 +1038,3 @@
       return P;
     },
   };
-})(self);

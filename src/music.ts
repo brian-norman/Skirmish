@@ -1,14 +1,16 @@
-'use strict';
+// @ts-nocheck
 // A score that plays itself, and every sound in the game. No recordings: each note is synthesised, on one shared beat.
-// The pieces are in songs.js. How much of the army plays follows the war: a lone flute and distant drums while it is
+// The pieces are in songs.ts. How much of the army plays follows the war: a lone flute and distant drums while it is
 // quiet, then low brass, and full snare, timpani and driving strings as the fighting builds. A new day brings a new key and
 // usually a new piece. There are four ways to make a sound:
 //   accent  an answer in tune and on the beat (a capture, a crown), played by the orchestra
 //   fx      a noise from a place on the map (steel, stone, a falling bomb), at once, panned to where it is
 //   touch   the player's own hand, at once and dry
 //   air     wind, water, birds and crickets, which follow the camera and the clock
-((root) => {
-  const { SONGS, SETS } = root.Songs;
+import * as Campaign from './campaign.ts';
+import * as Sim from './sim.ts';
+import { SETS, SONGS } from './songs.ts';
+
   const KEYS = [0, 5, -2, 3, -4, 1, -5]; // one per weekday
   const hz = (m) => 440 * 2 ** ((m - 69) / 12);
   function dice(seed) {
@@ -1138,7 +1140,7 @@
       navigator.audioSession.type = 'playback';
     } catch {} // without this an iPhone on silent plays nothing
     if (!ctx) {
-      const A = root.AudioContext || root.webkitAudioContext;
+      const A = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!A) return;
       try {
         ctx = new A();
@@ -1389,12 +1391,12 @@
       );
     mood.wood = Math.max(0, Math.min(1, mood.wood));
   }
-  if (root.document)
+  if (globalThis.document)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) ctx?.suspend();
       else if (ctx) wake();
     }); // never the first start: that needs a tap
-  root.Music = {
+  export const Music = {
     wake,
     set,
     feed,
@@ -1409,4 +1411,3 @@
       return n;
     },
   };
-})(self);

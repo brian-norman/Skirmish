@@ -1,7 +1,8 @@
 // Every kind of map: sound ground, a way between everyone, and nobody in the water. node test/maps.js [part of PARTS]
-const Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js'),
-  { SHAPES, CLIMATES } = Sim,
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+
+const { SHAPES, CLIMATES } = Sim,
   N = +process.env.N || 6,
   hyp = (x, y) => Math.sqrt(x * x + y * y);
 const ok = (good, name) => {

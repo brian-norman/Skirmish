@@ -1,11 +1,12 @@
 // The real Worker in Cloudflare's local runtime, as `npm run dev` runs it. Resolves once it answers, to { site, stop }.
 // file: other settings than wrangler.jsonc. dir: where it keeps its data; without one it gets a folder that goes when it stops.
-const cp = require('child_process'),
-  fs = require('fs'),
-  net = require('net'),
-  os = require('os'),
-  path = require('path'),
-  root = path.join(__dirname, '..');
+import cp from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = path.join(import.meta.dirname, '..');
 const free = () =>
   new Promise((r) => {
     const q = net.createServer().listen(0, '127.0.0.1', () => {
@@ -13,7 +14,7 @@ const free = () =>
       q.close(() => r(port));
     });
   });
-module.exports = async ({ file, dir } = {}) => {
+export default async ({ file, dir } = {}) => {
   const port = await free(),
     own = dir || fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-worker-')),
     site = `http://127.0.0.1:${port}`;

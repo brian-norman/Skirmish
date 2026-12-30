@@ -1,10 +1,12 @@
 // How long does someone who never touches the controls last? node test/idle.js
-const Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js'),
-  lv = process.argv[2];
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+import cp from 'node:child_process';
+
+const lv = process.argv[2];
 if (!lv)
   for (const l of ['easy', 'normal', 'hard'])
-    require('child_process').spawn(process.execPath, [__filename, l], { stdio: 'inherit' });
+    cp.spawn(process.execPath, [import.meta.filename, l], { stdio: 'inherit' });
 else {
   const d = [],
     t0 = Date.now();

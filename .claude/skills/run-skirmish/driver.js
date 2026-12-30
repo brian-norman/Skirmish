@@ -1,11 +1,14 @@
 // Plays the running game from a script: one command per line on stdin. See SKILL.md for the list.
 // node .claude/skills/run-skirmish/driver.js [--phone] [--dark] [--calm] [--rooms] [--url URL] [--out DIR] < script
-const { chromium, devices } = require('playwright'),
-  path = require('path'),
-  fs = require('fs'),
-  os = require('os');
-const root = path.join(__dirname, '../../..'),
-  arg = process.argv.slice(2),
+import { chromium, devices } from 'playwright';
+import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import readline from 'node:readline';
+import serve from '../../../test/serve.js';
+import worker from '../../../test/worker.js';
+
+const arg = process.argv.slice(2),
   has = (f) => arg.includes(f),
   val = (f) => (has(f) ? arg[arg.indexOf(f) + 1] : null);
 const out = path.resolve(val('--out') || path.join(os.tmpdir(), 'skirmish-shots')),
@@ -121,7 +124,7 @@ const DO = {
       await P().waitForFunction(() => !__game.opening); /* the look at the whole map */
     }
     DO.level = level;
-    /* main.js keeps its own private */ await P().waitForSelector('#hud', { state: 'visible' });
+    /* main.ts keeps its own private */ await P().waitForSelector('#hud', { state: 'visible' });
     await nap(300);
   },
   async mission([id = 'hill', level = 'normal', seed = '1']) {
@@ -138,7 +141,7 @@ const DO = {
     await P().waitForFunction(() => Net.status === 'ready', null, { timeout: 15000 });
     await P().fill('#frName', n || who);
     await P().click('#frHost');
-    await P().waitForFunction(() => Net.code, null, { timeout: 15000 });
+    await P().waitForFunction(() => Net.code && Net.phase === 'lobby', null, { timeout: 15000 }); // a code comes first, and nobody can join by it yet
     DO.code = await P().evaluate(() => Net.code);
     return 'room ' + DO.code;
   },
@@ -304,18 +307,18 @@ const DO = {
   let srv;
   if (!site) {
     if (has('--rooms')) {
-      const d = await require(path.join(root, 'test/worker.js'))();
+      const d = await worker();
       site = d.site + '/';
       stop = d.stop;
     } else {
-      srv = await require(path.join(root, 'test/serve.js'))();
+      srv = await serve();
       site = `http://localhost:${srv.address().port}/`;
     }
   }
   browser = await chromium.launch();
   await person(who);
   let bad = 0;
-  const lines = require('readline').createInterface({ input: process.stdin });
+  const lines = readline.createInterface({ input: process.stdin });
   for await (const raw of lines) {
     const line = raw.trim();
     if (!line || line[0] === '#') continue;

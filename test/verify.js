@@ -5,19 +5,21 @@
 //   node test/verify.js --list              say what would run, and run nothing
 //   node test/verify.js --vs HEAD~1         another commit to compare with than origin/main. Work not yet committed always counts
 // Every log and screenshot goes to a folder of its own outside the repository, named at the end. VERIFY_OUT=<folder> puts them there instead.
-const fs = require('fs'),
-  os = require('os'),
-  path = require('path'),
-  cp = require('child_process'),
-  root = path.join(__dirname, '..');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import cp from 'node:child_process';
+import { build } from '../tools/build.js';
+
+const root = path.join(import.meta.dirname, '..');
 const CORES = os.availableParallelism(),
   LIMIT = 15 * 60e3;
 
 // cores: how much of the machine it takes; ALL runs by itself. secs: roughly how long, only so that the longest start first. args: what follows the name of the
-// script, where OUT is the folder for screenshots. parts: run side by side, each by its own name. own: what is different for some of them. needs: npm packages.
+// script, where OUT is the folder for screenshots. parts: run side by side, each by its own name. own: what is different for some of them. needs: npm packages. built: it opens the built game.
 const ALL = Infinity,
   OUT = '<out>',
-  page = { cores: 0.9, args: [OUT] },
+  page = { cores: 0.9, args: [OUT], built: true },
   own = {
     morning: { secs: 90, cores: 0.4 },
     eight: { secs: 50, cores: 1.2 },
@@ -27,7 +29,7 @@ const ALL = Infinity,
     attack: { secs: 10, cores: 0.3 },
     turns: { secs: 15, cores: 0.2 },
   },
-  read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  read = (f) => fs.readFileSync(path.join(import.meta.dirname, f), 'utf8');
 const TESTS = {
   exact: { secs: 4, cores: 1.5 },
   clock: { secs: 1 },
@@ -41,7 +43,9 @@ const TESTS = {
   cast: { secs: 30, cores: ALL },
   same: { secs: 30, cores: ALL },
   golden: { secs: 14, cores: ALL },
-  mixed: { ...page, secs: 26, cores: 0.5, args: [] },
+  types: { secs: 1, cores: 2 },
+  engines: { ...page, secs: 16, cores: 2, args: [] },
+  mixed: { ...page, secs: 10, cores: 1.4, args: [] },
   music: { ...page, secs: 34, cores: 2.6, args: [] },
   play: { ...page, secs: 11, cores: 2.4 },
   feel: { ...page, secs: 18, cores: 0.6 },
@@ -78,26 +82,28 @@ const pages = Object.keys(TESTS).filter((t) => TESTS[t].args?.[0] === OUT && !TE
 const WHEN = [
   // a changed file, and the tests it needs
   [
-    /^public\/sim\.js$/,
-    'exact fights cargo maps teams lab golden missions cast first/botsdesk first/botsphone endgame walls',
+    /^src\/sim\.ts$/,
+    'exact fights cargo maps teams lab golden engines missions cast first/botsdesk first/botsphone endgame walls',
   ],
-  [/^public\/ai\.js$/, 'exact cargo teams lab golden missions cast first/botsdesk first/botsphone'],
-  [/^public\/coach\.js$/, 'first'],
-  [/^public\/tutorial\.js$/, 'lesson'],
-  [/^public\/campaign\.js$/, 'golden missions campaign'],
-  [/^public\/faces\.js$/, 'campaign'],
+  [/^src\/ai\.ts$/, 'exact cargo teams lab golden engines missions cast first/botsdesk first/botsphone'],
+  [/^src\/coach\.ts$/, 'first'],
+  [/^src\/tutorial\.ts$/, 'lesson'],
+  [/^src\/campaign\.ts$/, 'golden engines missions campaign'],
+  [/^src\/faces\.ts$/, 'campaign'],
   [
-    /^public\/(main\.js|index\.html|style\.css)$/,
+    /^(index\.html|src\/(main\.ts|debug\.ts|style\.css))$/,
     'play feel walls endgame campaign first/desk first/phone lesson/desk lesson/phone net/codes net/door net/hostBack net/reload net/rematch stats',
   ],
-  [/^public\/render\.js$/, 'play feel walls endgame campaign lesson/desk'],
-  [/^public\/guide\.js$/, 'play'],
-  [/^public\/(music|songs)\.js$/, 'music'],
-  [/^public\/(net|relay-client)\.js$/, 'pace net relay'],
-  [/^worker\/(relay|war)\.mjs$/, 'clock pace net relay'],
-  [/^(public\/stats\.js|worker\/(stats\.mjs|queries\.sql))$/, 'stats'],
-  [/^(worker\/build\.js|public\/(index\.html|icon\.svg|favicon\.ico|apple-touch-icon\.png))$/, 'mixed'],
-  [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
+  [/^src\/render\.ts$/, 'play feel walls endgame campaign lesson/desk'],
+  [/^src\/guide\.ts$/, 'play'],
+  [/^src\/(music|songs)\.ts$/, 'music'],
+  [/^src\/(net|relay-client)\.ts$/, 'pace net relay'],
+  [/^worker\/(relay|war)\.ts$/, 'clock pace net relay'],
+  [/^(src\/stats\.ts|worker\/(stats\.ts|queries\.sql))$/, 'stats'],
+  [/^((src|worker)\/.*\.ts|vite\.config\.ts|(.*\/)?tsconfig\.json)$/, 'types'],
+  [/^(index\.html|public\/.*)$/, 'mixed'],
+  [/^(tools\/build\.js|vite\.config\.ts)$/, 'mixed engines play music stats'],
+  [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed engines types'],
   [/^test\/(lab|metrics|strategies)\.js$/, 'lab'],
   [/^test\/serve\.js$/, pages.join(' ')],
   [/^test\/page\.js$/, 'play feel walls endgame campaign first/desk first/phone lesson'],
@@ -105,36 +111,37 @@ const WHEN = [
   [/^test\/room\.js$/, 'net'],
   [/^test\/net\.js$/, 'relay'],
   [/^test\/farm\.js$/, 'golden missions cast same'],
-  [/^test\/(replay\.js|golden\.json)$/, 'golden same'],
+  [/^test\/(replay\.js|golden\.js(on)?)$/, 'golden engines same'],
+  [/^test\/versions\.js$/, 'lab same'],
   [/^test\/warp\.js$/, 'play walls endgame campaign first/desk first/phone lesson'],
 ];
 // What no file name tells. Printed, not run: only whoever made the change knows whether it applies.
 const ASK = [
-  [/^public\/render\.js$/, 'More to draw, or meant to be faster?', 'node test/frames.js origin/main'],
+  [/^src\/render\.ts$/, 'More to draw, or meant to be faster?', 'node test/frames.js origin/main'],
   [
-    /^public\/(sim|ai)\.js$/,
+    /^src\/(sim|ai)\.ts$/,
     'Only meant to be faster?',
     'golden must pass as it is. Also node test/verify.js --only same, then node test/speed.js origin/main',
   ],
   [
-    /^public\/(sim|ai)\.js$/,
+    /^src\/(sim|ai)\.ts$/,
     'Does it change how wars go?',
     'node test/golden.js --write, then node test/improve.js --vs origin/main, and decide by .claude/rules/measuring.md',
   ],
   [
-    /^public\/ai\.js$/,
+    /^src\/ai\.ts$/,
     'Does the computer decide differently?',
-    'node test/brains.js --level hard, and --only same with the old sim.js: the campaign must not notice',
+    'node test/brains.js --level hard, and --only same with the old sim.ts: the campaign must not notice',
   ],
   [
-    /^public\/sim\.js$/,
+    /^src\/sim\.ts$/,
     'Teams, or who counts as a rival? Conceding?',
     'node test/verify.js --only net/teams net/coop net/concede',
   ],
-  [/^public\/sim\.js$/, 'Maps, water or ways round?', 'node test/bias.js and node test/fair.js'],
-  [/^public\/sim\.js$/, 'Wagons?', 'node test/lab.js 4 --set wagon.on=false'],
+  [/^src\/sim\.ts$/, 'Maps, water or ways round?', 'node test/bias.js and node test/fair.js'],
+  [/^src\/sim\.ts$/, 'Wagons?', 'node test/lab.js 4 --set wagon.on=false'],
   [
-    /^public\/sim\.js$/,
+    /^src\/sim\.ts$/,
     'A new mechanic?',
     'its plan in test/strategies.js, then node test/lab.js 2,4 --suite strategies --vs origin/main',
   ],
@@ -187,7 +194,8 @@ function choose(argv) {
       own = f.match(/^test\/(\w+)\.js$/)?.[1];
     if (TESTS[own]) hit.push(own);
     hit.flatMap(split).forEach((n) => names.add(n));
-    if (!hit.length && /^(public|worker|test)\//.test(f) && fs.existsSync(path.join(root, f))) bare.push(f);
+    if (!hit.length && /^(src|public|worker|tools|test)\//.test(f) && fs.existsSync(path.join(root, f)))
+      bare.push(f);
   }
   return { ...o, names: [...names], files, bare };
 }
@@ -209,7 +217,7 @@ function run(name, dir) {
     from = Date.now(),
     fd = fs.openSync(log, 'w');
   return new Promise((done) => {
-    const p = cp.spawn(process.execPath, [path.join(__dirname, `${t}.js`), ...args], {
+    const p = cp.spawn(process.execPath, [path.join(import.meta.dirname, `${t}.js`), ...args], {
       cwd: root,
       stdio: ['ignore', fd, fd],
       timeout: LIMIT,
@@ -247,6 +255,10 @@ function run(name, dir) {
   if (list || !names.length) return say();
   if (names.some((n) => of(n).needs) && !fs.existsSync(path.join(root, 'node_modules', 'wrangler')))
     quit('relay and stats need Wrangler: run npm ci first');
+  if (names.some((n) => of(n).built)) {
+    await build();
+    process.env.SKIRMISH_BUILT = '1'; // so that the tests do not each do it again (serve.js)
+  }
   const dir = outputFolder(),
     wait = [...names].sort((a, b) => cores(b) - cores(a) || of(b).secs - of(a).secs),
     got = [],

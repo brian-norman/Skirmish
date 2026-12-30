@@ -1,6 +1,7 @@
 // Drives the real page with real input. node test/play.js [screenshot dir]
-const { DESK, PHONE, browse, open, hand, onScreen } = require('./page.js'),
-  out = process.argv[2] || '.';
+import { DESK, PHONE, browse, open, hand, onScreen } from './page.js';
+
+const out = process.argv[2] || '.';
 async function run(b, tag, opts, touch) {
   const { p, errs, T, get } = await open(b, tag, opts),
     box = p.viewportSize(),

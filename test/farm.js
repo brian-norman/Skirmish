@@ -1,10 +1,11 @@
 // Shares jobs among as many processes as the computer has cores. A process stays for the next job, because a new one plays slowly until it has warmed up.
-//   const farm = require('./farm.js');
-//   if (farm.hand) farm.work(job => result); else farm(__filename, jobs, (result, job) => { … as they come … }).then(results => { … in the order of the jobs … });
+//   import farm from './farm.js';
+//   if (farm.hand) farm.work(job => result); else farm(import.meta.filename, jobs, (result, job) => { … as they come … }).then(results => { … in the order of the jobs … });
 // The hands run the same script with the same arguments. Jobs start in the order given, so put the longest first.
-const cp = require('child_process'),
-  os = require('os');
-module.exports = (file, jobs, each = () => {}) =>
+import cp from 'node:child_process';
+import os from 'node:os';
+
+const farm = (file, jobs, each = () => {}) =>
   new Promise((done, fail) => {
     const all = Array(jobs.length);
     let next = 0,
@@ -33,5 +34,6 @@ module.exports = (file, jobs, each = () => {}) =>
       });
     }
   });
-module.exports.hand = !!process.env.FARM;
-module.exports.work = (f) => process.on('message', (job) => process.send(f(job) ?? null));
+farm.hand = !!process.env.FARM;
+farm.work = (f) => process.on('message', (job) => process.send(f(job) ?? null));
+export default farm;

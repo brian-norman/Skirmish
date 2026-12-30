@@ -1,15 +1,16 @@
 // How long does a step of the simulation take? node test/speed.js [commit to compare with, e.g. origin/main]
-// The same wars for everyone, with the computers of today. With a commit: its sim.js against this one. Times are the best of three rounds, as other programs only ever make it slower.
-const fs = require('fs'),
-  os = require('os'),
-  path = require('path'),
-  cp = require('child_process'),
-  PUB = path.join(__dirname, '../public'),
-  H = 1 / 30;
+// The same wars for everyone, with the computers of today. With a commit: its sim.ts against this one. Times are the best of three rounds, as other programs only ever make it slower.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import cp from 'node:child_process';
+import { NOW, load, passOn, put, sourcesOf } from './versions.js';
+
+const H = 1 / 30;
 if (process.argv[2] === 'time') {
   // the most crowded moments of a few wars, stepped over and over from the same start
-  const Sim = require(path.join(process.argv[3], 'sim.js')),
-    AI = require(path.join(process.argv[3], 'ai.js')),
+  const Sim = load(process.argv[3], 'sim'),
+    AI = load(process.argv[3], 'ai'),
     out = {};
   for (const n of [2, 4, 8]) {
     let best = [1e9, 1e9],
@@ -43,8 +44,8 @@ if (process.argv[2] === 'time') {
 } else {
   const ref = process.argv[2],
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'speed-')),
-    Sim = require('../public/sim.js'),
-    AI = require('../public/ai.js');
+    Sim = load(NOW, 'sim'),
+    AI = load(NOW, 'ai');
   for (const [n, days] of [
     [2, 3],
     [4, 5],
@@ -60,17 +61,18 @@ if (process.argv[2] === 'time') {
       fs.writeFileSync(path.join(tmp, `${n}-${g}.json`), JSON.stringify(s));
     }
   const time = (dir) =>
-      JSON.parse(cp.execFileSync(process.execPath, [__filename, 'time', dir, tmp], { encoding: 'utf8' })),
-    now = time(PUB);
+      JSON.parse(
+        cp.execFileSync(process.execPath, [import.meta.filename, 'time', dir, tmp], { encoding: 'utf8' }),
+      ),
+    now = time(NOW);
   let was = null;
   if (ref) {
-    const dir = path.join(tmp, 'old');
-    fs.mkdirSync(dir);
-    fs.writeFileSync(
-      path.join(dir, 'sim.js'),
-      cp.execFileSync('git', ['show', `${ref}:public/sim.js`], { cwd: __dirname, maxBuffer: 1e8 }),
-    );
-    fs.copyFileSync(path.join(PUB, 'ai.js'), path.join(dir, 'ai.js'));
+    const dir = path.join(tmp, 'mixed'),
+      old = path.join(tmp, 'old'),
+      [sim] = sourcesOf(ref, ['sim']);
+    put([sim], old);
+    put(sourcesOf(null, ['ai']), dir);
+    passOn(path.join(old, sim.file), path.join(dir, 'sim.ts'));
     was = time(dir);
   }
   console.log(

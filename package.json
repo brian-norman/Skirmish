@@ -1,20 +1,26 @@
 {
   "name": "skirmish",
   "private": true,
-  "type": "commonjs",
+  "type": "module",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node test/verify.js --only golden mixed exact clock pace teams maps cargo relay stats lab",
+    "build": "node tools/build.js",
+    "typecheck": "tsc -p . && tsc -p worker && tsc -p tools",
+    "test": "node test/verify.js --only golden engines mixed exact clock pace teams maps cargo relay stats lab",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261227.1",
+    "@types/node": "24.19.5",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
     "wrangler": "4.173.1"
   }
 }

@@ -2,13 +2,14 @@
 //   idle   touches nothing and must always lose
 //   plain  takes what is free, then throws everyone at the goal
 //   keen   also flanks, spends what mornings bring, and waits for a proper army
-// with whatever friends have taught you by then, at the mission's own strength (f0), after a run of losses (f-3) and on a roll (f1.5), see `form` in campaign.js. To find the right `push`
+// with whatever friends have taught you by then, at the mission's own strength (f0), after a run of losses (f-3) and on a roll (f1.5), see `form` in campaign.ts. To find the right `push`
 // for a mission, try some: node test/missions.js 8 masterpiece 1.4,1.8,2.2
 // A `real` mission is an ordinary war, so there the computer itself plays for you: plain is one that thinks slowly, keen one that thinks well
-const Sim = require('../public/sim.js'),
-  AI = require('../public/ai.js'),
-  C = require('../public/campaign.js'),
-  farm = require('./farm.js');
+import * as Sim from '../src/sim.ts';
+import * as AI from '../src/ai.ts';
+import * as C from '../src/campaign.ts';
+import farm from './farm.js';
+
 const N = +process.argv[2] || 8,
   sweep = process.argv[4],
   only = process.argv[3],
@@ -480,7 +481,7 @@ else {
     for (const t of tries)
       for (let i = 0; i < (t.startsWith('idle') ? Math.min(N, 4) : N); i++)
         jobs.push([m.id, ...t.split('/'), i]);
-  farm(__filename, jobs).then((all) => {
+  farm(import.meta.filename, jobs).then((all) => {
     all.forEach((r, i) => (res[jobs[i].slice(0, 3).join('/')] ||= []).push(r));
     report(res, list, tries);
   });
