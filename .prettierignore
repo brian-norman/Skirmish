@@ -1,0 +1,11 @@
+# Made by a program
+dist/
+dist.*.tmp/
+node_modules/
+.wrangler/
+test/.lab/
+package-lock.json
+test/golden.json
+
+# Written by hand, and laid out for reading
+*.md

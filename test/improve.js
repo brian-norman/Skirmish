@@ -1,10 +1,58 @@
 // One page on how the game is doing, to find what to improve and to judge what was changed: node test/improve.js [--vs origin/main] [--quick]
 // It only runs the other tools, one after the other as each uses every core. .claude/skills/improve-sim says how to work with it. --quick: fewer wars, for a first look.
-const cp = require('child_process'), path = require('path'), args = process.argv.slice(2), i = args.indexOf('--vs'), ref = i < 0 ? null : args[i + 1], quick = args.includes('--quick'), wars = quick ? 60 : 160, t0 = Date.now();
-const run = (title, file, ...a) => { if (title) console.log(`\n=== ${title}\n    node test/${file} ${a.join(' ')}`); const r = cp.spawnSync(process.execPath, [path.join(__dirname, file), ...a.map(String)], { encoding: 'utf8', maxBuffer: 1e8 }); if (title) process.stdout.write(r.stdout); if (r.status && !/FAIL|MISS/.test(r.stdout)) process.stdout.write(r.stderr); return r.stdout; }, vs = ref ? ['--vs', ref] : [];
-run('Speed', 'speed.js', ...ref ? [ref] : []);
-const card = run('Short, dramatic, fair, varied', 'lab.js', '2,4', '--wars', wars, ...vs), skill = run('Does the better computer win?', 'lab.js', '2,4', '--suite', 'skill', '--wars', wars), cast = run('Is every rival somebody?', 'cast.js', 4, wars);
-if (ref) run('Is the computer cleverer?', 'brains.js', '2,4', '--vs', ref, '--level', 'hard', '--maps', quick ? 30 : 80);
+const cp = require('child_process'),
+  path = require('path'),
+  args = process.argv.slice(2),
+  i = args.indexOf('--vs'),
+  ref = i < 0 ? null : args[i + 1],
+  quick = args.includes('--quick'),
+  wars = quick ? 60 : 160,
+  t0 = Date.now();
+const run = (title, file, ...a) => {
+    if (title) console.log(`\n=== ${title}\n    node test/${file} ${a.join(' ')}`);
+    const r = cp.spawnSync(process.execPath, [path.join(__dirname, file), ...a.map(String)], {
+      encoding: 'utf8',
+      maxBuffer: 1e8,
+    });
+    if (title) process.stdout.write(r.stdout);
+    if (r.status && !/FAIL|MISS/.test(r.stdout)) process.stdout.write(r.stderr);
+    return r.stdout;
+  },
+  vs = ref ? ['--vs', ref] : [];
+run('Speed', 'speed.js', ...(ref ? [ref] : []));
+const card = run('Short, dramatic, fair, varied', 'lab.js', '2,4', '--wars', wars, ...vs),
+  skill = run('Does the better computer win?', 'lab.js', '2,4', '--suite', 'skill', '--wars', wars),
+  cast = run('Is every rival somebody?', 'cast.js', 4, wars);
+if (ref)
+  run(
+    'Is the computer cleverer?',
+    'brains.js',
+    '2,4',
+    '--vs',
+    ref,
+    '--level',
+    'hard',
+    '--maps',
+    quick ? 30 : 80,
+  );
 const aims = ref ? run('', 'lab.js', '2,4', '--wars', wars) : ''; // a comparison does not say what misses its aim. These wars are kept, so asking is free
-let who = ''; const lines = [card, aims, skill, cast].join('\n').split('\n').map(l => { who = (/^(?:skill, )?(\d players)/.exec(l) || [, who])[1]; return [who, l]; }), pick = re => lines.filter(l => re.test(l[1])).map(l => `  ${l[0]}  ${l[1].trim()}`);
-console.log(`\n=== In short (${((Date.now() - t0) / 60000).toFixed(0)} min)`); for (const [say, re] of ref ? [['Better', /^ BETTER/], ['Worse: explain it or drop it', /^ WORSE/], ['Outside its aim', /^ MISS |^FAIL/]] : [['To improve', /^ MISS|^FAIL/]]) { const l = pick(re); console.log(`${say}: ${l.length ? '\n' + l.join('\n') : 'nothing'}`); }
+let who = '';
+const lines = [card, aims, skill, cast]
+    .join('\n')
+    .split('\n')
+    .map((l) => {
+      who = (/^(?:skill, )?(\d players)/.exec(l) || [, who])[1];
+      return [who, l];
+    }),
+  pick = (re) => lines.filter((l) => re.test(l[1])).map((l) => `  ${l[0]}  ${l[1].trim()}`);
+console.log(`\n=== In short (${((Date.now() - t0) / 60000).toFixed(0)} min)`);
+for (const [say, re] of ref
+  ? [
+      ['Better', /^ BETTER/],
+      ['Worse: explain it or drop it', /^ WORSE/],
+      ['Outside its aim', /^ MISS |^FAIL/],
+    ]
+  : [['To improve', /^ MISS|^FAIL/]]) {
+  const l = pick(re);
+  console.log(`${say}: ${l.length ? '\n' + l.join('\n') : 'nothing'}`);
+}

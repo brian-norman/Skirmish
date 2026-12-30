@@ -8,10 +8,13 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node test/verify.js --only golden mixed exact clock pace teams maps cargo relay stats lab"
+    "test": "node test/verify.js --only golden mixed exact clock pace teams maps cargo relay stats lab",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "playwright": "1.66.1",
+    "prettier": "3.10.3",
     "wrangler": "4.173.1"
   }
 }
