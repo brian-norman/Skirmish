@@ -12,6 +12,7 @@ The first lines of each script say what it checks and what it takes. They are mo
 - **`same.js`** will show a difference in a mission whose map, words or push changed. The ordinary wars must have none.
 - **`golden.js`** fails on any change to how a war or mission goes. If that is the purpose of the change, record again with `--write` and commit `golden.json` with it.
 - **`engines.js`** plays some of those wars in the built game, inside a browser. It adds Firefox and Safari's engine when they are there: `npx playwright install firefox webkit`.
+- **`lint.js`** and **`types.js`** are `npm run lint` and `npm run typecheck`, for `verify.js`. A page test that keeps something on the page and reads it by its bare name needs that name in `SET_BY_TESTS` (`oxlint.config.ts`).
 - **`versions.js`** loads the game of another commit, for `same`, `speed`, `brains`, `frames` and `lab.js --vs`.
 - **`missions.js`** takes seconds for one mission and about two minutes for all of them.
 - **`net.js`** lists its cases in `cases`. They run the real `Room` in the test's own process, behind the bad phone networks of `room.js`. `RELAY=https://…` can also be the live site, but only a page's own connection can be made to fail there.

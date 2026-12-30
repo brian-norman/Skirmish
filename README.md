@@ -52,3 +52,4 @@ Every push to `main` goes live. To host a copy of your own, see [deploying](.cla
 | `index.html` | The page |
 | `public/` | The logo, `icon.svg`. `favicon.ico` and `apple-touch-icon.png` are the copies that browsers and phones show |
 | `tools/build.js`, `vite.config.ts` | Make the game that goes online, in `dist/` |
+| `oxlint.config.ts`, `tools/lint-rules.js` | What the linter checks, and why |

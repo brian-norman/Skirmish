@@ -3,7 +3,7 @@ name: verify
 description: Check that a change to Skirmish works, by running the tests it needs and looking at it in the real game. Use before pushing or opening a pull request, or when asked to verify, test or check a change.
 ---
 
-Work in the repository root. GitHub runs only `npm test`, which is part of them, and every push to `main` goes live.
+Work in the repository root. GitHub runs only `npm test`, which is part of them, the linter, and the checks of types and format, and every push to `main` goes live.
 
 1. **Test.** `node test/verify.js` picks the tests by the files that changed and runs them side by side. It can take several minutes, so run it in the background, and leave the files alone meanwhile, as tests read them while they run. `--list` shows what it would run.
 2. **Answer its questions.** It ends with checks that depend on what the change was meant to do. Run those that apply. Name the long ones (`improve.js`, `lab.js`) to the user instead if they did not ask for a change to the balance.

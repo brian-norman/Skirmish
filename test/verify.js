@@ -44,6 +44,7 @@ const TESTS = {
   same: { secs: 30, cores: ALL },
   golden: { secs: 14, cores: ALL },
   types: { secs: 1, cores: 2 },
+  lint: { secs: 1, cores: 2 },
   engines: { ...page, secs: 16, cores: 2, args: [] },
   mixed: { ...page, secs: 10, cores: 1.4, args: [] },
   music: { ...page, secs: 34, cores: 2.6, args: [] },
@@ -103,7 +104,7 @@ const WHEN = [
   [/^((src|worker)\/.*\.ts|vite\.config\.ts|(.*\/)?tsconfig\.json)$/, 'types'],
   [/^(index\.html|public\/.*)$/, 'mixed'],
   [/^(tools\/build\.js|vite\.config\.ts)$/, 'mixed engines play music stats'],
-  [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed engines types'],
+  [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed engines types lint'],
   [/^test\/(lab|metrics|strategies)\.js$/, 'lab'],
   [/^test\/serve\.js$/, pages.join(' ')],
   [/^test\/page\.js$/, 'play feel walls endgame campaign first/desk first/phone lesson'],
@@ -198,6 +199,7 @@ function choose(argv) {
     if (!hit.length && /^(src|public|worker|tools|test)\//.test(f) && fs.existsSync(path.join(root, f))) {
       bare.push(f);
     }
+    if (/\.(ts|js)$/.test(f)) names.add('lint'); // every script, but it does not count as a test of its own
   }
   return { ...o, names: [...names], files, bare };
 }

@@ -12,6 +12,7 @@ Pages and comments describe the game as it is now. Never record what was tried, 
     npm run dev                     # game and rooms locally (wrangler dev)
     npm run build                   # the game as it ships, in dist/. The tests and wrangler do this by themselves
     npm run typecheck
+    npm run lint                    # lint:fix also mends what it can, and formats
     npm run format
     node test/verify.js             # the tests this change needs
     npm test                        # the everyday tests, whatever changed
@@ -30,11 +31,11 @@ To check a change, use the `verify` skill. To play the running game and take scr
 - **Every file is a module** and imports what it uses, by its real name (`./sim.ts`). Most export their functions and are used as `import * as Sim from './sim.ts'`. Those with a state of their own to look at (`Music`, `Net`, `Relay`, `Stats`) export one object. `main.ts` starts everything.
 - **`debug.ts` puts the modules and `__game` on `globalThis`** for the tests and the console. The game itself never reads them there.
 - **Node runs the `.ts` files as they are,** by leaving the types out, so tests and tools need no build. Use only types that can be left out: no enums, namespaces or parameter properties. What the tests load in Node (`sim`, `ai`, `campaign`, `coach`, `faces`, `songs`, `tutorial`) must not touch the page while it loads.
-- **`// @ts-nocheck`** at the top of a file means that its types are not checked yet.
+- **`// @ts-nocheck`** at the top of a file means that its types are not checked yet. `NOT_YET` in `oxlint.config.ts` lists which files still break which rules of the linter: take a file out once it is clean, and never add one.
 
 ## Never break these
 
-- **Repeatable:** players' browsers must agree to the last bit (`test/engines.js` tries the built game in several). In `sim.ts` and `ai.ts`, no `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos` and `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
+- **Repeatable:** players' browsers must agree to the last bit (`test/engines.js` tries the built game in several). In `sim.ts`, `ai.ts`, `campaign.ts` and `coach.ts`, no `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks: the linter refuses them. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos` and `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
 - **Plain data:** the state must survive `JSON.stringify` and go on exactly alike afterwards, AI timers included. It is saved, cloned, and handed to returning players.
 - **New state** that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.
 - **Rivals:** never write `t.o !== pid` to mean a rival. Ask `Sim.ally(s, a, b)`, which is also true for the same player.
@@ -64,7 +65,7 @@ Each page has the rules and reasons for one part. Claude Code loads it by itself
 
 ## Before you push
 
-Use the `verify` skill. `node test/verify.js` picks the tests that the changed files need and runs them side by side; GitHub only runs `npm test`. A new test, or a new file in `src/` or `worker/`, needs its line in the lists at the top of that script.
+Use the `verify` skill. `node test/verify.js` picks the tests that the changed files need and runs them side by side; GitHub only runs `npm test`, the linter, and the checks of types and format. A new test, or a new file in `src/` or `worker/`, needs its line in the lists at the top of that script.
 
 ## Adding a mechanic
 
