@@ -13,7 +13,7 @@ const CORES = os.availableParallelism(), LIMIT = 15 * 60e3;
 const ALL = Infinity, OUT = '<out>', page = { cores: 0.9, args: [OUT] }, own = { morning: { secs: 90, cores: 0.4 }, eight: { secs: 50, cores: 1.2 }, asleep: { secs: 65 }, dropout: { secs: 60 }, reload: { secs: 55 }, attack: { secs: 10, cores: 0.3 }, turns: { secs: 15, cores: 0.2 } }, read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const TESTS = {
   exact: { secs: 4, cores: 1.5 }, clock: { secs: 1 }, pace: { secs: 1 }, fights: { secs: 28, cores: 1.2 }, cargo: { secs: 8, cores: 1.4 }, maps: { secs: 12, cores: 1.2, parts: ['shore', 'isles', 'worlds', 'land', 'ways'] }, teams: { secs: 6, cores: 3, args: ['2'] }, lab: { secs: 3, cores: 2, args: ['check'] },
-  missions: { secs: 100, cores: ALL }, cast: { secs: 30, cores: ALL }, same: { secs: 30, cores: ALL },
+  missions: { secs: 100, cores: ALL }, cast: { secs: 30, cores: ALL }, same: { secs: 30, cores: ALL }, golden: { secs: 14, cores: ALL },
   mixed: { ...page, secs: 26, cores: 0.5, args: [] }, music: { ...page, secs: 34, cores: 2.6, args: [] }, play: { ...page, secs: 11, cores: 2.4 }, feel: { ...page, secs: 18, cores: 0.6 }, walls: { ...page, secs: 14, cores: 0.6 }, endgame: { ...page, secs: 8, cores: 2.4 }, campaign: { ...page, secs: 28, cores: 2.4 },
   first: { ...page, secs: 16, parts: ['botsdesk', 'botsphone', 'desk', 'phone'] }, lesson: { ...page, secs: 30, parts: ['fights', 'desk', 'phone', 'wrong'] },
   net: { ...page, secs: 45, cores: 0.55, own, parts: [...read('net.js').matchAll(/async (\w+)\(h\)/g)].map(m => m[1]) },
@@ -21,21 +21,21 @@ const TESTS = {
 };
 const pages = Object.keys(TESTS).filter(t => TESTS[t].args?.[0] === OUT && !TESTS[t].needs);
 const WHEN = [ // a changed file, and the tests it needs
-  [/^public\/sim\.js$/, 'exact fights cargo maps teams lab missions cast first/botsdesk first/botsphone endgame walls'],
-  [/^public\/ai\.js$/, 'exact cargo teams lab missions cast first/botsdesk first/botsphone'],
-  [/^public\/coach\.js$/, 'first'], [/^public\/tutorial\.js$/, 'lesson'], [/^public\/campaign\.js$/, 'missions campaign'], [/^public\/faces\.js$/, 'campaign'],
+  [/^public\/sim\.js$/, 'exact fights cargo maps teams lab golden missions cast first/botsdesk first/botsphone endgame walls'],
+  [/^public\/ai\.js$/, 'exact cargo teams lab golden missions cast first/botsdesk first/botsphone'],
+  [/^public\/coach\.js$/, 'first'], [/^public\/tutorial\.js$/, 'lesson'], [/^public\/campaign\.js$/, 'golden missions campaign'], [/^public\/faces\.js$/, 'campaign'],
   [/^public\/(main\.js|index\.html|style\.css)$/, 'play feel walls endgame campaign first/desk first/phone lesson/desk lesson/phone net/codes net/door net/hostBack net/reload net/rematch stats'],
   [/^public\/render\.js$/, 'play feel walls endgame campaign lesson/desk'], [/^public\/guide\.js$/, 'play'], [/^public\/(music|songs)\.js$/, 'music'],
   [/^public\/(net|relay-client)\.js$/, 'pace net relay'], [/^worker\/(relay|war)\.mjs$/, 'clock pace net relay'], [/^(public\/stats\.js|worker\/(stats\.mjs|queries\.sql))$/, 'stats'],
   [/^(worker\/build\.js|public\/(index\.html|icon\.svg|favicon\.ico|apple-touch-icon\.png))$/, 'mixed'], [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
   [/^test\/(lab|metrics|strategies)\.js$/, 'lab'], [/^test\/serve\.js$/, pages.join(' ')],
-  [/^test\/page\.js$/, 'play feel walls endgame campaign first/desk first/phone lesson'], [/^test\/worker\.js$/, 'relay stats'], [/^test\/room\.js$/, 'net'], [/^test\/net\.js$/, 'relay'], [/^test\/farm\.js$/, 'missions cast same'], [/^test\/warp\.js$/, 'play walls endgame campaign first/desk first/phone lesson'],
+  [/^test\/page\.js$/, 'play feel walls endgame campaign first/desk first/phone lesson'], [/^test\/worker\.js$/, 'relay stats'], [/^test\/room\.js$/, 'net'], [/^test\/net\.js$/, 'relay'], [/^test\/farm\.js$/, 'golden missions cast same'], [/^test\/(replay\.js|golden\.json)$/, 'golden same'], [/^test\/warp\.js$/, 'play walls endgame campaign first/desk first/phone lesson'],
 ];
 // What no file name tells. Printed, not run: only whoever made the change knows whether it applies.
 const ASK = [
   [/^public\/render\.js$/, 'More to draw, or meant to be faster?', 'node test/frames.js origin/main'],
-  [/^public\/(sim|ai)\.js$/, 'Only meant to be faster?', 'node test/verify.js --only same, then node test/speed.js origin/main'],
-  [/^public\/(sim|ai)\.js$/, 'Does it change how wars go?', 'node test/improve.js --vs origin/main, and decide by .claude/rules/measuring.md'],
+  [/^public\/(sim|ai)\.js$/, 'Only meant to be faster?', 'golden must pass as it is. Also node test/verify.js --only same, then node test/speed.js origin/main'],
+  [/^public\/(sim|ai)\.js$/, 'Does it change how wars go?', 'node test/golden.js --write, then node test/improve.js --vs origin/main, and decide by .claude/rules/measuring.md'],
   [/^public\/ai\.js$/, 'Does the computer decide differently?', 'node test/brains.js --level hard, and --only same with the old sim.js: the campaign must not notice'],
   [/^public\/sim\.js$/, 'Teams, or who counts as a rival? Conceding?', 'node test/verify.js --only net/teams net/coop net/concede'],
   [/^public\/sim\.js$/, 'Maps, water or ways round?', 'node test/bias.js and node test/fair.js'],
