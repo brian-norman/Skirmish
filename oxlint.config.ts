@@ -114,7 +114,6 @@ const NOT_YET = {
     'src/net.ts',
     'src/relay-client.ts',
     'src/render.ts',
-    'src/sim.ts',
     'src/songs.ts',
     'src/stats.ts',
     'src/tutorial.ts',
@@ -312,6 +311,8 @@ export default defineConfig({
     'typescript/no-empty-object-type': 'error',
     'typescript/no-explicit-any': 'error',
     'typescript/no-namespace': 'error',
+    // `!` is for what the lines around it make sure of, or a comment says. If a file needs many, its types are wrong.
+    'typescript/no-non-null-assertion': 'off',
     'typescript/no-require-imports': 'error',
     'typescript/no-unsafe-function-type': 'error',
 
