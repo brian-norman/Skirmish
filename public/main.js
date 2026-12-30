@@ -19,6 +19,9 @@ const KIT = {
 // A short buzz, on phones that have one. Never more than one at a time.
 let buzzed = 0; const buzz = p => { const t = performance.now(); if (demo || view.calm || t - buzzed < 45) return; buzzed = t; try { navigator.vibrate?.(p); } catch {} };
 const { icon } = Render;
+// Rows of choices, asked in the menu and again in a room: colours, and names or numbers along a line
+const inks = (id, name, tag) => $(id).innerHTML = LINES.map((l, i) => `<input type="radio" name="${name}" id="${tag}${i}" value="${i}" style="--c:${l.c};--t:${l.on}" aria-label="${l.name}">`).join('');
+const stops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join(''), HOW = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
 
 let lesson = null, coach = null, glide = null, s, level = 'normal', demo = true, speed = 1, acc = 0, endShown = false, ended = false, W = 0, H = 0, dpr = 1;
 const cam = { x: 0, y: 0, z: 1 }; let ME = 0, net = null, war = null; // net: {names} while playing online. war: what stats.js is told about this one
@@ -413,11 +416,9 @@ $('frJoin').onsubmit = e => { e.preventDefault(); const c = $('frCode').value; i
 let copied = 0;
 $('frCopy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(link()); } catch { ok = false; } $('frCopy').textContent = ok ? 'Copied' : 'Select it'; clearTimeout(copied); copied = setTimeout(() => { copied = 0; room(); }, 1500); };
 $('frStart').onclick = () => Net.start();
-$('frInks').innerHTML = LINES.map((l, i) => `<input type="radio" name="frColor" id="frC${i}" value="${i}" style="--c:${l.c};--t:${l.on}" aria-label="${l.name}">`).join('');
-const frStops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join('');
-frStops('frBots', 'frBot', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); frStops('frLevels', 'frLevel', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
+inks('frInks', 'frColor', 'frC'); stops('frBots', 'frBot', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); stops('frLevels', 'frLevel', HOW);
 $('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, prefs); $('menu').elements.color.value = prefs.color; Net.profile(who()); };
-frStops('frModes', 'frMode', [['free', 'Free for all'], ['sides', 'Two teams'], ['coop', 'Us against computers']]);
+stops('frModes', 'frMode', [['free', 'Free for all'], ['sides', 'Two teams'], ['coop', 'Us against computers']]);
 $('frModes').onchange = e => Net.setup({ mode: e.target.value }); for (const k of [0, 1]) $('frSide' + k).querySelector('button').onclick = () => Net.pick(k);
 $('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
 Net.cb.change = () => { const t = Net.lodge; if (t) store.set(HSAVE, { ...t, saved: Date.now() }); else if (Net.phase === 'lobby') store.set(HSAVE, null); room(); }; Net.cb.wait = () => { waiting = true; room(WHY.wait); };
@@ -504,9 +505,7 @@ const fresh = first => { // someone who has only had the basics meets one easy r
 $('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut) rejoin(away()); else if (net && s.over !== null) rematch(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
 
 // ---- menu ----------------------------------------------------------------------------
-$('inks').innerHTML = LINES.map((l, i) => `<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${l.c};--t:${l.on}" aria-label="${l.name}">`).join('');
-const stops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join('');
-stops('rivals', 'rivals', [1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); stops('levels', 'level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]);
+inks('inks', 'color', 'c'); stops('rivals', 'rivals', [1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); stops('levels', 'level', HOW);
 for (const k of ['color', 'rivals', 'level']) $('menu').elements[k].value = prefs[k];
 // More rivals mean a bigger map and a longer war. No minutes: difficulty and the player change those too much.
 const howLong = () => { const n = prefs.rivals; $('howLong').textContent = n < 3 ? 'Small map, quick war' : n < 6 ? 'Medium map, longer war' : 'Big map, long war'; }; howLong();
@@ -669,7 +668,7 @@ addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListen
 
 // Carrying a building to the edge of the screen moves the map along.
 function edge(dt) {
-  const G = view.ghost; if (!G || G.sx === undefined || !ptrs.size && !carried) { edge.t = 0; return; } const M = 46, y0 = view.top + 70, v = 520 * dt / cam.z, x = G.sx, y = G.sy, H1 = H - 150; let dx = x < M ? -1 : x > W - M ? 1 : 0, dy = y < y0 ? -1 : y > H1 && G.k !== 'wall' && !carried ? 1 : 0; if (!dx && !dy) { edge.t = 0; return; }
+  const G = view.ghost; if (!G || G.sx === undefined || !ptrs.size && !carried) { edge.t = 0; return; } const M = 46, y0 = view.top + 70, v = 520 * dt / cam.z, x = G.sx, y = G.sy, H1 = H - 150, dx = x < M ? -1 : x > W - M ? 1 : 0, dy = y < y0 ? -1 : y > H1 && G.k !== 'wall' && !carried ? 1 : 0; if (!dx && !dy) { edge.t = 0; return; }
   if (!edge.t) edge.t = view.now; if (view.now - edge.t < 0.25) return; // passing by is not asking
   cam.x += dx * v; cam.y += dy * v; clampCam(); if (G.k !== 'wall') { const X = wx(x), Y = wy(y); view.ghost = { ...G, x: X, y: Y, why: Sim.blockedAt(s, ME, G.k, X, Y) }; } else if (press?.nodes) extend(x, y);
 }

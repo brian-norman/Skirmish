@@ -16,13 +16,13 @@ h1,h2,p{margin:0}
 .hud button,.hud .card{pointer-events:auto}
 .left{position:absolute;top:14px;left:14px;right:256px;display:grid;gap:10px;justify-items:start}
 .powers{display:flex;flex-wrap:wrap;gap:6px}
-.powers button{display:flex;align-items:center;gap:7px;height:44px;padding:0 13px 0 8px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--paper);border-radius:22px}
+.powers button{position:relative;display:flex;align-items:center;gap:7px;height:44px;padding:0 13px 0 8px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--paper);border-radius:22px}
 .powers i{width:26px;height:26px;border-radius:50%;background:var(--c);border:4px solid var(--ink);flex:none}
 .powers em{font-style:normal}.powers em:empty{display:none}
 .powers .out>*{opacity:.35}.powers .out{text-decoration:line-through}
 .powers .me{box-shadow:0 0 0 3px var(--ink)}.powers .mate{box-shadow:0 0 0 3px var(--me)}
 [data-teams] .powers{gap:9px}[data-teams] .powers button{order:2}[data-teams] .powers :is(.me,.mate){order:1}[data-teams] .powers .me{order:0}
-.time{position:absolute;top:14px;right:14px;display:grid;justify-items:end;gap:8px}
+.time{position:absolute;z-index:1;top:14px;right:14px;display:grid;justify-items:end;gap:8px}
 .date{background:var(--paper);border-radius:33px;padding:3px 3px 3px 18px;display:flex;align-items:center;gap:12px;text-align:right}
 .date b{display:block;font-size:20px;font-weight:800;line-height:1.1}
 .date span{font-size:15px;color:var(--soft)}
@@ -32,7 +32,7 @@ h1,h2,p{margin:0}
 .dial .tick{stroke-width:3}
 .dial path{fill:light-dark(#8f9cc4,#0b1020)}
 /* the menu, speeds and sound fold away behind one button, up here where no thumb is busy; it shows the speed when that is not the usual one */
-.time{z-index:1}.extra{display:grid;justify-items:end;gap:8px;position:absolute;top:100%;right:0;margin-top:8px}
+.extra{display:grid;justify-items:end;gap:8px;position:absolute;top:100%;right:0;margin-top:8px}
 .pill.more{min-width:44px;padding:0 11px;display:flex;align-items:center;justify-content:center;gap:8px}.more svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
 .more span svg{fill:currentColor;stroke:none}
 .pill.more[aria-expanded=true]{background:var(--ink);color:var(--land)}
@@ -46,7 +46,7 @@ h1,h2,p{margin:0}
 .news .big{font-size:clamp(26px,6vw,40px);font-weight:800;padding:12px 30px 9px;border-radius:40px;animation-duration:3.6s}
 @keyframes news{0%{opacity:0;transform:scale(.7)}6%{opacity:1;transform:scale(1.06)}11%{transform:none}86%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.news p{animation-name:newsCalm}@keyframes newsCalm{0%,100%{opacity:0}8%,88%{opacity:1}}}
-.tray{display:flex;gap:18px}
+.tray{display:flex;gap:18px;min-height:68px}
 .tray button{position:relative;width:68px;height:68px;border-radius:50%;background:var(--paper);border:5px solid var(--ink);display:grid;place-items:center;touch-action:none}
 .tray svg,.cards svg{width:36px;height:36px;overflow:visible}
 .piece{stroke-linejoin:round;stroke-linecap:round}.piece .body{fill:var(--me);stroke:var(--ink);stroke-width:5.5}.piece .gap{fill:var(--paper)}
@@ -82,7 +82,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 .concede{white-space:nowrap}.concede.sure{background:var(--ink);color:var(--land)}
 .pill.snd{padding:0 16px 0 12px;display:flex;align-items:center;gap:7px}
 .menu>.snd{position:absolute;top:14px;right:14px;width:44px;height:44px;display:grid;place-items:center}
-.later{opacity:0;visibility:hidden}#powers,.date,#allBtn{transition:opacity .5s}.tray{min-height:68px}
+.later{opacity:0;visibility:hidden}#powers,.date,#allBtn{transition:opacity .5s}
 /* the finger that shows what to do. Its tip is where it points, and the circle is the touch */
 .finger{position:fixed;left:-18px;top:-8px;width:48px;height:60px;pointer-events:none;z-index:2}.finger svg{display:block;overflow:visible;stroke:var(--ink);stroke-width:3.5;stroke-linejoin:round}
 .finger path{fill:var(--paper)}.finger circle{fill:var(--me);opacity:0;transform-origin:18px 8px}.finger.down circle{opacity:.45;transform:scale(2.6);transition:transform .25s,opacity .25s}
@@ -90,7 +90,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 @keyframes nudge{0%{box-shadow:0 0 0 0 var(--ink)}100%{box-shadow:0 0 0 16px transparent}}
 
 /* full-screen moments */
-.veil{position:fixed;inset:0;display:grid;place-items:center;padding:20px;overflow:auto;background:color-mix(in srgb,var(--land) 90%,transparent);text-align:center}
+.veil{position:fixed;inset:0;display:grid;place-items:center;padding:max(20px,var(--st)) max(20px,var(--sr)) max(20px,var(--sb)) max(20px,var(--sl));overflow:auto;background:color-mix(in srgb,var(--land) 90%,transparent);text-align:center}
 .veil>div{width:min(560px,100%)}
 .veil h2{font-size:clamp(38px,8vw,52px);font-weight:800;line-height:1.05;margin-bottom:10px}
 .veil p{max-width:44ch;margin:0 auto}
@@ -111,8 +111,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 /* menu: a flat panel in your colour beside a live battle */
 .menu{position:fixed;inset:0 auto 0 0;width:min(430px,46vw);background:var(--me);color:var(--on);padding:clamp(20px,4vh,44px) clamp(20px,3vw,40px);overflow:auto;display:flex;flex-direction:column;gap:clamp(16px,3vh,28px);transition:background .25s}
 .menu :focus-visible{outline-color:var(--on)}
-.menu h1{font-size:clamp(44px,6vw,64px);font-weight:800;line-height:.95;letter-spacing:-.02em}
-.menu h1{display:flex;align-items:center;gap:.14em}
+.menu h1{display:flex;align-items:center;gap:.14em;font-size:clamp(44px,6vw,64px);font-weight:800;line-height:.95;letter-spacing:-.02em}
 .logo{width:1.04em;height:1.04em;flex:none;margin:-.06em 0 -.06em -.05em;fill:#fff;stroke-linecap:round;stroke-linejoin:round}
 .logo .pips{stroke:var(--me);stroke-width:9.6;transition:stroke .25s}.logo .crown{fill:#f3b338;stroke:#f3b338;stroke-width:2.5}
 .menu h1+p{margin-top:12px;max-width:32ch}
@@ -186,7 +185,6 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 @media(max-width:360px){.tray{gap:12px}.tray button{width:62px;height:62px}}
 .stale body>*{display:none}.stale body::after{content:"Getting the latest version…";position:fixed;inset:0;display:grid;place-items:center;font-size:20px;font-weight:700}
 :is(#paused,#away) .row{margin-top:26px}
-.powers button{position:relative}
 .powers .crown::before{content:"";position:absolute;left:10px;top:-7px;width:23px;height:17px;background:#1d1d1b;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}
 .powers .crown::after{content:"";position:absolute;left:13px;top:-2px;width:17px;height:10px;background:#ffd34d;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}
 .powers .stand i{outline:3px dashed var(--c);outline-offset:1px}
@@ -229,7 +227,6 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 .goal u{display:block;height:100%;width:100%;border-radius:4px;background:var(--me);transform-origin:left;transform:scaleX(0)}.goal .foe u{background:var(--foe)}
 .left:has(.goal:not([hidden]))~.news{top:clamp(200px,28vh,240px)}.news .say{animation-duration:5s}
 /* notches and home bars */
-.veil{padding:max(20px,var(--st)) max(20px,var(--sr)) max(20px,var(--sb)) max(20px,var(--sl))}
 .menu{padding-left:calc(clamp(20px,3vw,40px) + var(--sl))}
 @media(max-width:640px){.menu{padding-bottom:calc(20px + var(--sb))}#campaign .row{bottom:calc(-20px - var(--sb));margin-bottom:calc(-20px - var(--sb));padding-bottom:calc(20px + var(--sb))}}
 /* everything you press gives a little */

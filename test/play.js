@@ -1,12 +1,8 @@
 // Drives the real page with real input. node test/play.js [screenshot dir]
-const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
-const out = process.argv[2] || '.', root = path.join(__dirname, '..', 'public'), mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png' };
-const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.slice(1)); if (!f.startsWith(root) || !fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': mime[f.split('.').pop()] }); fs.createReadStream(f).pipe(r); });
-const ok = (tag, name, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, name); if (!v) process.exitCode = 1; };
-async function run(browser, tag, opts, touch) {
-  const ctx = await browser.newContext(opts); await require('./warp.js')(ctx); const p = await ctx.newPage(), T = (n, v) => ok(tag, n, v);
-  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_/.test(m.text()) && errs.push(m.text()));
-  await p.addInitScript(() => Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })); await p.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'load' }); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${tag}-1menu.png` });
+const { DESK, PHONE, browse, open, hand, onScreen } = require('./page.js'), out = process.argv[2] || '.';
+async function run(b, tag, opts, touch) {
+  const { p, errs, T, get } = await open(b, tag, opts), box = p.viewportSize(), toScreen = (x, y) => onScreen(p, x, y); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_/.test(m.text()) && errs.push(m.text()));
+  await p.addInitScript(() => Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })); await p.goto('/'); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${tag}-1menu.png` });
   // the rules, from the menu
   await p.click('#guideBtn'); T('the menu opens the rules', await p.isVisible('#rules') && !await p.isVisible('#menu') && await p.evaluate(() => { const t = document.querySelector('#guide').textContent; return document.querySelectorAll('#guide section').length === Guide.PAGES.length && !/undefined|NaN|null/.test(t); }));
   T('and they are short', await p.evaluate(() => document.querySelector('#guide').textContent.split(/\s+/).length <= Guide.WORDS && Guide.PAGES.every(q => (q.lines || []).every(l => l[1].split(/\s+/).length <= 34))));
@@ -18,12 +14,7 @@ async function run(browser, tag, opts, touch) {
   // the whole map first, then home
   const zoom = () => p.evaluate(() => { const { cam, s } = __game, b = s.structs.find(b => b.k === 'base' && b.o === 0); return { z: cam.z, whole: s.w * cam.z <= innerWidth + 1 && s.h * cam.z <= innerHeight + 1, home: Math.hypot(b.x - cam.x, b.y - cam.y) < 1 }; }), wide = await zoom(); T('it opens on the whole map', wide.whole && !wide.home); await p.screenshot({ path: `${out}/${tag}-1open.png` });
   await p.waitForFunction(() => !__game.opening, null, { timeout: 9000 }); const near = await zoom(); T('then zooms in on your base', near.home && near.z > wide.z);
-  const get = f => p.evaluate(f), box = p.viewportSize();
-  const cdp = touch && await ctx.newCDPSession(p), pt = (x, y) => [{ x, y }];
-  const down = (x, y) => touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x, y) }) : p.mouse.move(x, y).then(() => p.mouse.down());
-  const move = (x, y) => touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(x, y) }) : p.mouse.move(x, y);
-  const up = () => touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : p.mouse.up();
-  const toScreen = (x, y) => p.evaluate(([x, y]) => { const c = __game.cam; return [(x - c.x) * c.z + innerWidth / 2, (y - c.y) * c.z + innerHeight / 2]; }, [x, y]);
+  const { down, move, up } = await hand(p, touch);
   const base = await get(() => { const b = __game.s.structs[0]; return [b.x, b.y]; }), c = await toScreen(...base);
   // the rules, during a war: it waits until they are closed
   await p.click('#moreBtn'); await p.click('#rulesBtn'); const held = await get(() => __game.s.t); await p.waitForTimeout(400); T('the war waits while you read the rules', await p.isVisible('#rules') && await get(() => __game.s.t) === held);
@@ -111,9 +102,4 @@ async function run(browser, tag, opts, touch) {
   T('sound is set to play on a silenced iPhone', await get(() => navigator.audioSession.type === 'playback'));
   T('no sideways scroll', await get(() => document.documentElement.scrollWidth <= innerWidth)); T('no script errors ' + errs.join('; '), !errs.length);
 }
-srv.listen(0, async () => {
-  const b = await chromium.launch();
-  const r = await Promise.allSettled([run(b, 'desk', { viewport: { width: 1280, height: 800 } }), run(b, 'phone', { ...devices['iPhone 13'], defaultBrowserType: undefined, colorScheme: 'light' }, true), run(b, 'night', { viewport: { width: 740, height: 700 }, colorScheme: 'dark' })]);
-  for (const x of r) if (x.status === 'rejected') { console.log('FAIL', x.reason.message.slice(0, 600)); process.exitCode = 1; }
-  await b.close(); srv.close();
-});
+browse(b => [run(b, 'desk', DESK), run(b, 'phone', PHONE, true), run(b, 'night', { viewport: { width: 740, height: 700 }, colorScheme: 'dark' })]);

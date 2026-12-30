@@ -15,6 +15,7 @@ The first lines of each script say what it checks and what it takes. Those that 
 
 ## Driving the page
 
+- **`page.js`** opens the game for the page tests, plays it with a mouse or a finger, and reports. `worker.js` runs the real Worker, also for the `run-skirmish` driver.
 - `__game` in the browser exposes the current state, camera and view.
 - Until `__game.opening` is false the camera moves by itself, so wait for that before aiming at the map.
 - The menu asks for rivals and difficulty on a second screen, so press `#soloBtn` before `#play`.

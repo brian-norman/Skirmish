@@ -1,14 +1,14 @@
 // Does the game answer the hand? A phone, with real touches. node test/feel.js [screenshot dir]
-const { chromium, devices } = require('playwright'), out = process.argv[2] || '.', ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'feel:', n); if (!v) process.exitCode = 1; };
-(async () => { const srv = await require('./serve.js')(), b = await chromium.launch(), url = `http://localhost:${srv.address().port}/`;
-  const ctx = await b.newContext({ ...devices['iPhone 13'] }), p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+const { PHONE, browse, open, hand, onScreen } = require('./page.js'), out = process.argv[2] || '.';
+async function run(b) {
+  const { p, errs, T: ok, get } = await open(b, 'feel:', PHONE, { fast: false });
   await p.addInitScript(() => { localStorage.setItem('skirmish.prefs', JSON.stringify({ tips: 99 })); self.buzzes = []; self.locks = []; navigator.vibrate = x => { buzzes.push(x); return true; };
     Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { const l = new EventTarget(); l.release = async () => { locks.push('off'); l.dispatchEvent(new Event('release')); }; locks.push('on'); return l; } } }); });
-  await p.goto(url); await p.waitForTimeout(300); ok('the menu does not keep the phone awake', await p.evaluate(() => !locks.length)); await p.click('#soloBtn'); await p.click('#play'); await p.waitForTimeout(500);
+  await p.goto('/'); await p.waitForTimeout(300); ok('the menu does not keep the phone awake', await p.evaluate(() => !locks.length)); await p.click('#soloBtn'); await p.click('#play'); await p.waitForTimeout(500);
   { const [x, y] = [p.viewportSize().width / 2, p.viewportSize().height * 0.4], z = () => p.evaluate(() => __game.cam.z), wide = await z(); await p.mouse.move(x, y); await p.mouse.wheel(0, -120); await p.waitForTimeout(400); const mine = await z(); await p.waitForTimeout(3000); ok('moving the map ends the opening view', mine > wide && await p.evaluate(() => !__game.opening) && Math.abs(await z() - mine) < 0.01); }
   await p.click('#moreBtn'); await p.click('#menuBtn'); await p.click('#soloBtn'); await p.click('#play'); await p.waitForFunction(() => !__game.opening);
-  const cdp = await ctx.newCDPSession(p), send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }), get = f => p.evaluate(f), { width: W, height: H } = p.viewportSize(), nap = t => p.waitForTimeout(t);
-  const cam = () => get(() => [__game.cam.x, __game.cam.y, __game.cam.z]), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), on = (x, y) => p.evaluate(([x, y]) => { const c = __game.cam; return [(x - c.x) * c.z + innerWidth / 2, (y - c.y) * c.z + innerHeight / 2]; }, [x, y]);
+  const { touches: send } = await hand(p, true), { width: W, height: H } = p.viewportSize(), nap = t => p.waitForTimeout(t);
+  const cam = () => get(() => [__game.cam.x, __game.cam.y, __game.cam.z]), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), on = (x, y) => onScreen(p, x, y);
   ok('a war keeps the phone awake', await get(() => locks.at(-1) === 'on'));
   // tap your own troops, tap nothing, hold, send
   const t = await get(() => { const t = __game.s.troops.find(t => t.o === 0); return [t.x, t.y]; }), T = await on(...t); await send('touchStart', [T]); await send('touchEnd', []); await nap(60); const n = await get(() => __game.view.sel.size); ok('a tap on your troops picks up the bunch: ' + n, n >= 5); ok('and buzzes', await get(() => buzzes.length > 0));
@@ -27,10 +27,12 @@ const { chromium, devices } = require('playwright'), out = process.argv[2] || '.
   // held still before letting go: no glide
   await send('touchStart', [[W * .3, H * .4]]); for (let i = 1; i <= 7; i++) { await send('touchMove', [[W * .3 + i * 16, H * .4]]); await nap(12); } await nap(160); await send('touchEnd', []); const f = await cam(); await nap(200); ok('stopping first means stopping', far(f, await cam()) < 0.01);
   // pinch, then lift one finger and keep dragging
-  await send('touchStart', [[W * .35, H * .4], [W * .65, H * .4]]); for (let i = 1; i <= 6; i++) { await send('touchMove', [[W * .35 - i * 6, H * .4], [W * .65 + i * 6, H * .4]]); await nap(12); } const g = await cam(); ok('pinch zooms', g[2] > c[2] * 1.1); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: W * .35 - 36, y: H * .4, id: 0 }] }); await nap(30);
+  await send('touchStart', [[W * .35, H * .4], [W * .65, H * .4]]); for (let i = 1; i <= 6; i++) { await send('touchMove', [[W * .35 - i * 6, H * .4], [W * .65 + i * 6, H * .4]]); await nap(12); } const g = await cam(); ok('pinch zooms', g[2] > c[2] * 1.1); await send('touchEnd', [[W * .35 - 36, H * .4]]); await nap(30);
   const h = await cam(); for (let i = 1; i <= 6; i++) { await send('touchMove', [[W * .35 - 36 + i * 9, H * .4 + i * 5]]); await nap(12); } ok('one finger left carries on as a drag', far(h, await cam()) > 12); await nap(120); await send('touchEnd', []);
   // pinch out until the whole map is small. A copy from past the edge of a picture is stretched by some browsers, though not by this one, so look for the copy itself
   await get(() => { self.pasts = 0; self.copies = 0; const P = CanvasRenderingContext2D.prototype, f = P.drawImage; P.drawImage = function (c, ...v) { if (v.length === 8) { copies++; const [x, y, w, h] = v; if (x < 0 || y < 0 || x + w > c.width + 0.01 || y + h > c.height + 0.01) pasts++; } return f.call(this, c, ...v); }; });
   for (let n = 0; n < 4; n++) { await send('touchStart', [[W * .1, H * .4], [W * .9, H * .4]]); for (let i = 1; i <= 12; i++) { await send('touchMove', [[W * (.1 + i * .025), H * .4], [W * (.9 - i * .025), H * .4]]); await nap(16); } await send('touchEnd', []); }
   const [pasts, copies] = await get(() => [pasts, copies]); await p.screenshot({ path: `${out}/F-pinch.png` }); ok(`pinching out never stretches the map: ${copies} copies, ${pasts} from past the edge`, copies > 0 && !pasts);
-  ok('no script errors ' + errs, !errs.length); await b.close(); srv.close(); })();
+  ok('no script errors ' + errs, !errs.length);
+}
+browse(b => [run(b)]);

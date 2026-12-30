@@ -50,6 +50,7 @@ const TEMPERS = {
   looter:  { is: 'a looter', way: 'Drops everything to be first at a crate, and in force', guard: 0.4, loot: 0, first: loot },
 };
 const nearestTo = (list, x, y) => { let m = null, d = 1e9; for (const b of list) { const q = hyp(b.x - x, b.y - y); if (q < d) { d = q; m = b; } } return m; };
+const nearestRival = (s, p, x, y) => nearestTo(s.structs.filter(b => b.k === 'base' && !ally(s, b.o, p.id)), x, y);
 // The raider sends a squad to every rival outpost hardly anyone is watching, the nearest first, as many at a time as `raids` says
 function raid(s, p, L, k) {
   if (s.t < L.firstRaid * RULES.daySeconds) return; const far = b => { const m = nearestTo(k.mine, b.x, b.y); return hyp(m.x - b.x, m.y - b.y); };
@@ -81,7 +82,7 @@ function prowl(s, p, L, k) {
   for (const [x, y, r] of s.woods) { const hid = men.filter(t => hyp(t.x - x, t.y - y) < r + 30); if (hid.length < 5) continue;
     const pass = s.troops.find(t => k.foe(t) && t.moving && hyp(t.x - x, t.y - y) < r + 110 && !Sim.hidden(s, t, p.id)); if (pass && hid.length >= k.foes(pass.x, pass.y, 70)) { Sim.order(s, p.id, hid.map(t => t.id), pass.x, pass.y); return; }
     const b = nearestTo(k.others.filter(b => hyp(b.x - x, b.y - y) < 430 && hid.length >= k.need(b)), x, y); if (b) { march(s, p, L, b, hid.map(t => t.id)); return; } }
-  for (const [x, y, r] of s.woods) for (const b of k.others) { const q = hyp(b.x - x, b.y - y); if (q > 330 || b.o < 0) continue; const m = nearestTo(k.mine, x, y), d = q + hyp(m.x - x, m.y - y) * 0.6; if (d < near) { near = d; best = [x, y]; } }
+  for (const [x, y] of s.woods) for (const b of k.others) { const q = hyp(b.x - x, b.y - y); if (q > 330 || b.o < 0) continue; const m = nearestTo(k.mine, x, y), d = q + hyp(m.x - x, m.y - y) * 0.6; if (d < near) { near = d; best = [x, y]; } }
   if (best && k.free.length >= 8) Sim.order(s, p.id, k.closest(best[0], best[1], Math.ceil(k.free.length * 0.7)), best[0], best[1]);
 }
 // The engineer's castles go up between its foremost building without one and the nearest rival base
@@ -134,11 +135,6 @@ function pick(s, p, L) {
   const have = k => s.structs.filter(b => b.o === p.id && b.k === k).length;
   const want = { barracks: 3 - have('barracks') * 0.35, castle: 1.9 - have('castle') * 0.8, wall: 1, strike: 1.7 }; for (const k in L.want) want[k] += L.want[k];
   const [a, b] = p.offer; Sim.choose(s, p.id, want[a] + rnd(s) >= want[b] + rnd(s) ? 0 : 1);
-}
-function nearestRival(s, p, x, y) {
-  let m = null, d = 1e9;
-  for (const b of s.structs) if (b.k === 'base' && !ally(s, b.o, p.id)) { const q = hyp(b.x - x, b.y - y); if (q < d) { d = q; m = b; } }
-  return m;
 }
 // The circle of forest or hill closest to any of these buildings. The list runs in seat order, so never just take the first.
 function nearest(list, from, d) { let m = null; for (const c of list) for (const b of from) { const q = hyp(b.x - c[0], b.y - c[1]); if (q < d) { d = q; m = c; } } return m; }

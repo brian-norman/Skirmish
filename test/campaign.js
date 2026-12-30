@@ -1,7 +1,6 @@
 // The campaign in a real browser: the story from the first mission to the last, saving, winning, losing. node test/campaign.js [screenshot dir]
 // Whether the missions can be won by playing is test/missions.js.
-const { chromium, devices } = require('playwright'), warp = require('./warp.js'), out = process.argv[2];
-let srv; const ok = (tag, n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; };
+const { DESK, PHONE, browse, open } = require('./page.js'), out = process.argv[2];
 // Everybody of yours beside player 1's base, which is about to fall
 const last = () => { const s = __game.s, q = s.structs.find(b => b.o === 1 && b.k === 'base'); s.troops = s.troops.filter(t => t.o === 0); s.troops.forEach((t, i) => { t.x = t.px = t.tx = q.x + 40 + i % 4 * 9; t.y = t.py = t.ty = q.y + (i >> 2) * 9; t.moving = false; }); q.capBy = 0; q.cap = 0.98; };
 const yours = (...list) => `(() => { for (const [x, y] of ${JSON.stringify(list)}) __game.s.structs.find(b => b.x === x && b.y === y).o = 0; })()`;
@@ -29,10 +28,10 @@ const WIN = {
   friday: `(() => { const s = __game.s; for (const p of s.players.slice(2)) p.alive = false; s.structs = s.structs.filter(b => b.o < 2); s.drops = []; (${last})(); })()`,
 };
 async function run(b, tag, opts) {
-  const ctx = await b.newContext(opts); await warp(ctx); const p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v), get = (f, x) => p.evaluate(f, x), shot = n => out && p.screenshot({ path: `${out}/C-${tag}-${n}.png` }); p.on('pageerror', e => errs.push(e.message));
+  const { p, errs, T, get } = await open(b, tag, opts), shot = n => out && p.screenshot({ path: `${out}/C-${tag}-${n}.png` });
   const hit = q => get(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return y < innerHeight && e.contains(document.elementFromPoint(x, y)); }, q), ended = () => p.waitForSelector('#end:not([hidden])', { timeout: 8000 }).then(() => p.waitForTimeout(150));
   const near = (f, x) => p.waitForFunction(f, x, { timeout: 8000 }).then(() => true, () => false), clean = f => !!f && !/NaN|undefined/.test(f);
-  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(300);
+  await p.goto('/'); await p.waitForTimeout(300);
   // A war under way, and a campaign war left behind by an older version, whose mission is gone
   await get(() => { const s = Campaign.build('crates'); s.mission.id = 'hoard'; localStorage.setItem('skirmish.mission', JSON.stringify({ s, level: 'easy' })); localStorage.setItem('skirmish.v1', JSON.stringify({ keep: 1, s: { day: 6 } })); localStorage.setItem('skirmish.campaign', JSON.stringify({ hoard: { level: 'easy', day: 3 } })); });
   for (const f of ["s.mission.id = 'hoard'", "s.players[1].mind = 'nobody'", "s.structs[0].k = 'nothing'"]) { await get(f => { const s = Campaign.build('crates'); Function('s', f)(s); localStorage.setItem('skirmish.mission', JSON.stringify({ s, level: 'easy' })); }, f); await p.reload(); await p.waitForTimeout(300); T(`a mission left with ${f} is passed over`, !/Continue/.test(await p.textContent('#campaignBtn'))); }
@@ -86,6 +85,4 @@ async function run(b, tag, opts) {
   T('everyone has their own colour, whichever you take', await get(() => [0, 1, 2, 3, 4, 5, 6, 7].every(c => Campaign.MISSIONS.every(m => { const all = Campaign.build(m.id, { color: c }).players.map(p => p.color); return new Set(all).size === all.length; }))));
   await p.click('#cpList button >> nth=0'); await p.click('#cpGo'); await p.waitForTimeout(300); T('gifts do not go back in time', await get(() => !__game.s.players[0].quick)); const form = () => get(() => JSON.parse(localStorage.getItem('skirmish.prefs')).form), f0 = await form(); await get(() => { __game.s.players[1].opened = 7; }); await ended(); T('winning makes the story harder, and an old mission does not count', f0 > 0 && await form() === f0); T('no script errors ' + errs, !errs.length);
 }
-(async () => { srv = await require('./serve.js')(); const b = await chromium.launch();
-  for (const r of await Promise.allSettled([run(b, 'desk', { viewport: { width: 1280, height: 800 } }), run(b, 'phone', { ...devices['iPhone 13'] })])) if (r.status === 'rejected') { console.log('FAIL', r.reason.message.slice(0, 400)); process.exitCode = 1; }
-  await b.close(); srv.close(); })();
+browse(b => [run(b, 'desk', DESK), run(b, 'phone', PHONE)]);

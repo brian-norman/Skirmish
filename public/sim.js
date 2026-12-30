@@ -343,8 +343,8 @@ function create({ players = 4, seed = 1, colors = null, human = true, shape = nu
   const n = players, s = blank({ players, w: 0, h: 0, seed, colors, human }), G = RULES.gate;
   if (teams) { s.teams = true; for (const p of s.players) p.team = teams[p.id]; }
   const seat = s.players.map(p => p.id).sort((a, b) => team(s, a) - team(s, b) || a - b).reduce((at, id, i) => { at[id] = i; return at; }, []); // where on the ring each player sits
-  let form = draw(s, SHAPES), air = draw(s, CLIMATES), luck = rnd(s), mixed = false;
-  if (shape) form = shape; mixed = luck < (form === 'continents' ? 0.85 : n > 4 ? 0.75 : n > 3 ? 0.4 : 0); if (climate) { air = climate; mixed = climate === 'mixed'; } if (n < 3 && form === 'headlands') form = 'narrows'; // two bays either way
+  let form = draw(s, SHAPES), air = draw(s, CLIMATES); const luck = rnd(s);
+  if (shape) form = shape; let mixed = luck < (form === 'continents' ? 0.85 : n > 4 ? 0.75 : n > 3 ? 0.4 : 0); if (climate) { air = climate; mixed = climate === 'mixed'; } if (n < 3 && form === 'headlands') form = 'narrows'; // two bays either way
   if (!RULES.water.coast && (SHAPES[form].coast || SHAPES[form].land) || !RULES.river.on && SHAPES[form].heart === 'moat' || !RULES.water.lakes && SHAPES[form].mere) form = 'plains';
   const F = SHAPES[form], ratio = F.ratio || 0.74, wide = (1250 + n * 160) * (F.size || 1) * Math.sqrt(0.74 / ratio), w = s.w = Math.round(wide), h = s.h = Math.round(wide * ratio), cx = w / 2, cy = h / 2;
   // Turn the ring of bases so that nobody is hemmed in more than anyone else. The best of a few is even enough, and still varied.
