@@ -85,6 +85,20 @@ const debugGlobals = ['globalThis', 'window', 'self'].flatMap((object) =>
   })),
 );
 
+// What some page tests keep on the page for themselves, set with `self.name = …` and then read by its bare name.
+const SET_BY_TESTS = {
+  'test/feel.js': ['buzzes', 'locks', 'pasts', 'copies'],
+  'test/music.js': ['measure'],
+  'test/net.js': ['__cut', '__fingers', '__log', '__said', '__stop', '__was', '__wire'],
+  'test/relay.js': ['__copied'],
+  'test/stats.js': ['__fall'],
+  'test/walls.js': ['C'],
+  'test/warp.js': ['__wait'],
+};
+
+const globals = (names: string[], access: 'readonly' | 'writable') =>
+  Object.fromEntries(names.map((name) => [name, access]));
+
 export default defineConfig({
   jsPlugins: ['./tools/lint-rules.js'],
   plugins: ['eslint', 'typescript', 'oxc'],
@@ -160,9 +174,13 @@ export default defineConfig({
       // Node scripts, with pieces that run inside the page, where debug.ts has put the game within reach.
       files: ['test/**', '.claude/**'],
       env: { node: true, browser: true },
-      globals: Object.fromEntries(DEBUG_NAMES.map((name) => [name, 'readonly'])),
+      globals: globals(DEBUG_NAMES, 'readonly'),
       // A script is a list of checks from top to bottom, and is easier to follow in one piece.
       rules: { 'max-lines': 'off', 'max-lines-per-function': 'off' },
     },
+    ...Object.entries(SET_BY_TESTS).map(([file, names]) => ({
+      files: [file],
+      globals: globals(names, 'writable'),
+    })),
   ],
 });
