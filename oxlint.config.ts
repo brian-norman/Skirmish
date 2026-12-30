@@ -3,6 +3,59 @@
 // None of these rules needs types.
 import { defineConfig } from 'oxlint';
 
+// ---- repeatable ------------------------------------------------------------
+// Online, every player runs the same simulation, and all must agree to the last bit: see "Never break these" in CLAUDE.md.
+// So must the campaign and the first war. They are played alone, but the tests replay them on other machines (golden.js, engines.js, first.js).
+// The practice map (tutorial.ts) is left out: it is laid out once, by itself, and nothing compares it.
+const REPEATABLE = [
+  'src/sim.ts',
+  'src/sim/**',
+  'src/ai.ts',
+  'src/ai/**',
+  'src/campaign.ts',
+  'src/campaign/**',
+  'src/coach.ts',
+];
+
+// The parts of Math whose last digits the language leaves to the browser, and what to use instead.
+const INEXACT = {
+  random: 'Use `Sim.rnd(s)`, which every player draws alike.',
+  sin: 'Use `Sim.sin`.',
+  cos: 'Use `Sim.cos`.',
+  tan: 'Use `Sim.sin(a) / Sim.cos(a)`.',
+  atan: 'Use `Sim.atan2(y, x)`.',
+  atan2: 'Use `Sim.atan2(y, x)`.',
+  hypot: 'Use `Math.sqrt(x * x + y * y)`, which is exact.',
+  pow: 'Multiply instead: `x * x`.',
+};
+const NO_SUBSTITUTE = [
+  ...['asin', 'acos', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh'],
+  ...['exp', 'expm1', 'log', 'log1p', 'log2', 'log10', 'cbrt'],
+];
+const inexactMath = [
+  ...Object.entries(INEXACT).map(([property, message]) => ({ object: 'Math', property, message })),
+  ...NO_SUBSTITUTE.map((property) => ({
+    object: 'Math',
+    property,
+    message:
+      'Browsers disagree about its last digits. Work it out with + - * / and `Math.sqrt`, as `Sim.sin` does.',
+  })),
+];
+
+const CLOCK = 'Players have different clocks. Use `s.t`, the time in the war.';
+const LATER = 'Everything happens in a step. Keep the moment in the state, and compare it with `s.t`.';
+const outsideWorld = [
+  { name: 'Date', message: CLOCK },
+  { name: 'performance', message: CLOCK },
+  ...['setTimeout', 'setInterval', 'requestAnimationFrame'].map((name) => ({ name, message: LATER })),
+  { name: 'crypto', message: INEXACT.random },
+  // They lead to all of the above by another way.
+  ...['globalThis', 'window', 'self'].map((name) => ({
+    name,
+    message: 'The simulation is only its state and the steps on it. It must not reach for the page.',
+  })),
+];
+
 // ---- the game's own globals ------------------------------------------------
 // debug.ts puts these on globalThis for the tests and the console. Game code imports what it needs. The bare names are caught by
 // no-undef, and these are the other ways to them.
@@ -33,6 +86,7 @@ const debugGlobals = ['globalThis', 'window', 'self'].flatMap((object) =>
 );
 
 export default defineConfig({
+  jsPlugins: ['./tools/lint-rules.js'],
   plugins: ['eslint', 'typescript', 'oxc'],
   categories: { correctness: 'error' },
   env: { builtin: true },
@@ -87,6 +141,14 @@ export default defineConfig({
       files: ['src/**'],
       env: { browser: true },
       rules: { 'no-restricted-properties': ['error', ...debugGlobals] },
+    },
+    {
+      files: REPEATABLE,
+      rules: {
+        'no-restricted-properties': ['error', ...inexactMath],
+        'no-restricted-globals': ['error', ...outsideWorld],
+        'skirmish/no-power': 'error',
+      },
     },
     {
       files: ['worker/**'],
