@@ -2,6 +2,7 @@
 paths:
   - "public/net.js"
   - "public/relay-client.js"
+  - "public/replay.js"
   - "worker/relay.mjs"
   - "worker/war.mjs"
   - "test/clock.js"
@@ -27,4 +28,5 @@ The comments at the top of `net.js`, `relay.mjs` and `war.mjs` say how players k
 - **Trust nothing:** a state from another player must pass `sane`, because parts of it reach the page.
 - **Teams:** the lobby sends only the mode and each person's side. `Net.teams` works out everyone's team from that, the same in every browser.
 - **Changing the messages:** pages stay open for days, so old and new ones meet in a room. Raise `V` in `net.js` when they can no longer play together.
+- **Replays** are made of the commands alone (`P.tape`, `replay.js`), so anything that changes the state of an online war outside `world`, `obey` and `tick` makes them end differently. The tape goes along with a copy of the war, but not a long one, as coming back quickly matters more. Whoever got a copy without it is offered no replay. `net/replay` checks all this.
 - **Connection limit:** the relay limits new connections from one address (`JOINS` in `wrangler.jsonc`), which is why every part of `test/relay.js` starts a relay of its own.

@@ -17,7 +17,7 @@ paths:
 | `counted`, `finish`, `away`, `war` | [stats](stats.md) |
 | `advise`, `relearn`, `note`, `NOTES` | [learning](learning.md) |
 | `under`, `preview`, `prefs.form` | [campaign](campaign.md) |
-| `saveRoom`, `Net.drive` | [online](online.md) |
+| `saveRoom`, `Net.drive`, `roll` | [online](online.md) |
 
 ## Playing
 
@@ -27,6 +27,7 @@ paths:
 - A new war opens on the whole map (`survey`), and `flyHome` then zooms in on your base. A resumed one, the first war and the practice map do not.
 - The tests rely on `__game`, which exposes the current state, camera and view.
 - Solo wars are saved to `localStorage`, with a slot for each kind (`slot`).
+- A replay (`replay`) is on the same screen as a war, so whatever only a player should get, such as notes, saving, statistics and orders, has to ask for it first.
 - `NOTES` has a line for each rule met on the map, shown once, the first time it comes up in a real war.
 
 ## The menu

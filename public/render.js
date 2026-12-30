@@ -403,7 +403,7 @@ function draw(g, s, view) {
 
   // Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
   // Rivals in a forest are left out until one of ours is close. Someone watching, or already beaten, sees everything.
-  const spy = view.me !== null && s.over === null && s.players[view.me].alive, L = view.lerp, sides = s.players.map(() => []), troops = [];
+  const spy = view.me !== null && !view.open && s.over === null && s.players[view.me].alive, L = view.lerp, sides = s.players.map(() => []), troops = [];
   for (const t of s.troops) {
     let x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L; if (!on(x, y, 30)) { age(t, now); continue; } if (spy && Sim.hidden(s, t, view.me)) continue;
     const l = lunge.size && lunge.get(t.id); if (l) { const u = (now - l[0]) / 0.26, push = u < 0.35 ? 6 * u / 0.35 : 6 * (1 - u) / 0.65; x += push * l[1]; y += push * l[2]; }

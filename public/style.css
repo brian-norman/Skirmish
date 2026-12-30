@@ -65,6 +65,13 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news){visibility:hidden}
 .hint span{padding-block:8px}.hint{display:flex;align-items:center;max-width:min(440px,calc(100vw - 24px));background:var(--ink);color:var(--land);border-radius:24px;padding:3px 4px 3px 20px;font-weight:600;line-height:1.25}
 .hint button{width:44px;height:44px;font-size:24px;flex:none}
 
+/* a replay: the foot of the page holds its controls and nothing to play with */
+[data-replay] .foot>:not(.reel),[data-replay] .speed{display:none}
+.reel{pointer-events:auto;display:flex;align-items:center;width:min(560px,calc(100vw - 24px));padding:4px 8px;border-radius:26px;background:var(--ink);color:var(--land)}
+.reel button{flex:none;min-width:44px;height:44px;padding:2px 8px 0;font-weight:700;font-variant-numeric:tabular-nums}.reel svg{display:block;width:20px;height:20px;margin:auto;fill:currentColor}
+.reel .play,.reel.still .halt{display:none}.reel.still .play{display:inline}
+.reel input{flex:1;height:44px;margin:0 6px;accent-color:var(--me);cursor:pointer}.reel :focus-visible{outline-color:var(--land);outline-offset:-2px}
+
 .lesson{pointer-events:auto;width:min(440px,calc(100vw - 24px));background:var(--ink);color:var(--land);border-radius:24px;padding:14px 8px 4px 20px;font-weight:600;line-height:1.3}
 .lesson p{padding-right:12px;min-height:2.6em}
 .lesson div{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:16px}
