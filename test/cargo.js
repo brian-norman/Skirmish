@@ -11,8 +11,9 @@ const ok = (good, name) => {
 };
 const put = (s, o, n, x, y) => {
   const ids = [];
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
     ids.push(Sim.addTroop(s, o, x + (i % 5) * 13 - 26, y + Math.floor(i / 5) * 13 - 13).id);
+  }
   return ids;
 };
 const run = (s, secs, stop) => {
@@ -150,7 +151,7 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
     const x = d.x + u * 90;
     const y = d.y + v * 90;
     put(s, 0, n, d.x, d.y);
-    if (o >= 0)
+    if (o >= 0) {
       s.walls.push({
         id: s.next++,
         o,
@@ -160,6 +161,7 @@ const wagon = (s, x = s.w / 2, y = s.h / 2) => {
         y2: y - u * 20,
         hp: R.wall.hp,
       });
+    }
     return { s, d, x, y, u, v };
   };
   const secs = (r) => {

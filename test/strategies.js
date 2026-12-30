@@ -30,8 +30,9 @@ const CATALOG = [
       }
       const hands = k.hands(0);
       if (hands.length >= Math.max(k.s.t < 60 ? 14 : 10, k.need(goal, 1.05))) k.send(hands, goal, 999);
-      else
+      else {
         for (const b of k.greys()) if (!k.going(b) && k.far(b) < 450) k.send(hands, b, k.need(b, 1.2), true);
+      }
     },
   },
   {
@@ -45,8 +46,9 @@ const CATALOG = [
       for (const b of k
         .outposts()
         .sort((a, b) => k.far(a) * (1 + k.guards(a) / 6) - k.far(b) * (1 + k.guards(b) / 6))
-        .slice(0, 4))
+        .slice(0, 4)) {
         if (!k.going(b)) k.send(hands, b, k.need(b, 1.2), true);
+      }
       const prey = k.weakest();
       if (prey && hands.length >= k.need(prey, 1.5) + 10) k.send(hands, prey, 999);
     },
@@ -59,8 +61,9 @@ const CATALOG = [
     mind: { guard: 3, firstRaid: 1.5, nerve: 1.5, want: { barracks: 1 } },
     plan(k) {
       const hands = k.hands(2);
-      for (const b of k.greys().sort((a, b) => k.far(a) - k.far(b)))
+      for (const b of k.greys().sort((a, b) => k.far(a) - k.far(b))) {
         if (!k.going(b)) k.send(hands, b, k.need(b, 1.2), true);
+      }
     },
   },
   {
@@ -131,9 +134,11 @@ const CATALOG = [
     mind: { nerve: 1.8, guard: 4, loot: 1, want: { strike: 1 } },
     plan(k) {
       const hands = k.hands(3);
-      for (const d of k.s.drops)
-        if (d.k !== 'siege' && !k.going(d, 60, 6))
+      for (const d of k.s.drops) {
+        if (d.k !== 'siege' && !k.going(d, 60, 6)) {
           k.send(hands, d, Math.ceil(k.rivals(d, 160) * 1.3) + 7, true);
+        }
+      }
     },
   },
   {
@@ -172,13 +177,14 @@ const CATALOG = [
             mem.at = d.id;
             const u = (q.x - d.x) / l;
             const v = (q.y - d.y) / l;
-            for (let i = -2; i < 2; i++)
+            for (let i = -2; i < 2; i++) {
               k.Sim.placeWall(k.s, k.me.id, {
                 x1: q.x - v * i * 40,
                 y1: q.y + u * i * 40,
                 x2: q.x - v * (i + 1) * 40,
                 y2: q.y + u * (i + 1) * 40,
               });
+            }
           }
         }
         const n = Math.ceil(k.rivals(d, 130) * 1.25) + (theirs ? 4 : 7) - k.friends(d, 80);
@@ -225,7 +231,7 @@ const CATALOG = [
           return;
         }
       }
-      for (const w of woods)
+      for (const w of woods) {
         for (const b of goals) {
           const d = k.dist(w, b) + k.far(w) * 0.6;
           if (k.dist(w, b) < 330 && k.far(w) < 800 && d < near) {
@@ -233,7 +239,8 @@ const CATALOG = [
             best = w;
           }
         }
-      if (best)
+      }
+      if (best) {
         k.send(
           hands.filter((t) => k.dist(t, best) > best.r + 40),
           best,
@@ -241,6 +248,7 @@ const CATALOG = [
           false,
           7,
         );
+      }
     },
   },
   {
@@ -413,8 +421,9 @@ function kit(Sim, s, me) {
     friends: (p, r) => s.troops.reduce((n, t) => n + (!foe(t.o) && !t.moving && dist(t, p) < r), 0),
     meet: (d) => {
       let q = d;
-      if (d.capBy >= 0 && s.t >= d.at)
+      if (d.capBy >= 0 && s.t >= d.at) {
         for (let i = 0; i < 3; i++) q = Sim.whither(d, k.far(q) / R.troop.speed);
+      }
       return { x: q.x, y: q.y };
     }, // where a wagon will be by the time we get there
     threat: (p) => Math.min(1e9, ...k.bases().map((b) => dist(b, p))),
@@ -450,7 +459,7 @@ function kit(Sim, s, me) {
       if ((whole && list.length < n) || list.length < least) return 0;
       list.sort((a, b) => dist(a, p) - dist(b, p));
       const go = list.splice(0, n);
-      if (go.length)
+      if (go.length) {
         Sim.order(
           s,
           me.id,
@@ -458,6 +467,7 @@ function kit(Sim, s, me) {
           p.x,
           p.y,
         );
+      }
       return go.length;
     },
     build(kind, p, wide) {
@@ -472,7 +482,7 @@ function kit(Sim, s, me) {
       let best = null;
       let most = 3;
       const all = s.troops.filter((t) => dist(t, p) < r + R.strike.r && !Sim.hidden(s, t, me.id));
-      for (const f of all)
+      for (const f of all) {
         if (foe(f.o) && dist(f, p) < r) {
           let n = 0;
           for (const t of all) if (dist(t, f) < R.strike.r) n += foe(t.o) ? 1 : -2;
@@ -481,6 +491,7 @@ function kit(Sim, s, me) {
             best = { x: f.x, y: f.y };
           }
         }
+      }
       return best;
     },
     drop: (p) => Sim.place(s, me.id, 'strike', p.x, p.y),
@@ -571,7 +582,7 @@ function watcher(Sim, s) {
       // every few seconds
       for (const w of s.walls) if (w.id >= last && did[w.o]) did[w.o].walls++;
       last = s.next;
-      for (const p of s.players)
+      for (const p of s.players) {
         if (p.alive) {
           const d = did[p.id];
           const mine = s.troops.filter((t) => t.o === p.id);
@@ -589,16 +600,18 @@ function watcher(Sim, s) {
                 3,
           ).length;
           d.abroad += mine.filter((t) => own.every((b) => dist(b, t) > 220)).length / mine.length;
-          if (d.first === null && theirs.some((b) => mine.filter((t) => dist(t, b) < 200).length >= 6))
+          if (d.first === null && theirs.some((b) => mine.filter((t) => dist(t, b) < 200).length >= 6)) {
             d.first = s.t / 60;
+          }
         }
+      }
     },
     done: () =>
       did.map((d) => {
         const out = {};
         const days = Math.max(1, (d.seen * 5) / 45);
         const r = (v) => Math.round(v * 1000) / 1000;
-        for (const t in TRAITS)
+        for (const t in TRAITS) {
           out[t] =
             t === 'first'
               ? r(d.first ?? Math.max(6, s.t / 60))
@@ -615,6 +628,7 @@ function watcher(Sim, s) {
                         ? null
                         : r((d[t] * 9) / d.king)
                       : r(d[t] / days);
+        }
         return out;
       }),
   };

@@ -21,11 +21,12 @@ const fixed = new Set(['think', 'temper', 'mission', 'firstRaid', 'aim']); // ho
 const L = AI.LEVELS[level];
 const now = {};
 const name = (k) => `${level}.${k}`;
-for (const k in L)
+for (const k in L) {
   if (!fixed.has(k)) {
     if (typeof L[k] === 'object') for (const q in L[k]) now[k + '.' + q] = L[k][q];
     else now[k] = L[k];
   }
+}
 for (const kv of set) {
   const [k, v] = kv.split('=');
   now[k.replace(level + '.', '')] = JSON.parse(v);
@@ -58,7 +59,7 @@ const written = (o) =>
     let say = '';
     // A race: a few maps for everyone, more only for those who may still turn out well. Fresh maps every time, so nothing is chosen for suiting one map
     for (const maps of [32, 64, 128]) {
-      for (const n of sizes)
+      for (const n of sizes) {
         r[n].push(
           ...(await spread({
             n,
@@ -70,6 +71,7 @@ const written = (o) =>
             old: old.dir,
           })),
         );
+      }
       round += maps;
       const js = sizes.map((n) => judge(r[n]));
       const all = js.reduce((a, j) => a + j.gain / Math.max(1e-9, j.se * j.se), 0);

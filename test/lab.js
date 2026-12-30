@@ -97,10 +97,11 @@ function play({ rules, n, g, level, suite, table, key }) {
   };
   const last = Array(n).fill(0);
   const hot = new Set();
-  if (seats)
+  if (seats) {
     seats.forEach((m, i) => {
       if (m) s.players[i].mind = table ? '~' + m : m;
     });
+  }
   const crew = table
     ? table.map((k, i) => ({ c: plans[k], k: P.kit(Sim, s, s.players[i]), mem: {}, wait: 1 + i / n }))
     : [];
@@ -128,7 +129,7 @@ function play({ rules, n, g, level, suite, table, key }) {
   while (s.over === null && s.day < CAP) {
     Sim.step(s, dt);
     const kept = [];
-    for (const w of crew)
+    for (const w of crew) {
       if (w.k.me.alive && s.over === null) {
         const { c, k, mem } = w;
         const p = k.me;
@@ -141,7 +142,8 @@ function play({ rules, n, g, level, suite, table, key }) {
           kept.push([p, x, p.inv[x]]);
           p.inv[x] = 0;
         }
-      } // out of the computer's sight for a moment
+      }
+    } // out of the computer's sight for a moment
     AI.step(s, dt, level);
     for (const [p, x, v] of kept) p.inv[x] += v;
     mod.tick?.(s);
@@ -169,17 +171,19 @@ function play({ rules, n, g, level, suite, table, key }) {
       }
     }
     s.ev.length = 0;
-    for (const d of s.drops)
+    for (const d of s.drops) {
       if (d.mixed && !hot.has(d.id)) {
         hot.add(d.id);
         r.crates[2]++;
       }
+    }
     if (s.n % (30 * M.STEP) === 0) {
       eyes.look();
       const v = Array(n * 4).fill(0);
       for (const t of s.troops) v[t.o * 4]++;
-      for (const b of s.structs)
+      for (const b of s.structs) {
         if (b.o >= 0) v[b.o * 4 + (b.k === 'base' ? 1 : b.k === 'barracks' ? 2 : 3)]++;
+      }
       r.samples.push(v);
     }
   }
@@ -219,14 +223,17 @@ function rulesOf({ ref = null, set = '', mod = null, shape = null }) {
   );
   const dir = path.join(HOME, key);
   put(files, dir);
-  if (!load(dir, 'ai').MINDS)
+  if (!load(dir, 'ai').MINDS) {
     throw new Error(
       `${ref || 'this game'} is too old to compare with. If you meant the latest main, use origin/main`,
     );
+  }
   const Sim = load(dir, 'sim');
-  for (const [k] of pairs)
-    if (k.split('.').reduce((o, x) => o?.[x], Sim.RULES) === undefined)
+  for (const [k] of pairs) {
+    if (k.split('.').reduce((o, x) => o?.[x], Sim.RULES) === undefined) {
       throw new Error(`no rule called ${k}`);
+    }
+  }
   return {
     key,
     dir,
@@ -268,24 +275,29 @@ function tables(rules, n, N, only) {
       key: [g, ...seats.map((c) => c.id + sign(c))].join(' '),
     });
   const want = (...c) => !only || c.some((x) => only.includes(x.id));
-  if (n === 2)
+  if (n === 2) {
     all.forEach((a, i) => {
-      for (const b of all.slice(0, i))
+      for (const b of all.slice(0, i)) {
         if (want(a, b) && !(a.meant && b.meant)) {
           const control = !!(a.meant || b.meant);
-          for (let g = 0; g < (control ? Math.ceil(N / 4) * 2 : N); g++)
+          for (let g = 0; g < (control ? Math.ceil(N / 4) * 2 : N); g++) {
             add(g >> 1, g % 2 ? [a, b] : [b, a], control);
+          }
         }
-    }); // each map twice, with seats changed
+      }
+    });
+  } // each map twice, with seats changed
   else {
     for (let g = 0; g < N; g++) add(g, first(real, g, n));
-    for (const c of all)
-      if (c.meant)
+    for (const c of all) {
+      if (c.meant) {
         for (let g = 0; g < Math.ceil(N / 6); g++) {
           const t = first(real, g, n - 1);
           t.splice(g % n, 0, c);
           add(g, t, true);
         }
+      }
+    }
   } // drawn by lot, so that adding a strategy leaves most tables as they were
   return out;
 }
@@ -298,20 +310,23 @@ async function wars(sets, note = true) {
       `${q.n}-${q.level}-${q.suite || 'plain'}-${q.jobs ? 'tables' : hash(q.suite ? String(SUITES[q.suite].seats) : '')}.jsonl`,
     );
     const have = new Map();
-    if (fs.existsSync(file))
-      for (const l of fs.readFileSync(file, 'utf8').split('\n'))
+    if (fs.existsSync(file)) {
+      for (const l of fs.readFileSync(file, 'utf8').split('\n')) {
         try {
           const r = JSON.parse(l);
           have.set(r.key ?? r.g, r);
-        } catch {} // the last line may be half written
-    for (const j of (q.jobs ||= Array.from({ length: q.N }, (_, g) => ({ g }))))
+        } catch {}
+      }
+    } // the last line may be half written
+    for (const j of (q.jobs ||= Array.from({ length: q.N }, (_, g) => ({ g })))) {
       if (!have.has(j.key ?? j.g)) todo.push({ ...j, q, file, have });
+    }
     return { q, have };
   });
   todo.sort((a, b) => b.q.n - a.q.n || a.g - b.g);
   const all = todo.length;
   const t0 = Date.now(); // the longest first, so that no core sits idle at the end
-  if (all)
+  if (all) {
     await new Promise((done, fail) => {
       let left = all;
       for (let i = 0; i < Math.min(all, os.availableParallelism()); i++) {
@@ -341,6 +356,7 @@ async function wars(sets, note = true) {
         next();
       }
     });
+  }
   if (all && note) console.error(`\rplayed ${all} wars in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   return lists.map(({ q, have }) => q.jobs.map((j) => have.get(j.key ?? j.g)));
 }
@@ -369,7 +385,7 @@ function scorecard(R, { n, level }) {
   const ci = M.bootstrap([R], ([a]) => M.measure(a, W).v);
   let group;
   console.log(`\n${n} players, ${level}, ${R.length} wars${' '.repeat(12)}now    could be       aim`);
-  for (const m of M.MEASURES)
+  for (const m of M.MEASURES) {
     if (m.id in v) {
       if (m.group !== group) console.log((group = m.group).toUpperCase());
       const w = m.want(n);
@@ -377,6 +393,7 @@ function scorecard(R, { n, level }) {
         ` ${verdict(v[m.id], ci[m.id], w)}${pad(m.name, 24)}${pad(num(v[m.id], m.unit), 9)}${pad(range(ci[m.id], m.unit), 13)}${aim(w, m.unit)}`,
       );
     }
+  }
   const wins = Array(n).fill(0);
   for (const r of R) if (r.over !== null) wins[r.over]++;
   const p = M.luck(wins);
@@ -417,7 +434,7 @@ function versus(A, B, { n, level }, names) {
   console.log(
     `\n${n} players, ${level}, the same ${A.length} maps under both rules\n  before: ${names[0]}\n  after:  ${names[1]}\n${' '.repeat(33)}before   after    change could be   aim`,
   );
-  for (const m of M.MEASURES)
+  for (const m of M.MEASURES) {
     if (m.id in a.v) {
       if (m.group !== group) console.log((group = m.group).toUpperCase());
       const w = m.want(n);
@@ -438,6 +455,7 @@ function versus(A, B, { n, level }, names) {
         ` ${!clear ? 'same?  ' : good === null ? 'moved  ' : good ? 'BETTER ' : 'WORSE  '}${pad(m.name, 25)}${pad(num(x, m.unit), 9)}${pad(num(y, m.unit), 9)}${pad(`${sign(lo)} to ${sign(hi)}`, 18)}${aim(w, m.unit)}`,
       );
     }
+  }
   console.log(
     '  same?: the wars played cannot tell a change from luck. With this many measures, expect one false BETTER or WORSE in every two reports.',
   );
@@ -499,7 +517,7 @@ function balance(all, q) {
   console.log(
     `\nstrategies, ${n} players, ${level}, ${all.length} wars, ${q.rules.name}\n${' '.repeat(33)}now      could be      aim`,
   );
-  for (const m of M.BALANCE)
+  for (const m of M.BALANCE) {
     if (m.id in F.v) {
       const w = m.want(n, K);
       const c = ci[m.id].map((v) =>
@@ -513,6 +531,7 @@ function balance(all, q) {
         ` ${verdict(F.v[m.id], c, w)}${pad(m.name, 26)}${pad(show(F.v[m.id]) + (u === 's' || m.id === 'real' ? ` of ${K}` : ''), 11)}${pad(`${show(c[0], '')}–${show(c[1])}`, 14)}${aim(w, m.unit)}`,
       );
     }
+  }
   const [lo, hi] = [F.lo, F.hi].map(pc);
   const order = F.ids.map((_, i) => i).sort((a, b) => F.worth[b] - F.worth[a]);
   console.log(
@@ -534,24 +553,27 @@ function balance(all, q) {
       ` ${v < lo ? 'WEAK  ' : pc(F.rest[i]) > hi ? 'STRONG' : '      '} ${pad(F.ids[i], 13)}${pad(num(pc(F.share[i]), '%'), 13)}${pad(F.sat[i] ? range(M.share(F.won[i], F.sat[i]), '%') : '-', 11)}${pad(num(v, '%'), 16)}${pad(num(100 * F.mix[i], '%'), 12)}${foes}`,
     );
   }
-  for (const c of Object.values(plans))
+  for (const c of Object.values(plans)) {
     if (c.meant) {
       const a = C.filter((r) => r.over !== null && r.seats.includes(c.id));
       const w = a.filter((r) => r.seats[r.over] === c.id).length;
       const want = c.meant.map(pc);
-      if (a.length)
+      if (a.length) {
         console.log(
           ` ${verdict(pc((n * w) / a.length), M.share(w, a.length), want)} ${pad(c.id, 13)}${pad(num((100 * w) / a.length, '%'), 13)}${pad(range(M.share(w, a.length), '%'), 11)}a control, should win ${aim(want, '%')}`,
         );
+      }
     }
+  }
   if (n === 2) {
     console.log(
       `\nWHO BEATS WHOM (% of duels the one on the left won)\n${' '.repeat(14)}${order.map((i) => F.ids[i].slice(0, 5).padStart(6)).join('')}`,
     );
-    for (const i of order)
+    for (const i of order) {
       console.log(
         `  ${pad(F.ids[i], 12)}${order.map((j) => (i === j || !F.met[i][j] ? '·' : Math.round((100 * F.beat[i][j]) / F.met[i][j]) + '').padStart(6)).join('')}`,
       );
+    }
   }
   acts(
     played(R),
@@ -564,23 +586,27 @@ function doubts(did, plans) {
   const ids = Object.keys(did);
   const out = [];
   const { gap } = M.apart(did);
-  for (const k of ids)
+  for (const k of ids) {
     for (const t of [plans[k].shows].flat().filter(Boolean)) {
       const low = t[0] === '-';
       const id = t.replace('-', '');
       const v = did[k][id];
       const m = M.mean(ids.map((x) => did[x][id]));
-      if (low ? v > m * 0.85 : v < m * 1.15 || v === 0)
+      if (low ? v > m * 0.85 : v < m * 1.15 || v === 0) {
         out.push(
           `${k} should have ${low ? 'less' : 'more'} "${P.TRAITS[id]}" than the others (${v.toFixed(2)}, average ${m.toFixed(2)}): so far its script hardly does what its words say`,
         );
+      }
     }
+  }
   ids.forEach((a, i) => {
-    for (const b of ids.slice(0, i))
-      if (gap(a, b) < 0.45)
+    for (const b of ids.slice(0, i)) {
+      if (gap(a, b) < 0.45) {
         out.push(
           `${b} and ${a} are played almost alike (${gap(a, b).toFixed(2)}): they may be one strategy, counted twice`,
         );
+      }
+    }
   });
   return out;
 }
@@ -589,11 +615,13 @@ function acts(did, plans, ids) {
   console.log(
     `\nWHAT THEY DID (${T.map(([, name], i) => `${String.fromCharCode(97 + i)}: ${name}`).join(', ')})\n${' '.repeat(14)}${T.map((_, i) => String.fromCharCode(97 + i).padStart(6)).join('')}`,
   );
-  for (const k of ids)
-    if (did[k])
+  for (const k of ids) {
+    if (did[k]) {
       console.log(
         `  ${pad(k, 12)}${T.map(([t]) => did[k][t].toFixed(did[k][t] < 10 ? 2 : 0).padStart(6)).join('')}`,
       );
+    }
+  }
   for (const d of doubts(did, plans)) console.log(`  note: ${d}`);
 }
 function rebalance(A, B, p, q) {
@@ -617,7 +645,7 @@ function rebalance(A, B, p, q) {
   console.log(
     `\nstrategies, ${q.n} players, ${q.level}, ${A.length} and ${B.length} wars\n  before: ${p.rules.name}\n  after:  ${q.rules.name}\n${' '.repeat(35)}before     after      change could be`,
   );
-  for (const m of M.BALANCE)
+  for (const m of M.BALANCE) {
     if (m.id in x.v) {
       const of = (F) => (m.id === 'viable' || m.id === 'real' ? ` of ${F.ids.length}` : '');
       const show = (v) => (m.id === 'viable' ? String(v) : num(v, m.unit));
@@ -625,6 +653,7 @@ function rebalance(A, B, p, q) {
         ` ${word(ci[m.id], m.goal)}${pad(m.name, 27)}${pad(show(x.v[m.id]) + of(x), 11)}${pad(show(y.v[m.id]) + of(y), 11)}${m.unit === 'x' ? ci[m.id].map((v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2)).join(' to ') : ci[m.id].map(plus).join(' to ')}`,
       );
     }
+  }
   console.log(
     `\n${' '.repeat(16)}wins once people play what works (viable: ${num((100 * y.lo) / q.n, '%')} to ${num((100 * y.hi) / q.n, '%')})`,
   );
@@ -668,7 +697,7 @@ function shapes(R) {
   const by = {};
   for (const r of R) (by[r.place[0]] ||= []).push(r);
   console.log('BY KIND OF MAP (median minutes, seconds between neighbours, wars)');
-  for (const [k, a] of Object.entries(by).sort())
+  for (const [k, a] of Object.entries(by).sort()) {
     console.log(
       `  ${pad(k, 12)}${M.at(
         a.map((r) => r.min),
@@ -682,6 +711,7 @@ function shapes(R) {
         .toFixed(0)
         .padStart(6)}${String(a.length).padStart(5)}`,
     );
+  }
 }
 
 // ---- real wars ---------------------------------------------------------------------
@@ -776,13 +806,14 @@ async function real(rows, { level = 'normal' }) {
       's',
       want('lost'),
     );
-    if (n > 2)
+    if (n > 2) {
       line(
         'Out before Day 4',
         R.map((r) => 100 * (!r.q.won && r.q.seconds < 3 * M.DAY)),
         '%',
         want('early'),
       );
+    }
     line(
       'Won',
       R.map((r) => 100 * r.q.won),
@@ -806,13 +837,15 @@ async function real(rows, { level = 'normal' }) {
       (a) => M.at(a, 0.5),
     );
     const took = {};
-    for (const r of R)
-      for (const p of (r.q.picks || '').match(/../g) || [])
+    for (const r of R) {
+      for (const p of (r.q.picks || '').match(/../g) || []) {
         for (const [i, k] of [...p].entries()) {
           const c = (took[k] ||= [0, 0]);
           c[1]++;
           c[0] += !i;
-        } // how often a card is taken when offered
+        }
+      }
+    } // how often a card is taken when offered
     console.log(
       `        cards taken when offered: ${Object.entries({
         b: 'barracks',
@@ -1010,9 +1043,9 @@ async function main() {
     const a = args[i];
     if (/^[2-8](,[2-8])*$/.test(a)) who = a.split(',').map(Number);
     else if (a === '--shapes') opt.shapes = true;
-    else if (/^--(wars|level|set|mod|vs|suite|real|only|shape)$/.test(a) && args[i + 1])
+    else if (/^--(wars|level|set|mod|vs|suite|real|only|shape)$/.test(a) && args[i + 1]) {
       opt[a.slice(2)] = args[++i];
-    else {
+    } else {
       console.error(`what is ${a}? See the top of test/lab.js`);
       process.exit(2);
     }
@@ -1067,8 +1100,9 @@ async function main() {
     if (opt.shapes) shapes(got[two ? 2 * i + 1 : i]);
   });
 }
-if (isMainThread)
+if (isMainThread) {
   main().catch((e) => {
     console.error(e.message);
     process.exit(1);
   });
+}

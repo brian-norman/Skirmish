@@ -56,8 +56,9 @@ async function spot(t) {
     ([k, dx, dy, x, y]) => {
       const { s, me, cam } = __game;
       if (k) {
-        if (!s.structs.some((b) => b.k === 'base' && (k === 'base') === (b.o === me)))
+        if (!s.structs.some((b) => b.k === 'base' && (k === 'base') === (b.o === me))) {
           throw new Error('there is no ' + (k === 'base' ? 'base of yours' : 'enemy base') + ' left');
+        }
         const b = s.structs.filter((b) => b.k === 'base');
         const my = b.find((q) => q.o === me);
         const at = my || __game.cam;
@@ -75,10 +76,11 @@ async function reach(t) {
   const q = await spot(t);
   const v = P().viewportSize();
   const hit = await P().evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, q);
-  if (hit !== 'map')
+  if (hit !== 'map') {
     throw new Error(
       `${t} is at ${q.slice(0, 2).map(Math.round)} on a ${v.width}x${v.height} screen, ${hit === undefined ? 'off it' : `under "${hit}"`}. Use look first`,
     );
+  }
   return q;
 }
 const finger = (type, x, y) =>
@@ -104,12 +106,12 @@ const DO = {
   },
   async play([rivals = '3', level = 'normal', seed]) {
     // the menu, or an exact map when a seed is given
-    if (seed)
+    if (seed) {
       await P().evaluate(
         ([n, l, s]) => __game.begin(Sim.create({ players: +n + 1, seed: +s }), l),
         [rivals, level, seed],
       );
-    else {
+    } else {
       await P().evaluate(
         ([n, l]) => {
           const f = document.querySelector('#menu');
@@ -155,10 +157,11 @@ const DO = {
   },
   async start() {
     await P().click('#frStart');
-    for (const p of Object.values(pages))
+    for (const p of Object.values(pages)) {
       await p.waitForFunction(() => Net.phase === 'play' && __game.s.t > 0.5 && !__game.opening, null, {
         timeout: 20000,
       });
+    }
   },
   async look([t, z]) {
     const q = await spot(t);
@@ -204,7 +207,7 @@ const DO = {
       : await P().evaluate((k) => {
           const { s, me, cam } = __game;
           const b = s.structs.find((b) => b.k === 'base' && b.o === me);
-          for (let r = 50; r < 340; r += 10)
+          for (let r = 50; r < 340; r += 10) {
             for (let a = 0; a < 6.28; a += 0.2) {
               const x = b.x + Math.cos(a) * r;
               const y = b.y + Math.sin(a) * r;
@@ -216,9 +219,11 @@ const DO = {
                 Y > 160 &&
                 Y < innerHeight - 220 &&
                 !Sim.blockedAt(s, me, k, x, y)
-              )
+              ) {
                 return [X, Y];
+              }
             }
+          }
         }, k);
     if (!q) throw new Error('nowhere on screen to build ' + k);
     const n = () =>
@@ -236,9 +241,10 @@ const DO = {
   },
   async skip([sec]) {
     // runs the war ahead without waiting; mornings pick the first card
-    if (await P().evaluate(() => Net.phase === 'play'))
+    if (await P().evaluate(() => Net.phase === 'play')) {
       throw new Error('skip would put online players out of step; use wait');
-    for (let n = Math.round(sec * 30); n > 0; n -= 600)
+    }
+    for (let n = Math.round(sec * 30); n > 0; n -= 600) {
       if (
         await P().evaluate(
           ([n, level]) => {
@@ -254,8 +260,10 @@ const DO = {
           },
           [Math.min(n, 600), DO.level || 'normal'],
         )
-      )
+      ) {
         break;
+      }
+    }
     await nap(120);
     return DO.state();
   },

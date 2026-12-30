@@ -57,14 +57,16 @@ function sofar(q) {
     (q.map != null && !text(q.map, /^[a-z]{1,12},[a-z]{1,12}$/)) ||
     !text(q.picks, /^([bcws]{2}){0,40}$/) ||
     !text(q.story, /^[0-9a-z.,;]{0,3000}$/)
-  )
+  ) {
     return null;
+  }
   if (
     (q.tempers != null && !text(q.tempers, /^[a-z]{1,12}(,[a-z]{1,12}){0,6}$/)) ||
     (q.beat != null && !text(q.beat, /^[a-z]{1,12}$/)) ||
     (q.two != null && !text(q.two, /^\d{1,6}\.\d{1,4}\.\d{1,4}$/))
-  )
-    return null; // a page from before these were sent has none
+  ) {
+    return null;
+  } // a page from before these were sent has none
   return [q.seconds, q.played, q.quiet, q.foes, q.map ?? null, q.picks, q.story];
 }
 function row(m, t) {
@@ -78,13 +80,15 @@ function row(m, t) {
     !int(m.people, 1, 8) ||
     !int(m.rivals, 1, 7) ||
     m.people > m.rivals + 1
-  )
+  ) {
     return null;
+  }
   if (
     (m.level != null && !LEVELS.includes(m.level)) ||
     (m.mission != null && !(typeof m.mission === 'string' && /^[a-z]{1,20}$/.test(m.mission)))
-  )
+  ) {
     return null;
+  }
   if (m.device != null && !DEVICES.includes(m.device)) return null; // a page from before this was sent has none
   const so = m.so == null ? Array(7).fill(null) : sofar(m.so);
   if (!so) return null;
@@ -98,8 +102,9 @@ function row(m, t) {
     !int(e.kills, 0, 1e6) ||
     !int(e.taken, 0, 1e6) ||
     (e.gave != null && typeof e.gave !== 'boolean')
-  )
+  ) {
     return null;
+  }
   return [...what, t, +e.won, e.days, e.kills, e.taken, e.gave == null ? null : +e.gave, ...so, ...who];
 }
 
@@ -123,15 +128,18 @@ export async function stat(req, env, url) {
       .run();
   try {
     await write().catch(async (e) => {
-      if (/no such table/.test(e.message))
-        await env.STATS.prepare(TABLE).run(); // a new database makes its own table
-      else if (/no such column|no column named/.test(e.message))
-        for (const [k, kind] of Object.entries(MORE))
+      if (/no such table/.test(e.message)) {
+        await env.STATS.prepare(TABLE).run();
+      } // a new database makes its own table
+      else if (/no such column|no column named/.test(e.message)) {
+        for (const [k, kind] of Object.entries(MORE)) {
           await env.STATS.prepare(`ALTER TABLE wars ADD COLUMN ${k} ${kind}`)
             .run()
             .catch((x) => {
               if (!/duplicate column/.test(x.message)) throw x;
-            }); // and an older one the columns it lacks, which another report may be adding too
+            });
+        }
+      } // and an older one the columns it lacks, which another report may be adding too
       else throw e;
       await write();
     });

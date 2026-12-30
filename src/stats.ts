@@ -70,15 +70,17 @@ export const Stats = {
     m.tempers = others(s, me)
       .map((i) => kind(s.players[i]))
       .join();
-    for (const e of s.ev)
+    for (const e of s.ev) {
       if (e.k === 'out' && e.who === me && !e.gave && e.by >= 0) m.beat = kind(s.players[e.by]);
+    }
     const left = s.players.filter((p) => p.alive && p.id !== me);
     if (!m.two && s.players.length > 2 && s.players[me].alive && left.length === 1 && m.foes === 1) {
       const last = left[0].id;
       const n = [0, 0];
-      for (const t of s.troops)
+      for (const t of s.troops) {
         if (t.o === me) n[0]++;
         else if (t.o === last) n[1]++;
+      }
       m.two = [m.seconds, ...n].join('.');
     } // the war comes down to two
     let met = false;
@@ -91,8 +93,9 @@ export const Stats = {
           : e.k === 'die' || e.k === 'take' || e.k === 'open'
             ? e.o === me || e.was === me || e.from === me
             : false
-      )
+      ) {
         met = true;
+      }
     }
     if (met) {
       if (s.t - m.last >= LULL) m.quiet += s.t - m.last;

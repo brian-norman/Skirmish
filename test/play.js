@@ -183,7 +183,7 @@ async function run(b, tag, opts, touch) {
     const s = __game.s;
     const b = s.structs[0];
     const c = __game.cam;
-    for (let r = 60; r < 330; r += 12)
+    for (let r = 60; r < 330; r += 12) {
       for (let a = 0; a < 6.28; a += 0.2) {
         const x = b.x + Math.cos(a) * r;
         const y = b.y + Math.sin(a) * r;
@@ -195,9 +195,11 @@ async function run(b, tag, opts, touch) {
           Y > 150 &&
           Y < innerHeight - 220 &&
           !Sim.blockedAt(s, 0, 'barracks', x, y)
-        )
+        ) {
           return [X, Y];
+        }
       }
+    }
   });
   const tb = async (k) => {
     const b = await p.locator('#t-' + k).boundingBox();
@@ -275,7 +277,7 @@ async function run(b, tag, opts, touch) {
     const s = __game.s;
     const b = s.structs[0];
     const c = __game.cam;
-    for (let r = 180; r < 330; r += 15)
+    for (let r = 180; r < 330; r += 15) {
       for (let a = 0; a < 6.28; a += 0.15) {
         const x = b.x + Math.cos(a) * r;
         const y = b.y + Math.sin(a) * r;
@@ -291,9 +293,11 @@ async function run(b, tag, opts, touch) {
           /* and nearer a wall the line joins it */ s.walls.every((w) =>
             [0, 126].every((d) => Sim.segDist(x + d, y, w.x1, w.y1, w.x2, w.y2) > 50),
           )
-        )
+        ) {
           return [X, Y];
+        }
       }
+    }
   });
   if (line) {
     await down(...line);
@@ -376,12 +380,13 @@ async function run(b, tag, opts, touch) {
     const bare = await get(() => {
       const s = __game.s;
       const c = __game.cam;
-      for (let y = 160; y < innerHeight - 230; y += 20)
+      for (let y = 160; y < innerHeight - 230; y += 20) {
         for (let x = 60; x < innerWidth - 60; x += 20) {
           const X = (x - innerWidth / 2) / c.z + c.x;
           const Y = (y - innerHeight / 2) / c.z + c.y;
           if (s.troops.every((t) => Math.hypot(t.x - X, t.y - Y) > 90)) return [x, y];
         }
+      }
     });
     await arm();
     await tap(...bare);
@@ -393,8 +398,9 @@ async function run(b, tag, opts, touch) {
     await arm();
     T('and the button puts them away', !(await armed()));
     await down(...t2);
-    for (let i = 1; i <= 8; i++)
+    for (let i = 1; i <= 8; i++) {
       await move(t2[0] + ((bare[0] - t2[0]) * i) / 8, t2[1] + ((bare[1] - t2[1]) * i) / 8);
+    }
     await up();
     await p.waitForTimeout(60);
     T('dragged out of the tray, they are put away too', !(await armed()));
@@ -443,8 +449,9 @@ async function run(b, tag, opts, touch) {
     if (
       document.querySelector('#resume').className !== 'go' ||
       !/replaces/.test(document.querySelector('#setupSay').textContent)
-    )
+    ) {
       throw Error('a war left behind comes first in the menu');
+    }
     return document.querySelector('#resume').textContent;
   });
   await get(() => {
@@ -473,11 +480,11 @@ async function run(b, tag, opts, touch) {
   await get(() => {
     const s = __game.s;
     const one = s.troops.find((t) => t.o === 0) || s.troops[0];
-    /* I may have a base and nobody left */ for (const b of s.structs)
+    /* I may have a base and nobody left */ for (const b of s.structs) {
       if (b.k === 'base' && b.o !== 0) {
         b.cap = 0.999;
         b.capBy = 0;
-        for (let i = 0; i < 8; i++)
+        for (let i = 0; i < 8; i++) {
           s.troops.push({
             ...one,
             o: 0,
@@ -489,7 +496,9 @@ async function run(b, tag, opts, touch) {
             tx: b.x,
             ty: b.y,
           });
+        }
       }
+    }
     s.troops = s.troops.filter((t) => t.o === 0);
     document.querySelector('#speed [data-v="1"]').click();
   });

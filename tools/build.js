@@ -21,8 +21,9 @@ const filesIn = (folder) =>
 // Better no update than a page that cannot tell when it is out of date.
 function checkPage(folder) {
   const page = fs.readFileSync(path.join(folder, PAGE), 'utf8');
-  if (!page.includes('id="freshness"'))
+  if (!page.includes('id="freshness"')) {
     throw new Error('index.html has lost the script that checks its files');
+  }
 }
 
 function alreadyThere(from, to) {

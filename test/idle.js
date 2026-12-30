@@ -4,10 +4,11 @@ import * as AI from '../src/ai.ts';
 import cp from 'node:child_process';
 
 const lv = process.argv[2];
-if (!lv)
-  for (const l of ['easy', 'normal', 'hard'])
+if (!lv) {
+  for (const l of ['easy', 'normal', 'hard']) {
     cp.spawn(process.execPath, [import.meta.filename, l], { stdio: 'inherit' });
-else {
+  }
+} else {
   const d = [];
   const t0 = Date.now();
   for (let g = 0; g < 8 && Date.now() - t0 < 40000; g++) {

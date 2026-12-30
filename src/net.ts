@@ -287,15 +287,17 @@ function lobby() {
   if (!me) return;
   order = order.filter((id) => here.some((p) => p.peer === id));
   if (!order.includes(me)) order.unshift(me);
-  for (const p of here)
+  for (const p of here) {
     if (
       !order.includes(p.peer) &&
       order.length < SEATS &&
       p.presence.name !== undefined &&
       p.presence.v === V &&
       (p.presence.again || !prior?.seats.includes(p.peer))
-    )
+    ) {
       order.push(p.peer);
+    }
+  }
   const stale = here.find((p) => p.peer !== me && p.presence.name !== undefined && p.presence.v !== V);
   const used = new Set();
   const seats = order.map((id) => {
@@ -484,8 +486,9 @@ function word(m) {
     idOf(m.war.go) !== prior?.id &&
     (m.war.by === boss ||
       (m.war.go.seats.some((x) => x[0] === m.war.by) && view?.seats.some((x) => x[0] === m.war.by)))
-  )
+  ) {
     return play(m.war.go);
+  }
   if (phase !== 'play') return;
   if (m.up) {
     P.live = false;
@@ -541,8 +544,9 @@ function turn(m) {
 }
 function synced(o) {
   // everything we missed, and from now on every turn as it comes
-  if ((P.back && !P.back.open) || o.w !== P.id || seated(o.by) < 0 || o.from > P.recv || o.turn < P.recv)
+  if ((P.back && !P.back.open) || o.w !== P.id || seated(o.by) < 0 || o.from > P.recv || o.turn < P.recv) {
     return;
+  }
   P.hist = P.hist.concat(o.log.filter((h) => h[0] > P.recv));
   P.recv = o.turn;
   P.done = o.done;
@@ -687,11 +691,13 @@ function drive(s, dt, each) {
       P.low = Math.min(P.low, P.recv - P.at);
       if (P.at && P.at % 40 === 0) P.mark = [P.at, parts.Sim.mark(s)];
       P.at++;
-      for (const h of P.hist)
-        if (h[0] === P.at)
+      for (const h of P.hist) {
+        if (h[0] === P.at) {
           h[2]?.[0] === 'ai' || h[2]?.[0] === 'me'
             ? s.players[h[1]] && (s.players[h[1]].ai = h[2][0] === 'ai')
             : parts.Sim.apply(s, h[1], h[2]);
+        }
+      }
     }
     P.sub = (P.sub + 1) % STEPS;
     P.acc = rush ? 0 : P.acc - 1 / 30;
@@ -804,8 +810,9 @@ async function feed(to, n, zip) {
   const text = btoa(bin);
   const of = Math.ceil(text.length / LETTER);
   for (let k = post.length; k--;) if (post[k][0] === to) post.splice(k, 1); // an older copy, half sent
-  for (let k = 0; k < of; k++)
+  for (let k = 0; k < of; k++) {
     post.push([to, [n, k, of, zip, text.slice(k * LETTER, (k + 1) * LETTER)].join('.')]);
+  }
 }
 async function through(bytes, stream, most = 8e6) {
   // zip or unzip, but never without end

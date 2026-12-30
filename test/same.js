@@ -10,7 +10,7 @@ import { replay } from './replay.js';
 import { NOW, load, put, sourcesOf } from './versions.js';
 
 const MODULES = ['sim', 'ai', 'campaign'];
-if (farm.hand)
+if (farm.hand) {
   farm.work(({ dir, ...o }) => {
     try {
       return play(dir, o);
@@ -18,7 +18,7 @@ if (farm.hand)
       return `broke: ${e.message}`;
     }
   });
-else compare();
+} else compare();
 function play(dir, { n, id, ...war }) {
   const [Sim, AI, Campaign] = MODULES.map((name) => load(dir, name));
   const { steps, hash } = replay(
@@ -42,8 +42,9 @@ function compare() {
       { n: 4, seed: 60 + g, level: 'hard', teams: [0, 1, 0, 1] },
     );
   }
-  for (const m of load(NOW, 'campaign').MISSIONS)
-    if (load(there, 'campaign').find(m.id)) jobs.push({ id: m.id, seed: 7, level: 'normal' }); // one that is new has nothing to be compared with
+  for (const m of load(NOW, 'campaign').MISSIONS) {
+    if (load(there, 'campaign').find(m.id)) jobs.push({ id: m.id, seed: 7, level: 'normal' });
+  } // one that is new has nothing to be compared with
   const got = {};
   const both = jobs.flatMap((o, i) => [
     { ...o, i, dir: there },

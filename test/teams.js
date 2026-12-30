@@ -226,12 +226,13 @@ function rules() {
   }
 }
 // Computers against each other: does it end, and is it even?
-if (!only)
-  for (const line of ['0011', '010101', '00011', '001122'])
+if (!only) {
+  for (const line of ['0011', '010101', '00011', '001122']) {
     cp.spawn(process.execPath, [import.meta.filename, N, line], { stdio: 'inherit' }).on('close', (c) => {
       if (c) process.exitCode = 1;
     });
-else {
+  }
+} else {
   const teams = [...only].map(Number);
   const wins = {};
   const days = [];
@@ -241,12 +242,14 @@ else {
     while (s.over === null && s.day < 20) {
       s.ev.length = 0;
       Sim.step(s, 1 / 30);
-      for (const e of s.ev)
+      for (const e of s.ev) {
         if (
           (e.k === 'duel' && Sim.ally(s, e.a[0], e.b[0])) ||
           (e.k === 'take' && e.was >= 0 && Sim.ally(s, e.o, e.was))
-        )
+        ) {
           bad++;
+        }
+      }
       AI.step(s, 1 / 30, 'normal');
     }
     if (s.over !== null) {

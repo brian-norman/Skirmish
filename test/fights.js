@@ -239,7 +239,7 @@ fight(
     const proto = s.troops[0];
     flat(s);
     Object.assign(s, { nextDrop: 1e9, walls: [], structs: [], troops: [] }, river);
-    if (post)
+    if (post) {
       s.structs.push({
         id: s.next++,
         k: 'barracks',
@@ -250,6 +250,7 @@ fight(
         capBy: -1,
         cap: 0,
       });
+    }
     const put = (o, n, x, y) =>
       Array.from({ length: n }, (_, i) => {
         const X = x + (i % 2) * 13;
@@ -268,12 +269,14 @@ fight(
       Sim.step(s, 1 / 30);
       if (s.troops.some((t) => t.o === 0 && Sim.inWater(s, t.x, t.y) && t.moving)) coming++;
       wet = Math.max(wet, s.troops.filter((t) => t.o === 1 && Sim.inWater(s, t.x, t.y)).length);
-      for (const e of s.ev)
-        if (e.k === 'duel')
+      for (const e of s.ev) {
+        if (e.k === 'duel') {
           for (const [, , more, id] of [e.a, e.b]) {
             const t = s.troops.find((t) => t.id === id);
             if (t && Sim.inWater(s, t.x, t.y)) dice = Math.max(dice, more);
           }
+        }
+      }
       s.ev.length = 0;
     }
     return { s, wet, dice, coming };
@@ -370,7 +373,7 @@ fight(
     ['a', [1]],
     ['b', []],
     ['c', [0, 1]],
-  ])
+  ]) {
     for (let g = 0; g < 300; g++) {
       const s = Sim.create({ players: 2, seed: g * 7 + 1, human: false });
       const proto = s.troops[0];
@@ -409,6 +412,7 @@ fight(
       all[k][0]++;
       all[k][1] += e.trump && e.w >= 0 && (e.w ? e.b : e.a)[0] === 1;
     }
+  }
   ok(
     all.a[0] > 20 && all.a[1] === all.a[0],
     `a castle on a hill wins ties against a charge (${all.a.join(', ')})`,
@@ -498,7 +502,7 @@ idle(
       }
     };
     put(0, 8, x, y);
-    if (foe)
+    if (foe) {
       (put(1, 6, x - 95, y - 5),
         s.troops.forEach((t) => {
           if (t.o === 1) {
@@ -506,6 +510,7 @@ idle(
             t.px = t.tx = t.x;
           }
         }));
+    }
     s.players[1].inv.wall = s.players[0].inv.wall = 9;
     const w = (o, X) => Sim.placeWall(s, o, { x1: X, y1: y - 20, x2: X, y2: y + 20 }).id;
     return {
@@ -563,11 +568,12 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   s.structs = s.structs.filter((b) => b.k === 'base');
   s.drops.push({ id: s.next++, k, x, y, at: 0, capBy: -1, cap: 0 });
   let i = 0;
-  for (const t of s.troops)
+  for (const t of s.troops) {
     if (t.o === 0) {
       t.x = t.tx = x + (i % 4) * 12;
       t.y = t.ty = y + (i++ >> 2) * 12;
     }
+  }
   const was = [0, 1, 2].map((p) => Sim.troopCount(s, p));
   const secs = Sim.RULES.supply.open + 0.3;
   let open = null;
@@ -1279,8 +1285,9 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     for (const e of run(s, 30, () => {
       secs += 1 / 30;
       return b.o === 0;
-    }))
+    })) {
       born += e.k === 'spawn' && e.id === b.id;
+    }
     return { secs, born };
   };
   const slow = take(false);
@@ -1334,11 +1341,12 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   let dry = true;
   for (let seed = 1; seed <= 40; seed++) {
     const s = Sim.create({ players: 2 + (seed % 3), seed, human: false });
-    for (const p of s.players)
+    for (const p of s.players) {
       if (p.id > 1) {
         p.alive = false;
         s.structs = s.structs.filter((b) => b.o !== p.id);
       }
+    }
     s.day = F.from;
     s.t = s.day * D + 1;
     run(s, F.first - F.fall + 2.5);

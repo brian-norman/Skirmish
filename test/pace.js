@@ -193,12 +193,12 @@ async function ride(line, secs, file) {
   };
 }
 (async () => {
-  for (const line in LINES)
+  for (const line in LINES) {
     for (const file of [path.join(root, 'src/net.ts'), ...process.argv.slice(2)]) {
       const r = await ride(line, 600, file);
       const mine = file.startsWith(root + path.sep);
       const text = `on a ${line} line the war stops ${r.stops.toFixed(1)} times a minute (${r.still.toFixed(1)} ms a second), jumps back ${r.back} times, and an order takes ${r.lag.toFixed(0)} ms`;
-      if (mine)
+      if (mine) {
         ok(
           text,
           r.back === 0 &&
@@ -206,6 +206,7 @@ async function ride(line, secs, file) {
             r.stops <= { wifi: 0.1, mobile: 1, poor: 3 }[line] &&
             r.lag < { wifi: 400, mobile: 600, poor: 900 }[line],
         );
-      else console.log('    ', 'theirs:', text);
+      } else console.log('    ', 'theirs:', text);
     }
+  }
 })().catch((e) => ok(e.stack, false));

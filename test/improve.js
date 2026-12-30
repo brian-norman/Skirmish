@@ -24,7 +24,7 @@ run('Speed', 'speed.js', ...(ref ? [ref] : []));
 const card = run('Short, dramatic, fair, varied', 'lab.js', '2,4', '--wars', wars, ...vs);
 const skill = run('Does the better computer win?', 'lab.js', '2,4', '--suite', 'skill', '--wars', wars);
 const cast = run('Is every rival somebody?', 'cast.js', 4, wars);
-if (ref)
+if (ref) {
   run(
     'Is the computer cleverer?',
     'brains.js',
@@ -36,6 +36,7 @@ if (ref)
     '--maps',
     quick ? 30 : 80,
   );
+}
 const aims = ref ? run('', 'lab.js', '2,4', '--wars', wars) : ''; // a comparison does not say what misses its aim. These wars are kept, so asking is free
 let who = '';
 const lines = [card, aims, skill, cast]

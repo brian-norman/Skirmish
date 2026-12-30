@@ -4,9 +4,9 @@ import * as AI from '../src/ai.ts';
 import cp from 'node:child_process';
 
 const part = process.argv[2];
-if (part === undefined)
+if (part === undefined) {
   for (let i = 0; i < 4; i++) cp.spawn(process.execPath, [import.meta.filename, i], { stdio: 'inherit' });
-else {
+} else {
   const w = [0, 0, 0];
   const t0 = Date.now();
   for (let g = 0; g < 25 && Date.now() - t0 < 50000; g++) {
@@ -34,7 +34,7 @@ else {
       t.x = t.o ? 900 : 600;
       t.y = 500 + (i % 12) * 13;
     });
-    for (const o of [0, 1])
+    for (const o of [0, 1]) {
       Sim.order(
         s,
         o,
@@ -42,6 +42,7 @@ else {
         750,
         575,
       );
+    }
     for (let k = 0; k < 1500; k++) {
       Sim.step(s, 1 / 30);
       s.ev.length = 0;

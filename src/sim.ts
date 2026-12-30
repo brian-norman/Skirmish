@@ -252,11 +252,13 @@ function lay(s) {
     };
     g.cells = new Uint8Array(g.cols * g.rows);
     const most = Math.max(...RULES.hill.rings);
-    for (let i = 0; i < g.cols; i++)
-      for (let j = 0; j < g.rows; j++)
+    for (let i = 0; i < g.cols; i++) {
+      for (let j = 0; j < g.rows; j++) {
         g.cells[i * g.rows + j] =
           (within(s.woods, (i + 0.5) * SC, (j + 0.5) * SC, SC) ? 1 : 0) +
           (s.hills.some((h) => hyp(h[0] - (i + 0.5) * SC, h[1] - (j + 0.5) * SC) < h[2] * most + SC) ? 2 : 0);
+      }
+    }
   }
   return g;
 }
@@ -330,9 +332,11 @@ const inside = (v, x, y) => {
 const shores = (s) => (s.coast.length ? [s.coast, ...s.lakes] : s.lakes);
 function shoreDist(s, x, y) {
   let m = 1e9;
-  for (const v of shores(s))
-    for (let i = 0, j = v.length - 1; i < v.length; j = i++)
+  for (const v of shores(s)) {
+    for (let i = 0, j = v.length - 1; i < v.length; j = i++) {
       m = Math.min(m, segDist(x, y, v[j][0], v[j][1], v[i][0], v[i][1]));
+    }
+  }
   return m;
 }
 const SC = 32;
@@ -340,7 +344,7 @@ const RC = 16; // squares for the sea and the lie of the land, and for the river
 function chart(s) {
   const c = cache(s);
   let g = c.chart;
-  if (!g || g.coast !== s.coast || g.lakes !== s.lakes || g.n !== s.lakes.length)
+  if (!g || g.coast !== s.coast || g.lakes !== s.lakes || g.n !== s.lakes.length) {
     g = c.chart = {
       coast: s.coast,
       lakes: s.lakes,
@@ -351,6 +355,7 @@ function chart(s) {
       clear: new Float32Array(Math.ceil(s.w / SC) * Math.ceil(s.h / SC)),
       ways: null,
     };
+  }
   return g;
 }
 const sunk = (s, x, y) =>
@@ -396,13 +401,15 @@ function dryWay(s, x1, y1, x2, y2) {
       const ay = v[i + 1];
       const bx = v[i + 2];
       const by = v[i + 3];
-      if ((ax < lx && bx < lx) || (ax > hx && bx > hx) || (ay < ly && by < ly) || (ay > hy && by > hy))
+      if ((ax < lx && bx < lx) || (ax > hx && bx > hx) || (ay < ly && by < ly) || (ay > hy && by > hy)) {
         continue;
+      }
       if (
         dx * (ay - y1) - dy * (ax - x1) > 0 !== dx * (by - y1) - dy * (bx - x1) > 0 &&
         side(ax, ay, bx, by, x1, y1) > 0 !== side(ax, ay, bx, by, x2, y2) > 0
-      )
+      ) {
         return false;
+      }
     }
   }
   return true;
@@ -418,12 +425,13 @@ function outline(v) {
 // The nearest dry ground, for anything that would otherwise end up in deep water.
 function ashore(s, x, y) {
   if (!deep(s, x, y)) return [x, y];
-  for (let r = 8; r < s.w + s.h; r += 8)
+  for (let r = 8; r < s.w + s.h; r += 8) {
     for (let i = 0; i < 24; i++) {
       const u = x + cos((i * TAU) / 24) * r;
       const v = y + sin((i * TAU) / 24) * r;
       if (u > 8 && v > 8 && u < s.w - 8 && v < s.h - 8 && !deep(s, u, v)) return [u, v];
     }
+  }
   return [x, y];
 }
 function fords(s, x1, y1, x2, y2) {
@@ -436,8 +444,9 @@ function fords(s, x1, y1, x2, y2) {
     if (
       side(x1, y1, x2, y2, a[0], a[1]) > 0 !== side(x1, y1, x2, y2, b[0], b[1]) > 0 &&
       side(a[0], a[1], b[0], b[1], x1, y1) > 0 !== side(a[0], a[1], b[0], b[1], x2, y2) > 0
-    )
+    ) {
       n++;
+    }
   }
   return n;
 }
@@ -454,8 +463,9 @@ function ways(s) {
   const P = [];
   const h = RULES.bridge.half;
   const m = RULES.water.margin; // [x, y, sideways x, y, how near counts as there]
-  for (const [x, y, ux, uy] of s.bridges)
+  for (const [x, y, ux, uy] of s.bridges) {
     P.push([x + ux * h, y + uy * h, -uy, ux, 16], [x - ux * h, y - uy * h, -uy, ux, 16]);
+  }
   for (const v of shores(s)) {
     let px = 1e9;
     let py = 1e9;
@@ -481,8 +491,9 @@ function ways(s) {
         y > s.h - 12 ||
         deep(s, x, y) ||
         shoreDist(s, x, y) < m * 0.6
-      )
+      ) {
         continue;
+      }
       P.push([(px = x), (py = y), nx, ny, 30]);
     }
   }
@@ -492,14 +503,18 @@ function ways(s) {
     P.map((b, j) => (i === j ? 0 : i < B && j === (i ^ 1) ? 2 * h : leg(s, a[0], a[1], b[0], b[1]))),
   );
   const via = P.map(() => P.map((_, j) => j));
-  for (let k = 0; k < n; k++)
-    for (let i = 0; i < n; i++)
-      if (far[i][k] < 1e9)
-        for (let j = 0; j < n; j++)
+  for (let k = 0; k < n; k++) {
+    for (let i = 0; i < n; i++) {
+      if (far[i][k] < 1e9) {
+        for (let j = 0; j < n; j++) {
           if (far[i][k] + far[k][j] < far[i][j] - 1e-6) {
             far[i][j] = far[i][k] + far[k][j];
             via[i][j] = via[i][k];
           }
+        }
+      }
+    }
+  }
   return (g.ways = { key, river: s.river, bridges: s.bridges, P, far, via });
 }
 // The quickest way between two places, by bridges and round lakes. a and b are its first and last turns, or -1 when straight is best.
@@ -553,12 +568,13 @@ function turns(s, t, a, b) {
 function hidden(s, t, pid) {
   if (t.land !== WOOD || ally(s, t.o, pid)) return false;
   const R = RULES.wood.spot; // teammates share what they see
-  for (const u of s.troops)
+  for (const u of s.troops) {
     if (ally(s, u.o, pid)) {
       const dx = u.x - t.x;
       const dy = u.y - t.y;
       if (dx * dx + dy * dy < R * R) return false;
     }
+  }
   return !s.structs.some(
     (b) => ally(s, b.o, pid) && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius + 40,
   );
@@ -593,7 +609,7 @@ function wallGrid(s) {
       let i = Math.max(0, Math.floor((Math.min(w.x1, w.x2) - p) / WC));
       i <= Math.min(cols - 1, Math.floor((Math.max(w.x1, w.x2) + p) / WC));
       i++
-    )
+    ) {
       for (
         let j = Math.max(0, Math.floor((Math.min(w.y1, w.y2) - p) / WC));
         j <= Math.min(rows - 1, Math.floor((Math.max(w.y1, w.y2) + p) / WC));
@@ -602,6 +618,7 @@ function wallGrid(s) {
         const k = i * rows + j;
         g.cells[k] === NONE ? (g.cells[k] = [w]) : g.cells[k].push(w);
       }
+    }
   }
   return g;
 }
@@ -687,7 +704,7 @@ function nearestEnemy(s, t, R) {
   const i1 = Math.min(cols - 1, Math.floor((tx + R) / TC));
   const j0 = Math.max(0, Math.floor((ty - R) / TC));
   const j1 = Math.min(rows - 1, Math.floor((ty + R) / TC));
-  for (let i = Math.max(0, Math.floor((tx - R) / TC)); i <= i1; i++)
+  for (let i = Math.max(0, Math.floor((tx - R) / TC)); i <= i1; i++) {
     for (let j = j0; j <= j1; j++) {
       const k = i * rows + j;
       if (!(sides[k] & mine)) continue;
@@ -707,6 +724,7 @@ function nearestEnemy(s, t, R) {
         }
       }
     }
+  }
   return best;
 }
 const BIG = new Set([
@@ -764,7 +782,7 @@ function blank({ players: n, w, h, seed = 1, colors = null, human = true }) {
     crates: null,
     place: null,
   };
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
     s.players.push({
       id: i,
       team: i,
@@ -784,7 +802,8 @@ function blank({ players: n, w, h, seed = 1, colors = null, human = true }) {
       rush: 0,
       opened: 0,
       by: NOBODY,
-    }); // by: who took their last base
+    });
+  } // by: who took their last base
   return s;
 }
 // The lie of the land. A country is a shape (the outline of its land) and a climate (what grows on it). Whatever is
@@ -860,8 +879,9 @@ function create({
     (!RULES.water.coast && (SHAPES[form].coast || SHAPES[form].land)) ||
     (!RULES.river.on && SHAPES[form].heart === 'moat') ||
     (!RULES.water.lakes && SHAPES[form].mere)
-  )
+  ) {
     form = 'plains';
+  }
   const F = SHAPES[form];
   const ratio = F.ratio || 0.74;
   const wide = (1250 + n * 160) * (F.size || 1) * Math.sqrt(0.74 / ratio);
@@ -919,7 +939,7 @@ function create({
   if (F.heart === 'moat') moat(s);
   else if (RULES.river.on && rnd(s) < A.river && !F.land && !F.dry) makeRiver(s, a0);
   if (RULES.neutrals) {
-    if (F.mere)
+    if (F.mere) {
       for (const i of [0, Math.floor(n / 2)]) {
         // one on either shore, each halfway between two bases, or the only one would be somebody's gift
         const a = a0 + ((i + 0.5) * TAU) / n;
@@ -928,11 +948,12 @@ function create({
           r < 0.4 &&
           (deep(s, cx + cos(a) * w * r, cy + sin(a) * h * r) ||
             shoreDist(s, cx + cos(a) * w * r, cy + sin(a) * h * r) < 64)
-        )
+        ) {
           r += 0.01;
+        }
         scatter(s, 'castle', cx + cos(a) * w * r, cy + sin(a) * h * r, 200);
       }
-    else if (parts.castles)
+    } else if (parts.castles) {
       for (const a of parts.castles) {
         let r = 0.3;
         let p; // inland from the middle, as far as a castle needs
@@ -945,7 +966,7 @@ function create({
         );
         scatter(s, 'castle', ...p, 200);
       }
-    else scatter(s, 'castle', cx, cy, 260);
+    } else scatter(s, 'castle', cx, cy, 260);
     for (let i = 0; i < n; i++) {
       if (parts.posts?.[i]) {
         scatter(s, 'barracks', ...parts.posts[i], 260);
@@ -959,7 +980,7 @@ function create({
     const r = 150 + n * 7;
     const a = rnd(s) * TAU;
     s.hills.push([Math.round(cx), Math.round(cy), r]);
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 3; i++) {
       s.hills.push(
         ...ground(
           [[r * 0.78, 0, r * (0.5 + rnd(s) * 0.12)]],
@@ -969,8 +990,9 @@ function create({
           sin(a + (i * TAU) / 3),
         ),
       );
+    }
   }
-  if (F.heart === 'wildwood' && RULES.wood.on)
+  if (F.heart === 'wildwood' && RULES.wood.on) {
     for (const [far, r, m] of [
       [122, 76, 7],
       [222, 66, 8 + n],
@@ -984,11 +1006,14 @@ function create({
           Math.round(r * (0.85 + rnd(s) * 0.25)),
         ]);
       }
-    } // a clearing in the middle, for the castle
+    }
+  } // a clearing in the middle, for the castle
   const flood = (c) => s.lakes.push(pool(s, c[0], c[1], c[2] / 1.12, 0.06)); // [x, y, r] is the room a lake may take up
-  if (RULES.water.lakes)
-    for (let k = A.lakes - (A.ponds && n > 5 ? 1 : 0); k > 0; k--)
+  if (RULES.water.lakes) {
+    for (let k = A.lakes - (A.ponds && n > 5 ? 1 : 0); k > 0; k--) {
       grow(s, a0, 'lake', A.ponds ? pond : lake(s, 150)).forEach(flood);
+    }
+  }
   // Regions, on a mixed map: one between each two bases, of two to four kinds in turn. On the continents, one to each.
   const kinds = [];
   if (mixed) {
@@ -1014,19 +1039,22 @@ function create({
   if (RULES.hill.on) {
     each('highland', 3, (i) => s.hills.push(...patch(s, a0, i + off, 'hill', hill(84))));
     each('ranges', 2, (i) => s.hills.push(...patch(s, a0, i + off, 'hill', hill(72, 'range'))));
-    for (let k = 1 + A.hills - (n > 5 && A.hills > 0 ? 1 : 0); k > 0; k--)
+    for (let k = 1 + A.hills - (n > 5 && A.hills > 0 ? 1 : 0); k > 0; k--) {
       s.hills.push(...grow(s, a0, 'hill', hill(A.hills ? 82 : 74, A.form)));
+    }
   }
   if (RULES.wood.on) {
     each('forest', 4, (i) => s.woods.push(...patch(s, a0, i + off, 'wood', wood(true))));
     each('fens', 2, (i) => s.woods.push(...patch(s, a0, i + off, 'wood', wood(false, 'grove'))));
-    for (let k = Math.max(1, (n < 3 ? 3 : n < 6 ? 2 : 1) + A.woods); k > 0; k--)
+    for (let k = Math.max(1, (n < 3 ? 3 : n < 6 ? 2 : 1) + A.woods); k > 0; k--) {
       s.woods.push(...grow(s, a0, 'wood', wood(A.big)));
+    }
   }
   const B = s.structs.filter((b) => b.k === 'base');
   s.place = [form, mixed ? 'mixed' : air];
-  if (form !== 'plains' && s.structs.some((b) => quickest(s, B[0].x, B[0].y, b.x, b.y).cost >= 1e9))
-    return create({ players, seed: seed + 7919, colors, human, teams, shape: 'plains', climate: 'meadow' }); // somebody is cut off: never seen, never allowed
+  if (form !== 'plains' && s.structs.some((b) => quickest(s, B[0].x, B[0].y, b.x, b.y).cost >= 1e9)) {
+    return create({ players, seed: seed + 7919, colors, human, teams, shape: 'plains', climate: 'meadow' });
+  } // somebody is cut off: never seen, never allowed
   return s;
 }
 // What to call a map, for anyone who looks at it.
@@ -1061,12 +1089,14 @@ function makeCoast(s, a0, F) {
   const gap = (i) => a0 + ((i + 0.5) * TAU) / n;
   const first = Math.floor(rnd(s) * n);
   const bays = [];
-  if (F.bays)
-    for (let i = 0; i < Math.min(n, F.bays); i++)
+  if (F.bays) {
+    for (let i = 0; i < Math.min(n, F.bays); i++) {
       bays.push([
         gap(F.bays === 2 ? first + i * Math.floor(n / 2) : first + i),
         F.bays > 2 ? 0.34 + rnd(s) * 0.06 : F.bays === 2 ? 0.44 + rnd(s) * 0.12 : 0.55 + rnd(s) * 0.15,
       ]);
+    }
+  }
   const wide = Math.min(0.8, ((0.46 * TAU) / n) * (F.bays === 1 ? 1.15 : 1));
   const p = [0, 1, 2].map(() => rnd(s) * TAU);
   const v = [];
@@ -1100,22 +1130,26 @@ function makeCoast(s, a0, F) {
     ]);
   }
   // Straight shores between two corners can still cut close: move both corners out until they do not.
-  for (let k = 0; k < 6; k++)
-    for (let i = 0; i < N; i++)
+  for (let k = 0; k < 6; k++) {
+    for (let i = 0; i < N; i++) {
       for (const b of bases) {
         const p = v[i];
         const q = v[(i + 1) % N];
         const d = segDist(b.x, b.y, ...p, ...q);
-        if (d < RULES.gate.radius + 44)
+        if (d < RULES.gate.radius + 44) {
           for (const c of [p, q]) {
             const l = hyp(c[0] - b.x, c[1] - b.y);
-            for (const j of [0, 1])
+            for (const j of [0, 1]) {
               c[j] = Math.max(
                 10,
                 Math.min((j ? s.h : s.w) - 10, Math.round(c[j] + ((c[j] - (j ? b.y : b.x)) / l) * 9)),
               );
+            }
           }
+        }
       }
+    }
+  }
   if (bases.every((b) => inside(v, b.x, b.y))) s.coast = v;
 }
 // ---- worlds built of parts ---------------------------------------------------
@@ -1269,7 +1303,7 @@ function mould(s, field) {
   const R = RULES.gate.radius + 72;
   const f = new Float64Array(n * m);
   const bases = s.structs.filter((b) => b.k === 'base');
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
     for (let j = 0; j < m; j++) {
       const x = i * q;
       const y = j * q;
@@ -1277,6 +1311,7 @@ function mould(s, field) {
       for (const b of bases) v = join(v, R - hyp(x - b.x, y - b.y), 40);
       f[i * m + j] = Math.min(v, Math.min(x, s.w - x, y, s.h - y) - 14) || 1e-6;
     }
+  }
   // Walk round each square: where the land ends the shore comes in, and it goes out again where the land begins. An edge is its first corner, and which way it runs.
   const next = new Map();
   const onEdge = (e) => {
@@ -1287,19 +1322,21 @@ function mould(s, field) {
     const k = f[c] / (f[c] - f[c + d]);
     return e % 2 ? [i * q, (j + k) * q] : [(i + k) * q, j * q];
   };
-  for (let i = 0; i < n - 1; i++)
+  for (let i = 0; i < n - 1; i++) {
     for (let j = 0; j < m - 1; j++) {
       const c = i * m + j;
       const ring = [c, c + m, c + m + 1, c + 1];
       const edge = [c * 2, (c + m) * 2 + 1, (c + 1) * 2, c * 2 + 1];
       const land = ring.map((k) => f[k] > 0);
-      for (let k = 0; k < 4; k++)
+      for (let k = 0; k < 4; k++) {
         if (land[k] && !land[(k + 1) % 4]) {
           let o = (k + 1) % 4;
           while (land[o] || !land[(o + 1) % 4]) o = (o + 1) % 4;
           next.set(edge[k], edge[o]);
         }
+      }
     }
+  }
   const loops = [];
   for (const from of next.keys()) {
     const v = [];
@@ -1317,15 +1354,17 @@ function mould(s, field) {
     return a / 2;
   };
   const smooth = (v) => {
-    for (let k = 0; k < 3; k++)
+    for (let k = 0; k < 3; k++) {
       v = v.map((p, i) => {
         const a = v[(i + v.length - 1) % v.length];
         const b = v[(i + 1) % v.length];
         return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4];
       });
+    }
     const out = [];
-    for (const p of v)
+    for (const p of v) {
       if (!out.length || hyp(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) >= 34) out.push(p);
+    }
     return out.map((p) => p.map(Math.round));
   };
   const all = loops.map((v) => [v, Math.abs(area(v))]).sort((a, b) => b[1] - a[1]);
@@ -1346,7 +1385,7 @@ function makeBridges(s, ring = null) {
   // ring: round a moat, one facing every base instead
   const v = s.river;
   const on = [];
-  for (let i = 1; i < v.length - 1; i++)
+  for (let i = 1; i < v.length - 1; i++) {
     if (
       v[i][0] > 70 &&
       v[i][1] > 70 &&
@@ -1354,8 +1393,10 @@ function makeBridges(s, ring = null) {
       v[i][1] < s.h - 70 &&
       !deep(s, ...v[i]) &&
       (!shores(s).length || shoreDist(s, ...v[i]) > 85)
-    )
+    ) {
       on.push(i);
+    }
+  }
   const n = s.players.length;
   const want = ring !== null ? n : n < 4 ? 2 : n < 6 ? 3 : 4;
   const shift = (rnd(s) - 0.5) * 0.12;
@@ -1373,8 +1414,9 @@ function makeBridges(s, ring = null) {
       if (
         s.structs.some((b) => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + 70 : 100)) ||
         s.bridges.some((b) => hyp(b[0] - x, b[1] - y) < (ring !== null ? 170 : 260))
-      )
+      ) {
         continue;
+      }
       s.bridges.push([x, y, -dy / l, dx / l]);
       break;
     }
@@ -1437,8 +1479,9 @@ const HILLS = {
 const WOODS = {
   clump: (s, r) => {
     const out = [[0, 0, r]];
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 3; i++) {
       out.push([cos(i * 2.1) * r * 0.95, sin(i * 2.1) * r * 0.95, r * (0.6 + rnd(s) * 0.3)]);
+    }
     return out;
   },
   grove: (s, r) => [
@@ -1448,8 +1491,9 @@ const WOODS = {
   belt: (s, r) => row(5 + Math.floor(rnd(s) * 2), r * 0.8, 1, (rnd(s) - 0.5) * 0.7, () => 0.8 + rnd(s) * 0.4),
   great: (s, r) => {
     const out = [[0, 0, r * 1.25]];
-    for (let i = 0; i < 6; i++)
+    for (let i = 0; i < 6; i++) {
       out.push([cos((i * TAU) / 6) * r * 1.35, sin((i * TAU) / 6) * r * 1.35, r * (0.6 + rnd(s) * 0.4)]);
+    }
     return out;
   },
 };
@@ -1499,8 +1543,9 @@ function grow(s, a0, kind, shape) {
             room(s, u, v, r, kind === 'lake', kind === 'hill') &&
             !fits.some((f) => within(f, u, v, r + (kind === 'lake' ? 74 : 22))),
         )
-      )
+      ) {
         fits.push(bits);
+      }
     }
     if (fits.length > best.length) best = fits;
   }
@@ -1582,8 +1627,9 @@ function scatter(s, k, x, y, reach) {
       !blockedAt(s, NOBODY, k, px, py) &&
       (!shores(s).length || shoreDist(s, px, py) > 62) &&
       s.structs.every((b) => hyp(b.x - px, b.y - py) > 165)
-    )
+    ) {
       return addStruct(s, k, NOBODY, px, py);
+    }
   }
 }
 function addStruct(s, k, o, x, y) {
@@ -1653,14 +1699,16 @@ function wallBlockedAt(s, pid, seg, also = []) {
     Math.min(seg.x1, seg.x2, seg.y1, seg.y2) < 6 ||
     Math.max(seg.x1, seg.x2) > s.w - 6 ||
     Math.max(seg.y1, seg.y2) > s.h - 6
-  )
+  ) {
     return 'Off the map';
+  }
   if (
     s.river.length &&
     Math.min(riverDist(s, mx, my), riverDist(s, seg.x1, seg.y1), riverDist(s, seg.x2, seg.y2)) <
       RULES.river.width / 2
-  )
+  ) {
     return 'Water';
+  }
   if (deep(s, mx, my) || deep(s, seg.x1, seg.y1) || deep(s, seg.x2, seg.y2)) return 'Water';
   for (const b of s.structs) {
     const d = segDist(b.x, b.y, seg.x1, seg.y1, seg.x2, seg.y2);
@@ -1668,10 +1716,13 @@ function wallBlockedAt(s, pid, seg, also = []) {
     if (b.k === 'base' && !ally(s, b.o, pid) && d < RULES.gate.radius + 14) return 'Inside a rival gate';
   }
   const mine = shrink(seg, 7);
-  for (const l of [s.walls, also])
-    for (const w of l)
-      if (hyp((w.x1 + w.x2) / 2 - mx, (w.y1 + w.y2) / 2 - my) < 60 && segSeg(mine, shrink(w, 7)) < 9)
+  for (const l of [s.walls, also]) {
+    for (const w of l) {
+      if (hyp((w.x1 + w.x2) / 2 - mx, (w.y1 + w.y2) / 2 - my) < 60 && segSeg(mine, shrink(w, 7)) < 9) {
         return 'A wall is here';
+      }
+    }
+  }
   return '';
 }
 function place(s, pid, k, x, y) {
@@ -1737,7 +1788,7 @@ const num = (...v) => v.every((n) => typeof n === 'number' && Number.isFinite(n)
 function apply(s, pid, c) {
   if (!Array.isArray(c) || !s.players[pid]) return null;
   const [k, ...v] = c;
-  if (k === 'go' && num(v[0], v[1]) && !offMap(s, v[0], v[1]))
+  if (k === 'go' && num(v[0], v[1]) && !offMap(s, v[0], v[1])) {
     return order(
       s,
       pid,
@@ -1745,18 +1796,22 @@ function apply(s, pid, c) {
       v[0],
       v[1],
     );
-  if (k === 'put' && (v[0] === 'barracks' || v[0] === 'castle' || v[0] === 'strike') && num(v[1], v[2]))
+  }
+  if (k === 'put' && (v[0] === 'barracks' || v[0] === 'castle' || v[0] === 'strike') && num(v[1], v[2])) {
     return place(s, pid, v[0], v[1], v[2]);
+  }
   if (k === 'wall' && Array.isArray(v[0])) {
-    for (const w of v[0].slice(0, 60))
+    for (const w of v[0].slice(0, 60)) {
       if (
         Array.isArray(w) &&
         w.length === 4 &&
         num(...w) &&
         hyp(w[2] - w[0], w[3] - w[1]) < RULES.wall.length * 1.1 &&
         hyp(w[2] - w[0], w[3] - w[1]) > 8
-      )
+      ) {
         placeWall(s, pid, { x1: w[0], y1: w[1], x2: w[2], y2: w[3] });
+      }
+    }
     return true;
   }
   if (k === 'yield') return concede(s, pid);
@@ -1805,8 +1860,9 @@ function mark(s) {
     f(d.x);
     f(d.cap);
   }
-  for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes])
+  for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) {
     for (const c of l) for (const v of c) f(v);
+  }
   f(s.crown);
   for (const k of s.morrow || []) f(KINDS.indexOf(k));
   for (const p of s.players) {
@@ -1867,13 +1923,14 @@ function morning(s) {
   const pair = s.morrow || deal(s);
   s.morrow = deal(s); // nothing was announced before the first dawn, or in an older save
   if (!tale(s) || s.final !== null) crumble(s);
-  for (const p of s.players)
+  for (const p of s.players) {
     if (p.alive) {
       if (s.final === null) p.inv.wall += RULES.dailyWalls;
       p.offer = [...pair];
       if (p.stand) mendGate(s, p.id);
       if (p.mends && (s.final === null || tale(s))) mend(s, p); // or an endgame would never end
     }
+  }
   emit(s, 'day', { day: s.day });
 }
 // Walls out in the open last a few days. Those round a base of your side stand, until the endgame, when nothing stays walled in for long.
@@ -1886,11 +1943,12 @@ const rings = (s, w) =>
       hyp((w.x1 + w.x2) / 2 - b.x, (w.y1 + w.y2) / 2 - b.y) < RULES.gate.radius + 12,
   );
 function crumble(s) {
-  for (const w of s.walls)
+  for (const w of s.walls) {
     if ((w.hp -= s.final !== null ? RULES.final.wear : rings(s, w) ? 0 : RULES.wall.wear) <= 0) {
       fell(s, w);
       emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o });
     }
+  }
   s.walls = s.walls.filter((w) => w.hp > 0);
   cache(s).walls = null;
 }
@@ -1903,8 +1961,9 @@ function mend(s, p) {
   let n = 0;
   for (const w of s.walls) if (w.o === p.id) w.hp = RULES.wall.hp;
   p.rubble = (p.rubble || []).filter(([x1, y1, x2, y2]) => {
-    if (s.troops.some((t) => !ally(s, t.o, p.id) && segDist(t.x, t.y, x1, y1, x2, y2) < RULES.mend.clear))
+    if (s.troops.some((t) => !ally(s, t.o, p.id) && segDist(t.x, t.y, x1, y1, x2, y2) < RULES.mend.clear)) {
       return true;
+    }
     if (!wallBlockedAt(s, p.id, { x1, y1, x2, y2 })) {
       addWall(s, p.id, x1, y1, x2, y2);
       n++;
@@ -1948,7 +2007,7 @@ function nearestOn(w, x, y) {
 function wallInWay(s, t, nx, ny) {
   let hit = null;
   let hd = RULES.wall.thick;
-  for (const w of wallsNear(s, nx, ny))
+  for (const w of wallsNear(s, nx, ny)) {
     if (
       !(
         (nx < w.x1 - hd && nx < w.x2 - hd) ||
@@ -1964,6 +2023,7 @@ function wallInWay(s, t, nx, ny) {
         hit = w;
       }
     }
+  }
   return hit;
 }
 // Look a short way along a rival wall for an opening, so breaches and loose ends get used.
@@ -1979,7 +2039,7 @@ function findGap(s, t, w, gx, gy) {
   }
   const foes = s.walls.filter((v) => !ally(s, v.o, t.o) && hyp(v.x1 - t.x, v.y1 - t.y) < 190);
   const open = (a, b, c, d) => !foes.some((v) => cross(a, b, c, d, v));
-  for (let k = 1; k <= 7; k++)
+  for (let k = 1; k <= 7; k++) {
     for (const g of rnd(s) < 0.5 ? [1, -1] : [-1, 1]) {
       const qx = t.x + ux * g * k * 14 - nx * 5;
       const qy = t.y + uy * g * k * 14 - ny * 5;
@@ -1995,12 +2055,14 @@ function findGap(s, t, w, gx, gy) {
         open(qx, qy, ex, ey) &&
         open(qx + ux * 9, qy + uy * 9, ex + ux * 9, ey + uy * 9) &&
         open(qx - ux * 9, qy - uy * 9, ex - ux * 9, ey - uy * 9)
-      )
+      ) {
         return [
           [qx, qy],
           [ex, ey],
         ];
+      }
     }
+  }
   return null;
 }
 const REST = 3; // steps between two thoughts of those who have nothing to do, and between two looks at the takeovers
@@ -2030,8 +2092,8 @@ function jostle(g, me, t, jumped) {
   const i1 = Math.min(cols - 1, Math.floor((x + wide) / size));
   const j0 = Math.max(0, Math.floor((y - wide) / size));
   const j1 = Math.min(rows - 1, Math.floor((y + wide) / size));
-  for (let i = Math.max(0, Math.floor((x - wide) / size)); i <= i1; i++)
-    for (let j = j0; j <= j1; j++)
+  for (let i = Math.max(0, Math.floor((x - wide) / size)); i <= i1; i++) {
+    for (let j = j0; j <= j1; j++) {
       for (let q = first[i * rows + j]; q >= 0; q = next[q]) {
         const dx = x - X[q];
         const dy = y - Y[q];
@@ -2043,6 +2105,8 @@ function jostle(g, me, t, jumped) {
         }
         NEAR[k] = q;
       }
+    }
+  }
   if (!m) return false;
   for (let k = 0; k < m; k++) {
     const r = NEAR[k];
@@ -2107,8 +2171,9 @@ function move(s, dt) {
       !(t.wait > 0) &&
       at >= 0 &&
       !lies[at]
-    )
-      continue; // standing about on plain ground in peace: a look round ten times a second is plenty
+    ) {
+      continue;
+    } // standing about on plain ground in peace: a look round ten times a second is plenty
     if (
       t.moving &&
       !t.wp &&
@@ -2116,8 +2181,9 @@ function move(s, dt) {
       !(t.wait > 0) &&
       (s.n + t.id) % 45 === 0 &&
       !(river && inWater(s, t.x, t.y))
-    )
-      route(s, t); // put off their way by a wall or a fight
+    ) {
+      route(s, t);
+    } // put off their way by a wall or a fight
     t.px = t.x;
     t.py = t.y;
     t.wall = 0;
@@ -2326,11 +2392,12 @@ function rally(s) {
   }
   const byId = wallGrid(s).byId;
   const posts = [];
-  for (const b of s.structs)
+  for (const b of s.structs) {
     if (b.o >= 0) {
       const r = RULES[b.k].attackRadius + 40;
       posts.push(b.x, b.y, r * r, team(s, b.o));
     }
+  }
   for (let j = 0; j < all.length; j++) {
     const e = all[j];
     const ex = e.x;
@@ -2339,8 +2406,9 @@ function rally(s) {
     const et = P[e.o].team;
     const bar = barred(s, e);
     const w = (e.wall && byId.get(e.wall)) || (!e.moving && e.raze && byId.get(e.raze)) || bar;
-    if (w && (e.wall || w === bar || segDist(ex, ey, w.x1, w.y1, w.x2, w.y2) < 17))
+    if (w && (e.wall || w === bar || segDist(ex, ey, w.x1, w.y1, w.x2, w.y2) < 17)) {
       upset |= 1 << team(s, w.o);
+    }
     for (let i = 0; i < posts.length; i += 4) {
       const u = posts[i] - ex;
       const v = posts[i + 1] - ey;
@@ -2362,11 +2430,12 @@ function rally(s) {
     const free = !at
       ? mine
       : mine.filter((t) => {
-          for (let i = 0; i < at.length; i += 3)
+          for (let i = 0; i < at.length; i += 3) {
             if (hyp(at[i] - t.x, at[i + 1] - t.y) < at[i + 2]) {
               t.raze = 0;
               return false;
             }
+          }
           return true;
         });
     if (F.length && free.length) help(s, free, F);
@@ -2378,9 +2447,10 @@ function rally(s) {
         W[i * 2 + 1] = walls[i].y1;
       }
     }
-    for (const t of free)
+    for (const t of free) {
       if (t.aid) t.raze = 0;
       else if (!(t.raze && byId.has(t.raze))) t.raze = walls.length ? razing(s, t, walls) : 0;
+    }
   }
 }
 let FLAT = new Float64Array(1024);
@@ -2540,11 +2610,12 @@ function battle(s) {
       continue;
     }
     let w = t.wall && wg.byId.get(t.wall);
-    if (!w && !t.moving)
+    if (!w && !t.moving) {
       w =
         wallsNear(s, t.x, t.y).find(
           (v) => !ally(s, v.o, t.o) && segDist(t.x, t.y, v.x1, v.y1, v.x2, v.y2) < 17,
         ) || barred(s, t);
+    }
     if (w && w.hp > 0 && (t.moving || (Math.floor(s.n / 15) + t.id) % RULES.troop.slack === 0)) {
       w.hp -= sieging(s, t.o) ? RULES.final.raze : 1;
       emit(s, 'hit', { x: t.x, y: t.y, o: w.o, id: w.id, by: t.id });
@@ -2574,7 +2645,7 @@ function capture(s, dt) {
     const j0 = Math.max(0, Math.floor((by - far) / TC));
     const j1 = Math.min(g.rows - 1, Math.floor((by + far) / TC));
     const mine = us < 0 ? 0 : 1 << us;
-    for (let i = Math.max(0, Math.floor((bx - far) / TC)); i <= i1; i++)
+    for (let i = Math.max(0, Math.floor((bx - far) / TC)); i <= i1; i++) {
       for (let j = j0; j <= j1; j++) {
         const k = i * g.rows + j;
         if (!(g.sides[k] & ~mine)) continue;
@@ -2587,6 +2658,7 @@ function capture(s, dt) {
           }
         }
       }
+    }
     // The clock only runs while the same colour has someone alive in the radius. A teammate who is there carries on; otherwise start over.
     if (b.capBy >= 0 && !near[b.capBy]) {
       b.capBy = near.findIndex((n, i) => n && ally(s, i, b.capBy));
@@ -2622,8 +2694,9 @@ function capture(s, dt) {
     }
     if (prize) g = gridTroops(s);
     emit(s, 'take', { id: b.id, x: b.x, y: b.y, o: now, was, b: b.k, prize });
-    if (b.k === 'base' && was >= 0 && !s.structs.some((q) => q.k === 'base' && q.o === was))
+    if (b.k === 'base' && was >= 0 && !s.structs.some((q) => q.k === 'base' && q.o === was)) {
       return knockOut(s, was, now, b);
+    }
   }
 }
 // ---- the crown and the last stand ---------------------------------------------
@@ -2649,11 +2722,12 @@ function fortunes(s) {
     s.siegeAt = s.t + F.first;
     emit(s, 'final', {});
   }
-  for (const p of s.players)
+  for (const p of s.players) {
     if (p.siege && !sieging(s, p.id)) {
       p.siege = 0;
       if (p.alive) emit(s, 'spent', { o: p.id });
     }
+  }
   const o = might.indexOf(top);
   const against = (o) => Math.max(...might.filter((_, i) => !ally(s, i, o)));
   const next = against(o);
@@ -2666,9 +2740,10 @@ function fortunes(s) {
     s.crown = now;
     emit(s, 'crown', { o: now, was });
   }
-  for (const p of s.players)
+  for (const p of s.players) {
     p.spur =
       duel && p.alive && RULES.behind.on ? Math.min(RULES.behind.most, top / Math.max(1, might[p.id])) : 1;
+  }
   for (const p of s.players) {
     const top = against(p.id); // a strong teammate does not make you outnumbered
     const last = p.alive && S.on && s.structs.reduce((n, b) => n + (b.k === 'base' && b.o === p.id), 0) === 1;
@@ -2705,8 +2780,9 @@ function mendGate(s, o) {
     else if (
       !wallBlockedAt(s, o, w) &&
       !s.troops.some((t) => !ally(s, t.o, o) && segDist(t.x, t.y, w.x1, w.y1, w.x2, w.y2) < 16)
-    )
+    ) {
       addWall(s, o, w.x1, w.y1, w.x2, w.y2);
+    }
   }
 }
 // ---- the endgame ---------------------------------------------------------------
@@ -2762,13 +2838,15 @@ function fairSpot(s) {
         within(s.woods, x, y, 30) ||
         deep(s, x, y) ||
         (shores(s).length && shoreDist(s, x, y) < (lake ? 45 : 70))
-      )
+      ) {
         continue;
+      }
       if (
         s.structs.some((b) => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + F.r : 80)) ||
         s.drops.some((d) => hyp(d.x - x, d.y - y) < F.r + 80)
-      )
+      ) {
         continue;
+      }
       if (strict && s.walls.some((w) => segDist(x, y, w.x1, w.y1, w.x2, w.y2) < 45)) continue;
       all.push([(homes.length > 2 ? apart : lead)((b) => hyp(b.x - x, b.y - y)), x, y]);
     }
@@ -2835,8 +2913,9 @@ function supply(s, dt) {
       // the four kinds come round in turn, shuffled
       if (!s.crates?.length) {
         s.crates = [...CRATES];
-        if (RULES.wagon.on && s.players.length >= RULES.wagon.from && !tale(s) && !s.coach)
+        if (RULES.wagon.on && s.players.length >= RULES.wagon.from && !tale(s) && !s.coach) {
           s.crates.push('wagon');
+        }
         for (let i = s.crates.length - 1; i > 0; i--) {
           const j = Math.floor(rnd(s) * (i + 1));
           [s.crates[i], s.crates[j]] = [s.crates[j], s.crates[i]];
@@ -2931,7 +3010,7 @@ function haul(s, d, who, dt) {
   let b = s.structs.find((b) => b.id === d.to && b.o === who);
   if (!b) {
     let far = 1e18;
-    for (const c of s.structs)
+    for (const c of s.structs) {
       if (c.k === 'base' && c.o === who) {
         const q = quickest(s, d.x, d.y, c.x, c.y).cost;
         if (q < far) {
@@ -2939,6 +3018,7 @@ function haul(s, d, who, dt) {
           b = c;
         }
       }
+    }
     if (!b) return;
     d.to = b.id;
     d.wp = null;
@@ -2964,7 +3044,7 @@ function haul(s, d, who, dt) {
   if (d.wp && l < 6) {
     d.wp.length > 1 ? d.wp.shift() : (d.wp = null);
   }
-  for (const t of s.troops)
+  for (const t of s.troops) {
     if (t.o === who && !t.moving && hyp(t.x - d.x, t.y - d.y) < ringOf(d)) {
       t.tx += u;
       t.ty += v;
@@ -2973,6 +3053,7 @@ function haul(s, d, who, dt) {
         t.ty = d.y;
       }
     }
+  }
   if (hyp(b.x - d.x, b.y - d.y) < RULES.gate.radius) {
     d.gone = true;
     openCrate(s, d, who);
@@ -3009,15 +3090,18 @@ function dropSpot(s, live) {
       within(s.woods, x, y, 30) ||
       deep(s, x, y) ||
       (shores(s).length && shoreDist(s, x, y) < 70)
-    )
+    ) {
       continue;
-    if (s.structs.some((b) => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + 80 : 105)))
+    }
+    if (s.structs.some((b) => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + 80 : 105))) {
       continue;
+    }
     if (
       s.walls.some((w) => segDist(x, y, w.x1, w.y1, w.x2, w.y2) < 45) ||
       s.drops.some((d) => hyp(d.x - x, d.y - y) < 400)
-    )
+    ) {
       continue;
+    }
     const near = live
       .map((p) => [
         Math.min(
@@ -3048,7 +3132,7 @@ function openCrate(s, d, o) {
   let n = 0;
   let from = NOBODY;
   p.opened = (p.opened || 0) + 1;
-  if (d.k === 'reinforce')
+  if (d.k === 'reinforce') {
     for (
       const most = Math.max(...s.players.map((q) => troopCount(s, q.id))),
         all = Math.max(R.reinforce[0], Math.min(R.reinforce[1], Math.round((most - troopCount(s, o)) / 3)));
@@ -3060,13 +3144,13 @@ function openCrate(s, d, o) {
       const r = 12 + Math.sqrt(n) * 11;
       addTroop(s, o, d.x + cos(a) * r, d.y + sin(a) * r);
     }
-  else if (d.k === 'wagon')
+  } else if (d.k === 'wagon') {
     for (; n < RULES.wagon.troops; n++) {
       const a = n * 2.39996;
       const r = 12 + Math.sqrt(n) * 11;
       addTroop(s, o, d.x + cos(a) * r, d.y + sin(a) * r);
     }
-  else if (d.k === 'siege') {
+  } else if (d.k === 'siege') {
     p.siege = s.t + RULES.final.days * RULES.daySeconds;
     for (; n < RULES.final.troops; n++) {
       const a = n * 2.39996;
@@ -3100,18 +3184,19 @@ function openCrate(s, d, o) {
 function bombs(s) {
   const R = RULES.strike;
   let hit = false;
-  for (const m of s.bombs)
+  for (const m of s.bombs) {
     if (s.t >= m.at) {
       m.gone = hit = true;
       emit(s, 'boom', { x: m.x, y: m.y, o: m.o });
-      for (const t of s.troops)
+      for (const t of s.troops) {
         if (hyp(t.x - m.x, t.y - m.y) < R.r && d6(s) <= R.dies) {
           t.dead = true;
           s.players[t.o].lost++;
           if (!ally(s, t.o, m.o)) s.players[m.o].kills++;
           emit(s, 'die', { x: t.x, y: t.y, o: t.o });
         }
-      for (const w of s.walls)
+      }
+      for (const w of s.walls) {
         if (segDist(m.x, m.y, w.x1, w.y1, w.x2, w.y2) < R.r) {
           const up = w.hp > 0;
           w.hp -= R.wall;
@@ -3120,7 +3205,9 @@ function bombs(s) {
             emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o });
           }
         }
+      }
     }
+  }
   if (hit) {
     s.bombs = s.bombs.filter((m) => !m.gone);
     s.troops = s.troops.filter((t) => !t.dead);
@@ -3193,7 +3280,7 @@ function fit(s) {
 function disembark(s) {
   s.structs = s.structs.filter((b) => RULES[b.k]);
   if (s.place && !SHAPES[s.place[0]]) s.place[0] = 'mere';
-  for (const t of s.troops)
+  for (const t of s.troops) {
     if (t.sail !== undefined) {
       if (t.sail || t.wp?.some((w) => w[3])) {
         [t.x, t.y] = ashore(s, t.x, t.y);
@@ -3203,6 +3290,7 @@ function disembark(s) {
       }
       delete t.sail;
     }
+  }
   return s;
 }
 

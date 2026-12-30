@@ -240,8 +240,9 @@ function raid(s, p, L, k) {
     if (out++ >= L.raids) return;
     const squad = Math.ceil(n * 1.3) + 4;
     if (k.free.length < squad) return;
-    if (!s.troops.some((t) => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 60))
+    if (!s.troops.some((t) => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 60)) {
       march(s, p, L, b, k.closest(b.x, b.y, squad));
+    }
   }
 }
 // The warlord's barracks go up as close to the nearest rival base as is safe: not so close to a last rival, who has nobody else to watch
@@ -314,13 +315,14 @@ function ring(s, p, L, mine) {
     }
   }
   if (!b) return;
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
     Sim.placeWall(s, p.id, {
       x1: b.x + cos((i * TAU) / n) * r,
       y1: b.y + sin((i * TAU) / n) * r,
       x2: b.x + cos(((i + 1) * TAU) / n) * r,
       y2: b.y + sin(((i + 1) * TAU) / n) * r,
     });
+  }
 }
 // The prowler goes from forest to forest: whoever passes one is ambushed, and it sets out from under the trees once there are enough for something near
 function prowl(s, p, L, k) {
@@ -360,7 +362,7 @@ function prowl(s, p, L, k) {
       return;
     }
   }
-  for (const [x, y] of s.woods)
+  for (const [x, y] of s.woods) {
     for (const b of k.others) {
       const q = hyp(b.x - x, b.y - y);
       if (q > 330 || b.o < 0) continue;
@@ -371,8 +373,10 @@ function prowl(s, p, L, k) {
         best = [x, y];
       }
     }
-  if (best && k.free.length >= 8)
+  }
+  if (best && k.free.length >= 8) {
     Sim.order(s, p.id, k.closest(best[0], best[1], Math.ceil(k.free.length * 0.7)), best[0], best[1]);
+  }
 }
 // The engineer's castles go up between its foremost building without one and the nearest rival base
 function advance(s, p, L, mine) {
@@ -405,12 +409,13 @@ function advance(s, p, L, mine) {
         [top.x, top.y, 60],
         [x, y, 130],
       ]
-    : [[x, y, 130]])
+    : [[x, y, 130]]) {
     for (let i = 0; i < 12 && p.inv.castle > 0; i++) {
       const a = rnd(s) * TAU;
       const r = (wide * i) / 12;
       if (Sim.place(s, p.id, 'castle', u + cos(a) * r, v + sin(a) * r)) return;
     }
+  }
 }
 // The looter sets out as soon as a crate is announced, before it looks after anything but a building under attack. Whoever is marching past turns round for it too,
 // but for those on their way home, to another crate, or busy taking a building
@@ -479,8 +484,9 @@ function tempered(V, T) {
     rob: T.rob,
     want: { ...V.want },
   };
-  for (const k of ['nerve', 'share', 'fronts', 'lurk', 'loot'])
+  for (const k of ['nerve', 'share', 'fronts', 'lurk', 'loot']) {
     if (T[k] !== undefined) L[k] = (V[k] || 0) * T[k];
+  }
   if (T.guard) L.guard = Math.max(V.guard - 6, Math.round(V.guard * T.guard));
   L.firstRaid = V.firstRaid * (T.early ?? 1) + (T.from || 0);
   L.share = Math.min(0.95, L.share);
@@ -512,7 +518,7 @@ function step(s, dt, level = 'normal') {
       ? { ...LEVELS[level], ...LEVELS[level].real }
       : LEVELS[level];
   const c = (s.clocks ||= s.players.map(() => rnd(s) * V.think)); // in the state, so a war handed to someone else goes on exactly alike
-  for (const p of s.players)
+  for (const p of s.players) {
     if (p.ai && p.alive) {
       if (V.temper) cast(s, p);
       const due = (c[p.id] -= dt) <= 0;
@@ -527,6 +533,7 @@ function step(s, dt, level = 'normal') {
         command(s, p, L);
       }
     }
+  }
 }
 function pick(s, p, L) {
   const have = (k) => s.structs.filter((b) => b.o === p.id && b.k === k).length;
@@ -543,7 +550,7 @@ function pick(s, p, L) {
 // The circle of forest or hill closest to any of these buildings. The list runs in seat order, so never just take the first.
 function nearest(list, from, d) {
   let m = null;
-  for (const c of list)
+  for (const c of list) {
     for (const b of from) {
       const q = hyp(b.x - c[0], b.y - c[1]);
       if (q < d) {
@@ -551,6 +558,7 @@ function nearest(list, from, d) {
         m = c;
       }
     }
+  }
   return m;
 }
 function build(s, p, L) {
@@ -564,8 +572,8 @@ function build(s, p, L) {
 }
 function usual(s, p, L, mine) {
   if (L.fort) fort(s, p, mine);
-  for (const k of ['barracks', 'castle'])
-    if (k === 'castle' || !(mine.filter((b) => b.k === k).length >= L.posts))
+  for (const k of ['barracks', 'castle']) {
+    if (k === 'castle' || !(mine.filter((b) => b.k === k).length >= L.posts)) {
       for (let i = 0; i < 14 && p.inv[k] > 0; i++) {
         const c = mine[Math.floor(rnd(s) * mine.length)];
         const a = rnd(s) * TAU;
@@ -574,6 +582,8 @@ function usual(s, p, L, mine) {
         if (top) Sim.place(s, p.id, k, top[0] + cos(a) * i * 12, top[1] + sin(a) * i * 12);
         else Sim.place(s, p.id, k, c.x + cos(a) * r, c.y + sin(a) * r);
       }
+    }
+  }
   // Walls: a short arc facing the closest rival, in front of something worth keeping.
   if (p.inv.wall >= 6) {
     const c = mine[Math.floor(rnd(s) * mine.length)];
@@ -602,7 +612,7 @@ function fort(s, p, mine) {
   const reach = RULES.castle.aura - 25;
   const theirs = s.structs.filter((b) => b.o >= 0 && !ally(s, b.o, p.id));
   const near = (a, x, y) => hyp(a.x - x, a.y - y) < reach;
-  for (const k of ['castle', 'barracks'])
+  for (const k of ['castle', 'barracks']) {
     while (p.inv[k] > 0) {
       const forts = mine.filter((b) => b.k === 'castle');
       const bare = mine.filter((b) => b.k !== 'castle' && !forts.some((f) => near(f, b.x, b.y)));
@@ -629,6 +639,7 @@ function fort(s, p, mine) {
       if (!b) break;
       mine.push(b);
     }
+  }
 }
 // A wagon: go for one nobody has, see ours home when rivals are about, and head off a rival's where it will be by the time we get there.
 function wagon(s, p, L, d, { free, rush, closest, foe }) {
@@ -649,8 +660,9 @@ function wagon(s, p, L, d, { free, rush, closest, foe }) {
       ((hyp(t.x - d.x, t.y - d.y) < 80 && !t.moving) || (t.moving && hyp(t.tx - q.x, t.ty - q.y) < 110)),
   ).length;
   const need = Math.ceil(rush(d, 170) * Math.min(1.3, L.nerve)) + (ours ? 4 : 6) - there;
-  if (need > (ours ? 0 : 3) && free.length >= (ours ? 1 : need))
+  if (need > (ours ? 0 : 3) && free.length >= (ours ? 1 : need)) {
     Sim.order(s, p.id, closest(q.x, q.y, need + 1), q.x, q.y);
+  }
 }
 // Aim an airstrike at the thickest crowd of rivals that is clear of our own troops.
 function strike(s, p, L) {
@@ -697,8 +709,9 @@ function march(s, p, L, b, ids) {
       Sim.deep(s, x, y) ||
       !Sim.dryWay(s, x, y, b.x, b.y) ||
       !Sim.dryWay(s, cx, cy, x, y)
-    )
+    ) {
       continue;
+    }
     q.wing = men
       .sort((t, u) => hyp(t.x - x, t.y - y) - hyp(u.x - x, u.y - y))
       .slice(0, Math.round(men.length * L.wing))
@@ -808,8 +821,8 @@ function command(s, p, L) {
     else free = free.filter((t) => hyp(t.x - b.x, t.y - b.y) > 90);
   }
   // A teammate whose base is in trouble gets whatever help their own people there lack.
-  if (s.teams)
-    for (const b of s.structs)
+  if (s.teams) {
+    for (const b of s.structs) {
       if (b.k === 'base' && b.o !== p.id && ally(s, b.o, p.id)) {
         const n = foes(b.x, b.y, 190);
         const need = Math.ceil(n * 1.2) + 2 - near(b.x, b.y, 190, (t) => !foe(t)).length;
@@ -818,9 +831,12 @@ function command(s, p, L) {
           need > 0 &&
           free.length >= L.guard + 4 &&
           !s.troops.some((t) => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 90)
-        )
+        ) {
           Sim.order(s, p.id, closest(b.x, b.y, Math.min(need, free.length - L.guard)), b.x, b.y);
+        }
       }
+    }
+  }
   const rush = (d, r) => {
     let n = 0;
     for (const t of theirs) if (hyp(t.x - d.x, t.y - d.y) < r || (L.tally && bound(t, d.x, d.y, 90))) n++;
@@ -845,8 +861,9 @@ function command(s, p, L) {
         // whoever gets this one probably wins, so send half of everyone, and more if that is not enough
         const there = s.troops.filter((t) => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length;
         const need = Math.ceil(rush(d, 220) * 1.2) + 10 - there;
-        if (need > 0 && free.length >= (L.tally ? need : Math.min(need, 8)) && rnd(s) < L.loot)
+        if (need > 0 && free.length >= (L.tally ? need : Math.min(need, 8)) && rnd(s) < L.loot) {
           Sim.order(s, p.id, closest(d.x, d.y, Math.max(need, Math.ceil(free.length / 2))), d.x, d.y);
+        }
         continue;
       }
       if (d.k === 'wagon') {
@@ -856,8 +873,9 @@ function command(s, p, L) {
       if (rnd(s) > L.loot || s.troops.some((t) => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < 60)) continue;
       const need = Math.ceil(rush(d, 160) * Math.min(1.2, L.nerve)) + 5;
       const squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
-      if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < (L.reach || 900))
+      if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < (L.reach || 900)) {
         Sim.order(s, p.id, closest(d.x, d.y, need + 2), d.x, d.y);
+      }
     }
   };
   if (behind) crates(); // nothing to lose
@@ -865,14 +883,16 @@ function command(s, p, L) {
   for (const b of mine) if (b.k === 'base') closest(b.x, b.y, L.guard);
   // And a few at every outpost, or a third side strolls in and takes it. In a duel they are better at the front.
   const rivals = s.players.filter((q) => q.alive && !ally(s, q.id, p.id));
-  if (L.keep && rivals.some((q) => !ally(s, q.id, rivals[0].id)))
-    for (const b of mine)
+  if (L.keep && rivals.some((q) => !ally(s, q.id, rivals[0].id))) {
+    for (const b of mine) {
       if (b.k !== 'base') {
         const at = (t) => hyp(t.tx - b.x, t.ty - b.y) < 90;
         let spare = s.troops.filter((t) => t.o === p.id && at(t)).length - L.keep;
         if (spare < 0) Sim.order(s, p.id, closest(b.x, b.y, -spare), b.x, b.y);
         free = free.filter((t) => !at(t) || spare-- > 0);
       }
+    }
+  }
   if (free.length < 4) return;
   if (!behind) crates();
   if (L.stay || free.length < 4) return;
@@ -926,8 +946,9 @@ function command(s, p, L) {
       if (
         def * L.nerve * (siege ? 0.75 : 1) + 4 > free.length &&
         !(full && L.share && free.length > 20 && power[p.id] > power[b.o])
-      )
-        continue; // not worth counting walls
+      ) {
+        continue;
+      } // not worth counting walls
       const walls = s.walls.filter((w) => foe(w) && Sim.cross(cx, cy, b.x, b.y, w)).length;
       const need = Math.ceil(def * L.nerve * steep(b)) + 4 + walls * (siege ? 0.5 : 2);
       if (free.length < need && !(full && L.share && free.length > 20 && power[p.id] > power[b.o])) continue;

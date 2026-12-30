@@ -26,8 +26,9 @@ async function run(b, tag, opts, touch, zoom) {
       ([lines, inv]) => {
         const s = __game.s;
         s.walls = [];
-        for (const [x1, y1, x2, y2, o = 0] of lines)
+        for (const [x1, y1, x2, y2, o = 0] of lines) {
           Sim.addWall(s, o, C[0] + x1, C[1] + y1, C[0] + x2, C[1] + y2);
+        }
         s.players[0].inv.wall = inv;
         return __game.cam.z;
       },
@@ -38,9 +39,11 @@ async function run(b, tag, opts, touch, zoom) {
     await p.keyboard.press('Escape');
     await p.click('#t-wall');
     await down(...at(path[0]));
-    for (let i = 1; i < path.length; i++)
-      for (let k = 1; k <= 12; k++)
+    for (let i = 1; i < path.length; i++) {
+      for (let k = 1; k <= 12; k++) {
         await move(...at([0, 1].map((c) => path[i - 1][c] + ((path[i][c] - path[i - 1][c]) * k) / 12)));
+      }
+    }
     await p.waitForTimeout(80);
     await p.screenshot({ path: `${out}/W-${tag}-${name}.png` });
     const joins = await p.evaluate(() => __game.view.ghost?.joins.length);

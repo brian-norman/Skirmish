@@ -131,8 +131,9 @@ async function reports(post, site) {
     { ...w, so: { ...so, tempers: 'a,<b>' } },
     { ...w, so: { ...so, beat: 'x y' } },
     { ...w, so: { ...so, two: '1.2' } },
-  ])
+  ]) {
     bad.push(await post(b));
+  }
   ok(
     'nonsense is refused',
     bad.every((x) => x === 400),
@@ -155,8 +156,9 @@ async function reports(post, site) {
     'tempers',
     'beat',
     'two',
-  ])
+  ]) {
     await ask(`ALTER TABLE wars DROP COLUMN ${c}`);
+  }
   const e = { ...w, war: 'eeeeeeee' };
   const row = async () => (await ask("SELECT * FROM wars WHERE war = 'eeeeeeee'"))[0];
   const put = await post({ ...e, so, device: 'phone' });
@@ -196,10 +198,11 @@ async function wars() {
   const errs = [];
   const pg = async (person = true, like = { viewport: { width: 760, height: 640 } }) => {
     const c = await b.newContext(like);
-    if (person)
+    if (person) {
       await c.addInitScript(() =>
         Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }),
       );
+    }
     const p = await c.newPage();
     p.on('pageerror', (e) => errs.push(e.message));
     p.posting = new Set();
@@ -390,8 +393,9 @@ async function wars() {
   await j.waitForSelector('#frRoom:not([hidden])');
   await h.waitForFunction(() => document.querySelector('#frSeats').textContent.includes('Ben'));
   await h.click('#frStart');
-  for (const p of [h, j])
+  for (const p of [h, j]) {
     await p.waitForFunction(() => Net.phase === 'play' && !document.querySelector('#hud').hidden);
+  }
   await nap(500);
   for (const p of [h, j]) await over(p, 0);
   for (const p of [h, j]) await p.waitForSelector('#end:not([hidden])');

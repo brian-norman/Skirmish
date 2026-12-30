@@ -325,7 +325,7 @@ function engine(ctx, seed = 1) {
   const voices = node('Gain', { gain: 1 });
   for (const f of ah) voices.connect(f);
   const choir = (t, notes, v, d) => {
-    for (const m of notes)
+    for (const m of notes) {
       sing(
         t,
         v,
@@ -338,6 +338,7 @@ function engine(ctx, seed = 1) {
         ],
         11,
       );
+    }
   };
   const bell = (t, m, v, pan, d = 2.4) => {
     const o = out(pan, 0.6, 0);
@@ -349,8 +350,9 @@ function engine(ctx, seed = 1) {
       [1.5, 0.3, 0.45],
       [2, 0.45, 0.4],
       [2.76, 0.22, 0.2],
-    ])
+    ]) {
       osc('sine', f * r, t, 0.003, v * a, d * l, o);
+    }
     tick(t, v * 0.5, pan, 2600, 0.03);
   };
   const tom = (t, k, v) => {
@@ -408,8 +410,9 @@ function engine(ctx, seed = 1) {
       P &&
       want === set &&
       (bars % 2 || bars < 8 || (day === m.day ? bars < 40 : false) || SETS[want].length < 2)
-    )
+    ) {
       return;
+    }
     if (want !== set) {
       set = want;
       bag = [...SETS[want]].reverse();
@@ -584,8 +587,9 @@ function engine(ctx, seed = 1) {
       timp(t + 3 * beat, root - 12, 0.22);
     }, // the blast itself is an fx
     prize(t, n, note) {
-      for (let i = 0; i < 7; i++)
+      for (let i = 0; i < 7; i++) {
         glass(t + (i * beat) / 2, note(4 + (i % 5)) + 12 + (i > 4 ? 12 : 0), 0.035, any([-0.5, 0, 0.5]));
+      }
     },
     base(t, n, note, root) {
       each([0, 1, 2], (j) => {
@@ -645,7 +649,7 @@ function engine(ctx, seed = 1) {
       brass(t + 8 * beat, root, 0.07, 4 * beat, 0.75);
     }, // and is on the way
     mend(t, n, note, root, k) {
-      for (let i = 0; i < Math.min(9, 3 + k); i++)
+      for (let i = 0; i < Math.min(9, 3 + k); i++) {
         anvil(
           t + i * beat + (i % 3) * 0.02,
           0.035 - i * 0.002,
@@ -653,6 +657,7 @@ function engine(ctx, seed = 1) {
           1000 + (i % 3) * 170,
           0.22,
         );
+      }
     }, // trowel and brick
     say(t0, n, note, root, k) {
       const f = ({ magpie: 390, duchess: 310, bees: 210, major: 120 }[k] || 150) * (1 + rnd() * 0.15);
@@ -760,8 +765,9 @@ function engine(ctx, seed = 1) {
         P.dark ? 0.032 : 0.026,
         d,
       );
-      if (P.choir && !m.calm && (force > 0.35 || night > 0.5))
+      if (P.choir && !m.calm && (force > 0.35 || night > 0.5)) {
         choir(t, [note(1), note(2), note(3)], 0.03 + 0.04 * force, d);
+      }
     }
     if (half === 0) {
       const part = (Math.floor(bar / 8) + turnOf) % 3;
@@ -774,26 +780,29 @@ function engine(ctx, seed = 1) {
     } // every third time round the tune rests
     if (n >= solo) {
       const sung = notes.get(k % (L * 8));
-      if (voice && sung)
+      if (voice && sung) {
         LEAD[voice](
           t,
           sung[0] + key,
           voice === 'brass' ? 0.05 + 0.03 * force : 0.05 + 0.02 * force,
           sung[1] * beat * 0.92,
         );
+      }
       const under = lift * (voice ? 0.6 : 1);
-      if (tune[at] !== null)
+      if (tune[at] !== null) {
         mallet(
           t,
           note(tune[at]) + 12,
           (at % 4 ? 0.08 : 0.12) * under * (1 - hot * 0.35),
           at % 2 ? 0.28 : -0.22,
         );
+      }
       const h = high[n % high.length];
       if (h !== null && bar % 4 > 1) glass(t, note(h) + 12, 0.032 * under, 0.5 * Math.sin(n * 0.7));
       const b = P.bass[at];
-      if (b !== '.' && (!m.calm || b < 'a'))
+      if (b !== '.' && (!m.calm || b < 'a')) {
         bass(t, deg(b, root) - 12, (b < 'a' ? 0.21 : 0.12) * (1 - 0.35 * hot), (b < 'a' ? 6 : 3) * beat);
+      }
       if (!m.calm) {
         const d = P.timp[at];
         if (d !== '.') timp(t, deg(d, root), (0.1 + 0.12 * force) * loud(d) * 1.15); // left, right
@@ -812,19 +821,21 @@ function engine(ctx, seed = 1) {
         }
         if (P.clock && at % 2 === 0) wood(t, at % 4 ? 1500 : 1900, 0.035, -0.5);
         if (hot > 0.3 && bar % 4 === 3 && at === L - 8) roll(t, 8, 0.07 * hot); // into the next phrase
-        if (force > 0.4 && (hot > 0.7 || (!voice && (hot > 0.3 || !(bar & 2)))))
-          for (const [when, i, long] of P.call)
+        if (force > 0.4 && (hot > 0.7 || (!voice && (hot > 0.3 || !(bar & 2))))) {
+          for (const [when, i, long] of P.call) {
             if (when === half) {
               const v = 0.045 + 0.055 * force;
               brass(t, note(i) - (voice ? 12 : 0), v * (voice ? 0.7 : 1), long * beat * 0.85);
               if (hot > 0.35 && !voice) brass(t, note(i) - 12, v * 0.9, long * beat * 0.85, 0.25);
             }
+          }
+        }
         const drive = Math.max(hot, P.urgent ? 0.5 : 0);
         const g = P.chug[at];
         if (drive > 0.15 && g !== '.') chug(t, deg(g, root), 0.08 * loud(g) * drive);
         if (hot > 0.3 && at % 4 === 0) kick(t, 0.2 * hot);
-        if (m.march && at % 4 === 0)
-          for (let i = 0; i < 3; i++)
+        if (m.march && at % 4 === 0) {
+          for (let i = 0; i < 3; i++) {
             tick(
               t + i * 0.013 + rnd() * 0.012,
               0.13 * m.march,
@@ -832,7 +843,9 @@ function engine(ctx, seed = 1) {
               at % 8 ? 420 : 340,
               0.07,
               0.3,
-            ); // boots, in time with the drums
+            );
+          }
+        } // boots, in time with the drums
       }
     }
     each(accents.splice(0), ([a, d]) => ANSWER[a]?.(t, n, note, root, d));
@@ -868,13 +881,16 @@ function engine(ctx, seed = 1) {
     const quiet = air * (1 - m.heat * 2);
     const pan = rnd() * 1.6 - 0.8;
     if (night > 0.5) {
-      if (rnd() < 0.3)
-        for (let i = 0; i < 3 + rnd() * 3; i++)
+      if (rnd() < 0.3) {
+        for (let i = 0; i < 3 + rnd() * 3; i++) {
           osc('sine', 4100 + pan * 300, t + i * 0.055, 0.008, 0.008 * quiet, 0.035, out(pan, 0.3, 0));
-      if (rnd() < 0.012 + 0.03 * (m.wood || 0))
+        }
+      }
+      if (rnd() < 0.012 + 0.03 * (m.wood || 0)) {
         each([0, 0.42, 0.6], (d, i) =>
           sing(t + d, 0.02 * quiet, i === 2 ? 0.45 : 0.16, 0.05, out(pan, 0.8, 0), [['sine', 370, 1]], 12),
         );
+      }
     } // an owl
     else if (rnd() < 0.05 + 0.13 * (m.wood || 0)) {
       const f = 2300 + rnd() * 1700;
@@ -915,8 +931,9 @@ function engine(ctx, seed = 1) {
     crumble(t, p, v, w) {
       glideTo(osc('sine', 100, t, 0.004, 0.24 * v, 0.3, out(p, w, 0)), 115, 45, t, 0.25);
       tick(t, 0.2 * v, p, 420, 0.4, w);
-      for (let i = 0; i < 6; i++)
+      for (let i = 0; i < 6; i++) {
         tick(t + 0.03 + i * 0.05 + rnd() * 0.03, 0.17 * v * (1 - i * 0.12), p, 1700 - i * 190, 0.05, w, 2.5);
+      }
     },
     recruit(t, p, v, w, k) {
       const f = hz(now.note(2 + (k % 3)) + 12);
@@ -942,7 +959,7 @@ function engine(ctx, seed = 1) {
       kick(t, 0.4 * v);
       tick(t, 0.5 * v, p, 260, 0.9, 0.5, 0.7);
       tick(t, 0.28 * v, p, 1300, 0.28, 0.5, 0.6);
-      for (let i = 0; i < 9; i++)
+      for (let i = 0; i < 9; i++) {
         tick(
           t + 0.22 + rnd() * 0.75,
           0.07 * v * rnd(),
@@ -952,11 +969,13 @@ function engine(ctx, seed = 1) {
           0.4,
           3,
         );
+      }
     }, // and bits come down
     chute(t, p, v, w) {
       v *= 2.2;
-      for (let i = 0; i < 9; i++)
+      for (let i = 0; i < 9; i++) {
         tick(t + i * 0.085, 0.05 * v * (1 - i * 0.07), p, 900 + (i % 2) * 350, 0.06, 0.4);
+      }
       swell(t, 0.05 * v, 0.25, 0.7, p, 1500, 500, 0.4);
     },
     land(t, p, v, w) {
@@ -1019,8 +1038,9 @@ function engine(ctx, seed = 1) {
     send: (t, k) => {
       glideTo(osc('triangle', 300, t, 0.004, 0.13, 0.13, out(0, 0.1, 0)), 260, 620, t, 0.1);
       tick(t, 0.08, 0, 2200, 0.09);
-      for (let i = 0; i < Math.min(5, k / 8); i++)
+      for (let i = 0; i < Math.min(5, k / 8); i++) {
         tick(t + 0.05 + i * 0.045, 0.1, ((i % 3) - 1) * 0.25, 380 + i * 30, 0.06);
+      }
     }, // the more there are, the more feet
     place: (t, k) => {
       glideTo(
@@ -1034,8 +1054,9 @@ function engine(ctx, seed = 1) {
       if (k === 'castle') {
         tick(t + 0.09, 0.16, 0, 420, 0.22, 0.3);
         wood(t + 0.1, 130, 0.22, 0);
-      } else if (k === 'barracks')
+      } else if (k === 'barracks') {
         for (let i = 0; i < 2; i++) wood(t + 0.1 + i * 0.1, 520 + i * 60, 0.14, 0.25);
+      }
     },
     bricks: (t, k) => {
       for (let i = 0; i < Math.min(8, k); i++) {
@@ -1219,9 +1240,9 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
       const b = s.structs.find((b) => b.id === e.id);
       if (b && own(b.o)) noise('recruit', b.x, b.y, { k: b.id });
     } else if (e.k === 'turn') noise('turn', e.x, e.y);
-    else if (e.k === 'aim')
+    else if (e.k === 'aim') {
       noise('falling', e.x, e.y, { k: Sim.RULES.strike.delay / (speed || 1), loud: 1.2 });
-    else if (e.k === 'boom') {
+    } else if (e.k === 'boom') {
       noise('boom', e.x, e.y);
       play('accent', 'boom');
     } else if (e.k === 'final') play('accent', 'final');
@@ -1247,11 +1268,11 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
       else if (e.o >= 0) play('accent', 'rival');
     } else if (e.k === 'stand') {
       if (own(e.o) && s.players[me].alive) play('accent', e.on ? 'stand' : 'held');
-    } else if (e.k === 'build')
+    } else if (e.k === 'build') {
       own(e.o)
         ? play('accent', 'build', s.structs.find((b) => b.x === e.x && b.y === e.y)?.k)
         : noise('raised', e.x, e.y, { k: s.structs.find((b) => b.x === e.x && b.y === e.y)?.k });
-    else if (e.k === 'mend') play('accent', 'mend', e.n);
+    } else if (e.k === 'mend') play('accent', 'mend', e.n);
     else if (e.k === 'say') {
       if (e.who) play('accent', 'say', e.who);
     } else if (e.k === 'join') play('accent', 'held');
@@ -1265,12 +1286,12 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
     }
   }
   // A melee is a few clashes from its nearest corners, spread over the half second between rolls
-  if (eng && war)
+  if (eng && war) {
     for (const [list, name, most] of [
       [fights, 'clash', 4],
       [fallen, 'fallen', 2],
       [hits, 'chip', 3],
-    ])
+    ]) {
       if (list.length && ready(name)) {
         list.sort(near);
         const loud = Math.min(1.5, 0.75 + list.length * 0.05);
@@ -1281,6 +1302,8 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
           if (at.v > 0.2) noise(name, e.x, e.y, { loud, late: i * 0.09 + Math.random() * 0.06 });
         }
       }
+    }
+  }
   if (mine) for (let i = 0; i < Math.min(3, mine); i++) play('touch', 'dice', n + i);
   if (eng && war && !calm) watch(s, me, noise);
   if (ear.now >= ear.next) {
@@ -1318,9 +1341,11 @@ function watch(s, me, noise) {
     }
     dial(d.id, d.mixed ? -1 : d.capBy, d.cap, 7, d.x, d.y, 'prying');
   }
-  for (const d of s.drops)
-    if (d.k === 'wagon' && d.cap >= 1 && d.capBy >= 0 && !d.mixed && !d.bar)
+  for (const d of s.drops) {
+    if (d.k === 'wagon' && d.cap >= 1 && d.capBy >= 0 && !d.mixed && !d.bar) {
       noise('creak', d.x, d.y, { v: 0.6 });
+    }
+  }
   const h = hourOf(s);
   const band = !!s.mission?.band?.length;
   if (ear.hour < Sim.RULES.evening && h >= Sim.RULES.evening) play('accent', 'dusk');
@@ -1356,7 +1381,7 @@ function survey(s, me, cam, W, H) {
   let feet = 0;
   for (const t of s.troops) if (t.moving && Math.abs(t.x - cam.x) < rx && Math.abs(t.y - cam.y) < ry) feet++;
   mood.march = Math.min(1, feet / 45) * zoom;
-  if (s.river.length || s.lakes.length || s.coast.length)
+  if (s.river.length || s.lakes.length || s.coast.length) {
     mood.water =
       Math.max(
         0,
@@ -1366,18 +1391,21 @@ function survey(s, me, cam, W, H) {
             : Math.min(Sim.riverDist(s, cam.x, cam.y), Sim.shoreDist(s, cam.x, cam.y))) /
             (reach + 60),
       ) * zoom;
-  for (const [x, y, r] of s.woods)
+  }
+  for (const [x, y, r] of s.woods) {
     mood.wood = Math.max(
       mood.wood,
       zoom * (1 - (Math.sqrt((x - cam.x) ** 2 + (y - cam.y) ** 2) - r) / (reach + 60)),
     );
+  }
   mood.wood = Math.max(0, Math.min(1, mood.wood));
 }
-if (globalThis.document)
+if (globalThis.document) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) ctx?.suspend();
     else if (ctx) wake();
-  }); // never the first start: that needs a tap
+  });
+} // never the first start: that needs a tap
 export const Music = {
   wake,
   set,

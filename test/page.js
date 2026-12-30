@@ -16,11 +16,12 @@ async function browse(runs, options) {
   const srv = await serve();
   const b = await chromium.launch(options);
   baseURL = `http://localhost:${srv.address().port}/`;
-  for (const r of await Promise.allSettled(runs(b)))
+  for (const r of await Promise.allSettled(runs(b))) {
     if (r.status === 'rejected') {
       console.log('FAIL', r.reason.message.slice(0, 600));
       process.exitCode = 1;
     }
+  }
   await b.close();
   srv.close();
 }

@@ -36,7 +36,7 @@ function learn(wars, W = [1, 1, 0]) {
       [0, 1, 0],
       [0, 0, 1],
     ];
-    for (const r of wars)
+    for (const r of wars) {
       if (r.over !== null) {
         const X = prepare(r);
         const each = 1 / Math.max(1, X.length); // a long war counts no more than a short one
@@ -60,6 +60,7 @@ function learn(wars, W = [1, 1, 0]) {
           }
         }
       }
+    }
     const d = solve(H, g);
     const most = Math.max(...d.map(Math.abs));
     const k = most > 2 ? 2 / most : 1;
@@ -74,11 +75,12 @@ function solve(A, b) {
     let p = i;
     for (let j = i + 1; j < F; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j;
     [M[i], M[p]] = [M[p], M[i]];
-    for (let j = 0; j < F; j++)
+    for (let j = 0; j < F; j++) {
       if (j !== i) {
         const q = M[j][i] / M[i][i];
         for (let k = i; k <= F; k++) M[j][k] -= q * M[i][k];
       }
+    }
   }
   return M.map((r, i) => r[F] / r[i]);
 }
@@ -111,13 +113,14 @@ function story(r, W) {
     if (k && k % perDay === 0) swings.push(Math.max(...p.map((x, i) => Math.abs(x - P[k - perDay][i]))));
   });
   const lost = [];
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
     if (i !== won) {
       const gone = r.out[i] ?? end;
       let k = Math.min(P.length - 1, Math.floor(gone / step));
       while (k > 0 && P[k][i] < 0.2 / n) k--;
       lost.push(gone - Math.min(gone, (k + 1) * step));
     }
+  }
   return {
     leads,
     doubt: won === null ? null : doubt / end,
@@ -304,11 +307,12 @@ function gap(r) {
   const ks = Object.keys(USUAL);
   let all = 0;
   let pairs = 0;
-  for (let i = 0; i < r.n; i++)
+  for (let i = 0; i < r.n; i++) {
     for (let j = 0; j < i; j++) {
       all += Math.sqrt(mean(ks.map((k) => ((r.did[i][k] - r.did[j][k]) / USUAL[k]) ** 2)));
       pairs++;
     }
+  }
   return all / pairs / LUCK;
 }
 function measure(R, W) {
@@ -383,9 +387,9 @@ function honest(R) {
   for (let f = 0; f < 5; f++) {
     const W = learn(R.filter((_, i) => i % 5 !== f));
     R.forEach((r, i) => {
-      if (i % 5 === f && r.over !== null)
+      if (i % 5 === f && r.over !== null) {
         chances(r, W).forEach((p, k) => {
-          if (k)
+          if (k) {
             p.forEach((x, j) => {
               if (!x) return;
               const b = bins[x < 0.3 ? 0 : x < 0.7 ? 1 : 2];
@@ -394,7 +398,9 @@ function honest(R) {
               b[1] += w * x;
               b[2] += w * (j === r.over);
             });
+          }
         });
+      }
     });
   }
   return bins.map(([n, said, came]) => (n ? [(100 * said) / n, (100 * came) / n] : null));
@@ -413,7 +419,7 @@ function field(R, ids) {
   const sat = Array(K).fill(0);
   const met = ids.map(() => Array(K).fill(0));
   const beat = ids.map(() => Array(K).fill(0));
-  for (const r of R)
+  for (const r of R) {
     if (r.over !== null) {
       const w = r.seats[r.over];
       const here = r.seats.map((k) => at.get(k));
@@ -421,23 +427,26 @@ function field(R, ids) {
         const a = here[i];
         sat[a]++;
         if (k === w) won[a]++;
-        for (const b of here)
+        for (const b of here) {
           if (b !== a) {
             met[a][b]++;
             if (k === w) beat[a][b]++;
           }
+        }
       });
     }
+  }
   const share = won.map((w, i) => (sat[i] ? (n * w) / sat[i] : 1));
   // How strong each is by itself: the chance to win is your strength as a share of all the strength at the table. Half a war won and half lost against an average player stand in for what was never played.
   let w = Array(K).fill(1);
   const sets = new Map();
-  for (const r of R)
+  for (const r of R) {
     if (r.over !== null) {
       const here = r.seats.map((k) => at.get(k)).sort((x, y) => x - y);
       const k = here.join();
       (sets.get(k) || sets.set(k, [here, 0]).get(k))[1]++;
     }
+  }
   for (let i = 0; i < 60; i++) {
     const d = w.map((x) => 1 / (x + 1));
     for (const [here, N] of sets.values()) {
@@ -492,14 +501,16 @@ function field(R, ids) {
     // how far match-ups stray from what the strength of the two explains, less what luck alone would add
     let off = 0;
     let pairs = 0;
-    for (let a = 0; a < K; a++)
-      for (let b = 0; b < a; b++)
+    for (let a = 0; a < K; a++) {
+      for (let b = 0; b < a; b++) {
         if (met[a][b] > 1) {
           const N = met[a][b];
           const p = beat[a][b] / N;
           off += (p - guess(a, b) / 2) ** 2 - ((p * (1 - p)) / (N - 1)) * (1 - 2 / K);
           pairs++;
         }
+      }
+    }
     v.spread = (1e4 * off) / Math.max(1, pairs);
     v.counter = Math.sqrt(Math.max(0, v.spread));
   } // spread, its square, may fall below nothing: that is luck, and the ranges need it

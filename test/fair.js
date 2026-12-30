@@ -50,12 +50,14 @@ function rep(A) {
   for (const r of A) {
     const w = r.map((x) => x[0]);
     un += w.filter((x) => x === null).length;
-    for (let i = 0; i < w.length; i++)
-      for (let j = 0; j < i; j++)
+    for (let i = 0; i < w.length; i++) {
+      for (let j = 0; j < i; j++) {
         if (w[i] !== null && w[j] !== null) {
           pairs++;
           same += w[i] === w[j];
         }
+      }
+    }
     for (const x of r) {
       d.push(x[1]);
       f.push(x[2]);

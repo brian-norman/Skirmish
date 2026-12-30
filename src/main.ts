@@ -486,13 +486,14 @@ function hud(force) {
   last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7];
   $('dayNo').textContent = `Day ${s.day + 1}`;
-  if ($('powers').childElementCount !== s.players.length || force)
+  if ($('powers').childElementCount !== s.players.length || force) {
     $('powers').innerHTML = s.players
       .map(
         (p) =>
           `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`,
       )
       .join('');
+  }
   $('powers').classList.toggle('named', !!net);
   $('powers').classList.toggle('many', s.players.length > (s.mission ? 2 : 5)); // the goal needs the room
   s.players.forEach((p, i) => {
@@ -691,8 +692,9 @@ const note = (k) => {
   if (
     coach &&
     (Coach.learning(s) || Coach.CUES.some((c) => c.note === k && s.coach.told[c.id] === undefined))
-  )
+  ) {
     return;
+  }
   if (!prefs.seen.includes(k) && !notes.includes(k)) {
     notes.splice(
       k === 'crate' || k === 'siege' || k === 'wagon' || k === 'bar' || k === 'twice' ? 1 : notes.length,
@@ -704,13 +706,14 @@ const note = (k) => {
 }; // a crate does not wait, nor does a golden die, so their lines go next
 function meet() {
   // what are your troops standing on?
-  for (const t of s.troops)
+  for (const t of s.troops) {
     if (t.o === ME) {
       if (t.land === Sim.WOOD) note('wood');
       if (t.high) note('hill');
       if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river');
       if ((s.lakes.length || s.coast.length) && Sim.shoreDist(s, t.x, t.y) < 34) note('lake');
     }
+  }
   if (s.drops.some((d) => d.bar && d.capBy === ME)) note('bar');
   if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full');
   if (s.players[ME].spur >= RULES.behind.most) note('behind');
@@ -788,8 +791,9 @@ function report() {
     else if (e.k === 'duel' && (e.a[0] === ME || e.b[0] === ME)) {
       note('dice');
       if (e.trump && (e.w ? e.b : e.a)[0] === ME) note('twice');
-    } else if (e.k === 'hit' && e.o !== ME && s.troops.some((t) => t.id === e.by && t.o === ME))
+    } else if (e.k === 'hit' && e.o !== ME && s.troops.some((t) => t.id === e.by && t.o === ME)) {
       note('walls');
+    }
     if (e.k === 'say') news(e.text, e.o, e.big, !e.big, e.mood, s.mission && e.who);
     else if (e.k === 'join' || e.k === 'betray') {
       if (e.k === 'join') note('team');
@@ -798,20 +802,20 @@ function report() {
         glide = { x: e.x, y: e.y, z: Math.min(cam.z, Math.max(fitZ(), 0.62)) };
       }
     } // somebody changes sides: look there
-    else if (e.k === 'mend')
+    else if (e.k === 'mend') {
       news(
         e.o === ME
           ? `Dawn. ${e.n} of your walls stand again`
           : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`,
         e.o,
       );
-    else if (e.k === 'final') {
+    } else if (e.k === 'final') {
       news('The endgame', -1, true);
       news('Faster takeovers, and no wall lasts');
       note('final');
-    } else if (e.k === 'spent')
+    } else if (e.k === 'spent') {
       news(e.o === ME ? 'Your siege power is spent' : `${called(e.o)}'s siege power is spent`, e.o);
-    else if (e.k === 'drop' && e.kind === 'siege') {
+    } else if (e.k === 'drop' && e.kind === 'siege') {
       news('Siege crate coming!', -1, true);
       note('siege');
     } else if (e.k === 'open' && e.kind === 'siege') {
@@ -829,20 +833,20 @@ function report() {
       note('wagon');
     } else if (e.k === 'haul') {
       if (e.was === ME && !mate(e.o)) news(`${called(e.o)} took the wagon off you!`, e.o, true);
-      else if (e.o === ME)
+      else if (e.o === ME) {
         news(
           e.was >= 0 && !mate(e.was)
             ? 'The wagon is yours now! It is going home'
             : 'Your troops are walking the wagon home',
           ME,
         );
-      else news(`${called(e.o)} is walking a wagon home`, e.o);
-    } else if (e.k === 'open' && e.kind === 'wagon')
+      } else news(`${called(e.o)} is walking a wagon home`, e.o);
+    } else if (e.k === 'open' && e.kind === 'wagon') {
       news(
         e.o === ME ? `The wagon is home! ${e.n} troops climb out` : `${called(e.o)} got a wagon home`,
         e.o,
       );
-    else if (e.k === 'drop') {
+    } else if (e.k === 'drop') {
       if (!coach || s.coach.told.crate !== undefined) news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`);
       note('crate');
     } else if (e.k === 'open' && e.o === ME) {
@@ -855,28 +859,30 @@ function report() {
         }[e.kind],
         ME,
       );
-    } else if (e.k === 'open' && e.from === ME && e.n)
+    } else if (e.k === 'open' && e.from === ME && e.n) {
       news(`${called(e.o)} turned ${e.n} of your troops`, e.o);
-    else if (e.k === 'crown' && e.o >= 0 && !coach)
+    } else if (e.k === 'crown' && e.o >= 0 && !coach) {
       news(
         e.o === ME
           ? 'You wear the crown. Watch your back'
           : `${called(e.o)} wears the crown. ${mate(e.o) ? 'Help guard it' : 'Rob them for troops'}`,
         e.o,
       );
-    else if (e.k === 'stand' && e.on && e.o === ME) {
+    } else if (e.k === 'stand' && e.on && e.o === ME) {
       news('Last stand!', ME, true);
       news('Extra die for troops near your base', ME);
-    } else if (e.k === 'stand' && e.on && mate(e.o))
+    } else if (e.k === 'stand' && e.on && mate(e.o)) {
       news(`${called(e.o)} is making a last stand. Send help`, e.o);
+    }
     if (e.k === 'take' && e.prize && e.o === ME) news(`${e.prize} troops join you for robbing the crown`, ME);
     if (e.k === 'take' && e.b === 'base' && e.was >= 0 && s.players[e.was].alive) {
       if (e.o === ME) news(`You took a base from ${called(e.was)}`, ME);
       else if (e.was === ME) news(`${called(e.o)} took one of your bases`, e.o);
       else if (mate(e.o)) news(`${called(e.o)} took a base from ${called(e.was)}`, e.o);
       else if (mate(e.was)) news(`${called(e.o)} took a base from ${called(e.was)}`, e.o);
-    } else if (e.k === 'out' && e.who !== ME && s.over === null)
+    } else if (e.k === 'out' && e.who !== ME && s.over === null) {
       news(`${called(e.who)} ${e.gave ? 'concedes' : 'is out'}`, e.who, true);
+    }
   }
 }
 
@@ -1025,8 +1031,9 @@ function point(st, basic) {
       from = mid($('t-' + st.tray));
       to = m?.at ? on(m.at) : from;
     } else if (m?.line) [from, to] = m.line.map(on);
-    else if (m)
+    else if (m) {
       from = to = st.all && !view.sel.size && !view.goal ? mid($('allBtn')) : view.goal ? null : on(m.at);
+    }
   }
   f.hidden = !from || !to;
   if (f.hidden) return;
@@ -1443,10 +1450,10 @@ function room(say) {
   const inside = Net.phase === 'lobby';
   const v = Net.view;
   if (say !== undefined) $('frSay').textContent = say;
-  if (!live && !inside)
+  if (!live && !inside) {
     $('frSay').textContent =
       Net.status === 'none' ? WHY.nowhere : Net.status === 'down' ? WHY.server : 'Connecting…';
-  else if ($('frSay').textContent === 'Connecting…') {
+  } else if ($('frSay').textContent === 'Connecting…') {
     $('frSay').textContent = invite || doing;
     invite = '';
   }
@@ -1493,12 +1500,12 @@ function room(say) {
   $('frSides').hidden = !teams;
   $('frSeats').hidden = !!teams;
   $('frSeats').classList.toggle('many', v.seats.length > 4);
-  if (!teams)
+  if (!teams) {
     $('frSeats').replaceChildren(
       ...v.seats.map(li),
       ...(v.bots ? [text(`and ${v.bots} computer ${v.bots > 1 ? 'rivals' : 'rival'}`)] : []),
     );
-  else
+  } else {
     for (const k of [0, 1]) {
       const box = $('frSide' + k);
       const on = teams[mine] === k;
@@ -1512,13 +1519,15 @@ function room(say) {
         );
       box.querySelector('button').hidden = v.mode === 'coop' || on;
     }
+  }
   const my = v.seats.find((x) => x[0] === Net.me);
   if (my) {
     tint(my[1]);
     $('frC' + my[1]).checked = true;
   }
-  for (const r of $('frInks').children)
+  for (const r of $('frInks').children) {
     r.disabled = v.seats.some((x) => x[0] !== Net.me && x[1] === +r.value);
+  }
   for (const r of $('frBots').querySelectorAll('input')) {
     r.checked = +r.value === v.bots;
     r.disabled = +r.value + v.seats.length > Net.SEATS || (v.seats.length < 2 && r.value === '0');
@@ -1665,10 +1674,11 @@ Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
   if (teams) {
     note('team');
     const all = s.players.filter((p) => Sim.ally(s, p.id, ME)).length;
-    if (all > 1)
+    if (all > 1) {
       later(() =>
         news(`${sideOf(ME)} against ${sideOf(s.players.find((p) => !Sim.ally(s, p.id, ME)).id)}`, -1, true),
       );
+    }
   }
 };
 Net.cb.lost = (why, was) => {
@@ -1708,8 +1718,9 @@ Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
 };
 // Somebody else lost touch or came back. The war goes on either way, so a line says it.
 Net.cb.seat = (i, away) => {
-  if (net && !net.cut && s.players[i]?.alive && s.over === null)
+  if (net && !net.cut && s.players[i]?.alive && s.over === null) {
     news(away ? `A computer plays for ${called(i)}` : `${called(i)} is back`, i);
+  }
 };
 function online() {
   // things only an online war needs on screen
@@ -1738,8 +1749,9 @@ function online() {
       if (left < 6 && left !== online.left && !$('cards').inert) Music.touch('clock');
       online.left = left;
     }
-    if (p.offer)
+    if (p.offer) {
       $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`;
+    }
   }
   const note = lost > 1.5 ? 'Reconnecting…' : wait && !p.offer ? 'Waiting for the others to choose…' : '';
   $('netNote').hidden = !note || !$('end').hidden;
@@ -1758,7 +1770,7 @@ function sound(v) {
   }
 }
 for (const b of document.querySelectorAll('[data-sound]')) b.onclick = () => sound(!prefs.sound);
-for (const k of ['pointerup', 'touchend', 'click', 'keydown'])
+for (const k of ['pointerup', 'touchend', 'click', 'keydown']) {
   addEventListener(
     k,
     () => {
@@ -1766,6 +1778,7 @@ for (const k of ['pointerup', 'touchend', 'click', 'keydown'])
     },
     true,
   );
+}
 
 // ---- morning and the end ------------------------------------------------------------
 function dawn() {
@@ -1791,12 +1804,13 @@ function dawn() {
     )
     .join('');
   $('morrow').hidden = !s.morrow;
-  if (s.morrow)
+  if (s.morrow) {
     $('morrow').innerHTML =
       'Tomorrow' +
       s.morrow
         .map((k) => `<span role="img" aria-label="${KIT[k].name}" title="${KIT[k].name}">${icon(k)}</span>`)
         .join('');
+  }
   $('cards').inert = false;
   $('dawnWait').textContent = '';
   $('dawn').hidden = false;
@@ -1829,8 +1843,9 @@ function finish(victory) {
   endShown = true;
   ended = s.over !== null;
   const p = s.players[ME];
-  if (ended || !s.teams)
+  if (ended || !s.teams) {
     Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken, gave: !!p.gave }, s);
+  }
   if (net) saveRoom();
   else store.set(slot(), null);
   Music.accent(victory ? 'win' : 'lose');
@@ -1840,21 +1855,23 @@ function finish(victory) {
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
   const quit = s.players.find((q) => q.gave && !Sim.ally(s, q.id, ME)); // a rival who gave up instead of being beaten
-  if (victory && quit && s.players.filter((q) => !Sim.ally(s, q.id, ME)).every((q) => !q.alive))
+  if (victory && quit && s.players.filter((q) => !Sim.ally(s, q.id, ME)).every((q) => !q.alive)) {
     $('endText').textContent = `${called(quit.id)} conceded. The map is yours.`;
+  }
   const place = victory ? 1 : p.place; // only where it says more than won or lost
   $('rank').hidden = !place || !!lesson || !!s.teams || !!s.mission || s.players.length < 3;
   $('rank').innerHTML = `<b>${['1st', '2nd', '3rd'][place - 1] || place + 'th'}</b> of ${s.players.length}`;
   $('again').textContent = lesson ? 'Play for real' : 'Play again';
   if (net) {
     $('again').textContent = ended ? 'Rematch' : 'New room';
-    if (!victory)
+    if (!victory) {
       $('endText').textContent =
         s.over !== null
           ? `${net.names[s.over] || LINES[s.players[s.over].color].name} took the whole map.`
           : s.teams
             ? 'Your last base has been taken. Your team fights on, and can still win it for you.'
             : 'Your last base has been taken. The others fight on.';
+    }
   }
   if (s.teams) {
     if (ended) {
@@ -1868,11 +1885,11 @@ function finish(victory) {
   }
   if (p.gave && !victory) {
     $('endTitle').textContent = 'You conceded';
-    if (!ended)
+    if (!ended) {
       $('endText').textContent = s.teams
         ? 'Your team fights on, and can still win it for you.'
         : 'The others fight on.';
-    else if (!s.teams) $('endText').textContent = `The map goes to ${called(s.over)}.`;
+    } else if (!s.teams) $('endText').textContent = `The map goes to ${called(s.over)}.`;
   }
   if (lesson) {
     prefs.tips = 99;
@@ -2005,10 +2022,11 @@ $('menu').onchange = () => {
   store.set(PREF, prefs);
   tint(prefs.color);
   howLong();
-  if (demo)
+  if (demo) {
     palette(prefs.color, s.players.length).forEach((c, i) => {
       s.players[i].color = c;
     });
+  }
 };
 $('soloBtn').onclick = () => {
   setup(true);
@@ -2098,13 +2116,15 @@ function joint(X, Y, touch, line = []) {
     if (
       Sim.segDist(X, Y, w.x1, w.y1, w.x2, w.y2) >= reach ||
       (line.length && young && Sim.segDist(...line[0], w.x1, w.y1, w.x2, w.y2) < 12)
-    )
-      continue; // not straight back to where it set out from
+    ) {
+      continue;
+    } // not straight back to where it set out from
     for (const [x, y] of [
       [w.x1, w.y1],
       [w.x2, w.y2],
-    ])
+    ]) {
       offer(apart([x, y], [X, Y]) * (loose(walls, w, x, y) ? 1 : 1.8), x, y, w);
+    }
     const dx = w.x2 - w.x1;
     const dy = w.y2 - w.y1;
     const k = Math.max(0, Math.min(1, ((X - w.x1) * dx + (Y - w.y1) * dy) / (dx * dx + dy * dy || 1)));
@@ -2119,13 +2139,14 @@ function fitted(w, laid, start, end) {
   const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
   const u = (w.x2 - w.x1) / l;
   const v = (w.y2 - w.y1) / l;
-  for (let sum = 3; sum <= 24; sum += 3)
+  for (let sum = 3; sum <= 24; sum += 3) {
     for (let a = 0; a <= sum; a += 3) {
       const b = sum - a;
       if (a > 12 || b > 12 || (a && !start) || (b && !end) || l - sum < 10) continue;
       const q = { x1: r1(w.x1 + u * a), y1: r1(w.y1 + v * a), x2: r1(w.x2 - u * b), y2: r1(w.y2 - v * b) };
       if (!Sim.wallBlockedAt(s, ME, q, laid)) return q;
     }
+  }
   return null;
 }
 function planWalls(nodes, start, end) {
@@ -2296,8 +2317,9 @@ for (const b of $('tray').children) {
       over ? ghostAt(e.clientX, e.clientY, e.pointerType === 'touch') : (view.ghost = null);
       return;
     }
-    if (over && !press)
+    if (over && !press) {
       press = { wall: true, tray: true, ...setOut(e.clientX, e.clientY, e.pointerType === 'touch') };
+    }
     if (press) extend(e.clientX, e.clientY);
   };
   b.onpointerup = () => {
@@ -2410,8 +2432,9 @@ cv.onpointermove = (e) => {
     press.vx = (press.vx || 0) * (1 - k) + (dx / d) * k;
     press.vy = (press.vy || 0) * (1 - k) + (dy / d) * k;
     press.at = t;
-  } else if (press.mode === 'build' && tool)
+  } else if (press.mode === 'build' && tool) {
     tool === 'wall' ? extend(press.x, press.y) : ghostAt(press.x, press.y, press.touch);
+  }
 };
 function lift(e, cancelled) {
   if (!ptrs.delete(e.pointerId)) return;
@@ -2513,11 +2536,12 @@ function touchTroops(p) {
   const todo = [...hit];
   while (todo.length) {
     const a = todo.pop();
-    for (const t of mine)
+    for (const t of mine) {
       if (!got.has(t) && Math.hypot(t.x - a.x, t.y - a.y) < 34) {
         got.add(t);
         todo.push(t);
       }
+    }
   }
   view.sel = new Set([...got].map((t) => t.id));
   Render.hop([...got], view.now);
@@ -2611,7 +2635,7 @@ function gather(dt) {
   const had = (press.got ||= new Set());
   const fresh = [];
   view.sel = new Set();
-  for (const t of s.troops)
+  for (const t of s.troops) {
     if (t.o === ME && Math.hypot(t.x - X, t.y - Y) < R) {
       view.sel.add(t.id);
       if (!had.has(t.id)) {
@@ -2619,6 +2643,7 @@ function gather(dt) {
         fresh.push(t);
       }
     }
+  }
   if (fresh.length) {
     Render.hop(fresh, view.now);
     press.pop = view.now;
@@ -2738,8 +2763,9 @@ function frame() {
     }
   }
   if (!net) view.lerp = Math.min(1, acc / STEP);
-  if (!demo && !lesson)
+  if (!demo && !lesson) {
     Stats.watch(war, s, ME, $('paused').hidden && (net || (speed && $('rules').hidden)) ? dt : 0);
+  }
   if (demo) {
     if (!s.mission && (s.over !== null || s.day > 25) && $('rules').hidden) toMenu();
   } else {
@@ -2782,8 +2808,9 @@ function frame() {
         (now - view.goal.t > 0.6 &&
           s.troops.reduce((n, t) => n + (t.moving && view.goal.ids.has(t.id)), 0) <=
             view.goal.ids.size * 0.15))
-    )
+    ) {
       view.goal = null;
+    }
     if (keys.size) {
       const v = (700 * dt) / cam.z;
       if (keys.has('w') || keys.has('arrowup')) cam.y -= v;
@@ -2795,8 +2822,9 @@ function frame() {
     if (glide) {
       const k = view.calm ? 1 : 1 - Math.exp(-dt * 5);
       for (const c of ['x', 'y', 'z']) cam[c] += (glide[c] - cam[c]) * k;
-      if (Math.abs(glide.x - cam.x) + Math.abs(glide.y - cam.y) < 1 && Math.abs(glide.z - cam.z) < 0.004)
+      if (Math.abs(glide.x - cam.x) + Math.abs(glide.y - cam.y) < 1 && Math.abs(glide.z - cam.z) < 0.004) {
         glide = null;
+      }
     }
     if (intro) flyHome(dt);
     if (hush && !(intro && !intro.from)) {
@@ -2825,8 +2853,9 @@ function frame() {
       }
     } else if (prefs.tips >= 4 && now - tipAt > 14) did(prefs.tips);
     if (!endShown && !net?.cut && (!s.players[ME].alive || s.over !== null)) finish(victory());
-    else if (endShown && s.over !== null && ($('end').hidden || ((net || s.teams) && !ended)) && !net?.cut)
+    else if (endShown && s.over !== null && ($('end').hidden || ((net || s.teams) && !ended)) && !net?.cut) {
       finish(victory());
+    }
     if (now - saveAt > 5) {
       saveAt = now;
       save();

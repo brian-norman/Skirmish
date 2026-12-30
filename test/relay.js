@@ -252,7 +252,7 @@ const PARTS = {
   screens,
   ...Object.fromEntries(CASES.map((c) => [c, () => play(c)])),
 };
-if (only)
+if (only) {
   (async () => {
     let stop;
     try {
@@ -264,15 +264,16 @@ if (only)
     await stop?.();
     process.exit();
   })();
-else {
+} else {
   const list = Object.keys(PARTS);
   const go = () => {
     const c = list.shift();
-    if (c)
+    if (c) {
       cp.spawn(process.execPath, [import.meta.filename, out, c], { stdio: 'inherit' }).on('close', (x) => {
         if (x) process.exitCode = 1;
         go();
       });
+    }
   };
   for (let i = 0; i < 4; i++) go();
 }

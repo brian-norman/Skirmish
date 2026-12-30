@@ -159,8 +159,9 @@ const quit = (why) => {
 const split = (name) => {
   const [t, part] = name.split('/');
   const T = TESTS[t];
-  if (!T || (part && !T.parts?.includes(part)))
+  if (!T || (part && !T.parts?.includes(part))) {
     quit(`There is no test ${name}. Known: ${Object.keys(TESTS).join(' ')}`);
+  }
   return !part && T.parts ? T.parts.map((p) => `${t}/${p}`) : [name];
 };
 
@@ -194,8 +195,9 @@ function choose(argv) {
     const own = f.match(/^test\/(\w+)\.js$/)?.[1];
     if (TESTS[own]) hit.push(own);
     hit.flatMap(split).forEach((n) => names.add(n));
-    if (!hit.length && /^(src|public|worker|tools|test)\//.test(f) && fs.existsSync(path.join(root, f)))
+    if (!hit.length && /^(src|public|worker|tools|test)\//.test(f) && fs.existsSync(path.join(root, f))) {
       bare.push(f);
+    }
   }
   return { ...o, names: [...names], files, bare };
 }
@@ -245,16 +247,18 @@ function run(name, dir) {
   const say = () => {
     if (bare.length) console.log(`\nNo test for: ${bare.join(', ')}`);
     const ask = ASK.filter(([re]) => files.some((f) => re.test(f)));
-    if (ask.length)
+    if (ask.length) {
       console.log(
         `\nNot run, as only you know whether they apply:\n${ask.map(([, q, a]) => `  ${q} ${a}`).join('\n')}`,
       );
+    }
   };
   if (!only) console.log(`${files.length} files differ from ${vs}`);
   console.log(names.length ? `Tests: ${names.join(' ')}\n` : 'Nothing here needs a test');
   if (list || !names.length) return say();
-  if (names.some((n) => of(n).needs) && !fs.existsSync(path.join(root, 'node_modules', 'wrangler')))
+  if (names.some((n) => of(n).needs) && !fs.existsSync(path.join(root, 'node_modules', 'wrangler'))) {
     quit('relay and stats need Wrangler: run npm ci first');
+  }
   if (names.some((n) => of(n).built)) {
     await build();
     process.env.SKIRMISH_BUILT = '1'; // so that the tests do not each do it again (serve.js)

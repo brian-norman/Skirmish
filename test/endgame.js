@@ -58,11 +58,12 @@ async function run(b, tag, opts, touch) {
     const s = __game.s;
     const d = s.drops[0];
     let i = 0;
-    for (const t of s.troops)
+    for (const t of s.troops) {
       if (t.o === 0) {
         t.x = t.px = t.tx = d.x + (i % 5) * 14 - 28;
         t.y = t.py = t.ty = d.y + 40 + ((i++ / 5) | 0) * 14;
       }
+    }
     s.t = d.at - 3;
   });
   await p.waitForTimeout(1300);

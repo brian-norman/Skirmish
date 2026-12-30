@@ -7,8 +7,9 @@ const noPower = {
   meta: { type: 'problem' },
   create(context) {
     const check = (node) => {
-      if (POWER.has(node.operator))
+      if (POWER.has(node.operator)) {
         context.report({ node, message: 'Browsers disagree about powers. Multiply instead: `x * x`.' });
+      }
     };
     return { BinaryExpression: check, AssignmentExpression: check };
   },

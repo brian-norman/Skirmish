@@ -71,8 +71,9 @@ function war(portrait, seed, act) {
     if (c.tray === 'wall') {
       const [[a, b], [x, y]] = m.line;
       const at = (k) => [a + ((x - a) * k) / 3, b + ((y - b) * k) / 3];
-      for (let i = 0; i < 3; i++)
+      for (let i = 0; i < 3; i++) {
         Sim.placeWall(s, 0, { x1: at(i)[0], y1: at(i)[1], x2: at(i + 1)[0], y2: at(i + 1)[1] });
+      }
     } else if (c.tray === 'strike') {
       const b = s.structs.find((b) => b.k === 'base' && b.o === 1);
       Sim.place(s, 0, 'strike', b.x, b.y);
@@ -83,7 +84,7 @@ function war(portrait, seed, act) {
 }
 function bots() {
   const N = 20;
-  for (const portrait of [false, true])
+  for (const portrait of [false, true]) {
     if (part(portrait ? 'botsphone' : 'botsdesk')) {
       const tag = portrait ? 'phone' : 'desk';
       const R = Array.from({ length: N }, (_, i) => war(portrait, 77 * i + 5, true));
@@ -108,6 +109,7 @@ function bots() {
       const miss = all.filter((id) => id !== 'gather' && !R.some((r) => r.said.has(id)));
       ok(tag, 'every prompt comes up in some war ' + miss, !miss.length);
     }
+  }
 }
 
 async function play(b, tag, opts, touch) {
@@ -486,5 +488,6 @@ async function play(b, tag, opts, touch) {
   await ctx.close();
 }
 bots();
-if (!/^bots/.test(only))
+if (!/^bots/.test(only)) {
   browse((b) => [part('desk') && play(b, 'desk', DESK), part('phone') && play(b, 'phone', PHONE, true)]);
+}

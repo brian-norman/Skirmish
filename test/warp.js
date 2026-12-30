@@ -54,7 +54,7 @@ function clock([speed, MOST]) {
     ['pointerdown', true],
     ['pointerup', false],
     ['pointercancel', false],
-  ])
+  ]) {
     addEventListener(
       k,
       () => {
@@ -63,6 +63,7 @@ function clock([speed, MOST]) {
       },
       true,
     );
+  }
   const tick = () => {
     const r = real();
     t = held ? now() : Math.max(now(), t + Math.min((r - at) * speed, MOST));

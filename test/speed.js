@@ -50,7 +50,7 @@ if (process.argv[2] === 'time') {
     [2, 3],
     [4, 5],
     [8, 5],
-  ])
+  ]) {
     for (const g of [0, 1]) {
       const s = Sim.create({ players: n, seed: 500 + g * 31, human: false });
       while (s.over === null && s.day < days) {
@@ -60,6 +60,7 @@ if (process.argv[2] === 'time') {
       }
       fs.writeFileSync(path.join(tmp, `${n}-${g}.json`), JSON.stringify(s));
     }
+  }
   const time = (dir) =>
     JSON.parse(
       cp.execFileSync(process.execPath, [import.meta.filename, 'time', dir, tmp], { encoding: 'utf8' }),
@@ -78,9 +79,10 @@ if (process.argv[2] === 'time') {
   console.log(
     `microseconds a step (one is due every 33,333 at normal speed)${ref ? `, and ${ref} from the same start` : ''}`,
   );
-  for (const n in now)
+  for (const n in now) {
     console.log(
       `  ${n} players, from ${now[n][2]} troops: ${now[n][0].toFixed(0)} for the rules, ${now[n][1].toFixed(0)} for the computers${was ? `   rules before: ${was[n][0].toFixed(0)}, so ${(was[n][0] / now[n][0]).toFixed(2)}× as fast` : ''}`,
     );
+  }
   fs.rmSync(tmp, { recursive: true });
 }

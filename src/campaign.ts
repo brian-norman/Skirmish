@@ -685,8 +685,9 @@ function heist(s, o, push, { keep = 6, cap = 14 + s.day * 5, edge = 1.35 } = {})
       .slice(Math.round(keep));
     if (!idle.length) continue;
     let q = d;
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 3; i++) {
       q = Sim.whither(d, idle.reduce((m, t) => Math.min(m, far(t, q)), 1e9) / RULES.troop.speed);
+    }
     const us = d.capBy >= 0 && s.t >= d.at && ally(s, d.capBy, o);
     const foes = s.troops.filter(
       (t) =>
@@ -698,7 +699,7 @@ function heist(s, o, push, { keep = 6, cap = 14 + s.day * 5, edge = 1.35 } = {})
       (t) => ally(s, t.o, o) && (far(t, d) < 80 || (t.moving && hyp(t.tx - q.x, t.ty - q.y) < 110)),
     ).length;
     const need = Math.ceil(foes * edge) + (us ? 3 : 6) - there;
-    if (need > 0 && idle.length >= need && need <= cap * push)
+    if (need > 0 && idle.length >= need && need <= cap * push) {
       Sim.order(
         s,
         o,
@@ -709,6 +710,7 @@ function heist(s, o, push, { keep = 6, cap = 14 + s.day * 5, edge = 1.35 } = {})
         q.x,
         q.y,
       );
+    }
   }
 }
 // The Magpie works in small bands. Each has one job: a crate, or a building nobody is watching. They only come when they
@@ -772,14 +774,16 @@ function flock(
     return true;
   };
   // On easy they only set out for a crate once it has landed
-  for (const d of s.drops)
+  for (const d of s.drops) {
     if (
       !(d.own >= 0) &&
       (push >= 1 || s.t >= d.at) &&
       !M.jobs.some((j) => j.id === d.id) &&
       !s.troops.some((t) => t.o !== o && ally(s, t.o, o) && hyp(t.tx - d.x, t.ty - d.y) < 60)
-    )
+    ) {
       send('crate', d.id, d.x, d.y, Math.max(5, Math.ceil(coming(d.x, d.y) * 1.4) + 1));
+    }
+  }
   if (s.t < from * DAY) return;
   const den = s.structs.filter((b) => b.k === 'base' && b.o >= 0 && !ally(s, b.o, o));
   const easy = s.structs
@@ -792,13 +796,14 @@ function flock(
     )
     .map((b) => ({ b, n: coming(b.x, b.y) }))
     .sort((a, b) => a.n - b.n || far(a.b, nest) - far(b.b, nest));
-  for (const { b, n } of easy)
+  for (const { b, n } of easy) {
     if (M.jobs.filter((j) => j.k === 'post').length < most) {
       const wood = s.woods
         .filter((w) => w[2] > 40 && hyp(w[0] - b.x, w[1] - b.y) < 260)
         .sort((u, v) => hyp(u[0] - b.x, u[1] - b.y) - hyp(v[0] - b.x, v[1] - b.y))[0];
       send('post', b.id, b.x, b.y, Math.max(6, Math.ceil(n * edge) + 2), wood && [wood[0], wood[1]]);
     }
+  }
 }
 // What a mission calls by a name of its own also looks like it: these are pieces in render.ts, worn by whatever stands on these spots.
 // `named` writes the name on the roof for the first day, until the place is yours; `looks` is for a mission's `look`.
@@ -1055,7 +1060,7 @@ function crossing(s) {
   const t = s.t - M.turned;
   tell(s, 'done', 'duchess', 'Both ends! Oh, well done, dear!', 'glad');
   if (t > 4) tell(s, 'late', 'mason', 'Too late, then. Look behind me.');
-  if (t > 6.5)
+  if (t > 6.5) {
     once(s, 'army', () => {
       // the boots the bees heard, out of the trees on the far side
       s.players[HER].team = s.players[PAL].team = HER;
@@ -1073,7 +1078,8 @@ function crossing(s) {
         );
       });
     });
-  if (t > 10)
+  }
+  if (t > 10) {
     once(s, 'back', () => {
       // and the twelve she lent you go back to her, where they stand
       const all = s.troops
@@ -1085,7 +1091,8 @@ function crossing(s) {
       }
       speak(s, 'duchess', 'I will have my guard back now, dear.', 'glad');
     });
-  if (t > 14)
+  }
+  if (t > 14) {
     once(s, 'orders', () => {
       speak(s, 'major', 'Orders, I am afraid. Which house is yours?');
       Sim.order(
@@ -1095,7 +1102,8 @@ function crossing(s) {
         470,
         900,
       );
-    }); // not that one
+    });
+  } // not that one
   if (t > 18) tell(s, 'house', 'duchess', 'And my house, dear.', 'glad');
   if (t > CROSS) end(s, true);
 }
@@ -1122,8 +1130,9 @@ const MISSIONS = [
         [560, 900],
         [1170, 800],
         [940, 170],
-      ])
+      ]) {
         Sim.addStruct(s, 'barracks', -1, x, y);
+      }
       Object.assign(s.mission, { n: 0, at: 6 });
       return s;
     },
@@ -1204,8 +1213,9 @@ const MISSIONS = [
       M.sack += (lost * dt) / DAY;
       if (s.t > 4) tell(s, 'soup', 'duchess', 'I sent soup, dear. You looked tired.', 'glad');
       if (lost) tell(s, 'lost', 'magpie', "You weren't using it.", 'glad');
-      if (M.sack > SACK * 0.6)
+      if (M.sack > SACK * 0.6) {
         once(s, 'sack', () => say(s, "The Magpie's sack is more than half full", FOE, true));
+      }
       if (s.day === 2) tell(s, 'maid', 'magpie', 'I dusted those spoons for six years.');
       if (s.day === SHUT - 1) once(s, 'last', () => say(s, 'Friday. One more night', ME, true));
       flock(s, push, { from: 0.25, most: 1 + s.day, cap: 34 + s.day * 8, edge: 1.3 });
@@ -1363,8 +1373,9 @@ const MISSIONS = [
         [-1, 520, 890],
         [FOE, 1130, 230],
         [FOE, 1160, 800],
-      ])
+      ]) {
         Sim.addStruct(s, 'barracks', o, x, y);
+      }
       Object.assign(s.mission, { held: 0, built: 0, zone: { x: HILL[0], y: HILL[1], r: 92 } });
       return s;
     },
@@ -1382,19 +1393,21 @@ const MISSIONS = [
         raise(s, top);
       }
       z.k = z.who === FOE ? M.built / TOWER : M.held / HOLD;
-      if (z.who === ME)
+      if (z.who === ME) {
         once(s, 'taken', () => {
           say(s, 'The top is yours. Now keep it', ME);
           speak(s, 'mason', 'I will be back at noon. Sharp.');
         });
+      }
       if (M.held > 0.7) tell(s, 'safe', 'duchess', 'I feel safe with you up there, dear.', 'glad');
       if (M.held > 1.3) tell(s, 'bill', 'mason', 'Ask her about my bill.', 'cross');
       if (M.held >= HOLD / 2 && was < HOLD / 2) speak(s, 'mason', 'Two sides to every hill.', 'cross');
-      if (M.built > TOWER * 0.6)
+      if (M.built > TOWER * 0.6) {
         once(s, 'tower', () => {
           speak(s, 'duchess', 'I can see it from the bath, dear.', 'cross');
           say(s, 'The tower is more than half built', FOE, true);
         });
+      }
       if (s.day === 3 && hour(s) > 4) once(s, 'crate', () => drop(s, 'reinforce', [640, 830]));
       // Later marches split, and the second half comes up the other side
       raid(s, () => ({
@@ -1454,14 +1467,16 @@ const MISSIONS = [
       M.stone += (n * dt) / DAY;
       tell(s, 'hello', 'mason', "Nine o'clock. We begin.");
       if (n === 3) tell(s, 'three', 'mason', 'Three quarries. You are quick.', 'glad');
-      if (QUARRY.some((p) => owns(s, FOE, p)))
+      if (QUARRY.some((p) => owns(s, FOE, p))) {
         tell(s, 'lost', 'magpie', 'It is only a rock. Or forty.', 'glad');
+      }
       if (M.stone > STONE / 4) tell(s, 'quarter', 'mason', 'Measure twice. Get wet once.');
       if (M.stone > STONE / 2) tell(s, 'half', 'mason', 'Half a bridge is a pier.', 'glad');
       if (M.stone > STONE * 0.75) tell(s, 'twin', 'mason', 'My twin keeps bees. I keep walls.');
       if (s.t > DAY) tell(s, 'chair', 'magpie', 'Got the chair yet? I had that chair.');
-      if (s.day === MARKET - 1)
+      if (s.day === MARKET - 1) {
         once(s, 'last', () => say(s, 'Friday. The Duchess wants her bridge at dawn', FOE, true));
+      }
       flock(s, push, { from: 0.5, most: 1 + (s.day >> 1), cap: 13 + s.day * 5, edge: 1.3 });
       if (M.stone >= STONE) {
         s.bridges = [[860, 525, 1, 0], ...s.bridges];
@@ -1518,18 +1533,20 @@ const MISSIONS = [
       tell(s, 'hello', 'bees', 'The bees heard you coming.');
       if (!up && s.t > DAY * 0.5 && M.night !== s.day) {
         M.night = s.day;
-        if (hour(s) > 12)
+        if (hour(s) > 12) {
           M.said.includes('shh')
             ? say(s, 'Dusk. The swarm goes to sleep')
             : tell(s, 'shh', 'bees', 'Shh. Bedtime.');
+        }
       }
       if (n) tell(s, 'one', 'bees', 'That one was called Gerald.', 'cross');
       if (n === HIVES - 1) tell(s, 'most', 'duchess', 'I am cutting your toast, dear!', 'glad');
       if (s.t > DAY * 0.4) tell(s, 'jars', 'bees', 'Forty jars a week. For one lady?');
       if (s.t > DAY * 1.2) tell(s, 'boots', 'bees', 'The bees hear boots behind the palace.');
       if (count(s, ME, 730, 420, 90) > 3) tell(s, 'wall', 'bees', "My twin built that wall. We don't talk.");
-      if (s.day === BREAKFAST - 1)
+      if (s.day === BREAKFAST - 1) {
         once(s, 'last', () => say(s, 'Friday. The honey is sold at dawn', FOE, true));
+      }
       swarm(s, FOE, HIVE, Math.round(6 * push));
       if (n >= HIVES) end(s, true);
       else if (s.day >= BREAKFAST) end(s, false, 'Saturday. The honey is sold, and the bees look smug.');
@@ -1618,14 +1635,16 @@ const MISSIONS = [
       for (const d of s.drops) if (d.capBy < 0 && s.t > d.at) d.left = s.t; // nobody loses the Postmaster's parcels
       if (s.t > 3) tell(s, 'hello', 'post', 'Fragile. That means do not.');
       if (s.drops.some((d) => d.had === FOE)) tell(s, 'horse', 'magpie', 'I am only minding it.', 'glad');
-      if (s.drops.some((d) => d.capBy === ME && d.cap >= 1))
+      if (s.drops.some((d) => d.capBy === ME && d.cap >= 1)) {
         tell(s, 'sign', 'post', 'Sign here. And here. And here.');
+      }
       if (got[ME] > 1) tell(s, 'nice', 'post', 'A whole sack, every week. Rules are rules.');
       if (got[ME] > 2) tell(s, 'any', 'duchess', 'Any letters for me, dear? No? Never mind.');
       if (s.t > DAY) tell(s, 'next', 'magpie', 'First the chair. Then her guard. Then the door.');
       if (got[FOE] > 1) tell(s, 'loss', 'post', 'That one was not addressed to you.', 'cross');
-      if (got[FOE] === PARCELS - 1)
+      if (got[FOE] === PARCELS - 1) {
         once(s, 'close', () => say(s, 'The Magpie needs one more wagon', FOE, true));
+      }
       heist(s, FOE, push);
       flock(s, push, { from: 1.5, most: 1, cap: 8 + s.day * 3 });
       if (got[ME] >= PARCELS) end(s, true);
@@ -1683,8 +1702,9 @@ const MISSIONS = [
         [4, 1330, 260],
         [2, 470, 260],
         [3, 260, 830],
-      ])
+      ]) {
         base(s, o, x, y, o ? 13 * push : 16);
+      }
       posts(s, -1, [
         [1200, 960],
         [1420, 560],
@@ -1707,7 +1727,7 @@ const MISSIONS = [
       if (o >= 0) {
         w[o] += dt / DAY;
         if (o === ME) tell(s, 'mine', 'duchess', 'It suits you, dear. Mine will be gold.', 'glad');
-        else
+        else {
           tell(
             s,
             'theirs' + o,
@@ -1719,9 +1739,10 @@ const MISSIONS = [
               post: 'Nobody signed for this.',
             }[s.players[o].mind],
           );
+        }
       }
       const top = w.indexOf(Math.max(...w));
-      if (w[top] > REIGN * 0.75)
+      if (w[top] > REIGN * 0.75) {
         once(s, 'close' + top, () =>
           say(
             s,
@@ -1732,8 +1753,10 @@ const MISSIONS = [
             true,
           ),
         );
-      if (w[top] >= REIGN)
+      }
+      if (w[top] >= REIGN) {
         end(s, top === ME, `${s.players[top].name} is king of the fair, and waves at you. For an hour.`);
+      }
     },
     goal: (s) => {
       const w = s.mission.worn;
@@ -1771,8 +1794,9 @@ const MISSIONS = [
       for (const [o, x, y] of [
         [-1, 520, 220],
         [-1, 470, 900],
-      ])
+      ]) {
         Sim.addStruct(s, 'barracks', o, x, y);
+      }
       wall(s, FOE, arc(...NEAR, 92, 105, 255));
       wall(s, FOE, arc(...FAR, 84, 115, 245));
       crowd(s, FOE, 8 * push, ...NEAR);
@@ -1799,8 +1823,9 @@ const MISSIONS = [
       if (s.t > DAY) tell(s, 'guard', 'magpie', 'Is that her guard? Oh dear.');
       if (s.t > DAY * 1.3) tell(s, 'picnics', 'mason', 'She told me it was for picnics.', 'cross');
       if (s.day === 2) tell(s, 'why', 'mason', 'Ask her who wants to cross it.');
-      if (s.day === DAWN - 1)
+      if (s.day === DAWN - 1) {
         once(s, 'last', () => say(s, 'Saturday. The bridge comes down at dawn', FOE, true));
+      }
       raid(s, () => {
         const [x, y] = near ? NEAR : FAR;
         return {
@@ -1826,13 +1851,14 @@ const MISSIONS = [
       }
     },
     goal: (s) => {
-      if (s.mission.turned)
+      if (s.mission.turned) {
         return {
           text: 'Both ends are yours',
           k: 1,
           foe: (s.t - s.mission.turned) / CROSS,
           foeText: s.mission.said.includes('army') ? 'The Duchess is crossing' : 'It is very quiet',
         };
+      }
       const n = ours(s, NEAR) + ours(s, FAR);
       const d = DAWN - s.t / DAY;
       return {
@@ -1896,7 +1922,7 @@ const MISSIONS = [
       // The Magpie seems to come for what is left, and waits across the river, out of reach. Then the Major charges, and she goes for him instead
       const P = own(s, PAL);
       const turn = CHARGES[1] * DAY + 4;
-      if (s.t > DAY * 0.8)
+      if (s.t > DAY * 0.8) {
         once(s, 'door', () => {
           const from = s.next;
           crowd(s, PAL, LOOT, ...NEST);
@@ -1905,7 +1931,8 @@ const MISSIONS = [
           speak(s, 'magpie', 'Evicted? Then I am having the doors.', 'glad');
           say(s, 'The Magpie is coming to your back door', PAL, true);
         });
-      if (s.t > turn)
+      }
+      if (s.t > turn) {
         once(s, 'join', () => {
           s.players[PAL].team = ME;
           Object.assign(s.mission, { tune: 'magpie', chat: 1 });
@@ -1914,6 +1941,7 @@ const MISSIONS = [
           speak(s, 'magpie', 'She did this to me. Same house!', 'cross');
           Sim.order(s, PAL, P.band || [], ...STAND);
         });
+      }
       if (s.t > turn + 5) tell(s, 'budge', 'magpie', 'Not this time. Budge up.', 'glad');
       if (s.day === 2) tell(s, 'cold', 'duchess', 'Do give up, dear. Your soup is cold.', 'glad');
       if (s.t > DAY * 1.9) tell(s, 'medal', 'major', 'You! Thief! Where is my medal?', 'cross');
@@ -1997,8 +2025,9 @@ const MISSIONS = [
       for (const [x, y] of [
         [1420, 480],
         [1640, 980],
-      ])
+      ]) {
         Sim.addStruct(s, 'castle', FOE, x, y);
+      }
       posts(s, -1, [
         [300, 260],
         [660, 640],
@@ -2047,8 +2076,9 @@ const MISSIONS = [
         }
       }
       const run = stash.find((d) => d.id === M.run);
-      if (run && !carry(s, run, LAP, 16 * push))
+      if (run && !carry(s, run, LAP, 16 * push)) {
         tell(s, 'caught', 'major', 'Guard the cart! What cart?', 'cross');
+      }
       if (s.day === FLIT - 1) once(s, 'last', () => say(s, 'Sunday. The pantry is moved at dawn', FOE, true));
       raid(s, () => {
         const [b] = [...mine].sort((a, c) => (a.x === c.x ? a.id - c.id : c.x - a.x));
@@ -2161,8 +2191,9 @@ const MISSIONS = [
       if (M.held >= SPIRE) {
         Sim.addStruct(s, 'castle', PAL, ...HILL);
         end(s, true);
-      } else if (M.built >= RAZE)
+      } else if (M.built >= RAZE) {
         end(s, false, 'The Major has pulled the tower down, and is standing under it.');
+      }
     },
     goal: (s) => ({
       text: `Guard the builders: ${Math.min(SPIRE, s.mission.held).toFixed(1)} of ${SPIRE} days`,
@@ -2238,7 +2269,7 @@ const MISSIONS = [
         M.band = [];
         for (const o of twin) {
           const b = home(s, o);
-          if (b)
+          if (b) {
             Sim.order(
               s,
               FOE,
@@ -2246,6 +2277,7 @@ const MISSIONS = [
               b.x,
               b.y,
             );
+          }
         }
       }
       const down = twin.find((o) => !s.players[o].alive);
@@ -2342,18 +2374,21 @@ const MISSIONS = [
       if (us > 1) tell(s, 'two', 'post', 'All of these have been steamed open.', 'cross');
       if (us > 2) tell(s, 'bag', 'post', 'What is in the old bag at the bottom?');
       if (us > 3) tell(s, 'please', 'duchess', 'Not that bag, dear. Please.');
-      if (them === SAFE - 1)
+      if (them === SAFE - 1) {
         once(s, 'close', () => say(s, 'One more coach, and the Duchess has them all', FOE, true));
+      }
       heist(s, FOE, push, { keep: 12, cap: 10 + s.day * 5 });
       heist(s, PAL, 1, { keep: 7, cap: 9 + s.day * 3 });
-      if (s.day > 1)
+      if (s.day > 1) {
         raid(s, () => {
           const [b] = s.structs.filter((b) => ally(s, b.o, ME)).sort((a, c) => c.x - a.x || a.id - c.id);
           return b && { n: (5 + s.day * 4) * push, x: b.x, y: b.y, meet: [1380, 460], home: 14 };
         });
+      }
       if (us >= ROBBED) end(s, true);
-      else if (them >= SAFE)
+      else if (them >= SAFE) {
         end(s, false, 'The last coach rolls in. The Duchess puts the kettle on, for the steam.');
+      }
     },
     goal: (s) => {
       const us = s.players.reduce((n, p) => n + (ally(s, p.id, ME) ? p.opened || 0 : 0), 0);
@@ -2661,8 +2696,9 @@ const MISSIONS = [
       if (n > 2) tell(s, 'three', 'magpie', 'Is the crown heavy? Asking for me.', 'glad');
       if (n > 4) tell(s, 'five', 'duchess', 'Who is going to clap? You used to, dear.');
       if (s.day === 2) tell(s, 'pillow', 'major', 'I still have the cushion.', 'glad');
-      if (s.day === SUNDAY - 1)
+      if (s.day === SUNDAY - 1) {
         once(s, 'last', () => say(s, 'Saturday. She is trying on the robe', FOE, true));
+      }
       raid(
         s,
         () => {
@@ -2761,8 +2797,9 @@ const MISSIONS = [
       return s;
     },
     step(s, dt, push) {
-      for (const o of [PAL, PAL + 1])
-        if (Sim.sieging(s, o)) s.players[ME].siege = Math.max(s.players[ME].siege || 0, s.players[o].siege); // whichever of you is there first, it is for you
+      for (const o of [PAL, PAL + 1]) {
+        if (Sim.sieging(s, o)) s.players[ME].siege = Math.max(s.players[ME].siege || 0, s.players[o].siege);
+      } // whichever of you is there first, it is for you
       const M = s.mission;
       const d = s.drops.find((d) => d.k === 'siege');
       const mine = Sim.sieging(s, ME);
@@ -2774,8 +2811,9 @@ const MISSIONS = [
       if (mine) tell(s, 'mine', 'mason', 'Use both hands!', 'glad');
       if (hers) tell(s, 'hers', 'duchess', 'How does one hold it?', 'glad');
       if (s.day === 2) tell(s, 'draught', 'mason', 'There is a draught in here. I am fixing it.');
-      if (s.day === RUST - 1)
+      if (s.day === RUST - 1) {
         once(s, 'last', () => say(s, 'Sunday. They are throwing away the key', FOE, true));
+      }
       if (d && M.fetch !== d.id && s.t > d.at - 7) {
         M.fetch = d.id;
         pounce(s, FOE, (14 + s.day * 5) * push, d.x, d.y, 14);
@@ -2797,7 +2835,7 @@ const MISSIONS = [
         );
         say(s, 'The Duchess is coming with the hammer', FOE, true);
       }
-      for (const o of [PAL, PAL + 1])
+      for (const o of [PAL, PAL + 1]) {
         raid(
           s,
           () => {
@@ -2817,6 +2855,7 @@ const MISSIONS = [
           },
           { o },
         );
+      }
       const n = LOCKS.filter((p) => ours(s, p)).length;
       if (n) tell(s, 'one', 'mason', 'That is one door. I can hear you swearing.', 'glad');
       if (n === 3) end(s, true);
@@ -2929,29 +2968,34 @@ const MISSIONS = [
       if (s.t > DAY * 2.2) tell(s, 'stamps', 'magpie', 'About those stamps. They were very shiny.');
       if (s.t > DAY * 2.2 + 4) tell(s, 'stamps2', 'duchess', 'You said they had all been posted!', 'cross');
       if (s.t > DAY * 2.2 + 8) tell(s, 'stamps3', 'post', 'I should have asked who they were from.');
-      if (s.ev.some((e) => e.k === 'mend' && e.o === FOE))
+      if (s.ev.some((e) => e.k === 'mend' && e.o === FOE)) {
         tell(s, 'mend', 'duchess', 'The Mason builds so well. I must pay them.', 'glad');
-      if (count(s, ME, ...KEEP, 128) > 5)
+      }
+      if (count(s, ME, ...KEEP, 128) > 5) {
         tell(s, 'inside', 'duchess', 'You might at least have knocked.', 'cross');
-      if (s.day >= 2 && hour(s) > 14)
+      }
+      if (s.day >= 2 && hour(s) > 14) {
         once(s, 'major', () => {
           crowd(s, OLD, 18, 110, 760);
           speak(s, 'major', 'Reinforcements! Is this the palace?', 'glad');
         });
+      }
       if (s.day >= 3) tell(s, 'right', 'duchess', 'Major! For once, the right house.', 'cross');
-      if (s.n % 30 === 0 && hour(s) >= 12 && hour(s) < 13)
+      if (s.n % 30 === 0 && hour(s) >= 12 && hour(s) < 13) {
         Sim.order(
           s,
           OLD,
           s.troops.filter((t) => t.o === OLD && !t.moving).map((t) => t.id),
           ...(charge ? KEEP : [800, 860]),
         );
-      if (s.day && hour(s) > 5)
+      }
+      if (s.day && hour(s) > 5) {
         once(s, 'parcel' + s.day, () => {
           drop(s, 'wagon', [860, 880]);
           tell(s, 'parcel', 'post', 'One wagon a day. No signature needed.', 'glad');
         });
-      if (s.day >= JOINT)
+      }
+      if (s.day >= JOINT) {
         once(s, 'joint', () => {
           // three pieces of each ring, on your side, and nobody can mend them
           const weak = (x, y) => {
@@ -2968,6 +3012,7 @@ const MISSIONS = [
           speak(s, 'mason', 'There. The weak joint.', 'glad');
           say(s, 'A gap opens in the palace walls', ME, true);
         });
+      }
       // From Thursday her guard marches on you every morning, more of them each time, so the war cannot be sat out
       if (s.day >= GUARD && hour(s) >= 5 && M.guard !== s.day) {
         M.guard = s.day;
@@ -2980,7 +3025,7 @@ const MISSIONS = [
           KEEP[0] - 290,
           KEEP[1] + 90,
         );
-        if (h)
+        if (h) {
           Sim.order(
             s,
             FOE,
@@ -2988,14 +3033,16 @@ const MISSIONS = [
             h.x,
             h.y,
           );
+        }
         say(s, 'The palace guard marches on your base', FOE, s.day === GUARD);
       }
       // And every dawn she has more people in, so that waiting costs something too
-      if (s.day && hour(s) >= 4)
+      if (s.day && hour(s) >= 4) {
         once(s, 'guests' + s.day, () => {
           crowd(s, FOE, (12 + s.day * 4) * push, ...KEEP);
           tell(s, 'guests', 'duchess', 'I have invited some guests of my own.', 'glad');
         });
+      }
       // She sends a party out early. Your friends set off at noon, for whatever of hers is nearest them.
       raid(
         s,
@@ -3014,7 +3061,7 @@ const MISSIONS = [
         },
         { at: 5, go: 8 },
       );
-      for (const o of [PAL + 1, PAL + 2, PAL + 4])
+      for (const o of [PAL + 1, PAL + 2, PAL + 4]) {
         raid(
           s,
           () => {
@@ -3036,11 +3083,14 @@ const MISSIONS = [
           },
           { o },
         );
+      }
       flock(s, 1, { o: PAL, from: 1 });
-      if (s.day === MENDED - 1)
+      if (s.day === MENDED - 1) {
         once(s, 'last', () => say(s, 'Saturday. The builders come tomorrow', FOE, true));
-      if (s.day >= MENDED)
+      }
+      if (s.day >= MENDED) {
         end(s, false, 'Sunday. The gap is bricked up, and everybody is sent home without cake.');
+      }
     },
     goal: (s) => {
       const d = JOINT - s.t / DAY;
@@ -3136,9 +3186,11 @@ const next = (id) => MISSIONS[index(id) + 1];
 // Who the player has come across, in order, with what is said of them now and where they stand
 function people(done) {
   const all = [];
-  for (const m of MISSIONS)
-    if (open(m.id, done))
+  for (const m of MISSIONS) {
+    if (open(m.id, done)) {
       for (const c of [m.from, m.foe, ...(m.pals || m.rivals || [])]) if (!all.includes(c)) all.push(c);
+    }
+  }
   return all.map((id) => {
     const [, side, text] = CAST[id].lore.filter(([m]) => !m || done[m]).pop();
     return { id, side, text, ...CAST[id] };
@@ -3166,14 +3218,14 @@ function step(s, dt) {
 function leave(s) {
   const M = s.mission;
   M.own ||= s.structs.filter((b) => b.o === FOE).map((b) => b.id);
-  for (const e of [...s.ev])
+  for (const e of [...s.ev]) {
     if (e.k === 'take' && e.o === FOE && !M.own.includes(e.id)) {
       const b = s.structs.find((q) => q.id === e.id);
       if (b) {
         b.o = Sim.NOBODY;
         b.spawn = 0;
       }
-      if (home(s))
+      if (home(s)) {
         Sim.order(
           s,
           FOE,
@@ -3181,8 +3233,10 @@ function leave(s) {
           home(s).x,
           home(s).y + 60,
         );
+      }
       tell(s, 'shoddy', 'mason', 'Shoddy work. Leave it.');
     }
+  }
 }
 const tune = (s) => s.mission.tune || of(s).tune || s.players[FOE].mind;
 const goal = (s) => of(s).goal(s);

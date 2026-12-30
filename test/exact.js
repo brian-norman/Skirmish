@@ -35,8 +35,9 @@ for (const c of [
   ['pick', 7],
   ['go', 1, 1, { a: 1 }],
   ['zap'],
-])
+]) {
   Sim.apply(s, 0, c);
+}
 Sim.apply(s, 99, ['go', 1, 1, '*']);
 console.log(
   Sim.mark(s) === before
@@ -48,8 +49,9 @@ for (const [x, y] of [
   [300, -1],
   [s.w + 1, 300],
   [300, s.h + 1],
-])
+]) {
   Sim.apply(s, 0, ['go', x, y, '*']);
+}
 console.log(
   s.troops.some((t) => t.moving)
     ? ((process.exitCode = 1), 'FAIL troops sent off the map')

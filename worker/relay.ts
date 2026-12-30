@@ -27,13 +27,15 @@ const state = (p) =>
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname === '/relay')
+    if (url.pathname === '/relay') {
       return Response.json({ relay: 1 }, { headers: { 'cache-control': 'no-store' } });
+    }
     if (url.pathname === '/stat') return stat(req, env, url);
     const code = url.pathname.match(CODE)?.[1];
     if (!code) return new Response('No such room', { status: 404 });
-    if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket')
+    if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected a WebSocket', { status: 426 });
+    }
     if (req.headers.get('origin') !== url.origin) return new Response('Wrong site', { status: 403 }); // only this copy of the game
     const ok = await env.JOINS.limit({ key: req.headers.get('cf-connecting-ip') || 'local' });
     if (!ok.success) return new Response('Too many tries', { status: 429 });
@@ -67,10 +69,11 @@ export class Room extends DurableObject {
   }
   tell(ws, msg) {
     const t = JSON.stringify(msg);
-    for (const [o] of this.others(ws))
+    for (const [o] of this.others(ws)) {
       try {
         o.send(t);
       } catch {}
+    }
   }
   allow(ws) {
     // a steady rate with room for a burst, per connection
@@ -119,8 +122,9 @@ export class Room extends DurableObject {
       typeof text !== 'string' ||
       text.length > (text.startsWith('{"open"') ? WHOLE : BYTES + HELLO) ||
       !this.allow(ws)
-    )
+    ) {
       return;
+    }
     let m;
     try {
       m = JSON.parse(text);
@@ -137,10 +141,11 @@ export class Room extends DurableObject {
       if (ws.deserializeAttachment()?.id || ws.readyState !== 1) return; // said hello twice at once, or gone meanwhile
       const tab = typeof m.tab === 'string' ? m.tab.slice(0, 20) : '';
       const n = Number.isInteger(m.n) ? m.n : 0;
-      if (this.others(ws).some(([, b]) => b.id === id && tab && b.tab === tab && b.n > n))
-        return ws.close(4011, 'late'); // a call this page gave up on, arriving after the one it made instead
+      if (this.others(ws).some(([, b]) => b.id === id && tab && b.tab === tab && b.n > n)) {
+        return ws.close(4011, 'late');
+      } // a call this page gave up on, arriving after the one it made instead
       this.sweep();
-      for (const [o, b] of this.others(ws))
+      for (const [o, b] of this.others(ws)) {
         if (b.id === id) {
           this.on.delete(o);
           this.claims.delete(o);
@@ -148,7 +153,8 @@ export class Room extends DurableObject {
           try {
             o.close(4010, 'moved');
           } catch {}
-        } // same person, new connection
+        }
+      } // same person, new connection
       const here = this.others(ws);
       const p = state(m.p) || {};
       if (here.length >= PEOPLE && !this.war?.seats.includes(id)) return ws.close(4001, 'full');
@@ -221,12 +227,15 @@ export class Room extends DurableObject {
       if (again) {
         this.sync(ws, id, { era: this.war.eras.at(-1)[0], at: this.war.turn });
         for (const [o, c] of claims) if (o !== ws) this.sync(o, c.id, c);
-      } else
-        for (const o of this.ctx.getWebSockets())
-          if (o.readyState === 1 && o.deserializeAttachment()?.id)
+      } else {
+        for (const o of this.ctx.getWebSockets()) {
+          if (o.readyState === 1 && o.deserializeAttachment()?.id) {
             try {
               o.send(news);
             } catch {}
+          }
+        }
+      }
       return;
     }
     if (m.sync) return this.sync(ws, id, m.sync);
@@ -244,14 +253,16 @@ export class Room extends DurableObject {
     if (Array.isArray(m.k)) {
       const bad = w.mark(i, m.k[0], m.k[1], [...this.on.values()].filter((k) => !w.gone.has(k)).length);
       const good = bad && w.seats[bad.good];
-      if (bad)
-        for (const [o, k] of this.on)
+      if (bad) {
+        for (const [o, k] of this.on) {
           if (bad.off.includes(k)) {
             this.on.delete(o);
             try {
               o.send(JSON.stringify({ off: good }));
             } catch {}
           }
+        }
+      }
     }
   }
   sync(ws, id, c) {
@@ -302,10 +313,11 @@ export class Room extends DurableObject {
         this.sweep();
         for (const m of out) {
           const text = JSON.stringify(m);
-          for (const o of this.on.keys())
+          for (const o of this.on.keys()) {
             try {
               o.send(text);
             } catch {}
+          }
         }
       },
       Math.min(TURN, Math.max(1, this.war.next - Date.now())),

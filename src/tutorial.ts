@@ -94,20 +94,22 @@ function build(portrait, colors) {
     const dy = y - b.y;
     b.x = x;
     b.y = y;
-    for (const w of s.walls)
+    for (const w of s.walls) {
       if (w.o === o) {
         w.x1 += dx;
         w.x2 += dx;
         w.y1 += dy;
         w.y2 += dy;
       }
-    for (const t of s.troops)
+    }
+    for (const t of s.troops) {
       if (t.o === o) {
         t.x += dx;
         t.y += dy;
         t.px = t.tx = t.x;
         t.py = t.ty = t.y;
       }
+    }
     if (o === RED) b.spawn = -1e6; // Red sits still and trains nobody
   }
   const post = s.structs.find((b) => b.k === 'barracks');
@@ -492,11 +494,12 @@ function care(s, i) {
     b.capBy = -1;
     b.cap = 0;
   } // taking the base would end the lesson early
-  for (const b of s.structs)
+  for (const b of s.structs) {
     if (b.o === ME && b.capBy === RED) {
       b.capBy = -1;
       b.cap = 0;
     }
+  }
   if (s.troops.filter((t) => t.o === ME).length < 6) muster(s, 10);
   if (STEPS[i].id === 'charge') return; // that camp is meant to sit still
   if (s.at !== i) {
@@ -520,12 +523,13 @@ function care(s, i) {
     const r = idle[0];
     let n = null;
     let d = 1e9;
-    for (const t of s.troops)
+    for (const t of s.troops) {
       if (t.o === ME && hyp(t.x - r.x, t.y - r.y) < d) {
         d = hyp(t.x - r.x, t.y - r.y);
         n = t;
       }
-    if (n)
+    }
+    if (n) {
       Sim.order(
         s,
         RED,
@@ -533,6 +537,7 @@ function care(s, i) {
         n.x,
         n.y,
       );
+    }
   }
 }
 export { build, lay, STEPS, MEET, WAIT, ROLL, SHOW, care };

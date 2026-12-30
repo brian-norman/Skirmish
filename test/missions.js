@@ -27,19 +27,22 @@ const go = (s, ts, x, y) =>
   );
 const near = (s, o, x, y, r) => s.troops.filter((t) => t.o === o && hyp(t.x - x, t.y - y) < r);
 function put(s, k, x, y) {
-  for (let r = 0; r < 260; r += 14)
-    for (let a = 0; a < 6.3; a += 0.5)
+  for (let r = 0; r < 260; r += 14) {
+    for (let a = 0; a < 6.3; a += 0.5) {
       if (s.players[0].inv[k] > 0 && Sim.place(s, 0, k, x + Math.cos(a) * r, y + Math.sin(a) * r)) return;
+    }
+  }
 }
 function bot(s, kind) {
   const p = s.players[0];
   if (p.ai) return;
-  if (p.offer)
+  if (p.offer) {
     Sim.choose(
       s,
       0,
       Math.max(0, p.offer.indexOf(kind === 'keen' && s.day % 3 === 2 ? 'castle' : 'barracks')),
     );
+  }
   if (kind === 'idle' || s.n % 60) return;
   const b = s.structs.find((q) => q.k === 'base' && q.o === 0);
   if (!b) return;
@@ -100,7 +103,7 @@ function bot(s, kind) {
   const crew = rest.filter((t) => !there.includes(t));
   if (kind === 'keen' && from) {
     const set = crew.filter((t) => hyp(t.x - from[0], t.y - from[1]) < 110);
-    if (set.length < need)
+    if (set.length < need) {
       return void (
         crew.length + there.length >= need &&
         go(
@@ -109,6 +112,7 @@ function bot(s, kind) {
           ...from,
         )
       );
+    }
     if (p.inv.strike) Sim.place(s, 0, 'strike', at[0], at[1] + (id === 'masterpiece' ? 60 : 0));
     return void go(s, set, ...at);
   }
@@ -124,8 +128,9 @@ const claim = (s, free, post) => {
     post &&
     !near(s, 0, post.x, post.y, 90).length &&
     !mine(s).some((t) => hyp(t.tx - post.x, t.ty - post.y) < 60)
-  )
+  ) {
     go(s, free.sort(by(post.x, post.y)).splice(0, 5), post.x, post.y);
+  }
 };
 function fetch(s, kind, free, share) {
   // go for loose crates with enough to matter
@@ -135,13 +140,14 @@ function fetch(s, kind, free, share) {
       (t) => hyp(t.tx - d.x, t.ty - d.y) < 70 || hyp(t.x - d.x, t.y - d.y) < 60,
     ).length;
     const want = kind === 'keen' ? Math.max(9, near(s, 1, d.x, d.y, 200).length * 1.5 + 4) : 9;
-    if (here < want)
+    if (here < want) {
       go(
         s,
         free.sort(by(d.x, d.y)).splice(0, Math.min(Math.ceil(want - here), Math.ceil(free.length * share))),
         d.x,
         d.y,
       );
+    }
   }
 }
 // Wagons: be where it will be, with more than whoever walks it. Plain runs after it instead.
@@ -152,12 +158,14 @@ function rob(s, kind, free, share) {
     if (kind === 'plain' && s.t < d.at) continue;
     let q = d;
     const far = free.reduce((m, t) => Math.min(m, hyp(t.x - d.x, t.y - d.y)), 1e9);
-    if (kind === 'keen')
-      for (let i = 0; i < 3; i++)
+    if (kind === 'keen') {
+      for (let i = 0; i < 3; i++) {
         q = Sim.whither(
           d,
           free.reduce((m, t) => Math.min(m, hyp(t.x - q.x, t.y - q.y)), 1e9) / Sim.RULES.troop.speed,
         );
+      }
+    }
     const here = mine(s).filter(
       (t) => hyp(t.tx - q.x, t.ty - q.y) < 110 || hyp(t.x - d.x, t.y - d.y) < 60,
     ).length;
@@ -165,13 +173,14 @@ function rob(s, kind, free, share) {
     const want = kind === 'keen' ? Math.max(10, foes * 1.4 + 4) : 14;
     if (kind === 'keen' && foes && free.length + here < want) continue;
     if (kind === 'keen' && foes > 6 && far < 260) Sim.place(s, 0, 'strike', q.x, q.y);
-    if (here < want)
+    if (here < want) {
       go(
         s,
         free.sort(by(q.x, q.y)).splice(0, Math.min(Math.ceil(want - here), Math.ceil(free.length * share))),
         q.x,
         q.y,
       );
+    }
   }
 }
 // March on a place once enough are free: keen waits for the odds, plain only for a crowd
@@ -219,8 +228,9 @@ const PLANS = {
     const by = near(s, 0, d.x, d.y, 60).length;
     const foes = near(s, 1, d.x, d.y, 260);
     if (by >= (kind === 'keen' ? 14 : 9)) claim(s, free, post);
-    if (kind === 'keen' && foes.length > 8 && hyp(foes[0].x - d.x, foes[0].y - d.y) > 140)
+    if (kind === 'keen' && foes.length > 8 && hyp(foes[0].x - d.x, foes[0].y - d.y) > 140) {
       Sim.place(s, 0, 'strike', foes[0].x, foes[0].y);
+    }
     go(s, free.filter((t) => hyp(t.x - d.x, t.y - d.y) > 60).slice(kind === 'keen' ? 0 : 4), d.x, d.y);
   },
   stones(s, kind, free, b) {
@@ -280,26 +290,29 @@ const PLANS = {
       (t) => !s.structs.some((q) => q.capBy === 0 && hyp(q.x - t.x, q.y - t.y) < 90),
     );
     if (kind === 'keen') put(s, 'castle', b.x + 80, b.y);
-    if (Sim.sieging(s, 0))
+    if (Sim.sieging(s, 0)) {
       return go(
         s,
         army.filter((t) => hyp(t.tx - lock[0], t.ty - lock[1]) > 60),
         ...lock,
       );
-    if (Sim.sieging(s, 1))
+    }
+    if (Sim.sieging(s, 1)) {
       return go(
         s,
         army.filter((t) => hyp(t.tx - b.x, t.ty - b.y) > 90),
         b.x,
         b.y,
-      ); // home when she has it
-    if (d && s.t > d.at - 12)
+      );
+    } // home when she has it
+    if (d && s.t > d.at - 12) {
       go(
         s,
         (kind === 'keen' ? army : army.slice(8)).filter((t) => hyp(t.tx - d.x, t.ty - d.y) > 70),
         d.x,
         d.y,
       );
+    }
   },
   tower(s, kind, free, b, post) {
     if (post && kind === 'keen') claim(s, free, post);
@@ -367,7 +380,7 @@ const PLANS = {
       if (c.length > 7) Sim.place(s, 0, 'strike', 1235, 540);
     }
     const north = kind === 'keen' && s.mission.sent > 1 ? near(s, 0, 1150, 260, 110).length : 99;
-    if (north < 30)
+    if (north < 30) {
       go(
         s,
         [...free]
@@ -377,6 +390,7 @@ const PLANS = {
         1150,
         260,
       );
+    }
     go(
       s,
       free.filter(
@@ -390,10 +404,13 @@ const PLANS = {
     );
   },
   crates(s, kind, free, b, post) {
-    if (kind === 'keen' && s.players[0].inv.strike)
-      for (const d of s.drops)
-        if (near(s, 1, d.x, d.y, 55).length > 5 && !near(s, 0, d.x, d.y, 62).length)
+    if (kind === 'keen' && s.players[0].inv.strike) {
+      for (const d of s.drops) {
+        if (near(s, 1, d.x, d.y, 55).length > 5 && !near(s, 0, d.x, d.y, 62).length) {
           Sim.place(s, 0, 'strike', d.x, d.y);
+        }
+      }
+    }
     fetch(s, kind, free, s.drops.length > 1 ? 0.6 : 1);
     if (!s.drops.length && free.length > 12) claim(s, free, post);
   },
@@ -409,7 +426,7 @@ const PLANS = {
       const foes = near(s, 1, x, y, 170).length;
       const here = mine(s).filter((t) => hyp(t.tx - x, t.ty - y) < 80).length;
       const want = kind === 'keen' && (foes || !own) ? Math.max(guard, foes * 1.6 + 4) : guard;
-      if (here < want)
+      if (here < want) {
         go(
           s,
           free
@@ -419,6 +436,7 @@ const PLANS = {
           x,
           y,
         );
+      }
     }
   },
   pantry(s, kind, free, b, post) {
@@ -454,8 +472,9 @@ function war(id, opts, kind, seed) {
   const real = C.find(id).real;
   const most = real ? 40 : 16;
   let peak = 0;
-  if (real && kind !== 'idle')
+  if (real && kind !== 'idle') {
     Object.assign(s.players[0], { ai: true, mind: 'you', sharp: kind === 'keen' ? 1.3 : 0.75 });
+  }
   while (s.over === null && s.day < most) {
     Sim.step(s, H);
     AI.step(s, H);
@@ -468,21 +487,24 @@ function war(id, opts, kind, seed) {
   return { win: s.over === 0, day: s.t / 45, peak, stuck: s.over === null };
 }
 // A job is mission, bot, how (a push such as 1.4, or a form such as f-3) and which war of these it is
-if (farm.hand)
+if (farm.hand) {
   farm.work(([id, kind, how, i]) =>
     war(id, how[0] === 'f' ? { form: +how.slice(1) } : { push: +how }, kind, 11 + i * 37),
   );
-else {
+} else {
   const list = C.MISSIONS.filter((m) => !only || m.id === only || m.foe === only);
   const tries = sweep
     ? sweep.split(',').flatMap((p) => ['plain/' + p, 'keen/' + p])
     : ['idle/f-3', 'plain/f0', 'plain/f-3', 'keen/f0', 'keen/f1.5'];
   const jobs = [];
   const res = {};
-  for (const m of [...list].sort((a, b) => !!b.real - !!a.real))
-    for (const t of tries)
-      for (let i = 0; i < (t.startsWith('idle') ? Math.min(N, 4) : N); i++)
+  for (const m of [...list].sort((a, b) => !!b.real - !!a.real)) {
+    for (const t of tries) {
+      for (let i = 0; i < (t.startsWith('idle') ? Math.min(N, 4) : N); i++) {
         jobs.push([m.id, ...t.split('/'), i]);
+      }
+    }
+  }
   farm(import.meta.filename, jobs).then((all) => {
     all.forEach((r, i) => (res[jobs[i].slice(0, 3).join('/')] ||= []).push(r));
     report(res, list, tries);

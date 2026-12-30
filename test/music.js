@@ -35,15 +35,16 @@ const bad = (n, why) => {
           heard.add(e.song);
         }
       };
-      if (m.sound)
+      if (m.sound) {
         e[m.sound[0]](m.sound[1], m.sound[0] === 'fx' ? { k: m.sound[1] === 'falling' ? 1.9 : 3 } : 3);
-      else {
+      } else {
         fill(1.2);
-        for (let i = 1; i < S; i++)
+        for (let i = 1; i < S; i++) {
           c.suspend(i).then(() => {
             fill(i + 1.2);
             c.resume();
           });
+        }
       } // written a second ahead, as in the live game
       const a = await c.startRendering();
       const L = a.getChannelData(0);
@@ -145,8 +146,9 @@ const bad = (n, why) => {
     defeat: { size: 0.8, heat: 0.6, day: 3, calm: true, only: 'lose' },
     paused: { size: 0.5, heat: 0.5, day: 1, calm: true },
     'night in woods': { size: 0.3, heat: 0, day: 1, night: 1, wood: 1 },
-  }))
+  })) {
     await show(name, m, 30);
+  }
   // The rest three at a time
   const lanes = async (list, f) => {
     const q = [...list];
@@ -183,8 +185,9 @@ const bad = (n, why) => {
       if (how === 'loud') loud[s] = r.rms;
     },
   );
-  if (Math.max(...Object.values(loud)) - Math.min(...Object.values(loud)) > 5)
+  if (Math.max(...Object.values(loud)) - Math.min(...Object.values(loud)) > 5) {
     bad('pieces', 'some are much louder than others: ' + JSON.stringify(loud));
+  }
   await lanes(
     Object.entries(names)
       .flatMap(([how, ns]) => ns.map((n) => [how, n]))
@@ -208,8 +211,9 @@ const bad = (n, why) => {
           : { sound: [how, n] },
       );
       list[how].push(`${n} ${r.loudest.toFixed(0)}`);
-      if (r.bad || r.clip || r.loudest < -62)
+      if (r.bad || r.clip || r.loudest < -62) {
         bad(n, `broken, clipped or too quiet to hear, ${r.loudest.toFixed(1)} dB`);
+      }
     },
   );
   for (const how in list) console.log(`loudest tenth of a second, dB, ${how}:`, list[how].sort().join(', '));

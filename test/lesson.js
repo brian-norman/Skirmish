@@ -236,8 +236,9 @@ async function wrong(b) {
     await p.waitForTimeout(500);
     const says = async (re) => {
       let x;
-      for (let i = 0; !re.test((x = await p.textContent('#lessonText'))) && i < 30; i++)
+      for (let i = 0; !re.test((x = await p.textContent('#lessonText'))) && i < 30; i++) {
         await p.waitForTimeout(50);
+      }
       T(`is told: ${x}`, re.test(x));
     };
     const mark = async () => onScreen(p, ...(await p.evaluate(() => __game.view.marks[0].at)));
@@ -492,7 +493,7 @@ async function wrong(b) {
 }
 // The fights in the lesson are left to the dice, so play them often: each must end, however they fall.
 function fights() {
-  for (const portrait of [true, false])
+  for (const portrait of [true, false]) {
     for (const id of ['charge', 'wood', 'uphill']) {
       let stuck = 0;
       let sum = 0;
@@ -530,9 +531,10 @@ function fights() {
         !stuck,
       );
     }
+  }
 }
 if (part('fights')) fights();
-if (only !== 'fights')
+if (only !== 'fights') {
   browse(
     (b) => [
       part('desk') && run(b, 'desk', DESK),
@@ -541,3 +543,4 @@ if (only !== 'fights')
     ],
     { args: ['--autoplay-policy=user-gesture-required'] },
   );
+}

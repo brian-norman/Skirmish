@@ -21,7 +21,7 @@ for (const [k, v] of set
 const n = +process.argv[2] || 4;
 const wars = +process.argv[3] || 160;
 const level = process.argv[4]?.includes('=') ? 'normal' : process.argv[4] || 'normal';
-if (farm.hand)
+if (farm.hand) {
   farm.work((g) => {
     const s = Sim.create({ players: n, seed: 4000 + g * 41, human: false });
     const eyes = P.watcher(Sim, s);
@@ -34,7 +34,7 @@ if (farm.hand)
     }
     return eyes.done().map((did, i) => ({ who: s.players[i].temper, won: s.over === i, did }));
   });
-else {
+} else {
   farm(
     import.meta.filename,
     Array.from({ length: wars }, (_, g) => g),

@@ -94,7 +94,7 @@ function fetch(ref) {
 }
 export { spread, judge, fetch };
 if (process.argv[2] === 'play') process.stdout.write(JSON.stringify(play(JSON.parse(process.argv[3]))));
-else if (import.meta.main)
+else if (import.meta.main) {
   (async () => {
     const args = process.argv.slice(2);
     const opt = (k, d) => {
@@ -118,3 +118,4 @@ else if (import.meta.main)
     console.error(e.message);
     process.exitCode = 1;
   });
+}

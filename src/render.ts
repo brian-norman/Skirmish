@@ -85,18 +85,21 @@ function absorb(s, view) {
     if (e.k === 'duel') {
       // one pair of dice to a patch of ground, or a melee vanishes under them. Of those rolled at once, golden ones are shown first
       const near = (q) => q.k === 'duel' && Math.abs(q.x - e.x) < 44 && Math.abs(q.y - e.y) < 40;
-      if (e.trump)
-        for (let i = fx.length - 1; i >= 0; i--)
+      if (e.trump) {
+        for (let i = fx.length - 1; i >= 0; i--) {
           if (fx[i].t === now && !fx[i].trump && near(fx[i])) fx.splice(i, 1);
-      if (fx.length < 260 && !fx.some((q) => near(q) && now - q.t < q.d * 0.8))
+        }
+      }
+      if (fx.length < 260 && !fx.some((q) => near(q) && now - q.t < q.d * 0.8)) {
         fx.push({ ...e, t: now, d: 0.48 });
+      }
     } else if (e.k === 'die') {
       if (fx.length < 360) fx.push({ ...e, t: now, d: 0.4 });
     } else if (e.k === 'hit') {
       if (fx.length < 200) fx.push({ ...e, t: now, d: 0.2 });
-    } else if (e.k === 'take' || e.k === 'break' || e.k === 'build')
+    } else if (e.k === 'take' || e.k === 'break' || e.k === 'build') {
       fx.push({ ...e, t: now, d: e.k === 'take' ? 0.9 : 0.5 });
-    else if (e.k === 'stand' && e.on) fx.push({ ...e, t: now, d: 1 });
+    } else if (e.k === 'stand' && e.on) fx.push({ ...e, t: now, d: 1 });
     else if (e.k === 'boom' || e.k === 'open') fx.push({ ...e, t: now, d: e.k === 'boom' ? 0.8 : 1.6 });
     else if (e.k === 'turn') fx.push({ ...e, t: now, d: 0.7 });
     else if (e.k === 'out') fx.push({ ...e, o: e.by, t: now, d: 1.5 });
@@ -563,15 +566,18 @@ function terraces(hills) {
   const K = RULES.hill.rings;
   const deep = (r) => Math.max(6, Math.min(13, r * 0.1));
   const steps = K.map((k) => ({ rings: hills.map(([x, y, r]) => [x, y, r * k, deep(r)]), cracks: [] }));
-  for (const { rings, cracks } of steps)
-    for (const [x, y, R, h] of rings)
-      for (let u = -R + 5, i = 0; u < R - 3; u += 7 + 8 * chance(x + i, y + R), i++)
+  for (const { rings, cracks } of steps) {
+    for (const [x, y, R, h] of rings) {
+      for (let u = -R + 5, i = 0; u < R - 3; u += 7 + 8 * chance(x + i, y + R), i++) {
         cracks.push([
           x + u,
           y + Math.sqrt(R * R - u * u),
           (chance(i, x) - 0.5) * 3,
           h * (0.4 + 0.6 * chance(y, i)),
         ]);
+      }
+    }
+  }
   // Grass, clear of every edge and rock face
   const tufts = [];
   const free = (u, v, d) =>
@@ -582,14 +588,16 @@ function terraces(hills) {
         return Math.abs(Math.hypot(u - x, v - y) - r * k - Math.max(0, q)) > d;
       }),
     );
-  for (const [x, y, r] of hills)
+  for (const [x, y, r] of hills) {
     for (let i = 0, d; (d = 15 * Math.sqrt(i + 0.5)) < r - 8; i++) {
       const a = i * 2.4 + x;
       const u = x + Math.cos(a) * d;
       const v = y + Math.sin(a) * d;
-      if (chance(u, v) < 0.62 && free(u, v, 7) && !tufts.some((q) => Math.hypot(q[0] - u, q[1] - v) < 17))
+      if (chance(u, v) < 0.62 && free(u, v, 7) && !tufts.some((q) => Math.hypot(q[0] - u, q[1] - v) < 17)) {
         tufts.push([u, v]);
+      }
     }
+  }
   return (relief = { of: hills, n: hills.length, steps, tufts });
 }
 // A forest lies flat, or it would pass for a hill: its height is in the firs, lit and shaded from the same side. Its edge is where the rules put it.
@@ -626,7 +634,7 @@ function trees(woods) {
   if (copse?.of === woods && copse.n === woods.length) return copse;
   const all = [];
   const inside = (u, v, d) => woods.some(([x, y, r]) => Math.hypot(u - x, v - y) < r - d);
-  for (const [x, y, r] of woods)
+  for (const [x, y, r] of woods) {
     for (let i = 0, d; (d = 9.5 * Math.sqrt(i + 0.3)) < r; i++) {
       const a = i * 2.4 + x;
       const u = x + Math.cos(a) * d;
@@ -636,9 +644,11 @@ function trees(woods) {
         inside(u, v, 5) &&
         inside(u, v - 17 * k, 1) &&
         !all.some((q) => Math.hypot(q[0] - u, (q[1] - v) * 0.85) < 14.5)
-      )
+      ) {
         all.push([u, v, k]);
+      }
     }
+  }
   return (copse = { of: woods, n: woods.length, all });
 }
 // The country round about takes after what is in it: greener towards forests and ponds, drier towards hills, so that regions can be told apart from far off.
@@ -672,14 +682,16 @@ function tint(g, s, P) {
       ...s.woods.map(([x, y, r]) => [x, y, r * 1.4 + 190, moss]),
       ...ponds.map(([x, y, r]) => [x, y, r + 190, moss]),
       ...s.hills.map(([x, y, r]) => [x, y, r + 180, heath]),
-    ])
-      for (let i = Math.max(0, Math.floor((x - r) / SOFT)); i < Math.min(w, (x + r) / SOFT); i++)
+    ]) {
+      for (let i = Math.max(0, Math.floor((x - r) / SOFT)); i < Math.min(w, (x + r) / SOFT); i++) {
         for (let j = Math.max(0, Math.floor((y - r) / SOFT)); j < Math.min(h, (y + r) / SOFT); j++) {
           const u = (i + 0.5) * SOFT - x;
           const v = (j + 0.5) * SOFT - y;
           const d = 1 - (u * u + v * v) / (r * r);
           if (d > 0) on[j * w + i] += 0.12 * d * d;
         }
+      }
+    }
     const rgb = [1, 3, 5].map((i) => parseInt(P.land.slice(i, i + 2), 16));
     const M = P.moss.split(',');
     const H = P.heath.split(',');
@@ -687,8 +699,9 @@ function tint(g, s, P) {
       const all = 1 + 1.4 * (moss[i] + heath[i]);
       const m = moss[i] / all;
       const n = heath[i] / all;
-      for (let k = 0; k < 3; k++)
+      for (let k = 0; k < 3; k++) {
         pic.data[i * 4 + k] = Math.round(rgb[k] * (1 - m - n) + M[k] * m + H[k] * n);
+      }
       pic.data[i * 4 + 3] = 255;
     } // however much there is, never as strong as the thing itself
     q.putImageData(pic, 0, 0);
@@ -799,8 +812,9 @@ function outline(g, v) {
 const trace = (g, v) => {
   if (v[0][0] === v[v.length - 1][0] && v[0][1] === v[v.length - 1][1]) return outline(g, v.slice(1));
   g.moveTo(...v[0]);
-  for (let i = 1; i < v.length - 1; i++)
+  for (let i = 1; i < v.length - 1; i++) {
     g.quadraticCurveTo(v[i][0], v[i][1], (v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2);
+  }
 };
 function bridge(g, [x, y, ux, uy], P) {
   // planks on beams, a little above the water
@@ -863,17 +877,20 @@ function ripples(g, s, x0, y0, x1, y1) {
       const len = 3 + 1.8 * chance(j, i);
       const x = w * w * a[0] + 2 * w * u * v[i][0] + u * u * c[0] - (dy / l) * off;
       const y = w * w * a[1] + 2 * w * u * v[i][1] + u * u * c[1] + (dx / l) * off;
-      if (x > x0 && x < x1 && y > y0 && y < y1 && chance(j + 5, i) < 0.75 && !Sim.deep(s, x, y))
+      if (x > x0 && x < x1 && y > y0 && y < y1 && chance(j + 5, i) < 0.75 && !Sim.deep(s, x, y)) {
         wave(x, y, (dx / l) * len, (dy / l) * len);
+      }
     }
   }
-  if (s.coast.length || s.lakes.length)
-    for (let i = Math.floor(x0 / 74); i * 74 < x1; i++)
+  if (s.coast.length || s.lakes.length) {
+    for (let i = Math.floor(x0 / 74); i * 74 < x1; i++) {
       for (let j = Math.floor(y0 / 58); j * 58 < y1; j++) {
         const x = (i + 0.2 + 0.6 * chance(i, j)) * 74;
         const y = (j + 0.2 + 0.6 * chance(j, i + 7)) * 58;
         if (chance(i + 3, j) < 0.6 && Sim.deep(s, x, y) && Sim.shoreDist(s, x, y) > 34) wave(x, y, 5.5, 0);
       }
+    }
+  }
   g.stroke();
 }
 // A piece of the ground on a canvas of its own: `k` pixels to a map unit, from the pixel (ox, oy) of the whole picture on. The land is a sheet with the water cut out of it, so its edge
@@ -886,7 +903,7 @@ function seams(g, s, P) {
     const seam = new Path2D();
     const rim = new Path2D();
     joins = { of: s.lakes, n: s.lakes.length, seam, rim };
-    for (const l of s.lakes)
+    for (const l of s.lakes) {
       l.forEach(([x, y], i) => {
         const [u, v] = l[(i + 1) % l.length];
         const n = Math.ceil(Math.hypot(u - x, v - y) / 12);
@@ -897,6 +914,7 @@ function seams(g, s, P) {
           to.lineTo(...at(j + 1));
         }
       });
+    }
   }
   g.lineCap = 'round';
   g.strokeStyle = P.water;
@@ -1052,8 +1070,9 @@ function paint(c, s, P, ox, oy, k, z) {
       [1, 0],
       [-1, 1],
       [-1, -1],
-    ])
+    ]) {
       lay(i * e, j * e);
+    }
   }
   dye(P.land);
   only('source-atop');
@@ -1062,8 +1081,9 @@ function paint(c, s, P, ox, oy, k, z) {
   only('source-over');
   lay(0, 0);
   world(g);
-  for (const b of s.bridges)
+  for (const b of s.bridges) {
     if (b[0] > box[0] - 90 && b[0] < box[2] + 90 && b[1] > box[1] - 90 && b[1] < box[3] + 90) bridge(g, b, P);
+  }
   g.restore();
 }
 // The ground does not change, so it is painted in square tiles, a few milliseconds' worth to a frame, which move about with the camera. Under them lies the
@@ -1231,11 +1251,12 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
   };
   const lay = (t) => {
     const [a, b, c, d] = seen(t, edge);
-    for (let i = a; i < c; i++)
+    for (let i = a; i < c; i++) {
       for (let j = b; j < d; j++) {
         const pic = t.tiles.get(key(i, j));
         if (pic) g.drawImage(pic, ...at(t, i, j));
       }
+    }
   };
   // Only what the picture holds is asked of it: past its edges some browsers stretch what there is over the whole of the place
   const under = (x, y, w, h) => {
@@ -1268,11 +1289,14 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
     const all = [];
     for (let i = a; i < c; i++) for (let j = b; j < d; j++) all.push([i, j]);
     let made = 0;
-    for (const [i, j] of all)
-      if (T.lit.has(key(i, j)) ? T.seal !== glow.seal && made < 4 : night > 0 || made < 3)
+    for (const [i, j] of all) {
+      if (T.lit.has(key(i, j)) ? T.seal !== glow.seal && made < 4 : night > 0 || made < 3) {
         made += light(i, j);
-    if (T.seal !== glow.seal && all.every(([i, j]) => T.lit.get(key(i, j))?.h === glow.near(i, j, T.k)))
+      }
+    }
+    if (T.seal !== glow.seal && all.every(([i, j]) => T.lit.get(key(i, j))?.h === glow.near(i, j, T.k))) {
       T.seal = glow.seal;
+    }
     if (night < 1) {
       lay(T);
       g.setTransform(k, 0, 0, k, ox, oy);
@@ -1304,8 +1328,9 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
       f.clip();
       for (const [i, j] of all) {
         const [x, y, a, b] = at(T, i, j);
-        if (x < l + p && y < t + q && x + a > l && y + b > t)
+        if (x < l + p && y < t + q && x + a > l && y + b > t) {
           f.drawImage(T.tiles.get(key(i, j)), x - l, y - t);
+        }
       }
       f.setTransform(k, 0, 0, k, ox - l, oy - t);
       reach(f, s, view, P);
@@ -1349,8 +1374,9 @@ function ground(g, s, view, P, jx, jy, { night, soon }, flashes) {
     [0, B, w, h - B],
     [0, A, L, B - A],
     [R, A, w - R, B - A],
-  ])
+  ]) {
     if (a > 0 && b > 0) under(x, y, a, b);
+  }
   for (const [i, j] of bare) if (i >= x0 && i <= x1 && j >= y0 && j <= y1) under(...at(top, i, j));
   lay(top);
   if (top !== T && now - scene.moved > 1) lay(T);
@@ -1413,8 +1439,9 @@ function lights(s) {
     if (b.o >= 0) all.push([b.x, b.y, RULES[b.k].attackRadius + 50, 0]);
     if (b.k === 'castle') all.push([b.x, b.y, RULES.castle.aura, b.o + 2]);
   }
-  for (const d of s.drops)
-    if (s.t >= d.at) all.push([Math.round(d.x / 6) * 6, Math.round(d.y / 6) * 6, Sim.ringOf(d) * 1.15, 0]); // a wagon moves its light in small steps
+  for (const d of s.drops) {
+    if (s.t >= d.at) all.push([Math.round(d.x / 6) * 6, Math.round(d.y / 6) * 6, Sim.ringOf(d) * 1.15, 0]);
+  } // a wagon moves its light in small steps
   const sum = (l) => {
     let h = 7;
     for (const q of l) for (const v of q) h = Math.imul(h ^ Math.round(v * 8), 16777619);
@@ -1487,7 +1514,7 @@ function dusk(g, s, { cam, W, H, dpr, night: dark }, night, flashes) {
 // Castle reach, on land only. Cutting it off at the shore is slow, so only where it gets there
 function reach(g, s, view, P, [x0, y0, x1, y1] = [-1e9, -1e9, 1e9, 1e9]) {
   const R = RULES.castle.aura;
-  for (const b of s.structs)
+  for (const b of s.structs) {
     if (b.k === 'castle' && b.x + R > x0 && b.x - R < x1 && b.y + R > y0 && b.y - R < y1) {
       let cut = shoreside.get(b);
       if (cut === undefined) {
@@ -1513,6 +1540,7 @@ function reach(g, s, view, P, [x0, y0, x1, y1] = [-1e9, -1e9, 1e9, 1e9]) {
       g.globalAlpha = 1;
       if (cut) g.restore();
     }
+  }
 }
 // view: {cam:{x,y,z}, W,H,dpr, now, lerp, night, me, sel:Set, gather, ghost, pings, calm}
 function draw(g, s, view) {
@@ -1555,9 +1583,9 @@ function draw(g, s, view) {
   } // a red sky
 
   // A last stand: the ground where its troops roll an extra die
-  for (const p of s.players)
-    if (p.stand)
-      for (const b of s.structs)
+  for (const p of s.players) {
+    if (p.stand) {
+      for (const b of s.structs) {
         if (b.k === 'base' && b.o === p.id) {
           const R = RULES.stand.aura;
           const k = view.calm ? 0.5 : 0.5 + 0.5 * Math.sin(now * 4);
@@ -1578,15 +1606,19 @@ function draw(g, s, view) {
           g.lineDashOffset = 0;
           g.globalAlpha = 1;
         }
+      }
+    }
+  }
 
   for (const [m, d] of [
     [lunge, 0.26],
     [rattle, 0.16],
     [beat, 0.3],
-  ])
+  ]) {
     for (const [k, v] of m) if (now - (v[0] ?? v) > d) m.delete(k);
+  }
   // Rubble: walls that will stand again at dawn unless somebody is in the way
-  for (const p of s.players)
+  for (const p of s.players) {
     if (p.rubble?.length) {
       g.beginPath();
       for (const [x1, y1, x2, y2] of p.rubble) {
@@ -1601,20 +1633,22 @@ function draw(g, s, view) {
       g.setLineDash([]);
       g.globalAlpha = 1;
     }
+  }
   const mate = (o) => view.me !== null && o >= 0 && o !== view.me && Sim.ally(s, o, view.me); // teammates' things are edged in your colour
   if (s.teams) {
     g.beginPath();
-    for (const w of s.walls)
+    for (const w of s.walls) {
       if (mate(w.o)) {
         g.moveTo(w.x1, w.y1);
         g.lineTo(w.x2, w.y2);
       }
+    }
     g.strokeStyle = C(view.me);
     g.lineWidth = 14;
     g.stroke();
   }
   // Walls: pale track, solid part shrinks with health
-  for (const pass of [0, 1])
+  for (const pass of [0, 1]) {
     for (const w of s.walls) {
       const u = view.calm ? 1 : Math.min(1, age(w, now) / 0.25);
       if (!on(w.x1, w.y1, 60)) continue;
@@ -1633,6 +1667,7 @@ function draw(g, s, view) {
       g.lineTo(mx + dx, my + dy);
       g.stroke();
     }
+  }
   g.globalAlpha = 1;
 
   // A mission's ground to hold: the arc shows how far along whoever stands there is
@@ -1725,7 +1760,7 @@ function draw(g, s, view) {
     }
   }
   // Takeover dial: fills clockwise from twelve in the attacker's colour
-  for (const b of s.structs)
+  for (const b of s.structs) {
     if (b.capBy >= 0) {
       const R = RULES[b.k].r + 19;
       const c = C(b.capBy);
@@ -1749,10 +1784,11 @@ function draw(g, s, view) {
       g.closePath();
       g.fill();
     }
+  }
   // Everything that stands on the ground throws a shadow, away from the light like the hills and trees
   g.fillStyle = '#000';
   g.globalAlpha = P.shade * 1.3;
-  for (const b of s.structs)
+  for (const b of s.structs) {
     if (on(b.x, b.y, 130)) {
       const k = look(b);
       const n = (PIECES[k].size || 1) * big(k);
@@ -1762,6 +1798,7 @@ function draw(g, s, view) {
       g.fill(INKED[k].body);
       g.restore();
     }
+  }
   g.globalAlpha = 1;
   const rising = s.mission && Campaign.site(s);
   if (rising) site(g, rising, C(rising.o), P);
@@ -1793,8 +1830,9 @@ function draw(g, s, view) {
       P,
       (q + v) * (u < 1 ? 0.6 + 0.4 * back(u) : 1) * big(look(b)),
     );
-    if (b.o >= 0 && b.o === s.crown)
+    if (b.o >= 0 && b.o === s.crown) {
       crown(g, b.x, b.y - RULES[b.k].r - (b.k === 'base' ? 13 : 10), b.k === 'base' ? 15 : 9, P);
+    }
   }
 
   // Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
@@ -1838,31 +1876,34 @@ function draw(g, s, view) {
       g.fill();
     }
   };
-  if (view.sel.size)
+  if (view.sel.size) {
     discs(
       troops.filter((q) => view.sel.has(q.t.id)),
       9,
       P.ink,
     );
-  for (const p of s.players)
+  }
+  for (const p of s.players) {
     if (Sim.sieging(s, p.id)) {
       // siege power: a golden edge, for everyone to see
       const R = 10.5 + (view.calm ? 0 : Math.sin(now * 5) * 0.9);
       if (z > 0.45) discs(sides[p.id], R + 1.2, P.ink);
       discs(sides[p.id], R, GOLD);
     }
-  if (s.teams)
+  }
+  if (s.teams) {
     discs(
       troops.filter((q) => mate(q.t.o)),
       9,
       C(view.me),
     );
-  if (z > 0.45)
+  }
+  if (z > 0.45) {
     for (const p of s.players) {
       // speed lines on anyone ready to charge
       let any = false;
       g.beginPath();
-      for (const { t, x, y } of sides[p.id])
+      for (const { t, x, y } of sides[p.id]) {
         if ((t.x !== t.px || t.y !== t.py) && Sim.charging(s, t)) {
           any = true;
           const c = Math.cos(t.a);
@@ -1870,6 +1911,7 @@ function draw(g, s, view) {
           g.moveTo(x - c * 8, y - q * 8);
           g.lineTo(x - c * 17, y - q * 17);
         }
+      }
       if (any) {
         g.strokeStyle = C(p.id);
         g.lineWidth = 3;
@@ -1878,6 +1920,7 @@ function draw(g, s, view) {
         g.globalAlpha = 1;
       }
     }
+  }
   for (const p of s.players) discs(sides[p.id], 6.4, C(p.id));
   if (z > 0.55) {
     g.fillStyle = '#fff';
@@ -1967,7 +2010,7 @@ function draw(g, s, view) {
       for (const [n, side, L] of [
         [e.a[2], -1, A],
         [e.b[2], 1, B],
-      ])
+      ]) {
         for (let i = Math.min(2, n || 0); i > 0; i--) {
           g.fillStyle = L.c;
           g.strokeStyle = P.land;
@@ -1976,7 +2019,8 @@ function draw(g, s, view) {
           g.roundRect(e.x + side * (8 + i * 4) - 7, y - i * 5 - 7, 14, 14, 3.4);
           g.fill();
           g.stroke();
-        } // the extra dice, stacked behind
+        }
+      } // the extra dice, stacked behind
       const fade = g.globalAlpha;
       const win = view.calm ? 0 : Math.max(0, Math.sin(Math.min(1, u * 2.2) * Math.PI)) * 0.3; // the winning die jumps, the losing one dims, and one that wins a tie for two reasons has a golden edge
       [
@@ -2102,11 +2146,12 @@ function draw(g, s, view) {
     }
     g.globalAlpha = 1;
   }
-  for (const d of s.drops || [])
+  for (const d of s.drops || []) {
     if (s.t < d.at && d.at - s.t < RULES.supply.fall) {
       const u = (d.at - s.t) / RULES.supply.fall;
       crate(g, d, d.x + (view.calm ? 0 : Math.sin(now * 1.7) * 12 * u), d.y - 230 * u, P, 1);
     }
+  }
   for (const p of view.pings) {
     const u = (now - p.t) / 0.7;
     if (u >= 1) continue;
@@ -2120,7 +2165,7 @@ function draw(g, s, view) {
   }
 
   // Tutorial pointers
-  for (const m of view.marks || [])
+  for (const m of view.marks || []) {
     if (m.r || m.line) {
       const u = view.calm ? 0.4 : (now * 0.8) % 1;
       if (m.line) {
@@ -2150,6 +2195,7 @@ function draw(g, s, view) {
       }
       g.globalAlpha = 1;
     }
+  }
 
   // Something about to be built
   const G = view.ghost;
@@ -2178,7 +2224,7 @@ function draw(g, s, view) {
       g.globalAlpha = 1;
     }
   }
-  if (G && G.k === 'wall' && G.plan)
+  if (G && G.k === 'wall' && G.plan) {
     for (const w of G.plan) {
       g.globalAlpha = w.why ? 0.5 : 0.85;
       g.strokeStyle = w.why ? P.no : C(view.me);
@@ -2189,9 +2235,10 @@ function draw(g, s, view) {
       g.stroke();
       g.globalAlpha = 1;
     }
+  }
   // With walls in hand: a dot on every loose end, and a ring where the line joins
-  if (view.ends)
-    for (const [x, y] of view.ends)
+  if (view.ends) {
+    for (const [x, y] of view.ends) {
       if (on(x, y, 10)) {
         g.beginPath();
         g.arc(x, y, Math.max(6, 5 / z), 0, TAU);
@@ -2201,7 +2248,9 @@ function draw(g, s, view) {
         g.lineWidth = Math.max(2.5, 2 / z);
         g.stroke();
       }
-  if (G && G.k === 'wall')
+    }
+  }
+  if (G && G.k === 'wall') {
     for (const [x, y] of G.joins || []) {
       g.beginPath();
       g.arc(x, y, Math.max(13, 11 / z), 0, TAU);
@@ -2209,13 +2258,14 @@ function draw(g, s, view) {
       g.lineWidth = Math.max(3, 2.5 / z);
       g.stroke();
     }
+  }
 
   // Screen-space overlays
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sx = (x) => (x - cam.x) * z + W / 2;
   const sy = (y) => (y - cam.y) * z + H / 2;
   // Online, people's names in their colours: on their bases, or on their troops when no base of theirs is in sight. Computers have none.
-  if (view.names)
+  if (view.names) {
     for (const p of s.players) {
       const name = view.names[p.id];
       if (!name || p.id === view.me || !p.alive) continue;
@@ -2237,6 +2287,7 @@ function draw(g, s, view) {
           );
       if (q) at(sx(q.x), sy(q.y - 12) - 16 * k);
     }
+  }
   if (G && G.why && G.sx !== undefined) label(g, G.why, G.sx, G.sy - 48, P.no, '#fff', W);
   const h = view.touch; // something under the finger from the first moment
   if (h && !view.gather) {
@@ -2269,7 +2320,7 @@ function draw(g, s, view) {
     label(g, String(n), 0, 0, P.ink, P.land, 0);
     g.restore();
   }
-  for (const m of view.marks || [])
+  for (const m of view.marks || []) {
     if (m.tag) {
       if (!m.roof) label(g, m.tag, sx(m.at[0]), sy(m.at[1] - m.r) - 34, P.ink, P.land, W);
       else if (sx(m.at[0]) > 0 && sx(m.at[0]) < W) {
@@ -2281,6 +2332,7 @@ function draw(g, s, view) {
         g.restore();
       } // a name, right on the roof, and only where the place itself is in sight
     }
+  }
   if (view.duel) {
     // the tutorial's slow fight: two troops, with dice big enough to read
     const d = view.duel;
@@ -2309,7 +2361,7 @@ function draw(g, s, view) {
       g.arc(x, Y + 34 - hop, 15, 0, TAU);
       g.fill();
       g.stroke();
-      if (met)
+      if (met) {
         dice.forEach((n, j) => {
           const lost = shown && (i !== win || n !== best[i]);
           const pip =
@@ -2334,19 +2386,22 @@ function draw(g, s, view) {
           }
           g.restore();
         });
+      }
     });
     g.globalAlpha = 1;
   }
   // How long until a siege crate lands
-  for (const d of s.drops || [])
+  for (const d of s.drops || []) {
     if (d.k === 'siege' && s.t < d.at) {
       const x = sx(d.x);
       const y = sy(d.y + Sim.ringOf(d)) + 22;
-      if (x > -40 && x < W + 40 && y > 0 && y < H)
+      if (x > -40 && x < W + 40 && y > 0 && y < H) {
         label(g, `Siege crate ${Math.ceil(d.at - s.t)}`, x, y, P.ink, P.land, 0);
+      }
     }
+  }
   // Supply drops off screen
-  if (view.me !== null)
+  if (view.me !== null) {
     for (const d of s.drops || []) {
       if (d.own >= 0 && !d.band?.length) continue; // a hoard is for finding
       const x = sx(d.x);
@@ -2373,9 +2428,10 @@ function draw(g, s, view) {
         g.stroke();
       }
     }
+  }
   // Your buildings, and teammates' bases, under attack off screen
-  if (view.me !== null)
-    for (const b of s.structs)
+  if (view.me !== null) {
+    for (const b of s.structs) {
       if ((b.o === view.me || (b.k === 'base' && mate(b.o))) && b.capBy >= 0) {
         const x = sx(b.x);
         const y = sy(b.y);
@@ -2394,6 +2450,8 @@ function draw(g, s, view) {
         g.fill();
         building(g, look(b), ex, ey, C(b.o), P, 0.42 / (PIECES[look(b)].size || 1));
       }
+    }
+  }
 }
 // Which of a rival's troops carries their name: one with many others round it, and the same one for as long as it is in sight, so that the name does not jump about
 const flags = new Map();

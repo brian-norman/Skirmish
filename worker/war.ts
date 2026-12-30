@@ -75,8 +75,9 @@ export class War {
       !Array.isArray(cmd) ||
       cmd[0] === 'ai' ||
       cmd[0] === 'me'
-    )
+    ) {
       return;
+    }
     this.done[i]++;
     this.add(i, cmd);
   }

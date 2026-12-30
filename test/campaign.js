@@ -64,11 +64,12 @@ const WIN = {
     const s = __game.s;
     s.troops = s.troops.filter((t) => t.o !== 1);
     s.mission.leg = 5;
-    for (const t of s.troops)
+    for (const t of s.troops) {
       if (t.o === 3) {
         t.x = t.px = t.tx = 300;
         t.y = t.py = t.ty = 850;
       }
+    }
   },
   hill: () => {
     const s = __game.s;
@@ -317,11 +318,12 @@ async function run(b, tag, opts) {
       await p.waitForTimeout(300);
       T('and picks up where it was', await get(() => __game.s.mission.held >= 1.5 && __game.s.t >= 30));
     }
-    if (id === 'tea')
+    if (id === 'tea') {
       T(
         'the Duchess is on your side',
         await get(() => Sim.ally(__game.s, 0, 2) && __game.s.players[2].mind === 'duchess'),
       );
+    }
     if (id === 'king') {
       T(
         'everyone is out for themselves',
@@ -362,11 +364,12 @@ async function run(b, tag, opts) {
       });
       T('the hammer is on its way', await near(() => __game.s.drops.some((d) => d.k === 'siege')));
     }
-    if (id === 'friday')
+    if (id === 'friday') {
       T(
         'all seven are here, with every rule',
         await get(() => __game.s.players.length === 7 && !Sim.tale(__game.s) && !__game.s.scripted),
       );
+    }
     if (id === 'stones') {
       await get(() => {
         const s = __game.s;
@@ -426,11 +429,12 @@ async function run(b, tag, opts) {
       await p.click('#again');
       await p.waitForTimeout(300);
     }
-    if (id === 'parade')
+    if (id === 'parade') {
       T(
         "the twins' gifts are yours",
         await get(() => __game.s.players[0].mends && __game.s.players[0].pace > 1),
       );
+    }
     if (id === 'masterpiece') {
       const gap = () =>
         !__game.s.walls.some((w) => {
@@ -491,7 +495,7 @@ async function run(b, tag, opts) {
         (i < 19 ? /Next mission/ : /Campaign/).test(await p.textContent('#again')) &&
         (await hit('#again')),
     );
-    if (id === 'bridge')
+    if (id === 'bridge') {
       T(
         'the Duchess shows her colours',
         /Duchess/.test(await p.textContent('#endText')) &&
@@ -502,11 +506,13 @@ async function run(b, tag, opts) {
               ).side,
           )) === 'foe',
       );
-    if (['siege', 'tower', 'orchard', 'mail', 'medal', 'masterpiece', 'friday'].includes(id))
+    }
+    if (['siege', 'tower', 'orchard', 'mail', 'medal', 'masterpiece', 'friday'].includes(id)) {
       T(`${id} has a prize`, (await p.textContent('#endPrize')).length > 20);
+    }
     await p.click('#again');
     await p.waitForTimeout(200);
-    if (i < 19)
+    if (i < 19) {
       T(
         'on to the next',
         await get(
@@ -514,6 +520,7 @@ async function run(b, tag, opts) {
           ids[i + 1],
         ),
       );
+    }
   }
   T(
     'all of them are done, and all six are met',

@@ -29,7 +29,7 @@ if (part && !PARTS[part]) {
   console.error(`There is no part ${part}. Known: ${Object.keys(PARTS).join(' ')}`);
   process.exit(2);
 }
-for (const shape of Object.keys(SHAPES))
+for (const shape of Object.keys(SHAPES)) {
   if (!part || PARTS[part](shape)) {
     let n = 0;
     let plain = 0;
@@ -40,8 +40,8 @@ for (const shape of Object.keys(SHAPES))
     let far = 0;
     let land = 0;
     const t0 = Date.now();
-    for (const climate of kinds)
-      for (let players = 2; players <= 8; players++)
+    for (const climate of kinds) {
+      for (let players = 2; players <= 8; players++) {
         for (let k = 0; k < N; k++) {
           const s = Sim.create({ players, seed: k * 977 + players * 31 + 5, shape, climate });
           const B = s.structs.filter((b) => b.k === 'base');
@@ -52,8 +52,9 @@ for (const shape of Object.keys(SHAPES))
           if (
             (s.coast.length || s.lakes.length) &&
             B.some((b) => Sim.shoreDist(s, b.x, b.y) < Sim.RULES.gate.radius + 24)
-          )
+          ) {
             tight++;
+          }
           for (const b of s.structs) {
             const c = Sim.quickest(s, B[0].x, B[0].y, b.x, b.y).cost;
             if (!(c < 1e9)) cut++;
@@ -64,9 +65,12 @@ for (const shape of Object.keys(SHAPES))
           );
           far = Math.max(far, Math.max(...near) / Math.min(...near));
           land += s.lakes.length;
-          if (s.structs.some((b) => s.structs.some((c) => c !== b && hyp(b.x - c.x, b.y - c.y) < 100)))
+          if (s.structs.some((b) => s.structs.some((c) => c !== b && hyp(b.x - c.x, b.y - c.y) < 100))) {
             posts++;
+          }
         }
+      }
+    }
     ok(
       !plain && !posts && !cut && !tight && !wet,
       `${shape}: ${n} maps, ${plain} given up, ${posts} missing or crowded posts, ${cut} cut off, ${tight} gates too near the water, ${wet} with wet troops, ${(land / n).toFixed(1)} lakes each, ${((Date.now() - t0) / n).toFixed(1)} ms a map`,
@@ -76,6 +80,7 @@ for (const shape of Object.keys(SHAPES))
       `${shape}: the longest way to a nearest rival is at most ${far.toFixed(2)} times the shortest`,
     );
   }
+}
 if (part && part !== 'ways') process.exit();
 {
   const a = Sim.create({ players: 6, seed: 77 });
@@ -203,7 +208,7 @@ for (const [shape, players] of [
   let bad = 0;
   let split = 0;
   let n = 0;
-  for (const players of [2, 4, 5, 6, 8])
+  for (const players of [2, 4, 5, 6, 8]) {
     for (let seed = 1; seed <= 6; seed++) {
       const s = Sim.create({
         players,
@@ -217,14 +222,16 @@ for (const [shape, players] of [
         c.length < 2 ||
         c.some((a) => c.some((b) => a !== b && hyp(a.x - b.x, a.y - b.y) < 250)) ||
         s.structs.filter((b) => b.k === 'barracks').length !== players
-      )
+      ) {
         bad++;
+      }
       if (players === 4) {
         const at = (o) => s.structs.find((b) => b.k === 'base' && b.o === o);
         const way = (a, b) => Sim.quickest(s, at(a).x, at(a).y, at(b).x, at(b).y).cost;
         if (way(0, 2) > way(0, 1) * 1.25 || way(1, 3) > way(0, 1) * 1.25) split++;
       }
     }
+  }
   ok(
     !bad && !split,
     `${n} worlds of continents, ${bad} short of a castle or a post, ${split} with teammates further apart than rivals`,
@@ -234,15 +241,15 @@ for (const [shape, players] of [
 {
   let few = 0;
   let knots = 0;
-  for (let players = 2; players <= 8; players++)
+  for (let players = 2; players <= 8; players++) {
     for (let seed = 1; seed <= 4; seed++) {
       if (Sim.create({ players, seed, shape: 'moat' }).bridges.length !== players) few++;
       for (const shape of ['continents', 'isles', 'ragged']) {
         const s = Sim.create({ players, seed, shape, climate: 'meadow' });
-        for (const v of [s.coast, ...s.lakes])
+        for (const v of [s.coast, ...s.lakes]) {
           v.forEach((a, i) => {
             const b = v[(i + 1) % v.length];
-            for (let j = i + 2; j < v.length; j++)
+            for (let j = i + 2; j < v.length; j++) {
               if (
                 Sim.cross(...a, ...b, {
                   x1: v[j][0],
@@ -250,10 +257,14 @@ for (const [shape, players] of [
                   x2: v[(j + 1) % v.length][0],
                   y2: v[(j + 1) % v.length][1],
                 })
-              )
+              ) {
                 knots++;
+              }
+            }
           });
+        }
       }
     }
+  }
   ok(!few && !knots, `${few} moats short of a bridge, ${knots} shores that cross themselves`);
 }

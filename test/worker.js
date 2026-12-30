@@ -59,8 +59,9 @@ export default async ({ file, dir } = {}) => {
         (r) => r.ok,
         () => false,
       )
-    )
+    ) {
       return { site, stop };
+    }
   }
   await stop();
   throw new Error('the Worker did not start:\n' + log);

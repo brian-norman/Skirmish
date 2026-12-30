@@ -494,8 +494,9 @@ const cases = {
     // a full room, on small screens so one computer can draw them all
     const names = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal'];
     const p = [];
-    for (const [i, n] of names.entries())
+    for (const [i, n] of names.entries()) {
       p.push(await h.page(n, i === 1 ? { width: 390, height: 664 } : { width: 340, height: 300 }));
+    }
     const c = await h.host(p[0]);
     await Promise.all(p.slice(1).map((q) => h.join(q, c)));
     await p[0].waitForFunction(() => Net.view.seats.length === 8);
@@ -831,13 +832,14 @@ async function run(name) {
     async page(n, viewport) {
       const p = await (await b.newContext({ viewport: { width: 760, height: 640 } })).newPage();
       await p.addInitScript(slowly, FPS);
-      if (b.contexts().length > 1)
+      if (b.contexts().length > 1) {
         await p.addInitScript(
           () =>
             location.protocol === 'about:' ||
             localStorage.getItem('skirmish.prefs') ||
             localStorage.setItem('skirmish.prefs', '{"sound":false}'),
         );
+      }
       /* one page with music is enough to hear */ if (!relay) p.net = await h.rooms.link(p);
       if (viewport) await p.setViewportSize(viewport);
       p.on('pageerror', (e) => errs.push(n + ' ' + e.stack.slice(0, 300)));
@@ -902,8 +904,9 @@ async function run(name) {
         S.timer = setInterval(() => {
           const n = performance.now();
           const s = __game.s;
-          for (const l of document.querySelectorAll('#news p, #netNote:not([hidden])'))
+          for (const l of document.querySelectorAll('#news p, #netNote:not([hidden])')) {
             if (!__said.includes(l.textContent)) __said.push(l.textContent);
+          }
           if (n - was > 400) at += n - was;
           was = n;
           if (s.t !== t || s.players.some((p) => !p.ai && p.alive && p.offer)) {
@@ -1001,8 +1004,8 @@ async function run(name) {
     await cases[name](h);
   } catch (e) {
     ok(e.message.slice(0, 400), false);
-    for (const c of b.contexts())
-      for (const p of c.pages())
+    for (const c of b.contexts()) {
+      for (const p of c.pages()) {
         console.log(
           '    ',
           name,
@@ -1026,6 +1029,8 @@ async function run(name) {
             })
             .catch(String),
         );
+      }
+    }
   }
   ok('no script errors ' + errs.join(' | '), !errs.length);
   await b.close();

@@ -9,8 +9,9 @@ const level = process.argv[3] || 'normal';
 const only = +process.argv[4];
 const CAP = 20;
 if (!only) {
-  for (const p of [2, 3, 4, 6, 8])
+  for (const p of [2, 3, 4, 6, 8]) {
     cp.spawn(process.execPath, [import.meta.filename, N, level, p], { stdio: 'inherit' });
+  }
 } else {
   const days = [];
   const wins = {};

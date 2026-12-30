@@ -42,7 +42,7 @@ function build({ portrait = false, colors = [0, 1], seed = 1, again = false } = 
   s.woods = [...wood(700, 810), ...wood(700, 190)]; // the same ground for both, turned half way round
   [on(240, 600), on(1160, 400)].forEach(([x, y], o) => {
     Sim.addStruct(s, 'base', o, x, y);
-    for (let i = 0; i < G.segments; i++)
+    for (let i = 0; i < G.segments; i++) {
       Sim.addWall(
         s,
         o,
@@ -51,6 +51,7 @@ function build({ portrait = false, colors = [0, 1], seed = 1, again = false } = 
         x + cos((i + 1) * turn) * G.radius,
         y + sin((i + 1) * turn) * G.radius,
       );
+    }
     for (let i = 0; i < RULES.startTroops; i++) {
       const a = (i * Math.PI * 2) / RULES.startTroops;
       Sim.addTroop(s, o, x + cos(a) * 58, y + sin(a) * 58);
@@ -176,8 +177,9 @@ function across(s) {
       [-1.5, -0.5, 0.5].every(
         (k) => !Sim.wallBlockedAt(s, ME, { x1: p(k)[0], y1: p(k)[1], x2: p(k + 1)[0], y2: p(k + 1)[1] }),
       )
-    )
+    ) {
       return [p(-1.5), p(1.5)];
+    }
   }
   return null;
 }
@@ -188,7 +190,7 @@ function ground(s, k) {
   const b = k === 'castle' ? closest(own, foe) : home(s, ME);
   let best = null;
   let score = 1e9;
-  for (let r = 50; r < 260; r += 15)
+  for (let r = 50; r < 260; r += 15) {
     for (let i = 0; i < 16; i++) {
       const x = b.x + cos((i * Math.PI) / 8) * r;
       const y = b.y + sin((i * Math.PI) / 8) * r;
@@ -199,6 +201,7 @@ function ground(s, k) {
         best = [x, y];
       }
     }
+  }
   return best;
 }
 const attacked = (s) => s.structs.find((b) => b.o === ME && b.capBy === FOE);
@@ -548,15 +551,18 @@ function step(s) {
 }
 // What to say when something else happened than the learner meant. Nothing means carry on as before. The practice map uses it too.
 function slip(k, e, st, why) {
-  if (k === 'spot')
+  if (k === 'spot') {
     return `${why}. ${st.tray === 'barracks' || st.tray === 'castle' ? 'Try the dotted ring.' : 'Try another place.'}`;
+  }
   if (k === 'off') return 'That is off the map. Tap somewhere on it.';
   if (e.sel || !(st.all || st.id === 'gather')) return '';
   if (k === 'free') return 'You let your troops go. Pick them up again, then click where they should go.';
-  if (k === 'tap')
+  if (k === 'tap') {
     return `Nearly! ${e.touch ? 'Keep your finger down' : 'Keep the button down'} beside your troops. A circle grows and picks up everyone inside it.`;
-  if (k === 'drag' && st.id === 'gather')
+  }
+  if (k === 'drag' && st.id === 'gather') {
     return 'Dragging moves the map. To pick up troops, hold still beside them until the circle covers them.';
+  }
   return '';
 }
 export { build, step, next, skip, slip, screen, pace, learning, BASICS, CUES };
