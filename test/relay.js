@@ -1,16 +1,9 @@
 // Runs the real relay in Cloudflare's local runtime, attacks it a little, then plays through it.
 // node test/relay.js [screenshot dir] [part]     part: only attack, turns, screens or one of CASES, which are cases of net.js
-const cp = require('child_process'), fs = require('fs'), net = require('net'), os = require('os'), path = require('path'), { chromium } = require('playwright'), out = process.argv[2] || '.', only = process.argv[3], root = path.join(__dirname, '..');
+const cp = require('child_process'), path = require('path'), { chromium } = require('playwright'), worker = require('./worker.js'), out = process.argv[2] || '.', only = process.argv[3];
 const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'relay:', n); if (!v) process.exitCode = 1; }, nap = ms => new Promise(r => setTimeout(r, ms));
 const CASES = ['codes', 'blip', 'war', 'hostLeaves', 'morning', 'dropout', 'reload', 'alone', 'asleep', 'eight', 'rematch'];
-const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' };
-const free = () => new Promise(r => { const q = net.createServer().listen(0, '127.0.0.1', () => { const { port } = q.address(); q.close(() => r(port)); }); });
-async function serve() { // a local relay for each part, because one address may only open 40 connections a minute
-  const port = await free(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-relay-')), d = cp.spawn(process.execPath, [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', port, '--ip', '127.0.0.1', '--inspector-port', await free(), '--show-interactive-dev-session=false', '--persist-to', dir], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] }), site = `http://127.0.0.1:${port}`;
-  const stop = () => new Promise(r => { d.on('close', () => { fs.rmSync(dir, { recursive: true, force: true }); r(); }); d.kill(); });
-  let log = ''; d.stdout.on('data', x => log += x); d.stderr.on('data', x => log += x);
-  for (let i = 0; i < 60; i++) { await nap(500); if (await fetch(site + '/relay').then(r => r.ok, () => false)) return { site, stop }; } console.log(log); await stop(); throw new Error('the relay did not start'); }
-let site;
+let site; // a local relay for each part, because one address may only open 40 connections a minute
 const secret = c => c.repeat(20);
 function dial(code, hello, origin = site) { // a bare client that keeps everything it hears
   const ws = new WebSocket(`${site.replace('http', 'ws')}/relay/${code}`, { headers: { origin } }), c = { ws, got: [], shut: null, send: v => ws.readyState === 1 && ws.send(typeof v === 'string' ? v : JSON.stringify(v)) };
@@ -46,8 +39,8 @@ async function screens() {
   const srv = await require('./serve.js')(), s = await pg(`http://localhost:${srv.address().port}/`); await s.click('#friendsBtn'); await s.waitForFunction(() => /only be played solo/.test(document.querySelector('#frSay').textContent), null, { timeout: 9000 }); ok('a copy without a relay says so', true);
   await s.click('#frBack'); ok('and Back returns to the menu', await s.isVisible('#soloBtn')); srv.close(); await b.close();
 }
-const play = c => new Promise(r => cp.spawn(process.execPath, [path.join(__dirname, 'net.js'), out, c], { stdio: 'inherit', env: { ...env, RELAY: site } }).on('close', x => { if (x) process.exitCode = 1; r(); }));
+const play = c => new Promise(r => cp.spawn(process.execPath, [path.join(__dirname, 'net.js'), out, c], { stdio: 'inherit', env: { ...process.env, RELAY: site } }).on('close', x => { if (x) process.exitCode = 1; r(); }));
 async function guesses() { const tries = []; for (let i = 0; i < 90; i++) /* over 40 even if a minute ticks over halfway */ tries.push(dial('mnpq', null)); const r = await Promise.all(tries); ok('guessing codes is slowed down', r.some(c => c.shut !== null && !c.got.length)); r.forEach(c => c.ws.close()); }
 const PARTS = { attack: () => rough().then(guesses), turns, screens, ...Object.fromEntries(CASES.map(c => [c, () => play(c)])) };
-if (only) (async () => { let stop; try { ({ site, stop } = await serve()); await PARTS[only](); } catch (e) { ok(e.stack, false); } await stop?.(); process.exit(); })();
+if (only) (async () => { let stop; try { ({ site, stop } = await worker()); await PARTS[only](); } catch (e) { ok(e.stack, false); } await stop?.(); process.exit(); })();
 else { const list = Object.keys(PARTS), go = () => { const c = list.shift(); if (c) cp.spawn(process.execPath, [__filename, out, c], { stdio: 'inherit' }).on('close', x => { if (x) process.exitCode = 1; go(); }); }; for (let i = 0; i < 4; i++) go(); }

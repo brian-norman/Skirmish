@@ -1,10 +1,8 @@
 // Drawing walls by hand: do lines join up, and is what you see what you get? Mouse and touch. node test/walls.js [screenshot dir]
-const { chromium, devices } = require('playwright'), out = process.argv[2] || '.';
-async function run(b, url, tag, opts, touch, zoom) {
-  const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', `walls ${tag}:`, n); if (!v) process.exitCode = 1; };
-  const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto(url); await p.waitForFunction(() => self.__game, null, { timeout: 8000 });
-  const cdp = touch && await ctx.newCDPSession(p), send = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const down = (x, y) => touch ? send('touchStart', x, y) : p.mouse.move(x, y).then(() => p.mouse.down()), move = (x, y) => touch ? send('touchMove', x, y) : p.mouse.move(x, y), up = () => touch ? send('touchEnd') : p.mouse.up();
+const { DESK, PHONE, browse, open, hand } = require('./page.js'), out = process.argv[2] || '.';
+async function run(b, tag, opts, touch, zoom) {
+  const { ctx, p, errs, T: ok } = await open(b, `walls ${tag}:`, opts, { fast: false }); await p.goto('/'); await p.waitForFunction(() => self.__game, null, { timeout: 8000 });
+  const { down, move, up } = await hand(p, touch);
   // An open field, with the war standing still and nothing else about
   await p.evaluate(z => { const s = Sim.create({ players: 2, seed: 7 }); __game.begin(s, 'easy', 0); s.troops = s.troops.filter(t => t.o); s.walls = [];
     for (const k of ['woods', 'hills', 'river', 'bridges', 'coast', 'lakes', 'drops']) s[k] = []; self.C = [s.w / 2, s.h / 2]; s.structs = s.structs.filter(b => Math.hypot(b.x - C[0], b.y - C[1]) > 260); [__game.cam.x, __game.cam.y] = C; __game.cam.z = z; }, zoom);
@@ -38,6 +36,4 @@ async function run(b, url, tag, opts, touch, zoom) {
   r = await draw('tap', [W], [[-60 + near * 0.7, near * 0.7], [-60 + near * 0.7 + 4 / zoom, near * 0.7]]); ok('a shaky tap beside a wall builds nothing', r.n === 0);
   ok('no script errors ' + errs, !errs.length); await ctx.close();
 }
-(async () => { const srv = await require('./serve.js')(), b = await chromium.launch(), url = `http://localhost:${srv.address().port}/`;
-  await Promise.all([run(b, url, 'mouse', { viewport: { width: 1280, height: 800 } }, false, 1), run(b, url, 'phone', { ...devices['iPhone 13'] }, true, 0.75), run(b, url, 'far', { viewport: { width: 1280, height: 800 } }, false, 0.6)]);
-  await b.close(); srv.close(); })();
+browse(b => [run(b, 'mouse', DESK, false, 1), run(b, 'phone', PHONE, true, 0.75), run(b, 'far', DESK, false, 0.6)]);

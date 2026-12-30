@@ -1,8 +1,8 @@
 // The first war, with its coach. In Node: somebody who does what the coach says should usually win, and somebody who does nothing should not.
 // Then in a real browser, with mouse and touch: the basics, the prompts after them, leaving and coming back.
 // node test/first.js [screenshot dir] [part]     part: only one of botsdesk, botsphone, desk, phone. All of them take about a minute
-const Sim = require('../public/sim.js'), AI = require('../public/ai.js'), Coach = require('../public/coach.js'), warp = require('./warp.js'), out = process.argv[2] || '.', only = process.argv[3], part = n => !only || only === n;
-const ok = (tag, n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; };
+const Sim = require('../public/sim.js'), AI = require('../public/ai.js'), Coach = require('../public/coach.js'), out = process.argv[2] || '.', only = process.argv[3], part = n => !only || only === n;
+const { DESK, PHONE, ok, browse, open, hand, onScreen, threeLines, inSight } = require('./page.js');
 
 // Told to go for their base: does it fall within a minute if everybody is sent there, once?
 function falls(s) {
@@ -31,17 +31,15 @@ function bots() {
     ok(tag, 'every prompt is short ' + (R.flatMap(r => r.long)[0] || ''), !R.some(r => r.long.length)); const all = [...Coach.BASICS, ...Coach.CUES].map(c => c.id), miss = all.filter(id => id !== 'gather' && !R.some(r => r.said.has(id))); ok(tag, 'every prompt comes up in some war ' + miss, !miss.length); }
 }
 
-async function play(b, port, tag, opts, touch) {
-  const ctx = await b.newContext(opts); await warp(ctx); const p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v), shot = n => p.screenshot({ path: `${out}/F-${tag}-${n}.png` }); p.on('pageerror', e => errs.push(e.message));
+async function play(b, tag, opts, touch) {
+  const { ctx, p, errs, T } = await open(b, tag, opts), shot = n => p.screenshot({ path: `${out}/F-${tag}-${n}.png` });
   try {
-    await p.goto(`http://localhost:${port}/`); await p.waitForTimeout(400);
+    await p.goto('/'); await p.waitForTimeout(400);
     T('the menu points a newcomer at the first war', await p.evaluate(() => document.querySelector('#firstBtn').className === 'go' && document.querySelector('#firstBtn b').textContent === 'Learn to play' && document.querySelector('#learn').hidden));
-    T('every menu button is on screen', await p.evaluate(() => [...document.querySelectorAll('#home button:not([hidden])')].every(b => b.getBoundingClientRect().bottom <= innerHeight))); await shot('menu'); await p.click('#firstBtn');
-    const cdp = touch && await ctx.newCDPSession(p), pt = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
-    const down = (x, y) => touch ? pt('touchStart', x, y) : p.mouse.move(x, y).then(() => p.mouse.down()), move = (x, y) => touch ? pt('touchMove', x, y) : p.mouse.move(x, y), up = () => touch ? pt('touchEnd') : p.mouse.up();
-    const screen = (x, y) => p.evaluate(([x, y]) => { const c = __game.cam; return [(x - c.x) * c.z + innerWidth / 2, (y - c.y) * c.z + innerHeight / 2]; }, [x, y]), mark = async () => screen(...await p.evaluate(() => __game.view.marks[0].at)), step = () => p.evaluate(() => document.querySelector('#lesson').hidden ? '' : document.querySelector('#route').dataset.step);
+    T('every menu button is on screen', await inSight(p)); await shot('menu'); await p.click('#firstBtn');
+    const { down, move, up } = await hand(p, touch), mark = async () => onScreen(p, ...await p.evaluate(() => __game.view.marks[0].at)), step = () => p.evaluate(() => document.querySelector('#lesson').hidden ? '' : document.querySelector('#route').dataset.step);
     const until = (f, a, ms = 8000) => p.waitForFunction(f, a, { timeout: ms, polling: 50 }).then(() => true, () => false), told = re => until(r => new RegExp(r).test(document.querySelector('#lessonText').textContent), re.source, 2000);
-    const short = async id => T(id + ' says it in three lines', await p.evaluate(() => { const q = document.querySelector('#lessonText'); return q.getBoundingClientRect().height < 3.2 * parseFloat(getComputedStyle(q).lineHeight); }));
+    const short = async id => T(id + ' says it in three lines', await threeLines(p));
     const reach = async (id, ms) => { T('reaches ' + id, await until(id => document.querySelector('#route').dataset.step === id && !document.querySelector('#lesson').hidden, id, ms)); await p.waitForTimeout(900); await shot(id); await short(id); };
     const clear = async (n, c) => T(n + ' is not hidden behind a control', await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', c));
     // the basics, with a slip on the way
@@ -72,10 +70,9 @@ async function play(b, port, tag, opts, touch) {
     T('it can be lost', await end(false)); await p.waitForTimeout(300); await shot('lost'); await p.click('#again'); await p.waitForTimeout(400); T('and tried again without the basics', await p.evaluate(() => !!__game.s.coach && !Coach.learning(__game.s) && __game.s.day === 0));
     T('it can be won', await end(true)); await p.waitForTimeout(300); await shot('won'); await p.click('#again'); await p.waitForTimeout(400); T('and leads to an easy war against two', await p.evaluate(() => !__game.s.coach && __game.s.players.length === 3 && JSON.parse(localStorage.getItem('skirmish.prefs')).level === 'easy' && document.querySelector('#lesson').hidden && !localStorage.getItem('skirmish.first')));
     await p.waitForFunction(() => !__game.opening); await p.click('#moreBtn'); await p.click('#menuBtn'); await p.waitForTimeout(300); T('the menu now offers tactics, and the first war as a link', await p.evaluate(() => { const l = document.querySelector('#learn'), f = document.querySelector('#firstBtn'); return l.className === 'pill' && l.textContent === 'Practice tactics' && !f.hidden && f.parentNode.id === 'links'; }));
-    T('and every button still fits', await p.evaluate(() => [...document.querySelectorAll('#home button:not([hidden])')].every(b => b.getBoundingClientRect().bottom <= innerHeight))); await shot('menu2');
+    T('and every button still fits', await inSight(p)); await shot('menu2');
     await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(400); await p.click('#firstBtn'); await p.waitForTimeout(300); await p.click('#lessonSkip'); await p.waitForTimeout(300); for (let i = 0; i < 3 && await p.isVisible('#lesson'); i++) { await p.click('#lessonSkip'); await p.waitForTimeout(900); } T('whoever skips the basics is told how to win', /base to win/.test(await p.textContent('#news'))); T('whoever knows the basics skips them all at once', await p.evaluate(() => !Coach.learning(__game.s) && __game.s.players[1].ai));
   } catch (e) { T(e.message.slice(0, 400), false); }
   T('no script errors ' + errs, !errs.length); await ctx.close();
 }
-(async () => { bots(); if (/^bots/.test(only)) return; const { chromium, devices } = require('playwright'), srv = await require('./serve.js')(), b = await chromium.launch();
-  await Promise.all([part('desk') && play(b, srv.address().port, 'desk', { viewport: { width: 1280, height: 800 } }), part('phone') && play(b, srv.address().port, 'phone', { ...devices['iPhone 13'], colorScheme: 'light' }, true)]); await b.close(); srv.close(); })();
+bots(); if (!/^bots/.test(only)) browse(b => [part('desk') && play(b, 'desk', DESK), part('phone') && play(b, 'phone', PHONE, true)]);

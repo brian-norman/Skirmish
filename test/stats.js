@@ -1,16 +1,13 @@
 // Runs the real Worker with a throwaway D1 database: sends it good and bad reports, plays real wars in a browser,
 // then asks every question in worker/queries.sql.
 // node test/stats.js
-const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), { chromium, devices } = require('playwright'), root = path.join(__dirname, '..'), wrangler = path.join(root, 'node_modules/wrangler/bin/wrangler.js');
+const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), { chromium, devices } = require('playwright'), worker = require('./worker.js'), root = path.join(__dirname, '..');
 const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'stats:', n); if (!v) process.exitCode = 1; }, nap = ms => new Promise(r => setTimeout(r, ms));
-const port = 9000 + Math.random() * 500 | 0, site = `http://127.0.0.1:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-stats-')), env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' };
-function config(name, more) { // the real settings, from a folder of their own
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-stats-')), devs = []; let site;
+async function serve(name, more, data) { // with the real settings, from a folder of their own
   const c = new Function('return ' + fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'))(), file = path.join(dir, name); delete c.previews; delete c.$schema; delete c.d1_databases;
-  fs.writeFileSync(file, JSON.stringify({ ...c, main: path.join(root, c.main), build: { ...c.build, watch_dir: path.join(root, c.build.watch_dir) }, assets: { ...c.assets, directory: path.join(root, c.assets.directory) }, ...more })); return file; }
-const d1_databases = [{ binding: 'STATS', database_name: 'skirmish-stats', database_id: 'test' }], file = config('on.json', { d1_databases }), devs = [];
-async function serve(file, port) {
-  const d = cp.spawn(process.execPath, [wrangler, 'dev', '-c', file, '--port', port, '--ip', '127.0.0.1', '--inspector-port', port + 1000, '--show-interactive-dev-session=false', '--persist-to', dir], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] }); devs.push(d); let log = ''; d.stdout.on('data', x => log += x); d.stderr.on('data', x => log += x);
-  for (let i = 0; i < 60; i++) { await nap(500); if (await fetch(`http://127.0.0.1:${port}/relay`).then(r => r.ok, () => false)) return; } console.log(log); throw new Error('the Worker did not start'); }
+  fs.writeFileSync(file, JSON.stringify({ ...c, main: path.join(root, c.main), build: { ...c.build, watch_dir: path.join(root, c.build.watch_dir) }, assets: { ...c.assets, directory: path.join(root, c.assets.directory) }, ...more })); const d = await worker({ file, dir: data }); devs.push(d); return d.site; }
+const d1_databases = [{ binding: 'STATS', database_name: 'skirmish-stats', database_id: 'test' }];
 // The same database, for this test to look into. Wrangler is asked for it once, since it takes seconds to start
 let db, close; async function open() { const only = path.join(dir, 'db.json'); fs.writeFileSync(only, JSON.stringify({ name: 'look', compatibility_date: '2025-01-01', d1_databases })); const got = await require('wrangler').getPlatformProxy({ configPath: only, persist: { path: path.join(dir, 'v3') } }); db = got.env.STATS; close = got.dispose; }
 const ask = async (sql, tries = 9) => { try { return (await db.prepare(sql).all()).results; } catch (e) { if (tries && /SQLITE_BUSY|locked/.test(e.message)) { await nap(200); return ask(sql, tries - 1); /* the Worker was writing */ } throw e; } };
@@ -69,8 +66,9 @@ async function queries() {
   for (const q of all) { let r = []; try { r = await ask(q); } catch (e) { console.log(e.message); } ok(`query answers: ${JSON.stringify(r[0])}`, r.length > 0); }
 }
 (async () => { // the made-up reports go to a Worker that counts apart, because each takes no more than 40 a minute from one address
-  const off = port + 1, other = port + 2, own = `http://127.0.0.1:${other}`; await Promise.all([serve(file, port), serve(config('own.json', { d1_databases, ratelimits: [{ name: 'JOINS', namespace_id: '1', simple: { limit: 40, period: 60 } }] }), other), serve(config('off.json', {}), off), open()]);
+  const without = serve('off.json'); without.catch(() => {}); // those with a database share its folder, so one after another: two that open it at once can find it locked
+  site = await serve('on.json', { d1_databases }, dir); const own = await serve('own.json', { d1_databases, ratelimits: [{ name: 'JOINS', namespace_id: '1', simple: { limit: 40, period: 60 } }] }, dir); await open(); const off = await without;
   await reports((body, origin = own) => post(body, origin, own), own); await wars(); await queries();
-  ok('without a database reports are dropped quietly', await post({ war: 'cccccccc' }, `http://127.0.0.1:${off}`, `http://127.0.0.1:${off}`) === 204);
+  ok('without a database reports are dropped quietly', await post({ war: 'cccccccc' }, off, off) === 204);
   const codes = []; for (let i = 0; i < 90; i++) codes.push(post('null')); ok('one address cannot send without end', (await Promise.all(codes)).includes(429));
-})().catch(e => ok(e.stack, false)).finally(async () => { devs.forEach(d => d.kill()); await close?.(); setTimeout(() => { fs.rmSync(dir, { recursive: true, force: true }); process.exit(); }, 1500); });
+})().catch(e => ok(e.stack, false)).finally(async () => { await Promise.all([close?.(), ...devs.map(d => d.stop())]); fs.rmSync(dir, { recursive: true, force: true }); process.exit(); });

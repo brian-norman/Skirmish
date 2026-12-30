@@ -1,18 +1,11 @@
 // Plays the running game from a script: one command per line on stdin. See SKILL.md for the list.
 // node .claude/skills/run-skirmish/driver.js [--phone] [--dark] [--calm] [--rooms] [--url URL] [--out DIR] < script
-const { chromium, devices } = require('playwright'), path = require('path'), fs = require('fs'), cp = require('child_process'), os = require('os');
+const { chromium, devices } = require('playwright'), path = require('path'), fs = require('fs'), os = require('os');
 const root = path.join(__dirname, '../../..'), arg = process.argv.slice(2), has = f => arg.includes(f), val = f => has(f) ? arg[arg.indexOf(f) + 1] : null;
 const out = path.resolve(val('--out') || path.join(os.tmpdir(), 'skirmish-shots')), phone = has('--phone'), nap = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(out, { recursive: true });
 let site = val('--url'), stop = () => {}, browser, who = 'a', shots = 0; const pages = {}, errs = [];
 
-async function rooms() { // the real relay, in Cloudflare's local runtime
-  const port = 8900 + Math.random() * 90 | 0, d = cp.spawn(process.execPath, [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', port, '--ip', '127.0.0.1', '--inspector-port', port + 1000, '--show-interactive-dev-session=false', '--persist-to', path.join(os.tmpdir(), 'skirmish-' + port)],
-    { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' }, stdio: ['ignore', 'pipe', 'pipe'] });
-  let log = ''; d.stdout.on('data', x => log += x); d.stderr.on('data', x => log += x); stop = () => new Promise(r => { d.on('exit', r); d.kill(); });
-  for (let i = 0; i < 60; i++) { await nap(500); if (await fetch(`http://127.0.0.1:${port}/relay`).then(r => r.ok, () => false)) return `http://127.0.0.1:${port}/`; }
-  await stop(); throw new Error('the relay did not start:\n' + log);
-}
 async function person(name) { // each one is a separate browser, so saves and settings are not shared
   const c = await browser.newContext({ ...(phone ? devices['iPhone 13'] : { viewport: { width: 1280, height: 800 } }), colorScheme: has('--dark') ? 'dark' : 'light', reducedMotion: has('--calm') ? 'reduce' : 'no-preference' }), p = await c.newPage();
   p.on('pageerror', e => errs.push(`${name}: ${e.message}`)); p.on('console', m => m.type() === 'error' && !(/^Failed to load/.test(m.text()) && !m.location().url.startsWith(site)) /* the web font may be out of reach */ && errs.push(`${name}: ${m.text()} ${m.location().url}`));
@@ -64,7 +57,7 @@ const DO = {
   async errors() { return errs.length ? errs.join('\n') : 'no errors'; },
 };
 (async () => {
-  let srv; if (!site) { if (has('--rooms')) site = await rooms(); else { srv = await require(path.join(root, 'test/serve.js'))(); site = `http://localhost:${srv.address().port}/`; } }
+  let srv; if (!site) { if (has('--rooms')) { const d = await require(path.join(root, 'test/worker.js'))(); site = d.site + '/'; stop = d.stop; } else { srv = await require(path.join(root, 'test/serve.js'))(); site = `http://localhost:${srv.address().port}/`; } }
   browser = await chromium.launch(); await person(who); let bad = 0;
   const lines = require('readline').createInterface({ input: process.stdin });
   for await (const raw of lines) {

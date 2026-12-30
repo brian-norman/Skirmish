@@ -107,6 +107,6 @@ function svg(id, own = '#888888', mood = 'calm', near = false) { // near: croppe
   const H = HEADS[id], [x, y, w] = H.near;
   return cache[id + own + mood + near] ||= `<svg viewBox="${near ? [x, y, w, w].join(' ') : '-112 -150 224 280'}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${H.draw(own, mood)}</svg>`;
 }
-const Faces = { svg, has: id => id in HEADS };
+const Faces = { svg };
 if (typeof module !== 'undefined') module.exports = Faces; else root.Faces = Faces;
 })(typeof self !== 'undefined' ? self : globalThis);

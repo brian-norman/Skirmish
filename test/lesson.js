@@ -1,18 +1,15 @@
 // Plays the practice map start to finish with real input, then everything a learner can get wrong. The first war has a test of its own, first.js.
 // node test/lesson.js [screenshot dir] [part]     part: only one of fights, desk, phone, wrong
-const { chromium, devices } = require('playwright'), warp = require('./warp.js'), out = process.argv[2] || '.', only = process.argv[3], part = n => !only || only === n;
-const ok = (tag, n, v) => { console.log(v ? 'ok  ' : 'FAIL', tag, n); if (!v) process.exitCode = 1; };
+const { DESK, PHONE, ok, browse, open, hand, onScreen, threeLines, inSight } = require('./page.js'), out = process.argv[2] || '.', only = process.argv[3], part = n => !only || only === n;
 async function run(b, tag, opts, touch) {
-  const ctx = await b.newContext(opts); await warp(ctx); const p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v); p.on('pageerror', e => errs.push(e.message));
-  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500);
+  const { ctx, p, errs, T } = await open(b, tag, opts);
+  await p.goto('/'); await p.waitForTimeout(500);
   await p.evaluate(() => { localStorage.setItem('skirmish.v1', JSON.stringify({ keep: 1, s: { day: 6 } })); localStorage.setItem('skirmish.prefs', JSON.stringify({ learnt: 1, tips: 4, wars: 0 })); }); await p.reload(); await p.waitForTimeout(500); T('the menu offers practice', await p.textContent('#learn b') === 'Practice tactics');
-  T('every menu button is on screen', await p.evaluate(() => [...document.querySelectorAll('#home button:not([hidden])')].every(b => b.getBoundingClientRect().bottom <= innerHeight)));
+  T('every menu button is on screen', await inSight(p));
   await p.screenshot({ path: `${out}/L-${tag}-menu.png` }); await p.click('#learn');
-  const cdp = touch && await ctx.newCDPSession(p), pt = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
-  const down = (x, y) => touch ? pt('touchStart', x, y) : p.mouse.move(x, y).then(() => p.mouse.down()), move = (x, y) => touch ? pt('touchMove', x, y) : p.mouse.move(x, y), up = () => touch ? pt('touchEnd') : p.mouse.up();
-  const at = (x, y) => p.evaluate(([x, y]) => { const c = __game.cam; return [(x - c.x) * c.z + innerWidth / 2, (y - c.y) * c.z + innerHeight / 2]; }, [x, y]);
+  const { down, move, up } = await hand(p, touch), at = (x, y) => onScreen(p, x, y);
   const reach = async (id, ms = 6000) => { T('reaches ' + id, await p.waitForFunction(id => document.querySelector('#route').dataset.step === id, id, { timeout: ms, polling: 50 }).then(() => true, () => false)); await p.waitForTimeout(900); await p.screenshot({ path: `${out}/L-${tag}-${id}.png` });
-    T(id + ' says it in three lines', await p.evaluate(() => { const q = document.querySelector('#lessonText'); return q.getBoundingClientRect().height < 3.2 * parseFloat(getComputedStyle(q).lineHeight); })); };
+    T(id + ' says it in three lines', await threeLines(p)); };
   const mark = () => p.evaluate(() => { const m = __game.view.marks[0]; return m.at || m.line; });
   const tap = async (x, y) => { await down(x, y); await up(); }, box = async q => { const r = await p.locator(q).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
   const clear = async (n, x, y) => T(n + ' is not hidden behind a control', await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]));
@@ -22,7 +19,7 @@ async function run(b, tag, opts, touch) {
   const spin = async rounds => { const id = await p.evaluate(() => document.querySelector('#route').dataset.step), v = p.viewportSize(); // the dice roll by themselves, and tapping changes nothing
     for (let i = 0; i < rounds; i++) { const till = (n, t) => p.waitForFunction(([n, t]) => __game.view.duel?.n === n && __game.view.duel.t >= t, [n, t], { timeout: 15000, polling: 50 }).then(() => true, () => false);
       await till(i, 0.5); await shot('meet-' + id + (i + 1)); const was = await p.evaluate(() => __game.view.duel.t); await tap(v.width / 2, v.height * .4); T(id + ' ignores a tap', await p.evaluate(([n, was]) => { const d = __game.view.duel; return d.n === n && d.t - was < 1.5 && !/tap/i.test(document.querySelector('#lessonText').textContent); }, [i, was]));
-      T(`${id} rolls by itself, round ${i + 1}`, await till(i, 9.4)); await shot('roll-' + id + (i + 1)); T(id + ' says what came of it in three lines', await p.evaluate(() => { const q = document.querySelector('#lessonText'); return q.getBoundingClientRect().height < 3.2 * parseFloat(getComputedStyle(q).lineHeight); })); } };
+      T(`${id} rolls by itself, round ${i + 1}`, await till(i, 9.4)); await shot('roll-' + id + (i + 1)); T(id + ' says what came of it in three lines', await threeLines(p)); } };
     await reach('charge'); T('the basics are in place', await p.evaluate(() => { const s = __game.s, n = k => s.structs.filter(b => b.o === 0 && b.k === k).length; return n('barracks') === 2 && n('castle') === 1 && s.day === 1; }));
     await rush('camp'); await p.waitForTimeout(1500); await shot('10charge');
     await reach('crown', 30000); if (await p.evaluate(() => __game.view.marks.length)) await rush('crowned barracks'); await p.waitForTimeout(2500); await shot('11crown');
@@ -42,25 +39,25 @@ async function run(b, tag, opts, touch) {
 }
 // Learners who do something else: each in a browser of their own.
 async function wrong(b) {
-  const go = async (tag, f, prefs) => { const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }); await warp(ctx); const p = await ctx.newPage(), errs = [], T = (n, v) => ok(tag, n, v); p.on('pageerror', e => errs.push(e.message));
+  const go = async (tag, f, prefs) => { const { ctx, p, errs, T } = await open(b, tag, DESK);
     await p.addInitScript(x => localStorage.getItem('skirmish.prefs') || localStorage.setItem('skirmish.prefs', JSON.stringify(x)), prefs || { learnt: 1, tips: 4, wars: 1 });
-    await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500);
+    await p.goto('/'); await p.waitForTimeout(500);
     const says = async re => { let x; for (let i = 0; !re.test(x = await p.textContent('#lessonText')) && i < 30; i++) await p.waitForTimeout(50); T(`is told: ${x}`, re.test(x)); };
-    const mark = () => p.evaluate(() => { const [x, y] = __game.view.marks[0].at, c = __game.cam; return [(x - c.x) * c.z + innerWidth / 2, (y - c.y) * c.z + innerHeight / 2]; });
+    const mark = async () => onScreen(p, ...await p.evaluate(() => __game.view.marks[0].at));
     try { await f(p, T, says, mark); } catch (e) { T(e.message.slice(0, 300), false); } T('no script errors ' + errs, !errs.length); await ctx.close(); };
-  const skip = p => p.click('#lessonSkip'), open = async p => { await p.click('#learn'); await p.waitForTimeout(900); };
+  const skip = p => p.click('#lessonSkip'), learn = async p => { await p.click('#learn'); await p.waitForTimeout(900); };
   const pace = async (p, v) => { await p.click('#moreBtn'); await p.click(`#speed [data-v="${v}"]`); await p.click('#moreBtn'); }; // unfold, choose, fold away again
   await Promise.all([
-    go('slips', async (p, T, says, mark) => { await open(p); const c = [640, 330]; await p.mouse.click(...c); await says(/^Nearly/); await p.click('#allBtn'); await p.waitForTimeout(300); await p.mouse.click(...c, { button: 'right' }); await says(/^You let your troops go/); await pace(p, 0); await says(/^Paused/); }),
+    go('slips', async (p, T, says) => { await learn(p); const c = [640, 330]; await p.mouse.click(...c); await says(/^Nearly/); await p.click('#allBtn'); await p.waitForTimeout(300); await p.mouse.click(...c, { button: 'right' }); await says(/^You let your troops go/); await pace(p, 0); await says(/^Paused/); }),
     go('reader', async (p, T, says, mark) => { const step = () => p.evaluate(() => document.querySelector('#route').dataset.step), win = () => p.evaluate(() => { const s = __game.s; s.troops = s.troops.filter(t => t.o === 0 || Math.hypot(t.x - s.structs.find(b => b.k === 'base' && b.o === 1).x, t.y - s.structs.find(b => b.k === 'base' && b.o === 1).y) < 150); });
       const send = async () => { await p.click('#allBtn'); await p.waitForTimeout(200); await p.mouse.click(...await mark()); await says(/^See the tails/); await win(); };
-      await open(p); await send(); await p.waitForTimeout(4000); T('an explanation outlasts the fight it is about', await step() === 'charge' && /^See the tails/.test(await p.textContent('#lessonText')) && await p.textContent('#lessonSkip') === 'Next'); await p.screenshot({ path: `${out}/L-reader.png` });
+      await learn(p); await send(); await p.waitForTimeout(4000); T('an explanation outlasts the fight it is about', await step() === 'charge' && /^See the tails/.test(await p.textContent('#lessonText')) && await p.textContent('#lessonSkip') === 'Next'); await p.screenshot({ path: `${out}/L-reader.png` });
       await p.waitForTimeout(5500); T('and then makes way for the next step', await step() === 'crown' && await p.textContent('#lessonSkip') === 'Skip step');
       await p.click('#moreBtn'); await p.click('#menuBtn'); await p.click('#relearn'); await p.waitForTimeout(900); await send(); await p.waitForTimeout(500); await skip(p); T('or sooner, for a fast reader', await step() === 'crown'); }),
-    go('rusher', async (p, T, says, mark) => { await open(p); const t0 = await p.evaluate(() => __game.s.t); await p.waitForTimeout(3000); T('the war stands still until the learner acts', await p.evaluate(t => __game.s.t - t < 0.1, t0));
+    go('rusher', async (p, T, says, mark) => { await learn(p); const t0 = await p.evaluate(() => __game.s.t); await p.waitForTimeout(3000); T('the war stands still until the learner acts', await p.evaluate(t => __game.s.t - t < 0.1, t0));
       await p.click('#allBtn'); await p.waitForTimeout(200); await p.mouse.click(...await mark()); await p.waitForTimeout(500); T('and goes on once they do', await p.evaluate(t => __game.s.t - t > 0.2, t0)); await p.evaluate(() => { const s = __game.s, r = s.structs.find(b => b.k === 'base' && b.o === 1); Sim.apply(s, 0, ['go', r.x, r.y, '*']); }); await pace(p, 2.5); await p.waitForTimeout(32000);
       T('storming the rival base does not end the lesson', await p.evaluate(() => document.querySelector('#end').hidden && __game.s.over === null)); }),
-    go('skipper', async (p, T) => { await open(p); for (let i = 0; i < 11; i++) { await p.waitForTimeout(120); await skip(p); }
+    go('skipper', async (p, T) => { await learn(p); for (let i = 0; i < 11; i++) { await p.waitForTimeout(120); await skip(p); }
       await p.waitForTimeout(400); T('skipping it all reaches the last step', /Now win/.test(await p.textContent('#lessonText')) && await p.isHidden('#lessonSkip')); await p.click('#moreBtn'); await p.click('#menuBtn'); }),
     go('returner', async (p, T, says) => { const step = () => p.evaluate(() => document.querySelector('#route').dataset.step), leave = async reload => { await p.click('#moreBtn'); await p.click('#menuBtn'); if (reload) { await p.reload(); await p.waitForTimeout(400); } };
       await p.click('#learn'); T('the menu and sound start folded away', await p.isHidden('#menuBtn')); await p.click('#moreBtn'); T('and unfold', await p.isVisible('#menuBtn')); await p.mouse.click(300, 700); T('and a touch elsewhere folds them', await p.isHidden('#menuBtn')); await leave(); T('nothing to resume before the first step is done', await p.isHidden('#relearn')); await p.click('#learn'); await p.waitForTimeout(300);
@@ -86,6 +83,5 @@ function fights() {
       st.enter(s); if (id !== 'uphill') Sim.apply(s, 0, ['go', ...st.mark(e)[0].at, '*']); let n = 0; for (; n < 90 * 30 && !st.done(e); n++) { st.tick?.(s, e); run(); } stuck += n >= 90 * 30; sum += n / 30; }
     ok(portrait ? 'phone' : 'desk', `${id} always ends: ${N - stuck} of ${N}, ${(sum / N).toFixed(0)} s on average`, !stuck); }
 }
-let srv; (async () => { if (part('fights')) fights(); if (only === 'fights') return; srv = await require('./serve.js')(); const b = await chromium.launch({ args: ['--autoplay-policy=user-gesture-required'] });
-  for (const r of await Promise.allSettled([part('desk') && run(b, 'desk', { viewport: { width: 1280, height: 800 } }, false), part('phone') && run(b, 'phone', { ...devices['iPhone 13'], colorScheme: 'light' }, true), part('wrong') && wrong(b)])) if (r.status === 'rejected') { console.log('FAIL', r.reason.message.slice(0, 500)); process.exitCode = 1; }
-  await b.close(); srv.close(); })();
+if (part('fights')) fights();
+if (only !== 'fights') browse(b => [part('desk') && run(b, 'desk', DESK), part('phone') && run(b, 'phone', PHONE, true), part('wrong') && wrong(b)], { args: ['--autoplay-policy=user-gesture-required'] });
