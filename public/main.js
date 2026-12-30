@@ -66,7 +66,7 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); $('inkName').textContent = LINES[c].name; }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { $('endNote').textContent = ''; more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = view.names = null; lesson = coach = null; $('paused').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
+function reset() { $('endNote').textContent = ''; more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = view.names = null; lesson = coach = null; $('finger').hidden = true; $('lessonSkip').classList.remove('next'); $('paused').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
 function toMenu() {
   if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
@@ -119,15 +119,16 @@ const mate = i => i !== ME && Sim.ally(s, i, ME); // on your team, but not you
 function hud(force) {
   const turn = `rotate(${Math.round(s.t / RULES.daySeconds % 1 * 720) / 2} 50 50)`; if (turn !== hand) $('hand').setAttribute('transform', hand = turn); // finer steps cannot be seen, and each costs the page a repaint
   const n = s.players.map(() => 0); for (const t of s.troops) n[t.o]++;
-  const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand, Sim.sieging(s, p.id)]), s.final !== null].join();
+  const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand, Sim.sieging(s, p.id)]), s.final !== null, coach && Object.values(Coach.screen(s))].join();
   if (k === last && !force) return; last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
   if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('named', !!net); $('powers').classList.toggle('many', s.players.length > (s.mission ? 2 : 5)); // the goal needs the room
   s.players.forEach((p, i) => { const b = $('powers').children[i]; b.className = (p.alive ? '' : 'out ') + (i === ME ? 'me ' : mate(i) ? 'mate ' : '') + (s.crown === i ? 'crown ' : '') + (p.stand ? 'stand' : '');
     b.children[1].textContent = i !== ME && (net?.names[i] || p.short) || ''; b.lastChild.textContent = (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
     b.classList.toggle('siege', Sim.sieging(s, i)); b.setAttribute('aria-label', `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : mate(i) ? ', on your team' : ''}${nature(i) ? ', ' + nature(i).is : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}${Sim.sieging(s, i) ? ', siege power' : ''}`); });
+  const has = coach ? Coach.screen(s) : {}; $('powers').classList.toggle('later', has.powers === false); $('hud').querySelector('.date').classList.toggle('later', has.date === false); $('allBtn').classList.toggle('later', has.all === false);
   $('concede').hidden = s.final === null || !me.alive || s.over !== null || !!lesson;
-  for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; if (q > +b.lastChild.textContent) { const c = b.lastChild; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } b.lastChild.textContent = q; b.disabled = !q; if (b.dataset.k === 'strike') b.hidden = !q; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
+  for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; if (q > +b.lastChild.textContent) { const c = b.lastChild; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } b.lastChild.textContent = q; b.disabled = !q; b.hidden = b.dataset.k === 'strike' ? !q : has[b.dataset.k] === false; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
   $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
   $('allBtn').hidden = !!view.sel.size;
 }
@@ -219,10 +220,10 @@ function report() {
     else if (e.k === 'drop' && e.kind === 'wagon') { news('A wagon is falling. Bring it home'); note('wagon'); }
     else if (e.k === 'haul') { if (e.was === ME && !mate(e.o)) news(`${called(e.o)} took the wagon off you!`, e.o, true); else if (e.o === ME) news(e.was >= 0 && !mate(e.was) ? 'The wagon is yours now! It is going home' : 'Your troops are walking the wagon home', ME); else news(`${called(e.o)} is walking a wagon home`, e.o); }
     else if (e.k === 'open' && e.kind === 'wagon') news(e.o === ME ? `The wagon is home! ${e.n} troops climb out` : `${called(e.o)} got a wagon home`, e.o);
-    else if (e.k === 'drop') { news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`); note('crate'); }
+    else if (e.k === 'drop') { if (!coach || s.coach.told.crate !== undefined) news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`); note('crate'); }
     else if (e.k === 'open' && e.o === ME) { news({ reinforce: `${e.n} reinforcements join you`, strike: 'Airstrike ready. Drag it from the tray', rush: 'Double time! Your troops are faster and charge sooner', turncoat: `${e.n} of ${called(e.from)}'s troops join you` }[e.kind], ME); }
     else if (e.k === 'open' && e.from === ME && e.n) news(`${called(e.o)} turned ${e.n} of your troops`, e.o);
-    else if (e.k === 'crown' && e.o >= 0) news(e.o === ME ? 'You wear the crown. Watch your back' : `${called(e.o)} wears the crown. ${mate(e.o) ? 'Help guard it' : 'Rob them for troops'}`, e.o);
+    else if (e.k === 'crown' && e.o >= 0 && !coach) news(e.o === ME ? 'You wear the crown. Watch your back' : `${called(e.o)} wears the crown. ${mate(e.o) ? 'Help guard it' : 'Rob them for troops'}`, e.o);
     else if (e.k === 'stand' && e.on && e.o === ME) { news('Last stand!', ME, true); news('Extra die for troops near your base', ME); }
     else if (e.k === 'stand' && e.on && mate(e.o)) news(`${called(e.o)} is making a last stand. Send help`, e.o);
     if (e.k === 'take' && e.prize && e.o === ME) news(`${e.prize} troops join you for robbing the crown`, ME);
@@ -243,28 +244,42 @@ const reading = l => { if (speed) l.had = (l.had || 0) + Math.min(0.1, view.now 
 // While a card asks for something the war stands still (waits), from when it is asked until the player gives an order, right or wrong. asks: undefined leaves it as it is.
 const tell = (l, say, plain, asks) => { if (asks !== undefined) { l.waits = asks && (l.waits || !l.asked); l.asked = asks; } if (say !== l.said) { $('lessonText').textContent = l.said = say; l.plain = plain; l.had = 0; } };
 const touchy = () => matchMedia('(pointer: coarse)').matches;
-const out = q => { const pts = q.at ? [q.at] : q.line, foot = $('lesson').getBoundingClientRect().top - 12; return pts.some(([x, y]) => { const X = (x - cam.x) * cam.z + W / 2, Y = (y - cam.y) * cam.z + H / 2; return X < 20 || X > W - 20 || Y < 90 || Y > foot; }); }; // is this mark off the screen, or behind the card and the buttons?
+const aside = () => H <= 480 && W > H ? Math.min(290, W * 0.36) + 24 : 0; // the room the card takes at the left, on a phone on its side
+const out = q => { const pts = q.at ? [q.at] : q.line, left = aside(), foot = left ? H - 172 : $('lesson').getBoundingClientRect().top - 12; return pts.some(([x, y]) => { const X = (x - cam.x) * cam.z + W / 2, Y = (y - cam.y) * cam.z + H / 2; return X < left + 20 || X > W - 20 || Y < (left ? 20 : 90) || Y > foot; }); }; // is this mark off the screen, or behind the card and the buttons?
 function advise(jump) {
   if (!$('dawn').hidden || !$('rules').hidden || endShown) return;
-  reading(coach); const foe = LINES[s.players[1].color].name, e = { s, sel: view.sel.size, unread: unread(coach), busy: !!press || !!view.ghost, looked: coach.looked, touch: touchy(), foe, wait: view.now - coach.since }, was = Coach.learning(s), st = Coach.next(s, e), basic = Coach.learning(s);
-  if (was && !basic) ready(); if (st?.id !== coach.on) { // something new to say, or nothing any more
+  reading(coach); const foe = LINES[s.players[1].color].name, e = { s, sel: view.sel.size, unread: unread(coach), busy: !!press || !!view.ghost, looked: coach.looked, touch: touchy(), foe, wait: view.now - coach.since }, st = Coach.next(s, e), basic = Coach.learning(s);
+  if (st?.id !== coach.on) { // something new to say, or nothing any more
     coach.on = st?.id; coach.said = ''; coach.plain = coach.asked = coach.waits = false; coach.since = view.now; coach.looked = false; coach.way = 0; coach.slip = coach.shown = null; $('lesson').hidden = !st; $('route').dataset.step = st?.id || '';
     if (st) { if (!jump) Music.accent('learn'); if (st.note) seen(st.note); $('route').innerHTML = basic ? Coach.BASICS.map((_, i) => `<i class="${i < s.coach.i ? 'on' : i === s.coach.i ? 'now' : ''}"></i>`).join('') : ''; $('route').hidden = !basic; if (basic) { $('route').setAttribute('role', 'img'); $('route').setAttribute('aria-label', `Basics, step ${s.coach.i + 1} of ${Coach.BASICS.length}`); }
       if (st.view) { frameOn(st.view(s)); if (jump) { Object.assign(cam, glide); glide = null; } } }
     tip(); }
-  if (!st) { view.marks = []; nudge(); return; }
-  coach.pace = st.pace;
+  if (!st) { view.marks = []; $('finger').hidden = true; nudge(); return; }
   const oops = coach.slip && view.now < coach.slip.till && Coach.slip(coach.slip.k, e, st, coach.slip.why);
-  if (!speed || oops || !unread(coach)) { view.marks = st.mark ? st.mark(e) : []; const asks = view.marks.length > 0 || !!st.tray; tell(coach, speed ? oops || st.say(e) : PAUSED, speed && !oops && !asks && !st.now, speed && !oops ? asks : undefined); }
-  coach.far = !basic && view.marks.length > 0 && out(view.marks[0]); if (coach.far && st.look && !coach.shown && !press && !view.sel.size) { coach.shown = true; show(); } const b = basic ? 'Skip the basics' : coach.far ? 'Show me' : 'Got it'; if ($('lessonSkip').textContent !== b) $('lessonSkip').textContent = b;
-  nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'));
+  if (!speed || oops || !unread(coach)) { view.marks = st.mark ? st.mark(e) : []; const asks = view.marks.length > 0 || !!st.tray || !!st.still || !!st.next; tell(coach, speed ? oops || st.say(e) : PAUSED, speed && !oops && !asks && !st.now, speed && !oops ? asks : undefined); }
+  coach.far = !basic && !st.next && view.marks.length > 0 && out(view.marks[0]); if (coach.far && st.look && !coach.shown && !press && !view.sel.size) { coach.shown = true; show(); } const b = st.next ? 'Next' : basic ? 'Skip the basics' : coach.far ? 'Show me' : 'Got it'; if ($('lessonSkip').textContent !== b) $('lessonSkip').textContent = b; $('lessonSkip').classList.toggle('next', !!st.next);
+  nudge(st.tray && !tool && !view.ghost && $('t-' + st.tray), st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'), st.next && $('lessonSkip')); point(st, basic);
+}
+// A finger shows the next move, over and over, until the learner makes one of their own: at once in the basics, afterwards only to somebody who has not moved for a while.
+function point(st, basic) {
+  const f = $('finger'), since = view.now - Math.max(coach.since, coach.touched || 0), m = view.marks[0], mid = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, on = ([x, y]) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
+  if (press || view.ghost || glide || !speed) coach.touched = view.now; let from = null, to = null;
+  if (!st.next && !coach.far && since > (basic ? 1 : 5)) {
+    if (st.hand === 'pan') { from = [W * 0.65, H * 0.35]; to = [W * 0.35, H * 0.42]; }
+    else if (st.tray && tool !== st.tray) { from = mid($('t-' + st.tray)); to = m?.at ? on(m.at) : from; }
+    else if (m?.line) [from, to] = m.line.map(on);
+    else if (m) from = to = st.all && !view.sel.size && !view.goal ? mid($('allBtn')) : view.goal ? null : on(m.at);
+  }
+  f.hidden = !from || !to; if (f.hidden) return;
+  const u = view.calm ? 0.2 : view.now * 0.4 % 1, k = Math.max(0, Math.min(1, (u - 0.25) / 0.5)), q = k * k * (3 - 2 * k), down = u > 0.12 && u < (st.hand === 'hold' || from !== to ? 0.82 : 0.4), up = down ? 0 : 10;
+  f.classList.toggle('down', down); f.style.transform = `translate(${from[0] + (to[0] - from[0]) * q}px,${from[1] + (to[1] - from[1]) * q + up}px)`;
 }
 const show = () => { fling = null; frameOn(view.marks.flatMap(m => (m.line || [m.at]).flatMap(([x, y]) => [[x - 160, y - 160], [x + 160, y + 160]]))); };
-function ready() { // enough to play with: from here on it is a war like any other
-  prefs.learnt = Math.max(prefs.learnt, 1); prefs.tips = Math.max(prefs.tips, 4); store.set(PREF, prefs); news(`Build an army, then take ${LINES[s.players[1].color].name}'s base to win`, -1, true); Music.accent('win');
+function ready(told) { // enough to play with: from here on it is a war like any other. told: the last card said how to win
+  prefs.learnt = Math.max(prefs.learnt, 1); prefs.tips = Math.max(prefs.tips, 4); store.set(PREF, prefs); frameOn(Coach.BASICS[0].view(s)); if (!told) { news(`Build an army, then take ${LINES[s.players[1].color].name}'s base to win`, -1, true); Music.accent('win'); }
 }
 $('firstBtn').onclick = () => { const o = store.get(FSAVE); if (o) { resume(o); advise(true); } else first(); };
-$('lessonSkip').onclick = () => { if (lesson) { if (!lesson.done) Lesson.STEPS[lesson.i].skip?.(s); nextStep(); teach(); } else if (coach.far) show(); else { const was = Coach.learning(s); Coach.skip(s); if (was) ready(); } };
+$('lessonSkip').onclick = () => { if (lesson) { if (!lesson.done) Lesson.STEPS[lesson.i].skip?.(s); nextStep(); teach(); } else if (coach.far) show(); else { const was = Coach.learning(s), told = s.coach.well; Coach.skip(s); if (was && !Coach.learning(s)) ready(told); } };
 
 // ---- practice: its own little map, one tactic at a time ---------------------------------
 // A lesson left halfway is kept, map and all, until it is finished or started over.
@@ -289,8 +304,8 @@ function nextStep(jump, back) { // back: this step had already begun, so leave t
 }
 function frameOn(pts) { // fit these points into the space between the clock and the tutorial card
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const top = Math.min(152, H * 0.2), bot = Math.min(288, H * 0.45), z = Math.max(fitZ() * 0.85, Math.min(1.25, (W - 40) / (x1 - x0), (H - top - bot) / (y1 - y0)));
-  glide = { z, x: (x0 + x1) / 2, y: (y0 + y1) / 2 + (bot - top) / 2 / z };
+  const side = aside(), top = side ? 24 : Math.min(152, H * 0.2), bot = Math.min(288, H * 0.45), z = Math.max(fitZ() * 0.85, Math.min(1.25, (W - side - 40) / (x1 - x0), (H - top - bot) / (y1 - y0)));
+  glide = { z, x: (x0 + x1) / 2 - side / 2 / z, y: (y0 + y1) / 2 + (bot - top) / 2 / z };
 }
 function teach() {
   if (!$('rules').hidden) return;
@@ -701,7 +716,7 @@ function frame() {
   view.night = dark.matches;
   if (net) { if (!net.cut) { view.lerp = Net.drive(s, dt, () => { if (s.ev.some(e => e.k === 'take' && e.o === ME)) did(3); }); if (net && !net.cut) online(); } }
   else if (!frozen() || demo && !s.mission || $('end').hidden === false && s.over === null) {
-    acc += dt * (demo || endShown && !speed ? 1 : speed) * (now < slowTill ? 0.22 : 1) * ((lesson || coach)?.waits || lesson?.halt ? 0 : lesson ? Lesson.STEPS[lesson.i].pace || 1 : coach?.on && coach.pace || 1);
+    acc += dt * (demo || endShown && !speed ? 1 : speed) * (now < slowTill ? 0.22 : 1) * ((lesson || coach)?.waits || lesson?.halt ? 0 : lesson ? Lesson.STEPS[lesson.i].pace || 1 : coach ? Coach.pace(s) : 1);
     while (acc >= STEP) {
       acc -= STEP;
       if (lesson) s.players[ME].offer = null; // no mornings here

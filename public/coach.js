@@ -6,8 +6,10 @@
 const Sim = typeof module !== 'undefined' ? require('./sim.js') : root.Sim;
 const { RULES, sin, cos } = Sim, hyp = (x, y) => Math.sqrt(x * x + y * y), ME = 0, FOE = 1, DAY = RULES.daySeconds;
 const WIDE = 1400, HIGH = 1000; // lying down. Standing up, for a phone, it is turned so that you start at the bottom
-const REST = 6, AGAIN = 30;     // seconds of quiet between prompts, and before the same one may come back
-const VISIT = 0.4, BAND = 5, MORE = 3; // the rival comes once a day at this time, with so many, and so many more each day
+const REST = 10, AGAIN = 30;    // seconds of quiet between prompts, and before the same one may come back
+const CALM = [0.7, 0.7, 0.85]; // how fast the first days go by
+const QUIET = 70;              // seconds of war before the first crate
+const FIRST = 2, VISIT = 0.4, BAND = 5, MORE = 3; // from this day (0 is the first) the rival comes once a day at this time, with so many, and so many more each day
 
 function build({ portrait = false, colors = [0, 1], seed = 1, again = false } = {}) { // again: they have played this one before, so go straight to the war
   const on = (x, y) => portrait ? [y, WIDE - x] : [x, y], s = Sim.blank({ players: 2, w: portrait ? HIGH : WIDE, h: portrait ? WIDE : HIGH, seed, colors }), G = RULES.gate, turn = Math.PI * 2 / G.segments;
@@ -19,8 +21,8 @@ function build({ portrait = false, colors = [0, 1], seed = 1, again = false } = 
     for (let i = 0; i < RULES.startTroops; i++) { const a = i * Math.PI * 2 / RULES.startTroops; Sim.addTroop(s, o, x + cos(a) * 58, y + sin(a) * 58); }
   });
   Sim.addStruct(s, 'barracks', -1, ...post); Sim.addStruct(s, 'barracks', -1, ...on(860, 300)); Sim.addStruct(s, 'castle', -1, ...on(700, 500));
-  s.nextDrop = 1e9; Object.assign(s.players[FOE], { ai: false, mind: 'novice', sharp: 0.7, pace: 0.85 }); // asleep until the basics are done
-  s.coach = { i: again ? BASICS.length : 0, post, spot, told: {}, now: null, from: 0, rest: 0 }; return s;
+  s.nextDrop = 1e9; Object.assign(s.players[FOE], { ai: false, mind: 'novice', sharp: 0.7, pace: 0.7 }); // asleep until the basics are done
+  s.coach = { i: again ? BASICS.length : 0, post, spot, well: false, told: {}, now: null, from: 0, rest: 0 }; return s;
 }
 
 const near = ([x, y], r) => [[x - r, y - r], [x + r, y + r]], at = b => [b.x, b.y];
@@ -32,17 +34,22 @@ const pick = e => e.sel ? 'Tap' : 'Select all your troops, then tap';
 const name = b => b.k === 'base' ? 'base' : b.k;
 
 // e: {s, sel, busy, looked, touch, foe, wait, unread}. unread: the card explains something, and there was no time to read it yet. view: what the camera should show. tray, all: which button to point at.
+// well: what to say once it is done. That card has a button of its own (next), and nothing goes on until it is pressed, so everybody reads at their own pace.
+// hand: what the finger on the screen shows (main.js), where the marks and buttons do not tell: hold, or pan.
 const BASICS = [
-  { id: 'gather', say: e => (e.touch ? 'The dots around the star are your troops. Hold a finger down beside them until the circle covers them, then let go.' : 'The dots around the star are your troops. Hold the mouse button down beside them until the circle covers them, then let go.'),
-    view: s => [...near(at(home(s, ME)), 130), ...near(s.coach.post, 50)], mark: e => [{ at: at(home(e.s, ME)), r: 92, tag: 'Your base' }], done: e => e.sel > 0 && !e.busy || heading(e.s, e.s.coach.post, 95) },
+  { id: 'gather', say: e => `These dots are your troops. Hold ${e.touch ? 'a finger' : 'the mouse button'} down on the star until the circle covers them all, then let go.`, hand: 'hold',
+    view: s => [...near(at(home(s, ME)), 130), ...near(s.coach.post, 50)], mark: e => [{ at: at(home(e.s, ME)), r: 92, tag: 'Hold here' }], done: e => e.sel > 0 && !e.busy || heading(e.s, e.s.coach.post, 95) },
   { id: 'send', say: e => e.sel ? `Got them! Now ${e.touch ? 'tap' : 'click'} the grey barracks to take it.` : 'Pick up your troops again, or press Select all. Then tap the grey barracks.',
     all: true, mark: e => [{ at: e.s.coach.post, r: 44, tag: 'Barracks' }], done: e => post(e.s).o === ME || heading(e.s, e.s.coach.post, RULES.barracks.attackRadius + 20) },
-  { id: 'hold', say: e => post(e.s).capBy === ME ? 'You are taking it. Stay close until the dial is full.' : heading(e.s, e.s.coach.post, 95) ? 'On their way! A barracks trains more troops for whoever holds it.' : 'Send your troops back to the grey barracks.',
-    mark: e => post(e.s).capBy === ME || heading(e.s, e.s.coach.post, 95) ? [] : [{ at: e.s.coach.post, r: 44 }], done: e => post(e.s).o === ME },
-  { id: 'build', say: () => 'It is yours! Now build one of your own: drag it from below onto open ground.', tray: 'barracks',
-    view: s => [...near(at(home(s, ME)), 130), ...near(s.coach.spot, 60)], mark: e => [{ at: e.s.coach.spot, r: 34, tag: 'Here' }], done: e => e.s.players[ME].inv.barracks < 1 },
-  { id: 'look', say: e => `Now find ${e.foe}'s base: drag the map to move, ${e.touch ? 'pinch' : 'scroll'} to zoom. Take that base to win, once your army is big enough.`,
-    mark: e => [{ at: at(home(e.s, FOE)), r: 56, tag: `${e.foe}'s base` }], done: e => e.looked && e.wait > 10 || e.wait > 25 },
+  { id: 'hold', say: e => post(e.s).capBy === ME ? 'You are taking it. Stay close until the dial is full.' : heading(e.s, e.s.coach.post, 95) ? 'On their way! They walk there by themselves.' : 'Send your troops back to the grey barracks.',
+    mark: e => post(e.s).capBy === ME || heading(e.s, e.s.coach.post, 95) ? [] : [{ at: e.s.coach.post, r: 44 }], done: e => post(e.s).o === ME,
+    well: e => `It is yours! A barracks trains new troops for you. Take your time: ${e.foe} is asleep until you have tried everything.` },
+  { id: 'build', say: () => 'Now build a barracks of your own. Drag it from below into the ring.', tray: 'barracks',
+    view: s => [...near(at(home(s, ME)), 130), ...near(s.coach.spot, 60)], mark: e => [{ at: e.s.coach.spot, r: 34, tag: 'Here' }], done: e => e.s.players[ME].inv.barracks < 1,
+    well: () => 'Well built! New troops will come out of it from time to time. The more barracks you have, the faster your army grows.' },
+  { id: 'look', say: e => `Last one: look around. Drag the map to move it, and ${e.touch ? 'pinch' : 'scroll'} to zoom.`, hand: 'pan',
+    mark: e => [{ at: at(home(e.s, FOE)), r: 56, tag: `${e.foe}'s base` }], done: e => e.looked && !e.busy && e.wait > 6 || e.wait > 25,
+    well: e => `This is ${e.foe}'s base. Take it and you win! But build up an army first. You will be told when it is big enough.`, show: s => near(at(home(s, FOE)), 170) },
 ];
 
 // A band of rivals on its way to something of yours, and still some way off
@@ -76,13 +83,14 @@ const summit = s => closest(s.hills.map(h => ({ x: h[0], y: h[1] })), home(s, ME
 
 // In order of importance. when: is there something to use it on? find: what to point at, kept in s.coach.at. now: too urgent to wait its turn.
 // again: it may come back, as the war goes on. most: seconds it stays when nothing comes of it. pace: slows the war down meanwhile. look: the camera goes there by itself. note: the line in NOTES (main.js) it makes needless.
+// still: only explains, but the war stands still for it all the same, until it is waved away or an order is given.
 const CUES = [
   { id: 'home', now: true, again: true, all: true, pace: 0.6, when: s => attacked(s), find: s => at(attacked(s)), mark: e => [{ at: e.s.coach.at, r: 56 }], done: e => !attacked(e.s),
     say: e => { const b = attacked(e.s); return `${e.foe} is taking your ${b ? name(b) : 'building'}! ${pick(e)} it to throw them out.`; } },
   { id: 'win', now: true, again: true, most: 30, when: s => falling(s), done: e => !falling(e.s), say: e => `You are taking ${e.foe}'s base! Keep them there until the dial is full, and the war is won.` },
   { id: 'raid', now: true, look: true, pace: 0.45, most: 16, tray: 'wall', when: s => s.players[ME].inv.wall > 2 && raiders(s).length > 2 && across(s), find: s => across(s), mark: e => [{ line: e.s.coach.at }], done: e => used('wall')(e) && !e.busy || !raiders(e.s).length,
     say: e => `${e.foe} is coming! ${e.touch ? 'Tap' : 'Click'} the wall button and draw a wall across their way. Your own troops walk through it.` },
-  { id: 'dice', note: 'dice', pace: 0.5, most: 5, when: s => s.players[ME].kills + s.players[ME].lost > 0, done: () => false, say: () => 'Troops fight by themselves. Each rolls a die and the higher number lives, so bring more than they have.' },
+  { id: 'dice', note: 'dice', still: true, most: 5, when: s => s.players[ME].kills + s.players[ME].lost > 0, done: () => false, say: () => 'Troops fight by themselves. Each rolls a die and the higher number lives, so bring more than they have.' },
   { id: 'strike', again: true, tray: 'strike', most: 25, when: has('strike'), done: used('strike'), say: e => `You have an airstrike! Drag it onto a crowd of ${e.foe}'s troops, and keep your own away.` },
   { id: 'siege', note: 'siege', again: true, all: true, most: 45, when: siege, find: s => at(siege(s)), mark: e => heading(e.s, e.s.coach.at, 80) ? [] : [{ at: e.s.coach.at, r: RULES.final.r }], done: e => !siege(e.s),
     say: e => heading(e.s, e.s.coach.at, 80) ? `Hold the ring until it opens, and keep ${e.foe} out. For a day, walls will fall much faster to you.` : `A siege crate: ${RULES.final.troops} troops, and the power to break walls! ${pick(e)} its ring.` },
@@ -90,8 +98,8 @@ const CUES = [
     say: e => heading(e.s, e.s.coach.at, 80) ? 'Stay in the ring until it opens, and keep rivals out. It may hold troops, speed or an airstrike.' : `A supply crate is falling! ${pick(e)} its ring before ${e.foe} gets there.` },
   { id: 'castle', again: true, tray: 'castle', most: 25, when: s => has('castle')(s) && ground(s, 'castle'), find: s => ground(s, 'castle'), mark: e => [{ at: e.s.coach.at, r: 34 }], done: used('castle'), say: () => 'Your troops roll an extra die near a castle. Drag it to where you expect a fight.' },
   { id: 'more', again: true, tray: 'barracks', most: 25, when: s => has('barracks')(s) && ground(s, 'barracks'), find: s => ground(s, 'barracks'), mark: e => [{ at: e.s.coach.at, r: 34 }], done: used('barracks'), say: () => `Build your barracks! Each one trains troops and makes room for ${RULES.barracks.houses} more.` },
-  { id: 'gate', note: 'walls', most: 9, when: s => s.troops.some(t => t.o === ME && t.wall), done: () => false, say: e => `${e.foe}'s walls stop you, so your troops break them. The more you send, the faster it goes.` },
-  { id: 'charge', most: 8, when: s => mine(s).filter(t => t.moving && Sim.charging(s, t)).length > 4, done: () => false, say: () => 'See the tails? Troops with a long run-up roll an extra die. So does anyone who hits from behind.' },
+  { id: 'gate', note: 'walls', still: true, most: 9, when: s => s.troops.some(t => t.o === ME && t.wall), done: () => false, say: e => `${e.foe}'s walls stop you, so your troops break them. The more you send, the faster it goes.` },
+  { id: 'charge', still: true, most: 8, when: s => mine(s).filter(t => t.moving && Sim.charging(s, t)).length > 4, done: () => false, say: () => 'See the tails? Troops with a long run-up roll an extra die. So does anyone who hits from behind.' },
   { id: 'attack', again: true, all: true, most: 30, when: s => s.day > 0 && strong(s) && !heading(s, at(home(s, FOE)), 190, 5), find: s => at(home(s, FOE)), mark: e => [{ at: e.s.coach.at, r: 56 }], done: e => heading(e.s, e.s.coach.at, 190, 5),
     say: e => sieging(e.s, ME) ? `Siege power! Walls fall fast for a day. ${pick(e)} ${e.foe}'s base.` : `You can take ${e.foe}'s base now. Go for the win! ${pick(e)} it.` },
   { id: 'grey', all: true, when: s => idle(s) > 9 && grey(s) && !heading(s, at(grey(s)), 95), find: s => at(grey(s)), mark: e => [{ at: e.s.coach.at, r: 44 }], done: e => heading(e.s, e.s.coach.at, 95) || !e.s.structs.some(b => b.o < 0 && b.x === e.s.coach.at[0] && b.y === e.s.coach.at[1]),
@@ -103,29 +111,34 @@ const CUES = [
 ];
 
 const learning = s => !!s.coach && s.coach.i < BASICS.length;
+const rest = s => { s.coach.rest = s.t + REST; }, on = s => { const q = s.coach; q.i++; q.well = false; if (!learning(s)) rest(s); }; // on to the next of the basics, or to the war
+const praise = b => ({ id: b.id + 'Well', next: true, say: b.well, view: b.show, mark: b.show && b.mark });
 // What to say now, if anything. Called every frame, and moves on when you have done it.
 function next(s, e) {
-  const q = s.coach; if (learning(s)) { if (!e.unread && BASICS[q.i].done(e)) q.i++; return BASICS[q.i] || null; }
+  const q = s.coach; if (learning(s)) { if (!q.well && !e.unread && BASICS[q.i].done(e)) { if (BASICS[q.i].well) q.well = true; else on(s); } const b = BASICS[q.i]; return q.well ? praise(b) : b || null; }
   if (!home(s, ME) || !home(s, FOE)) return null;
-  const cue = CUES.find(c => c.id === q.now), end = () => { q.told[q.now] = s.t; q.now = null; q.rest = s.t + REST; }, fresh = c => q.told[c.id] === undefined || c.again && s.t > q.told[c.id] + AGAIN;
+  const cue = CUES.find(c => c.id === q.now), end = () => { q.told[q.now] = s.t; q.now = null; rest(s); }, fresh = c => q.told[c.id] === undefined || c.again && s.t > q.told[c.id] + AGAIN;
   if (cue && !e.unread && (cue.done(e) || s.t - q.from > (cue.most || 20))) { end(); return null; }
   const c = !cue?.now && CUES.find(c => (c.now || !cue && s.t >= q.rest) && fresh(c) && c.when(s));
   if (c) { q.now = c.id; q.from = s.t; q.n = { ...s.players[ME].inv }; q.at = c.find ? c.find(s) : null; return c; } // one that is cut short may come back
   return cue || null;
 }
-// Enough of this: on to the war, or away with this prompt.
-function skip(s) { const q = s.coach; if (learning(s)) q.i = BASICS.length; else if (q.now) { q.told[q.now] = s.t; q.now = null; q.rest = s.t + REST; } }
+// The button on the card: read that, enough of the basics, or away with this prompt.
+function skip(s) { const q = s.coach; if (learning(s)) { if (!q.well) q.i = BASICS.length - 1; on(s); } else if (q.now) { q.told[q.now] = s.t; q.now = null; rest(s); } }
+// The screen fills up as things are needed: false is not there yet.
+function screen(s) { const q = s.coach, i = learning(s) ? q.i : BASICS.length, more = i === BASICS.length && (s.day > 0 || q.now === 'raid' || q.told.raid !== undefined); return { all: i > 0, barracks: i > 2, powers: i > 3, date: i > 4, castle: more, wall: more }; }
+const pace = s => learning(s) ? 1 : Math.min(CALM[s.day] || 1, CUES.find(c => c.id === s.coach.now)?.pace || 1);
 
-// The rival's part, after Sim.step. They sleep while you learn, and the first morning waits for you. Then they wake up, and come for a visit.
+// The rival's part, after Sim.step. They sleep while you learn, and the clock stops well before the first morning. Then they wake up, and come for a visit.
 function step(s) {
   const q = s.coach; if (!q || s.over !== null) return;
-  if (learning(s)) { s.t = Math.min(s.t, DAY - 3); return; }
-  if (!q.free) { q.free = s.t || 0.01; s.players[FOE].ai = true; s.nextDrop = s.t + 40; }
+  if (learning(s)) { s.t = Math.min(s.t, DAY * 0.55); return; }
+  if (!q.free) { q.free = s.t || 0.01; s.players[FOE].ai = true; s.nextDrop = s.t + QUIET; }
   if (s.day === 1 && s.players[ME].offer && !q.card) { q.card = true; s.players[ME].offer = ['barracks', 'castle']; }
-  if (s.day > (q.visit || 0) && s.t > Math.max((s.day + VISIT) * DAY, q.free + 20)) {
+  if (s.day >= FIRST && s.day > (q.visit || 0) && s.t > Math.max((s.day + VISIT) * DAY, q.free + 20)) {
     const b = home(s, FOE), to = b && closest(s.structs.filter(x => x.o === ME), b); if (!to) return;
     if (mine(s).some(t => dist(t, b) < 260)) { q.visit = s.day; return; } // you are at their door
-    const idle = foes(s).filter(t => !t.moving).sort((a, c) => dist(a, to) - dist(c, to) || a.id - c.id), n = Math.min(BAND + MORE * (s.day - 1), idle.length - 6); // somebody stays at home
+    const idle = foes(s).filter(t => !t.moving).sort((a, c) => dist(a, to) - dist(c, to) || a.id - c.id), n = Math.min(BAND + MORE * (s.day - FIRST), idle.length - 6); // somebody stays at home
     if (n >= BAND) { q.visit = s.day; Sim.order(s, FOE, idle.slice(0, n).map(t => t.id), to.x, to.y); }
   }
 }
@@ -139,6 +152,6 @@ function slip(k, e, st, why) {
   if (k === 'drag' && st.id === 'gather') return 'Dragging moves the map. To pick up troops, hold still beside them until the circle covers them.';
   return '';
 }
-const Coach = { build, step, next, skip, slip, learning, BASICS, CUES };
+const Coach = { build, step, next, skip, slip, screen, pace, learning, BASICS, CUES };
 if (typeof module !== 'undefined') module.exports = Coach; else root.Coach = Coach;
 })(typeof self !== 'undefined' ? self : globalThis);
