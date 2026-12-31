@@ -21,48 +21,90 @@ import { drawTroops } from './layers/troops.ts';
 import { drawMateWalls, drawRubble, drawWalls } from './layers/walls.ts';
 import { beats, forgetPastMoves, lunges, motion, rattles } from './motion.ts';
 import { LIGHT_PALETTE, DARK_PALETTE } from './palette.ts';
-import { setStage } from './stage.ts';
-import type { Flash, Frame } from './types.ts';
+import { setStage, type Stage } from './stage.ts';
+import type { Flash, Frame, ShownTroop } from './types.ts';
 
 /** When the last frame was, by `View.now`. */
 let lastFrameAt = 0;
 
+/** How fast shaking dies down: this many times a second it falls to about a third (1 / e). */
+const SHAKE_FADES = 5.5;
+/** Shaking by fewer pixels than this is over. */
+const LEAST_SHAKE = 0.2;
+/** The longest time between two frames that counts, in seconds: after a pause the ground goes on shaking where it was. */
+const LONGEST_FRAME = 0.1;
+/** An explosion lights the ground this many times as far as it kills. */
+const FLASH_REACH = 4;
+
 /** Draws one frame: the war `s` as `view` has it, and everything the player has in hand. Takes in the events of `s.ev`, so call it once for each. */
 export function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
-  const P = view.night ? DARK_PALETTE : LIGHT_PALETTE;
-  const { cam, W, H, dpr, now } = view;
-  const z = cam.z;
+  const palette = view.night ? DARK_PALETTE : LIGHT_PALETTE;
+  const { cam, W: width, H: height, dpr, now } = view;
+  const zoom = cam.z;
   takeInEvents(s, view);
-  motion.shake *= Math.exp(-Math.min(0.1, now - lastFrameAt) * 5.5);
-  lastFrameAt = now;
-  if (motion.shake < 0.2) motion.shake = 0;
-  const jx = motion.shake * Math.sin(now * 61);
-  const jy = motion.shake * Math.sin(now * 47 + 2);
+  calmGround(now);
+  const shakeX = motion.shake * Math.sin(now * 61);
+  const shakeY = motion.shake * Math.sin(now * 47 + 2);
   const { night, red, soon } = skyOf(s);
-  const flashes: Flash[] = night
-    ? effects
-        .filter((e) => e.k === 'boom' && now - e.t < e.d)
-        .map((e): Flash => [e.x, e.y, RULES.strike.r * 4 * (1 - (now - e.t) / e.d)])
-    : [];
-  const lit = layGround(g, s, view, P, jx, jy, { night, soon }, flashes);
-  g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + jx), dpr * (H / 2 - cam.y * z + jy));
+  const flashes = night ? flashesOf(now) : [];
+  const isLit = layGround(g, s, view, palette, shakeX, shakeY, { night, soon }, flashes);
+  g.setTransform(
+    dpr * zoom,
+    0,
+    0,
+    dpr * zoom,
+    dpr * (width / 2 - cam.x * zoom + shakeX),
+    dpr * (height / 2 - cam.y * zoom + shakeY),
+  );
   g.lineCap = 'round';
   g.lineJoin = 'round';
-  const stage = setStage(g, s, view, P);
-  const { halfWidth: mx, halfHeight: my } = stage;
-  if (!lit) {
-    drawCastleReach(g, s, view, P, [cam.x - mx, cam.y - my, cam.x + mx, cam.y + my]);
+  const stage = setStage(g, s, view, palette);
+  if (!isLit) {
+    const { halfWidth, halfHeight } = stage;
+    drawCastleReach(g, s, view, palette, [
+      cam.x - halfWidth,
+      cam.y - halfHeight,
+      cam.x + halfWidth,
+      cam.y + halfHeight,
+    ]);
     if (night) layDarkness(g, s, view, night, flashes);
   }
-  if (red) {
-    g.globalAlpha = red * (view.night ? 0.13 * (1 - 0.62 * night) : 0.25 * (1 - 0.386 * night));
-    g.fillStyle = view.night ? '#ffb98a' : '#f76700';
-    g.fillRect(cam.x - mx * 1.1, cam.y - my * 1.1, mx * 2.2, my * 2.2);
-    g.globalAlpha = 1;
-  } // a red sky
+  if (red) layRedSky(stage, red, night);
+  const sides = drawMapLayers(stage);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawScreenLayers(stage, sides);
+}
 
+/** Lets the shaking of the ground die down, by the time since the last frame. */
+function calmGround(now: number) {
+  motion.shake *= Math.exp(-Math.min(LONGEST_FRAME, now - lastFrameAt) * SHAKE_FADES);
+  lastFrameAt = now;
+  if (motion.shake < LEAST_SHAKE) motion.shake = 0;
+}
+
+/** The explosions that light the ground, each less far as it fades. */
+const flashesOf = (now: number) =>
+  effects
+    .filter((effect) => effect.k === 'boom' && now - effect.since < effect.lasts)
+    .map(({ x, y, since, lasts }): Flash => [
+      x,
+      y,
+      RULES.strike.r * FLASH_REACH * (1 - (now - since) / lasts),
+    ]);
+
+/** A red sky over all that is on the screen, paler the darker the night is. */
+function layRedSky({ g, view, halfWidth, halfHeight }: Stage, red: number, night: number) {
+  const { cam } = view;
+  g.globalAlpha = red * (view.night ? 0.13 * (1 - 0.62 * night) : 0.25 * (1 - 0.386 * night));
+  g.fillStyle = view.night ? '#ffb98a' : '#f76700';
+  g.fillRect(cam.x - halfWidth * 1.1, cam.y - halfHeight * 1.1, halfWidth * 2.2, halfHeight * 2.2);
+  g.globalAlpha = 1;
+}
+
+/** What lies and moves on the map, measured in map units. Returns the troops that were drawn, by player. */
+function drawMapLayers(stage: Stage): ShownTroop[][] {
   drawLastStands(stage);
-  forgetPastMoves(now);
+  forgetPastMoves(stage.view.now);
   drawRubble(stage);
   drawMateWalls(stage);
   drawWalls(stage);
@@ -80,9 +122,11 @@ export function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void
   drawPings(stage);
   drawMarks(stage);
   drawGhost(stage);
+  return sides;
+}
 
-  // Screen-space overlays
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+/** What is laid over the map, measured in pixels of the screen. */
+function drawScreenLayers(stage: Stage, sides: ShownTroop[][]) {
   drawNames(stage, sides);
   drawGhostRefusal(stage);
   drawTouch(stage);

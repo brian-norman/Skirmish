@@ -75,5 +75,5 @@ export const DARK_PALETTE: Palette = {
 export const GOLD = '#ffd34d';
 
 /** The colour of a player's things, or of what nobody owns. */
-export const ownerColour = (s: SeenWar, o: PlayerId, P: Palette) =>
-  o < 0 ? P.none : LINES[s.players[o].color].c;
+export const ownerColour = (s: SeenWar, owner: PlayerId, palette: Palette) =>
+  owner < 0 ? palette.none : LINES[s.players[owner].color].c;

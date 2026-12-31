@@ -230,7 +230,7 @@ export interface PiecePaths {
 }
 /** What a small picture can show: the contents of a crate, or `aim`, where an airstrike will land. */
 export type Picture = DropKind | 'aim';
-/** What `crate` needs to know. A wagon is a crate on wheels and a siege crate a bigger one, so it draws those by calling itself. */
+/** What `drawCrate` needs to know. A wagon is a crate on wheels and a siege crate a bigger one, so it draws those by calling itself. */
 export interface CrateLook {
   readonly k: DropKind;
   /** This is the crate on top of a wagon. */
@@ -245,12 +245,12 @@ export interface CrateLook {
 export type Lunge = [since: number, ux: number, uy: number];
 /** A troop on the screen in this frame. */
 export interface ShownTroop {
-  t: Seen<Troop>;
+  troop: Seen<Troop>;
   /** Where it is drawn, between two steps and in the middle of a lunge. */
   x: number;
   y: number;
   /** How many times its usual size it has. */
-  r: number;
+  growth: number;
 }
 /** A piece that flies off when a base falls or somebody is out. */
 export interface Bit {
@@ -262,7 +262,7 @@ export interface Bit {
   vx: number;
   vy: number;
   /** Its radius at first. */
-  r: number;
+  radius: number;
   /** Whose colour it has. */
   o: PlayerId;
 }
@@ -272,8 +272,8 @@ export type LastingKind =
 /** What every effect has. */
 interface Fading {
   /** When it began, and for how many seconds it is seen. */
-  t: number;
-  d: number;
+  since: number;
+  lasts: number;
   /** Only a duel has the one, and only a hit or a takeover the other. They are here so that one may ask before looking at the kind. */
   trump?: boolean;
   id?: number;
