@@ -1,9 +1,14 @@
 ---
 paths:
   - "src/stats.ts"
+  - "src/stats/**"
   - "src/protocol.ts"
-  - "worker/stats.ts"
+  - "src/main/leaving.ts"
+  - "src/main/end-screen.ts"
+  - "worker/stat*.ts"
   - "worker/queries.sql"
+  - "test/unit/stats/**"
+  - "test/unit/worker/stat*.ts"
   - "test/pages/online/stats.test.ts"
 ---
 
@@ -11,12 +16,12 @@ paths:
 
 They are anonymous and optional.
 
-- **Reporting:** `counted(mode, …)` in `main.ts` reports a war when it starts, and `finish` how it ended. `war` is saved with the war, so a resumed one is not counted twice.
-- **During a war:** `Stats.watch` runs every frame and keeps count in `war.seen`. `away` reports how far somebody got when they leave the page, so an unfinished row says where they gave up.
+- **Reporting:** `countWar(mode, …)` in `src/main/war.ts` reports a war when it starts, and `closeBooks` in `end-screen.ts` how it ended. `session.warStats` is saved with the war, so a resumed one is not counted twice.
+- **During a war:** `Stats.watch` runs every frame and keeps count in its `seen`, a `Tally` (`src/stats/tally.ts`). `Stats.away` reports how far somebody got when they leave the page, so an unfinished row says where they gave up.
 - **What is sent** is `StatReport` in `src/protocol.ts`, which the page and the Worker share.
-- **Storing:** `worker/stats.ts` checks each report and writes one row per person per war to D1 (binding `STATS`; without it reports are dropped).
-- **New columns:** add one to `MORE`, and an older table gets it with the first report that needs it.
-- **Judging:** `lab.js --real` judges these rows by the same measures as simulated wars, so keep the meaning of dead air and the format of `story` alike in both.
+- **Storing:** `worker/stat-report.ts` checks each report, and `stats.ts` writes one row per person per war to D1 (binding `STATS`; without it reports are dropped).
+- **New columns:** add one to `MORE` in `worker/stat-table.ts`, and an older table gets it with the first report that needs it.
+- **Judging:** `lab.ts --real` judges these rows by the same measures as simulated wars, so keep the meaning of dead air and the format of `story` alike in both.
 - **Reading them:** paste a question from `worker/queries.sql` into the database's **Console** in the Cloudflare dashboard.
 
 ## What is kept

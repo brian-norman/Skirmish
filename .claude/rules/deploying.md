@@ -1,14 +1,20 @@
 ---
 paths:
-  - "tools/build.js"
+  - "tools/build.ts"
+  - "tools/tsconfig.json"
   - "vite.config.ts"
   - "wrangler.jsonc"
+  - "package.json"
+  - "package-lock.json"
+  - ".nvmrc"
+  - ".github/**"
+  - "worker/tsconfig.json"
   - "test/pages/mixed.test.ts"
 ---
 
 # Build and deploy
 
-The comments in `tools/build.js` and `wrangler.jsonc` say how the build works. It runs by itself before every deploy, preview and `npm run dev`. Branch builds fail without bindings of their own under `previews`.
+The comments in `tools/build.ts` and `wrangler.jsonc` say how the build works. It runs by itself before every deploy, preview and `npm run dev`. Branch builds fail without bindings of their own under `previews`. GitHub only runs the tests (`.github/workflows/test.yml`), it deploys nothing.
 
 **While an update spreads,** a browser can be handed a page whose script or stylesheet is not there. The script `freshness` in `index.html` notices and loads the page again, a few times at most. The build fails without it, and `mixed.test.ts` tests it.
 
