@@ -13,7 +13,9 @@ import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { daysLeft } from '../wording.ts';
 
+/** It is won when this many days have passed: on Saturday, as every story starts on a Monday. */
 const DAYS_TO_GUARD = 5;
+/** It is lost once the Magpie has held posts for this many days, added up over the posts. */
 const SACK_SIZE = 1.7;
 
 export const postsMission: MissionDefinition<'posts'> = {

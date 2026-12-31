@@ -14,15 +14,19 @@ import { announce, speakOnce } from '../speech.ts';
 import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 
+/** When a coach sets out, in days since the start. */
 const COACH_TIMES = [12, 23, 34, 45, 56, 67, 78, 89, 100, 111].map((h) => h / 24);
 
+/** Where coaches start: in the west, the north and the south. */
 const DEPOTS: Point[] = [
   [80, 330],
   [700, 80],
   [1240, 1210],
 ];
 
+/** How many the player and the Postmaster must bring home. */
 const COACHES_TO_ROB = 5;
+/** It is lost once this many have reached the Duchess. */
 const COACHES_TO_LOSE = 4;
 
 export const mailMission: MissionDefinition<'mail'> = {

@@ -50,7 +50,7 @@ export const MISSIONS: AnyMission[] = [
   fridayMission,
 ];
 
-// The story comes in five chapters. Each starts with the mission named here.
+/** The story comes in five chapters. Each starts with the mission named here. */
 const CHAPTERS: Partial<Record<MissionId, string>> = {
   crates: 'Small favours',
   honey: 'Good neighbours',
@@ -84,7 +84,7 @@ export const open = (id: string, done: Wins): boolean => {
 /** The mission after this one, if there is one. */
 export const next = (id: string): MissionDefinition | undefined => MISSIONS[index(id) + 1];
 
-// `people`: who the player has come across, in order, with what is said of them now and where they stand
+/** Who the player has come across, in order, with what is said of them now and where they stand. */
 export function people(done: Wins): Acquaintance[] {
   const all: CharacterId[] = [];
   for (const m of MISSIONS) {

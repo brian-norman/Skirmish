@@ -6,7 +6,10 @@ import { baseOf } from '../holdings.ts';
 import { FOE } from '../seats.ts';
 import { speakOnce } from '../speech.ts';
 
-// One piece of wall a second, while the ground is theirs
+/**
+ * Puts up one of these pieces of wall a second, the first that has room. It costs the foe nothing. The mission calls it while the ground is
+ * theirs.
+ */
 export function raiseWall(s: State, segs: Segment[]) {
   if (s.n % 30) return;
   const p = s.players[FOE];
@@ -18,7 +21,7 @@ export function raiseWall(s: State, segs: Segment[]) {
   p.inv.wall = had;
 }
 
-// The Mason has no use for other people's buildings: takes them from you, leaves them empty and goes home.
+/** The Mason has no use for other people's buildings: takes them from you, leaves them empty and goes home. */
 export function leaveTakenBuildings(s: MissionWar) {
   const M = s.mission;
   M.own ||= s.structs.filter((b) => b.o === FOE).map((b) => b.id);

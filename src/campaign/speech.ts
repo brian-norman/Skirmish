@@ -8,20 +8,22 @@ import { FOE } from './seats.ts';
 import type { CharacterId, Mood, Speech } from './state.ts';
 import { DAY } from './time.ts';
 
+/** Puts up a plain notice, which nobody says. `o` is whose colour it has, `big` is for what must not be missed. */
 export const announce = (s: State, text: string, o: PlayerId = FOE, big = false) =>
   s.ev.push({ k: 'say', text, o, big });
 
-// Somebody speaks, on the map or not, with a face to match: calm, glad or cross. Nobody gets more than eight words or so.
 /** What somebody says, with their name, as it is written on the page. */
 export const quote = (who: CharacterId, line: string): string =>
   `${CAST[who].name.replace('The ', '')}: “${line}”`;
 
+/** Somebody speaks, on the map or not, with a face to match: calm, glad or cross. Nobody gets more than eight words or so. */
 export const speak = (s: State, who: CharacterId, line: string, mood: Mood = 'calm') =>
   s.ev.push({ k: 'say', text: quote(who, line), who, o: s.players.findIndex((p) => p.mind === who), mood });
 
+/** Somebody says this the first time it applies, and never again in this mission. `key` is as in `once`. */
 export const speakOnce = (s: MissionWar, key: string, ...a: Speech) => once(s, key, () => speak(s, ...a));
 
-// Two people on the map get talking, once a mission, some time after the first night. The answer comes a moment later.
+/** Two people on the map get talking, once a mission, some time after the first night. The answer comes a moment later. */
 export function chat(s: MissionWar) {
   const M = s.mission;
   if (M.reply && s.t > M.reply.at) {

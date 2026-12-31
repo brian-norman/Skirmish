@@ -2,7 +2,10 @@
 import type { CharacterId } from './state.ts';
 import type { Character, Tricks } from './types.ts';
 
-// color: whoever's colour the player has taken wears SPARE. trait: a rule of their own. temper: how they play when a mission is `real`, one of TEMPERS in
+/** What a character wears whose own colour the player has taken. */
+const SPARE_COLOR = 7;
+
+// color: whoever's colour the player has taken wears SPARE_COLOR. trait: a rule of their own. temper: how they play when a mission is `real`, one of TEMPERS in
 // ai.ts each, so whoever has played the campaign knows six of the seven kinds of rival of an ordinary war. lore: what people say about them, from the
 // start or once a mission is won, and where they stand. Everyone knew each other before you came:
 //   The Duchess is lovely to everyone, and means it. She invited everybody, every week, for six years, and nobody came. The Magpie, her
@@ -15,8 +18,6 @@ import type { Character, Tricks } from './types.ts';
 // Her favours all clear the way for that army, and that is what brings each of them into the story: the Mason's tower would have seen it (`hill`), it needs
 // the Mason's bridge (`stones`), the Beekeeper has heard its boots (`honey`), the Postmaster knows her wax (`parcels`), and the Major leads it (`bridge`).
 // The Beekeeper cannot warn the Mason, as they do not speak, until the fair (`king`): too late, as you take the bridge for her.
-const SPARE_COLOR = 7;
-
 export const CAST: Record<CharacterId, Character> = {
   duchess: {
     name: 'The Duchess',
@@ -121,7 +122,7 @@ export const CAST: Record<CharacterId, Character> = {
 export const hue = (who: CharacterId, mine: number): number =>
   CAST[who].color === mine ? SPARE_COLOR : CAST[who].color;
 
-// What friends teach you, from the mission after the one that wins them over
+/** What friends teach you, by the mission that wins them over. You can do it from the next mission on. */
 export const GIFTS: Record<string, Tricks> = {
   siege: { quick: true },
   tower: { mends: true },

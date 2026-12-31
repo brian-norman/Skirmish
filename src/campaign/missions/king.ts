@@ -10,7 +10,8 @@ import type { CharacterId } from '../state.ts';
 import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 
-const DAYS_TO_REIGN = 2; // days with the paper crown
+/** Whoever has worn the paper crown for this many days in all has won. */
+const DAYS_TO_REIGN = 2;
 
 export const kingMission: MissionDefinition<'king'> = {
   id: 'king',

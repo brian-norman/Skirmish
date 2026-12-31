@@ -2,7 +2,10 @@
 import type { State } from '../../sim/types.ts';
 import { grove } from './landscape.ts';
 
-// The river in flood, in 'stones' and again in 'bridge'
+/**
+ * Lays out the river, which can hardly be waded, its two bridges, the hills and the woods. The big bridge is the first in the list, and the
+ * old footbridge the second.
+ */
 export function layFloodedRiver(s: State) {
   s.wade = 0.1;
   s.river = [

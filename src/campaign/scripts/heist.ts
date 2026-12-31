@@ -6,7 +6,10 @@ import { lengthOf } from '../geometry.ts';
 import { baseOf } from '../holdings.ts';
 import type { HeistOptions } from '../types.ts';
 
-// Wagons: a band goes for any that nobody of theirs is walking home, to where it will be by the time they get there, but only if they would outnumber whoever is with it
+/**
+ * Wagons: a band goes for any that nobody of theirs is walking home, to where it will be by the time they get there, but only if they would
+ * outnumber whoever is with it.
+ */
 export function heist(
   s: State,
   o: PlayerId,

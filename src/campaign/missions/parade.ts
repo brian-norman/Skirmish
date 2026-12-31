@@ -13,11 +13,17 @@ import { FOE, ME, FIRST_PAL } from '../seats.ts';
 import { announce, speak, speakOnce } from '../speech.ts';
 import type { MissionDefinition } from '../types.ts';
 
-// How much of a column takes the north bridge. Less of it after every loss: whoever loses the parade loses it there, however small the columns are.
+/**
+ * How much of a column takes the north bridge. Less of it after every loss: whoever loses the parade loses it there, however small the
+ * columns are.
+ */
 const northShare = (push: number) => Math.max(0.1, Math.min(0.4, 0.4 - (1.3 - push) * 0.6));
 
+/** It is lost once this many troops got through. */
 const TOO_MANY_THROUGH = 40;
+/** Where they are marching to, on the western edge. */
 const PARADE_EXIT: Point = [20, 540];
+/** When a column sets off, in days since the start. */
 const COLUMN_TIMES = [18, 32, 46, 60, 74, 88].map((h) => h / 24);
 
 export const paradeMission: MissionDefinition<'parade'> = {

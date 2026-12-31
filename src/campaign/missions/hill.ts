@@ -14,8 +14,11 @@ import { announce, speak, speakOnce } from '../speech.ts';
 import { DAY, hourOf } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 
+/** It is won once the player has held the top for this many days. */
 const DAYS_TO_HOLD = 4;
+/** It is lost once the Mason has: then the tower stands. */
 const DAYS_TO_BUILD = 3;
+/** The Mason's wall round the west of the top, the side that faces the player. */
 const SUMMIT_WALL = wallArc(...HILLTOP, 128, 115, 245);
 
 export const hillMission: MissionDefinition<'hill'> = {

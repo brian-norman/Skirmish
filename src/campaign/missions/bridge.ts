@@ -15,18 +15,24 @@ import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { daysLeft } from '../wording.ts';
 
+/** The end of the bridge on the player's side. */
 const NEAR_END: Point = [700, 525];
+/** The end on the Mason's side. */
 const FAR_END: Point = [1015, 525];
+/** The day on which the bridge comes down: Sunday, as 0 is Monday. */
 const DEADLINE = 6;
+/** The Duchess's number. She is the second friend here, until she no longer is. */
 const DUCHESS = FIRST_PAL + 1;
+/** How many seconds the last scene takes, in which she turns on the player. */
 const CROSSING_SECONDS = 22;
 
+/** Where her army waits, one part for each end of the bridge. */
 const AMBUSH_SPOTS: Point[] = [
   [1040, 230],
   [1230, 960],
-]; // the Duchess in `bridge`, how many seconds she takes to turn on you, and where her army waits
+];
 
-// The end of `bridge`. The war is won, and for these few seconds you can only watch what you won it for.
+/** The end of `bridge`. The war is won, and for these few seconds you can only watch what you won it for. */
 function crossing(s: MissionWar<'bridge'>) {
   const M = s.mission;
   const t = s.t - M.turned!;

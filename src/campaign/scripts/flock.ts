@@ -10,9 +10,11 @@ import { speakOnce } from '../speech.ts';
 import { DAY } from '../time.ts';
 import type { FlockOptions } from '../types.ts';
 
-// The Magpie works in small bands. Each has one job: a crate, or a building nobody is watching. They only come when they
-// would outnumber whoever they can see there, wait in the trees first if there are any, and scatter once outnumbered.
-// Troops hidden in a forest fool them. Bands grow by the day, but it is never an army.
+/**
+ * The Magpie works in small bands. Each has one job: a crate, or a building nobody is watching. They only come when they would outnumber
+ * whoever they can see there, wait in the trees first if there are any, and scatter once outnumbered. Troops hidden in a forest fool them.
+ * Bands grow by the day, but it is never an army.
+ */
 export function flock(
   s: MissionWar,
   push: number,

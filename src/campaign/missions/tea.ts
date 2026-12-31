@@ -17,8 +17,10 @@ import { DAY } from '../time.ts';
 import type { Mark, MissionDefinition } from '../types.ts';
 import { daysLeft } from '../wording.ts';
 
+/** Where the trolley stands at first. */
 const TROLLEY_START: Point = [420, 760];
 
+/** The places on its way to the Duchess. */
 const TROLLEY_ROUTE: Point[] = [
   [620, 590],
   [860, 690],
@@ -26,6 +28,7 @@ const TROLLEY_ROUTE: Point[] = [
   [1330, 350],
 ];
 
+/** The day on which the tea is cold: Friday, as 0 is Monday. */
 const DEADLINE = 4;
 
 export const teaMission: MissionDefinition<'tea'> = {

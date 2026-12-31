@@ -17,10 +17,15 @@ import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { daysLeft } from '../wording.ts';
 
+/** Where the Magpie waits, across the river, before she picks a side. */
 const BACK_YARD: Point = [965, 940];
+/** Where she makes her stand: beside the player's house. */
 const MAGPIE_STAND: Point = [955, 635];
+/** How many come with her. */
 const LOOTERS = 16;
+/** It is won when this many days have passed: on Friday, as 0 is Monday. */
 const DAYS_TO_HOLD_OUT = 4;
+/** When the Major charges, in days since the start: at eight and at four. */
 const CHARGE_TIMES = [16, 32, 40, 56, 64, 80, 88].map((h) => h / 24);
 
 export const siegeMission: MissionDefinition<'siege'> = {

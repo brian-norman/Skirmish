@@ -15,8 +15,10 @@ import { announce, speakOnce } from '../speech.ts';
 import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 
+/** Whoever brings this many home first has won. */
 const WAGONS_TO_WIN = 4;
 
+/** Where wagons fall: the first two in this order, the others by chance. */
 const LANDING_SPOTS: Point[] = [
   [610, 570],
   [1010, 560],

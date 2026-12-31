@@ -6,8 +6,10 @@ import { lengthOf } from '../geometry.ts';
 import { FOE } from '../seats.ts';
 import type { Spot } from '../types.ts';
 
-// A crate at a chosen spot. `own` makes it part of somebody's hoard, already on the ground.
-// (Without `own`, `undefined >= 0` is false, which is what is meant.)
+/**
+ * Lets a crate or a wagon fall at a chosen spot. `own` makes it part of somebody's hoard, already on the ground. (Without `own`, `undefined
+ * >= 0` is false, which is what is meant.)
+ */
 export function dropCrate(s: State, k: DropKind, [x, y]: Spot, own?: PlayerId): Drop {
   const d: Drop = { id: s.next++, k, x, y, at: own! >= 0 ? s.t : s.t + RULES.supply.fall, capBy: -1, cap: 0 };
   if (own! >= 0) d.own = own;
@@ -16,7 +18,10 @@ export function dropCrate(s: State, k: DropKind, [x, y]: Spot, own?: PlayerId): 
   return d;
 }
 
-// A band runs off with part of the hoard, round and round these places until somebody catches them.
+/**
+ * A band of `n` runs off with part of the hoard, round and round the places in `lap` until somebody catches them. False once nobody of the
+ * band is left.
+ */
 export function carryOff(s: State, d: Drop, lap: Point[], n: number) {
   const all = s.troops.filter((t) => t.o === FOE);
   if (!d.band) {

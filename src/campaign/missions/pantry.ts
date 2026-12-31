@@ -18,6 +18,7 @@ import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { daysLeft, plural } from '../wording.ts';
 
+/** Where the stashes are. */
 const STASHES: Point[] = [
   [1250, 330],
   [1180, 830],
@@ -27,8 +28,10 @@ const STASHES: Point[] = [
   [1790, 860],
 ];
 
+/** The day on which the pantry is moved: the second Monday, as 0 is the first. */
 const DEADLINE = 7;
 
+/** The places that the cart with one of the last stashes goes round and round. */
 const CART_ROUND: Point[] = [
   [1250, 170],
   [1000, 420],

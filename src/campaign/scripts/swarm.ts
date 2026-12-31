@@ -7,9 +7,13 @@ import { baseOf } from '../holdings.ts';
 import { notesOf } from '../notes.ts';
 import { hourOf } from '../time.ts';
 
-// The Beekeeper's troops come out by day, all at once, to whatever needs them most, and go home to bed at night.
-export const beesAwake = (s: State) => hourOf(s) < RULES.evening; // asleep for as long as the map is dark
+/** Are the bees awake? They sleep for as long as the map is dark. */
+export const beesAwake = (s: State) => hourOf(s) < RULES.evening;
 
+/**
+ * The Beekeeper's troops come out by day, all at once, to whichever of `spots` needs them most, and go home to bed at night. `keep` of them
+ * never leave.
+ */
 export function swarm(s: MissionWar, o: PlayerId, spots: Point[], keep: number) {
   if (s.n % 30) return;
   const M = notesOf(s, o);

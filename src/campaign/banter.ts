@@ -1,8 +1,10 @@
 // What the characters say to each other when two of them meet on a map.
 import type { Exchange } from './types.ts';
 
-// What any two of them say to each other when they meet on a map: one exchange a mission, drawn by chance, so another go may bring
-// another. The names are in alphabetical order. Rare pairs are the fun of it.
+/**
+ * What any two of them say to each other when they meet on a map: one exchange a mission, drawn by chance, so another go may bring another.
+ * The names are in alphabetical order. Rare pairs are the fun of it.
+ */
 export const BANTER: Record<string, Exchange[]> = {
   'bees+duchess': [
     [

@@ -13,7 +13,9 @@ import { DAY, hourOf } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { daysLeft } from '../wording.ts';
 
+/** How many hives the player must hold at once. */
 const HIVES_NEEDED = 4;
+/** The day on which the honey is sold: Saturday, as 0 is Monday. */
 const DEADLINE = 5;
 
 export const honeyMission: MissionDefinition<'honey'> = {

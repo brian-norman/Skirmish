@@ -3,7 +3,7 @@ import { cos, sin } from '../../sim.ts';
 import type { Circle, Outline, Point } from '../../sim/types.ts';
 import { lengthOf, FULL_CIRCLE } from '../geometry.ts';
 
-// A shore through these points, rounded off
+/** A shore through these points, rounded off. */
 export function smoothShore(P: Outline): Outline {
   const out: Outline = [];
   for (let i = 0; i < P.length - 1; i++) {
@@ -27,12 +27,14 @@ export function smoothShore(P: Outline): Outline {
   return [...out, P[P.length - 1]];
 }
 
+/** The outline of a pond about (x, y): wider than it is high, and not quite even. */
 export const pond = (x: number, y: number, r: number): Outline =>
   Array.from({ length: 24 }, (_, i) => [
     Math.round(x + cos((i * FULL_CIRCLE) / 24) * r * (1 + 0.05 * cos((i * FULL_CIRCLE) / 8))),
     Math.round(y - sin((i * FULL_CIRCLE) / 24) * r * 0.86),
-  ]); // a pond
+  ]);
 
+/** A forest of four circles, `r` being the biggest. */
 export const grove = (x: number, y: number, r: number): Circle[] =>
   [
     [x, y, r],

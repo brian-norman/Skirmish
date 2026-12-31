@@ -3,9 +3,13 @@
 // There is no difficulty to choose. `push` is how many the foe starts with and sends, how fast they train more and how sharp they are.
 // Each mission has its own, so that the story gets harder step by step (tools/lab/missions.js measures it), and `form`, how the player has been
 // doing, moves it a little: every loss takes a step off the next try, every win puts half a step back or on top.
+
+/** What share of its `push` a mission gains for each step of `form`. */
 export const PUSH_PER_FORM = 0.08;
 
+/** Losses count no further than this. */
 const LOWEST_FORM = -3;
+/** Nor do wins further than this. */
 const HIGHEST_FORM = 1.5;
 
 /** How the player has been doing, after one more mission won or lost. `now` is how it was, missing before the first. */

@@ -16,12 +16,14 @@ import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { daysLeft } from '../wording.ts';
 
+/** Where the gatehouses are. The first is the one right in front of the Duchess's base. */
 const GATEHOUSES: Point[] = [
   [1180, 575],
   [1180, 245],
   [1180, 905],
 ];
 
+/** The day on which they throw away the key: the second Monday, as 0 is the first. */
 const DEADLINE = 7;
 
 export const hammerMission: MissionDefinition<'hammer'> = {

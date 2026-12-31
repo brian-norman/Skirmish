@@ -13,8 +13,10 @@ import { FOE, ME } from '../seats.ts';
 import { announce, speakOnce } from '../speech.ts';
 import type { MissionDefinition } from '../types.ts';
 
+/** Whoever opens this many first has won. */
 const CRATES_TO_WIN = 7;
 
+/** Where crates fall: the first three in this order, the others by chance. */
 const LANDING_SPOTS: Point[] = [
   [620, 420],
   [890, 640],

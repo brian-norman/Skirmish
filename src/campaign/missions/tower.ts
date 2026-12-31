@@ -14,8 +14,11 @@ import { announce, speakOnce } from '../speech.ts';
 import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 
+/** It is won once the hilltop has been held for this many days. */
 const DAYS_TO_BUILD = 3;
+/** It is lost once the Major has held it for this many. */
 const DAYS_TO_PULL_DOWN = 2.5;
+/** When the Major charges the top, in days since the start: at eight and at four. */
 const CHARGE_TIMES = [16, 32, 40, 56, 64, 80, 88, 104, 112, 128, 136, 152, 160].map((h) => h / 24);
 
 export const towerMission: MissionDefinition<'tower'> = {

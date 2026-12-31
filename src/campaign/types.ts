@@ -118,7 +118,7 @@ export interface MissionDefinition<Id extends MissionId = MissionId> {
   prize?: string;
   /** The map, with everyone in place. `color` is the player's. */
   build(color: number, seed: number, push: number): MissionWar<Id>;
-  /** Everything that happens by the script, `dt` seconds of it. It ends the war with `end`. */
+  /** Everything that happens by the script, `dt` seconds of it. It ends the war with `endMission`. */
   step(s: MissionWar<Id>, dt: number, push: number): void;
   goal(s: MissionWar<Id>): Goal;
   /** What to point out on the map now. */

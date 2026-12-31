@@ -6,6 +6,10 @@ import { ME } from '../seats.ts';
 import type { CharacterId, Mission, MissionId } from '../state.ts';
 import type { MissionDefinition } from '../types.ts';
 
+/**
+ * An empty map of `w` by `h` for a mission, with everyone in it in their colours. No crate, crown, last stand or endgame comes by itself,
+ * unless `build` changes that.
+ */
 export function blankMission<Id extends MissionId>(
   M: MissionDefinition<Id>,
   w: number,
@@ -30,6 +34,10 @@ export function blankMission<Id extends MissionId>(
   return castPlayers(s as MissionWar<Id>, M, cast, push); // just made so, by the same id
 }
 
+/**
+ * Makes the players after the first the characters in `cast`: their names, minds and tricks, their side, and how hard the foe or the rivals
+ * are. Friends are never made harder.
+ */
 export function castPlayers<War extends MissionWar>(
   s: War,
   M: MissionDefinition,

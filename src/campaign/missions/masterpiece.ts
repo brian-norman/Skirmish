@@ -19,9 +19,13 @@ import { DAY, hourOf } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { daysLeft } from '../wording.ts';
 
+/** The Duchess's base. */
 const PALACE: Point = [1480, 540];
+/** The day on which the weak joint in her walls gives: Friday, as 0 is Monday. */
 const JOINT_GIVES_DAY = 4;
+/** From this day on, Thursday, her guard marches on the player every morning. */
 const GUARD_FROM_DAY = 3;
+/** The day on which the gap is mended: Sunday. */
 const DEADLINE = 6;
 
 export const masterpieceMission: MissionDefinition<'masterpiece'> = {

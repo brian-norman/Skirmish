@@ -9,13 +9,15 @@ import { FOE } from '../seats.ts';
 import { DAY, hourOf } from '../time.ts';
 import type { March, RaidOptions } from '../types.ts';
 
-// A march that keeps hours: gather at `at`, set off at `go`. `where` says how many, where to and where to meet, or nothing today.
+/**
+ * A march that keeps hours: gather at `at`, set off at `go`. `where` says how many, where to and where to meet, or nothing today. `M` is
+ * where it keeps its notes.
+ */
 export function raid(
   s: MissionWar,
   where: () => March | false | undefined,
   { o = FOE, at = 9, go = 12, M = notesOf(s, o) }: RaidOptions = {},
 ) {
-  // M: where it keeps its notes, for a second march a day
   const h = hourOf(s);
   if (h >= at && h < go && M.muster !== s.day) {
     M.muster = s.day;
@@ -50,8 +52,10 @@ export function raid(
   }
 }
 
-// The Major never counts and never looks round: a fresh column forms up, and two hours later goes straight at its goal.
-// `list` has the times in days. Returns the ids that have just set off.
+/**
+ * The Major never counts and never looks round: a fresh column forms up, and two hours later goes straight at its goal. `list` has the
+ * times in days, and `form` says how many come and where. Returns the ids that have just set off, for the mission to send.
+ */
 export function column(
   s: MissionWar,
   list: number[],
@@ -74,7 +78,7 @@ export function column(
   return ids;
 }
 
-// A quick grab: whoever is free and nearest home goes straight for a spot, leaving `keep` behind
+/** A quick grab: whoever is free and nearest home goes straight for a spot, leaving `keep` behind. */
 export function pounce(s: State, o: PlayerId, n: number, x: number, y: number, keep = 6) {
   const h = baseOf(s, o);
   if (!h) return;

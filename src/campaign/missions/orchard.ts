@@ -13,6 +13,7 @@ import { speakOnce } from '../speech.ts';
 import { DAY, hourOf } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 
+/** The Major's camps, and the direction in degrees in which each has its wall. */
 const CAMPS: [x: number, y: number, facing: number][] = [
   [560, 620, 135],
   [1120, 830, 150],

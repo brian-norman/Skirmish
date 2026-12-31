@@ -2,17 +2,20 @@
 import type { Point, State } from '../../sim/types.ts';
 import { grove } from './landscape.ts';
 
-// The valley where you live, in 'posts' and again in 'siege'
+/** The player's base, which was the Magpie's before. */
 export const PLAYER_HOUSE: Point = [850, 600];
 
+/** The Magpie's base. */
 export const MAGPIE_NEST: Point = [1500, 1040];
 
+/** The Duchess's three posts, which the player looks after. */
 export const POSTS: Point[] = [
   [490, 330],
   [1240, 390],
   [830, 1010],
 ];
 
+/** Lays out the river, the hills and the woods. */
 export function layValley(s: State) {
   s.river = [
     [-120, 770],

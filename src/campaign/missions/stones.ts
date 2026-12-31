@@ -14,14 +14,17 @@ import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { daysLeft } from '../wording.ts';
 
+/** Where the quarries are. */
 const QUARRIES: Point[] = [
   [450, 480],
   [1120, 800],
   [1210, 290],
 ];
 
+/** What the bridge takes, in days for which a quarry is held, added up over the quarries. */
 const STONE_NEEDED = 8;
-const DEADLINE = 5; // quarry-days for a bridge
+/** The day by which the bridge is due: Saturday, as 0 is Monday. */
+const DEADLINE = 5;
 
 export const stonesMission: MissionDefinition<'stones'> = {
   id: 'stones',

@@ -18,6 +18,7 @@ import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { daysLeft } from '../wording.ts';
 
+/** Where her manors are, roughly in the order of their distance from the player's base. */
 const MANORS: Point[] = [
   [540, 830],
   [500, 560],
@@ -30,7 +31,9 @@ const MANORS: Point[] = [
   [1580, 760],
 ];
 
+/** How many the player must hold at once. */
 const MANORS_NEEDED = 6;
+/** The day on which she is crowned: Sunday, as 0 is Monday. */
 const DEADLINE = 6;
 
 export const crowningMission: MissionDefinition<'crowning'> = {

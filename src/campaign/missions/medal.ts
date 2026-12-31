@@ -13,8 +13,10 @@ import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { plural } from '../wording.ts';
 
+/** How many troops walk with the Major. */
 const SQUAD_SIZE = 20;
 
+/** The places on the way. The last is the player's base. */
 const ROAD_HOME: Point[] = [
   [1500, 330],
   [1230, 420],
@@ -24,6 +26,7 @@ const ROAD_HOME: Point[] = [
   [240, 850],
 ];
 
+/** When the Duchess sends someone after the Major, in days since the start. */
 const HUNT_TIMES = [58, 68, 80, 94, 108, 122, 136, 150, 164, 178].map((h) => h / 24);
 
 export const medalMission: MissionDefinition<'medal'> = {

@@ -1,12 +1,14 @@
-// The twins' orchard with the wall through it, the map of `honey` and `orchard`. Changing it changes both.
+// The twins' orchard, with the Mason's house to the west, the Beekeeper's to the east and the wall between them: the map of `honey` and `orchard`. Changing it changes both.
 import type { Point, Segment, State } from '../../sim/types.ts';
 import { grove } from './landscape.ts';
 
-// The twins' orchard, in 'honey' and again in 'orchard': the Mason's house to the west, the Beekeeper's to the east, and the wall between them
+/** The player's base, south of the Mason's house. */
 export const PLAYER_LODGE: Point = [240, 930];
 
+/** The Beekeeper's base, east of the wall. */
 export const APIARY: Point = [1180, 440];
 
+/** The Beekeeper's hives. */
 export const HIVES: Point[] = [
   [930, 230],
   [930, 650],
@@ -15,6 +17,7 @@ export const HIVES: Point[] = [
   [1450, 230],
 ];
 
+/** The old wall between the twins, from north to south, with a gap in the middle. */
 export const orchardWall = (): Segment[] =>
   [
     [80, 330],
@@ -28,6 +31,7 @@ export const orchardWall = (): Segment[] =>
     })),
   );
 
+/** Lays out the hills and the woods. */
 export function layOrchard(s: State) {
   s.hills = [
     [1230, 610, 80],
