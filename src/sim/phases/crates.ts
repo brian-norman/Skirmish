@@ -1,13 +1,10 @@
 // What is in a crate, and how near one must be to open it.
 import { emit } from '../events.ts';
-import { cos, lengthOf, sin } from '../exact-math.ts';
+import { cos, GOLDEN_ANGLE, lengthOf, sin } from '../exact-math.ts';
 import { ally, strength, troopCount } from '../players.ts';
 import { NOBODY, RULES } from '../rules.ts';
 import { addTroop } from '../things.ts';
 import type { Drop, PlayerId, State } from '../types.ts';
-
-/** Radians from one troop of a crowd to the next, seen from the middle: so they spread out as the seeds of a sunflower do. */
-const SUNFLOWER_TURN = 2.39996;
 
 /** How near you must be to open a crate, in map units. */
 export const ringOf = (drop: Pick<Drop, 'k'>): number =>
@@ -50,7 +47,7 @@ export function openCrate(s: State, drop: Drop, owner: PlayerId) {
 function addCrowd(s: State, owner: PlayerId, drop: Drop, count: number) {
   let added = 0;
   for (; added < count; added++) {
-    const angle = added * SUNFLOWER_TURN;
+    const angle = added * GOLDEN_ANGLE;
     const distance = 12 + Math.sqrt(added) * 11;
     addTroop(s, owner, drop.x + cos(angle) * distance, drop.y + sin(angle) * distance);
   }

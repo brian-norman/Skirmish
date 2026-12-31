@@ -1,6 +1,6 @@
 // What players can do. The only way for a person, a computer or the network to change a war.
 import { emit } from './events.ts';
-import { cos, lengthOf, sin } from './exact-math.ts';
+import { cos, GOLDEN_ANGLE, lengthOf, sin } from './exact-math.ts';
 import { ashore } from './ground/deep-water.ts';
 import { setRoute } from './ground/ways.ts';
 import { concede } from './phases/knock-out.ts';
@@ -29,8 +29,6 @@ const EDGE = 8;
 const ROOM_ROUND_BUILDING = 10;
 /** The ground each troop takes up in the disc they fan out in: the square of its radius grows by this much with everyone in it. */
 const DISC_GROWTH = 58;
-/** From each troop to the next they turn by this much, in radians. It is the golden angle, by which seeds sit evenly in a sunflower. */
-const GOLDEN_ANGLE = 2.39996;
 
 /** No number that is sent may be larger than this. It is far more than the side of any map. */
 const LARGEST_NUMBER = 1e5;

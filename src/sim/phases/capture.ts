@@ -1,16 +1,13 @@
 // Buildings changing hands.
 import { cacheOf } from '../cache.ts';
 import { emit } from '../events.ts';
-import { cos, lengthOf, sin } from '../exact-math.ts';
+import { cos, GOLDEN_ANGLE, lengthOf, sin } from '../exact-math.ts';
 import { ally, teamOf } from '../players.ts';
 import { HOUR, NOBODY, RULES } from '../rules.ts';
 import { addTroop } from '../things.ts';
 import { fillTroopGrid, TROOP_SQUARE } from '../troop-grid.ts';
 import type { PlayerId, State, Struct, TroopGrid } from '../types.ts';
 import { knockOut } from './knock-out.ts';
-
-/** Radians from one troop of a crowd to the next, seen from the middle: so they spread out as the seeds of a sunflower do. */
-const SUNFLOWER_TURN = 2.39996;
 
 /** How near the edge of the map a prize can stand, in map units. */
 const EDGE = 8;
@@ -100,7 +97,7 @@ function handOver(s: State, struct: Struct, taker: PlayerId) {
 /** The troops that robbing whoever wears the crown brings, in a crowd round the building. */
 function addPrize(s: State, struct: Struct, taker: PlayerId, count: number) {
   for (let i = 0; i < count; i++) {
-    const angle = i * SUNFLOWER_TURN;
+    const angle = i * GOLDEN_ANGLE;
     const distance = RULES[struct.k].r + 12 + Math.sqrt(i) * 9;
     addTroop(
       s,
