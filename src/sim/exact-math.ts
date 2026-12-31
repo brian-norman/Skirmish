@@ -11,42 +11,68 @@ export const TAU = Math.PI * 2;
 const QUARTER_TURN = Math.PI / 2;
 
 /** The sine of an angle within an eighth of a turn of 0. */
-const sinNearZero = (r: number) => {
-  const q = r * r;
+const sinNearZero = (angle: number) => {
+  const square = angle * angle;
   return (
-    r * (1 - (q / 6) * (1 - (q / 20) * (1 - (q / 42) * (1 - (q / 72) * (1 - (q / 110) * (1 - q / 156))))))
+    angle *
+    (1 -
+      (square / 6) *
+        (1 -
+          (square / 20) *
+            (1 - (square / 42) * (1 - (square / 72) * (1 - (square / 110) * (1 - square / 156))))))
   );
 };
 
 /** The cosine of an angle within an eighth of a turn of 0. */
-const cosNearZero = (r: number) => {
-  const q = r * r;
-  return 1 - (q / 2) * (1 - (q / 12) * (1 - (q / 30) * (1 - (q / 56) * (1 - (q / 90) * (1 - q / 132)))));
+const cosNearZero = (angle: number) => {
+  const square = angle * angle;
+  return (
+    1 -
+    (square / 2) *
+      (1 -
+        (square / 12) * (1 - (square / 30) * (1 - (square / 56) * (1 - (square / 90) * (1 - square / 132)))))
+  );
 };
 
-/** The sine of an angle in radians. */
-export function sin(x: number): number {
-  const k = Math.round(x / QUARTER_TURN);
-  const r = x - k * QUARTER_TURN;
-  const m = ((k % 4) + 4) % 4;
-  return m === 0 ? sinNearZero(r) : m === 1 ? cosNearZero(r) : m === 2 ? -sinNearZero(r) : -cosNearZero(r);
+/** The sine of an angle in radians: that of what is left after whole quarters of a turn, which is always near 0. */
+export function sin(angle: number): number {
+  const quarters = Math.round(angle / QUARTER_TURN);
+  const rest = angle - quarters * QUARTER_TURN;
+  const quarter = ((quarters % 4) + 4) % 4; // from 0 to 3, also for angles below 0
+  if (quarter === 0) return sinNearZero(rest);
+  if (quarter === 1) return cosNearZero(rest);
+  if (quarter === 2) return -sinNearZero(rest);
+  return -cosNearZero(rest);
 }
 
 /** The cosine of an angle in radians. */
-export const cos = (x: number): number => sin(x + QUARTER_TURN);
+export const cos = (angle: number): number => sin(angle + QUARTER_TURN);
 
-/** The angle of the way (x, y), in radians. */
+/**
+ * The angle of the way (x, y), when `slant` is the angle between it and the nearest axis, from 0 to an eighth of a turn. In radians, from minus
+ * half a turn to half a turn.
+ */
+function angleFromSlant(slant: number, y: number, x: number) {
+  let angle = slant;
+  if (Math.abs(y) > Math.abs(x)) angle = QUARTER_TURN - angle;
+  if (x < 0) angle = Math.PI - angle;
+  return y < 0 ? -angle : angle;
+}
+
+/** The angle of the way (x, y), in radians. 0 for no way at all. */
 export function atan2(y: number, x: number): number {
-  const ax = Math.abs(x);
-  const ay = Math.abs(y);
-  if (!ax && !ay) return 0;
-  let z = Math.min(ax, ay) / Math.max(ax, ay);
-  for (let i = 0; i < 3; i++) z = z / (1 + Math.sqrt(1 + z * z));
-  const q = z * z;
-  let a = 8 * z * (1 - q * (1 / 3 - q * (1 / 5 - q * (1 / 7 - q * (1 / 9 - q / 11)))));
-  if (ay > ax) a = QUARTER_TURN - a;
-  if (x < 0) a = Math.PI - a;
-  return y < 0 ? -a : a;
+  const width = Math.abs(x);
+  const height = Math.abs(y);
+  if (!width && !height) return 0;
+  // Each round turns the tangent of an angle into that of half the angle. After three, the angle is so small that a few terms are enough.
+  let tangent = Math.min(width, height) / Math.max(width, height);
+  for (let i = 0; i < 3; i++) tangent = tangent / (1 + Math.sqrt(1 + tangent * tangent));
+  const square = tangent * tangent;
+  const slant =
+    8 *
+    tangent *
+    (1 - square * (1 / 3 - square * (1 / 5 - square * (1 / 7 - square * (1 / 9 - square / 11)))));
+  return angleFromSlant(slant, y, x);
 }
 
 /**
@@ -54,12 +80,9 @@ export function atan2(y: number, x: number): number {
  * everyone on the move.
  */
 export function roughAngle(y: number, x: number) {
-  const ax = Math.abs(x);
-  const ay = Math.abs(y);
-  if (!ax && !ay) return 0;
-  const z = Math.min(ax, ay) / Math.max(ax, ay);
-  let a = z * (QUARTER_TURN / 2 + 0.273 * (1 - z));
-  if (ay > ax) a = QUARTER_TURN - a;
-  if (x < 0) a = Math.PI - a;
-  return y < 0 ? -a : a;
+  const width = Math.abs(x);
+  const height = Math.abs(y);
+  if (!width && !height) return 0;
+  const tangent = Math.min(width, height) / Math.max(width, height);
+  return angleFromSlant(tangent * (QUARTER_TURN / 2 + 0.273 * (1 - tangent)), y, x);
 }
