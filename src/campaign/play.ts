@@ -23,7 +23,9 @@ export function build(
 ): MissionWar {
   const s = find(id)!.build(color, seed, push);
   s.mission.push = push;
-  for (const m in GIFTS) if (done[m] && index(m) < index(id)) Object.assign(s.players[ME], GIFTS[m]);
+  for (const teacher in GIFTS) {
+    if (done[teacher] && index(teacher) < index(id)) Object.assign(s.players[ME], GIFTS[teacher]);
+  }
   return s;
 }
 
@@ -34,12 +36,15 @@ export function build(
 export function step(s: State, dt: number): void;
 export function step<War extends MissionWar>(s: War, dt: number): void {
   if (s.over !== null) return;
-  const M = of(s);
-  if (!s.players[ME].alive) return endMission(s, !!s.mission.turned); // friends do not fight on without you, but a bridge once taken is won
-  if (M.pals && s.players[FIRST_PAL].team === ME) {
+  const mission = of(s);
+  if (!s.players[ME].alive) {
+    endMission(s, !!s.mission.turned); // friends do not fight on without you, but a bridge once taken is won
+    return;
+  }
+  if (mission.pals && s.players[FIRST_PAL].team === ME) {
     once(s, 'join', () => s.ev.push({ k: 'join', o: FIRST_PAL }));
   }
   chat(s);
-  if (M.foe === 'mason' && !s.mission.turned) leaveTakenBuildings(s);
-  M.step(s, dt, s.mission.push || 1); // a mission saved before it had its own push
+  if (mission.foe === 'mason' && !s.mission.turned) leaveTakenBuildings(s);
+  mission.step(s, dt, s.mission.push || 1); // a mission saved before it had its own push
 }

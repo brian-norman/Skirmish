@@ -1,7 +1,16 @@
 // How the Magpie moves: in small bands, each after one crate or one building.
 import * as Sim from '../../sim.ts';
 import { ally } from '../../sim.ts';
-import type { MissionWar, Point, ScriptJob, Troop, TroopId } from '../../sim/types.ts';
+import type {
+  Drop,
+  MissionWar,
+  PlayerId,
+  Point,
+  ScriptJob,
+  Struct,
+  Troop,
+  TroopId,
+} from '../../sim/types.ts';
 import { lengthOf } from '../geometry.ts';
 import { baseOf } from '../holdings.ts';
 import { notesOf } from '../notes.ts';
@@ -9,6 +18,64 @@ import { FOE } from '../seats.ts';
 import { speakOnce } from '../speech.ts';
 import { DAY } from '../time.ts';
 import type { FlockOptions } from '../types.ts';
+
+/** Steps between two looks round, with a `push` of 1. Half as much push again, and they look more than twice as often. */
+const STEPS_BETWEEN_LOOKS = 45;
+/** Rivals this near to a place are watching it. */
+const WATCHING = 150;
+/** Rivals who have been sent this near to a place are coming to it. */
+const BOUND_FOR = 70;
+/** How far right of and below the middle of the nest a band comes home to. */
+const BESIDE_NEST = 50;
+
+/** A band is scared by more than this many rivals to each of its own, and one on top. */
+const NERVE = 1.25;
+/** Members this near to the middle of a band count when it is met on the way. */
+const TOGETHER = 150;
+/** A band stays at a building it has taken until no rival is this near, */
+const QUIET_WITHIN = 400;
+/** and for this many seconds at least since it set out. */
+const SHORTEST_VISIT = 40;
+/** A band has reached the trees when its middle is this near. */
+const IN_THE_TREES = 60;
+
+/** Troops this near to a crate of their own hoard are guarding it. */
+const GUARDING = 100;
+/** Friends who have been sent this near to a crate are fetching it. */
+const FETCHING = 60;
+/** Buildings this near to a base are too well watched. */
+const SHELTERED_BY_BASE = 230;
+/** Trees to wait in have at least this radius, */
+const SMALLEST_WOOD = 40;
+/** and are this near to the building. */
+const FURTHEST_WOOD = 260;
+
+/** The fewest who go for a crate, and for a building. */
+const FEWEST_FOR_CRATE = 5;
+const FEWEST_FOR_BUILDING = 6;
+/** How many times the rivals they expect at a crate they want to be. For a building, `edge` says it. */
+const EDGE_AT_CRATE = 1.4;
+
+type Place = Pick<Troop, 'x' | 'y'>;
+/** What the flock knows when it looks round. */
+interface View {
+  s: MissionWar;
+  owner: PlayerId;
+  /** Its base. */
+  nest: Struct;
+  /** All its troops. */
+  troops: Map<TroopId, Troop>;
+  /** The rivals it can see. */
+  rivals: Troop[];
+}
+/** What it has to send out. */
+interface Muster extends View {
+  /** The bands that are out. New ones are added. */
+  jobs: ScriptJob[];
+  /** Whoever is free to go. Those who are sent off are taken out. */
+  idle: Troop[];
+  biggestBand: number;
+}
 
 /**
  * The Magpie works in small bands. Each has one job: a crate, or a building nobody is watching. They only come when they would outnumber
@@ -19,7 +86,7 @@ export function flock(
   s: MissionWar,
   push: number,
   {
-    o = FOE,
+    o: owner = FOE,
     from = 0,
     most = 1,
     keep = 6,
@@ -28,88 +95,170 @@ export function flock(
     edge = 1.5,
   }: FlockOptions = {},
 ) {
-  const nest = baseOf(s, o);
-  const M = notesOf(s, o);
-  if (!nest || s.n % Math.round(45 / push / push)) return;
-  M.jobs ||= [];
-  const all = new Map(s.troops.filter((t) => t.o === o).map((t) => [t.id, t]));
-  const seen = s.troops.filter((t) => !ally(s, t.o, o) && !Sim.hidden(s, t, o));
-  const foes = (x: number, y: number, r = 150) =>
-    seen.reduce((n, t) => n + +(lengthOf(t.x - x, t.y - y) < r), 0);
-  const coming = (x: number, y: number) =>
-    seen.reduce((n, t) => n + +(lengthOf(t.x - x, t.y - y) < 150 || lengthOf(t.tx - x, t.ty - y) < 70), 0);
-  const fly = (ids: TroopId[]) => Sim.order(s, o, ids, nest.x + 50, nest.y + 50);
-  M.jobs = M.jobs.filter((j) => {
-    j.ids = j.ids.filter((i) => all.has(i));
-    if (!j.ids.length) return false;
-    const band = j.ids.map((i) => all.get(i)!);
-    const x = band.reduce((n, t) => n + t.x, 0) / band.length;
-    const y = band.reduce((n, t) => n + t.y, 0) / band.length;
-    const done =
-      j.k === 'crate'
-        ? !s.drops.some((d) => d.id === j.id)
-        : !s.structs.some((b) => b.id === j.id && !ally(s, b.o, o)) &&
-          !foes(j.x, j.y, 400) &&
-          s.t > j.at + 40;
-    const scared =
-      foes(x, y) > band.filter((t) => lengthOf(t.x - x, t.y - y) < 150).length * 1.25 + 1 ||
-      foes(j.x, j.y) > band.length * 1.25 + 1;
-    if (done || scared) {
-      fly(j.ids);
-      if (scared) {
-        if (s.players[o].mind === 'magpie') speakOnce(s, 'fled', 'magpie', 'I was just leaving.');
-      }
-      return false;
-    }
-    if (j.via && lengthOf(x - j.via[0], y - j.via[1]) < 60) {
-      j.via = null;
-      Sim.order(s, o, j.ids, j.x, j.y);
-    }
-    return true;
-  });
-  const busy = new Set(M.jobs.flatMap((j) => j.ids));
-  const far = (t: Pick<Troop, 'x' | 'y'>, b: Pick<Troop, 'x' | 'y'>) => lengthOf(t.x - b.x, t.y - b.y);
-  const idle = [...all.values()]
-    .filter((t) => !t.moving && !busy.has(t.id) && !s.drops.some((d) => d.own === o && far(t, d) < 100))
-    .sort((a, b) => far(a, nest) - far(b, nest) || a.id - b.id)
-    .slice(Math.round(keep * push));
-  const send = (k: ScriptJob['k'], id: ScriptJob['id'], x: number, y: number, n: number, via?: Point) => {
-    if (idle.length < n || n > Math.round(cap * push)) return false;
-    idle.sort((a, b) => far(a, { x, y }) - far(b, { x, y }) || a.id - b.id);
-    const ids = idle.splice(0, n).map((t) => t.id);
-    M.jobs!.push({ k, id, x, y, ids, via, at: s.t });
-    Sim.order(s, o, ids, ...(via || [x, y]));
-    return true;
+  const nest = baseOf(s, owner);
+  const notes = notesOf(s, owner);
+  if (!nest || s.n % Math.round(STEPS_BETWEEN_LOOKS / push / push)) return;
+  const view: View = {
+    s,
+    owner,
+    nest,
+    troops: new Map(s.troops.filter((troop) => troop.o === owner).map((troop) => [troop.id, troop])),
+    rivals: s.troops.filter((troop) => !ally(s, troop.o, owner) && !Sim.hidden(s, troop, owner)),
+  };
+  notes.jobs ||= [];
+  const jobs = notes.jobs.filter((job) => followUp(view, job));
+  notes.jobs = jobs;
+  const muster: Muster = {
+    ...view,
+    jobs,
+    idle: idleTroops(view, jobs, Math.round(keep * push)),
+    biggestBand: Math.round(cap * push),
   };
   // On easy they only set out for a crate once it has landed
-  for (const d of s.drops) {
-    if (
-      !(d.own! >= 0) && // in nobody's hoard, and undefined is not either
-      (push >= 1 || s.t >= d.at) &&
-      !M.jobs.some((j) => j.id === d.id) &&
-      !s.troops.some((t) => t.o !== o && ally(s, t.o, o) && lengthOf(t.tx - d.x, t.ty - d.y) < 60)
-    ) {
-      send('crate', d.id, d.x, d.y, Math.max(5, Math.ceil(coming(d.x, d.y) * 1.4) + 1));
+  goForCrates(muster, push >= 1);
+  if (s.t >= from * DAY) goForBuildings(muster, most, bold, edge);
+}
+
+// ---- looking round -----------------------------------------------------------
+
+const distance = (a: Place, b: Place) => lengthOf(a.x - b.x, a.y - b.y);
+
+/** How many rivals the flock can see near a place. */
+const rivalsNear = ({ rivals }: View, place: Place, radius = WATCHING) =>
+  rivals.filter((troop) => distance(troop, place) < radius).length;
+
+/** How many rivals it can see near a place or on their way there. */
+const rivalsExpected = ({ rivals }: View, { x, y }: Place) =>
+  rivals.filter(
+    (troop) =>
+      lengthOf(troop.x - x, troop.y - y) < WATCHING || lengthOf(troop.tx - x, troop.ty - y) < BOUND_FOR,
+  ).length;
+
+/** Whoever has nothing to do, the nearest to the nest first, without the first `keep` of them, who stay at home. */
+function idleTroops({ s, owner, nest, troops }: View, jobs: ScriptJob[], keep: number): Troop[] {
+  const busy = new Set(jobs.flatMap((job) => job.ids));
+  const isGuarding = (troop: Troop) =>
+    s.drops.some((drop) => drop.own === owner && distance(troop, drop) < GUARDING);
+  return [...troops.values()]
+    .filter((troop) => !troop.moving && !busy.has(troop.id) && !isGuarding(troop))
+    .sort((a, b) => distance(a, nest) - distance(b, nest) || a.id - b.id)
+    .slice(keep);
+}
+
+// ---- the bands that are out --------------------------------------------------
+
+/** Looks after one band, and says whether it goes on. It flies home once its job is done, or when it is scared. */
+function followUp(view: View, job: ScriptJob): boolean {
+  const { s, owner, nest, troops } = view;
+  job.ids = job.ids.filter((id) => troops.has(id));
+  if (!job.ids.length) return false;
+  const band = job.ids.flatMap((id) => troops.get(id) ?? []);
+  const middle = middleOf(band);
+  const scared = isScared(view, job, band, middle);
+  if (scared || isDone(view, job)) {
+    Sim.order(s, owner, job.ids, nest.x + BESIDE_NEST, nest.y + BESIDE_NEST);
+    if (scared && s.players[owner].mind === 'magpie') {
+      speakOnce(s, 'fled', 'magpie', 'I was just leaving.');
     }
+    return false;
   }
-  if (s.t < from * DAY) return;
-  const den = s.structs.filter((b) => b.k === 'base' && b.o >= 0 && !ally(s, b.o, o));
-  const easy = s.structs
+  if (job.via && lengthOf(middle.x - job.via[0], middle.y - job.via[1]) < IN_THE_TREES) {
+    job.via = null;
+    Sim.order(s, owner, job.ids, job.x, job.y);
+  }
+  return true;
+}
+
+/** The middle of a band. */
+const middleOf = (band: Troop[]): Place => ({
+  x: band.reduce((sum, troop) => sum + troop.x, 0) / band.length,
+  y: band.reduce((sum, troop) => sum + troop.y, 0) / band.length,
+});
+
+/** Whether there is nothing left to do: the crate is gone, or the building is theirs and all has been quiet for a while. */
+function isDone(view: View, job: ScriptJob): boolean {
+  const { s, owner } = view;
+  if (job.k === 'crate') return !s.drops.some((drop) => drop.id === job.id);
+  return (
+    !s.structs.some((struct) => struct.id === job.id && !ally(s, struct.o, owner)) &&
+    !rivalsNear(view, job, QUIET_WITHIN) &&
+    s.t > job.at + SHORTEST_VISIT
+  );
+}
+
+/** Whether a band is outnumbered, where it is or where it is going. */
+function isScared(view: View, job: ScriptJob, band: Troop[], middle: Place): boolean {
+  const together = band.filter((troop) => distance(troop, middle) < TOGETHER).length;
+  return rivalsNear(view, middle) > together * NERVE + 1 || rivalsNear(view, job) > band.length * NERVE + 1;
+}
+
+// ---- sending out new ones ----------------------------------------------------
+
+/** Sends a band after every crate that nobody has in their hoard and no friend is fetching. `early`: also after those still in the air. */
+function goForCrates(muster: Muster, early: boolean) {
+  const { s, owner, jobs } = muster;
+  const friendIsFetching = (drop: Drop) =>
+    s.troops.some(
+      (troop) =>
+        troop.o !== owner &&
+        ally(s, troop.o, owner) &&
+        lengthOf(troop.tx - drop.x, troop.ty - drop.y) < FETCHING,
+    );
+  for (const drop of s.drops) {
+    if ((drop.own ?? Sim.NOBODY) >= 0) continue;
+    if (!early && s.t < drop.at) continue;
+    if (jobs.some((job) => job.id === drop.id) || friendIsFetching(drop)) continue;
+    const wanted = Math.ceil(rivalsExpected(muster, drop) * EDGE_AT_CRATE) + 1;
+    sendBand(muster, 'crate', drop, Math.max(FEWEST_FOR_CRATE, wanted));
+  }
+}
+
+/** Sends bands after the buildings with the fewest rivals about, as long as fewer than `most` bands are after one. */
+function goForBuildings(muster: Muster, most: number, bold: boolean, edge: number) {
+  const { nest, jobs } = muster;
+  const targets = buildingsToTake(muster, bold)
+    .map((struct) => ({ struct, rivals: rivalsExpected(muster, struct) }))
+    .sort((a, b) => a.rivals - b.rivals || distance(a.struct, nest) - distance(b.struct, nest));
+  for (const { struct, rivals } of targets) {
+    if (jobs.filter((job) => job.k === 'post').length >= most) return;
+    const size = Math.max(FEWEST_FOR_BUILDING, Math.ceil(rivals * edge) + 2);
+    sendBand(muster, 'post', struct, size, treesNear(muster.s, struct));
+  }
+}
+
+/** The rivals' buildings that no band is after yet: those away from any base, and the bases too if the flock is `bold`. */
+function buildingsToTake({ s, owner, jobs }: Muster, bold: boolean): Struct[] {
+  const isRivals = (struct: Struct) => struct.o >= 0 && !ally(s, struct.o, owner);
+  const bases = s.structs.filter((struct) => struct.k === 'base' && isRivals(struct));
+  const isWithinReach = (struct: Struct) =>
+    struct.k === 'base' ? bold : !bases.some((base) => distance(base, struct) < SHELTERED_BY_BASE);
+  return s.structs.filter(
+    (struct) => isRivals(struct) && isWithinReach(struct) && !jobs.some((job) => job.id === struct.id),
+  );
+}
+
+/** The middle of the nearest trees in which a band can wait before it goes for a building, if there are any. */
+function treesNear(s: MissionWar, struct: Struct): Point | undefined {
+  const [nearest] = s.woods
     .filter(
-      (b) =>
-        b.o >= 0 &&
-        !ally(s, b.o, o) &&
-        (b.k === 'base' ? bold : !den.some((q) => lengthOf(q.x - b.x, q.y - b.y) < 230)) &&
-        !M.jobs!.some((j) => j.id === b.id),
+      ([x, y, radius]) => radius > SMALLEST_WOOD && lengthOf(x - struct.x, y - struct.y) < FURTHEST_WOOD,
     )
-    .map((b) => ({ b, n: coming(b.x, b.y) }))
-    .sort((a, b) => a.n - b.n || far(a.b, nest) - far(b.b, nest));
-  for (const { b, n } of easy) {
-    if (M.jobs.filter((j) => j.k === 'post').length < most) {
-      const wood = s.woods
-        .filter((w) => w[2] > 40 && lengthOf(w[0] - b.x, w[1] - b.y) < 260)
-        .sort((u, v) => lengthOf(u[0] - b.x, u[1] - b.y) - lengthOf(v[0] - b.x, v[1] - b.y))[0];
-      send('post', b.id, b.x, b.y, Math.max(6, Math.ceil(n * edge) + 2), wood && [wood[0], wood[1]]);
-    }
-  }
+    .sort((a, b) => lengthOf(a[0] - struct.x, a[1] - struct.y) - lengthOf(b[0] - struct.x, b[1] - struct.y));
+  return nearest && [nearest[0], nearest[1]];
+}
+
+/** Sends the `size` idle troops nearest to a crate or building there, by way of the trees at `via`. Nobody goes if they are too few, or it takes too many. */
+function sendBand(
+  { s, owner, jobs, idle, biggestBand }: Muster,
+  kind: ScriptJob['k'],
+  target: Drop | Struct,
+  size: number,
+  via?: Point,
+) {
+  if (idle.length < size || size > biggestBand) return;
+  idle.sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id);
+  const ids = idle.splice(0, size).map((troop) => troop.id);
+  const { id, x, y } = target;
+  jobs.push({ k: kind, id, x, y, ids, via, at: s.t });
+  Sim.order(s, owner, ids, ...(via || [x, y]));
 }

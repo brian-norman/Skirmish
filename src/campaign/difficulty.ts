@@ -12,6 +12,10 @@ const LOWEST_FORM = -3;
 /** Nor do wins further than this. */
 const HIGHEST_FORM = 1.5;
 
+/** What a win adds to `form`, and what a loss takes off. */
+const PER_WIN = 0.5;
+const PER_LOSS = 1;
+
 /** How the player has been doing, after one more mission won or lost. `now` is how it was, missing before the first. */
 export const form = (now: number | undefined, won: boolean): number =>
-  Math.max(LOWEST_FORM, Math.min(HIGHEST_FORM, (now || 0) + (won ? 0.5 : -1)));
+  Math.max(LOWEST_FORM, Math.min(HIGHEST_FORM, (now || 0) + (won ? PER_WIN : -PER_LOSS)));

@@ -14,11 +14,15 @@ export const tune = (s: MissionWar): CharacterId =>
 export const goal = (s: MissionWar): Goal => of(s).goal(s);
 
 /** What a building or a crate looks like in this mission, if not like itself. */
-export const look = (s: MissionWar, b: Struct | Drop): Costume | false | undefined => of(s).look?.(s, b);
+export const look = (s: MissionWar, wearer: Struct | Drop): Costume | false | undefined =>
+  of(s).look?.(s, wearer);
 
 /** The tower that is going up, unless it stands already. */
-export const site = (s: MissionWar): Site | false | undefined =>
-  !s.structs.some((b) => b.x === HILLTOP[0] && b.y === HILLTOP[1] && of(s).look?.(s, b)) && of(s).site?.(s);
+export const site = (s: MissionWar): Site | false | undefined => !isTowerUp(s) && of(s).site?.(s);
+
+/** Whether the building on the hilltop wears a costume already. */
+const isTowerUp = (s: MissionWar): boolean =>
+  s.structs.some((struct) => struct.x === HILLTOP[0] && struct.y === HILLTOP[1] && of(s).look?.(s, struct));
 
 /** What to point out on the map now. */
 export const marks = (s: MissionWar): Mark[] => of(s).marks(s);

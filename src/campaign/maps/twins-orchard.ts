@@ -17,17 +17,21 @@ export const HIVES: Point[] = [
   [1450, 230],
 ];
 
+/** How far to the right the wall stands, and how long each piece of it is. */
+const WALL_X = 730;
+const WALL_PIECE = 40;
+
 /** The old wall between the twins, from north to south, with a gap in the middle. */
 export const orchardWall = (): Segment[] =>
   [
     [80, 330],
     [400, 720],
-  ].flatMap(([a, b]) =>
-    Array.from({ length: Math.round((b - a) / 40) }, (_, i) => ({
-      x1: 730,
-      y1: a + i * 40,
-      x2: 730,
-      y2: a + 40 + i * 40,
+  ].flatMap(([top, bottom]) =>
+    Array.from({ length: Math.round((bottom - top) / WALL_PIECE) }, (_, i) => ({
+      x1: WALL_X,
+      y1: top + i * WALL_PIECE,
+      x2: WALL_X,
+      y2: top + WALL_PIECE + i * WALL_PIECE,
     })),
   );
 
