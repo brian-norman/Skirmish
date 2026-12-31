@@ -1,12 +1,13 @@
 // What has to hold for whatever anybody sends, and for any war, tried with a different few hundred each time. A failure says which seed
 // and path to give to fc.assert to see the same again.
+// fc.assert promises its result, also for a property without anything to wait for. Without the await a false one does not fail its test.
 import * as fc from 'fast-check';
 import { expect, test } from 'vitest';
 import * as AI from '../../src/ai.ts';
 import * as Sim from '../../src/sim.ts';
-import type { PlayerId, State } from '../../src/sim.ts';
+import type { State } from '../../src/sim.ts';
+import { SECOND, STEP } from '../support/staged-war.ts';
 
-const STEP = 1 / 30;
 const PLAYERS = 3;
 const PIECES = ['barracks', 'castle', 'strike'];
 
@@ -52,17 +53,17 @@ function isCommand(value: unknown) {
   return kind === 'yield';
 }
 
-test('whatever is sent, nothing breaks, and only a command changes anything', () => {
+test('whatever is sent, nothing breaks, and only a command changes anything', async () => {
   const war = start(5);
-  run(war, 30 * 60);
+  run(war, 60 * SECOND);
   const everything = JSON.stringify(war);
   const mark = Sim.mark(war);
 
-  fc.assert(
+  await fc.assert(
     fc.property(something, fc.integer({ min: -1, max: PLAYERS }), (sent, pid) => {
       const state: State = JSON.parse(everything);
 
-      Sim.apply(state, pid as PlayerId, sent);
+      Sim.apply(state, pid, sent);
 
       if (!isCommand(sent)) {
         expect(Sim.mark(state)).toBe(mark);
@@ -76,23 +77,23 @@ test('whatever is sent, nothing breaks, and only a command changes anything', ()
   );
 });
 
-test('a war that was saved goes on exactly as it would have', () => {
+test('a war that was saved goes on exactly as it would have', async () => {
   const seed = fc.integer({ min: 1, max: 1e6 });
-  const savedAfter = fc.integer({ min: 0, max: 30 * 120 });
+  const savedAfter = fc.integer({ min: 0, max: 120 * SECOND });
 
-  fc.assert(
+  await fc.assert(
     fc.property(seed, savedAfter, fc.array(something, { maxLength: 5 }), (number, steps, commands) => {
       const war = start(number);
       run(war, steps);
       const saved = copy(war);
 
       for (const state of [war, saved]) {
-        for (const command of commands) Sim.apply(state, 0 as PlayerId, command);
+        for (const command of commands) Sim.apply(state, 0, command);
       }
 
       for (let second = 0; second < 20; second++) {
-        run(war, 30);
-        run(saved, 30);
+        run(war, SECOND);
+        run(saved, SECOND);
         expect(Sim.mark(saved)).toBe(Sim.mark(war));
       }
       expect(copy(saved)).toEqual(copy(war));
