@@ -150,10 +150,10 @@ describe('a war that was opened again', () => {
   test.each([
     { who: 'somebody who was at turn 95 before', era: 'one', at: 95, fits: true },
     { who: 'somebody who was at its last turn', era: 'one', at: 100, fits: true },
-    { who: 'somebody who had more turns than whoever opened it', era: 'one', at: 101, fits: false },
+    { who: 'somebody with more turns than its opener', era: 'one', at: 101, fits: false },
     { who: 'somebody who lacks commands it forgot', era: 'one', at: 39, fits: false },
     { who: 'somebody of another war', era: 'other', at: 95, fits: false },
-  ])('lets $who go on: $fits', ({ era, at, fits }) => {
+  ])('$who may go on: $fits', ({ era, at, fits }) => {
     expect(reopened().fits(era, at)).toBe(fits);
   });
 
