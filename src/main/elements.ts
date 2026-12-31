@@ -1,5 +1,5 @@
-// The elements of the page that have an id, for `$` in main.ts, so that a misspelt id does not compile and each element has its own type.
-// main.ts takes only types from here, so none of this is in the game. test/unit/elements.test.ts compares `ELEMENTS` with index.html.
+// The elements of the page that have an id, for `$`, so that a misspelt id does not compile and each element has its own type.
+// Only the types matter to the game, so the list itself is left out when it is built. test/unit/elements.test.ts compares `ELEMENTS` with index.html.
 import type { Piece } from '../sim/types.ts';
 
 /** Every id in index.html, in its order, and the tag that has it. */
@@ -142,10 +142,12 @@ type Named = {
 interface BoxOf<Child extends Element> extends HTMLDivElement {
   readonly children: HTMLCollectionOf<Child>;
 }
+
 /** A button for a piece. `data-k` says which. */
 export interface PieceButton extends HTMLButtonElement {
   readonly dataset: DOMStringMap & { k: Piece };
 }
+
 /** The buttons and fields of the menu that have a name. */
 interface MenuControls extends HTMLFormControlsCollection {
   color: RadioNodeList;
@@ -155,7 +157,8 @@ interface MenuControls extends HTMLFormControlsCollection {
 interface MenuForm extends HTMLFormElement {
   readonly elements: MenuControls;
 }
-/** Those whose contents main.ts makes itself, or always finds there. */
+
+/** Those whose contents the game makes itself, or always finds there. */
 interface Known {
   menu: MenuForm;
   /** One button for each speed. */
@@ -167,7 +170,7 @@ interface Known {
   frInks: BoxOf<HTMLInputElement>;
 }
 
-/** Those that main.ts makes, by the ids that it gives them. */
+/** Those that the game makes, by the ids that it gives them. */
 type Made = { [Id in `t-${Piece}`]: PieceButton } & {
   /** The colours in a room, and the numbers of computers there. */
   [Id in `frC${number}` | `frBot-${number}`]: HTMLInputElement;
@@ -175,3 +178,7 @@ type Made = { [Id in `t-${Piece}`]: PieceButton } & {
 
 /** Every element that can be looked up, by its id. */
 export type Elements = Omit<Named, keyof Known> & Known & Made;
+
+/** An element of the page by its id. `as`: all of these are there, as `ELEMENTS` says, and a test looks whether it is right. */
+export const $ = <Id extends keyof Elements>(id: Id) =>
+  document.getElementById(id) as unknown as Elements[Id];
