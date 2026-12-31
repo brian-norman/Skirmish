@@ -71,7 +71,7 @@ export interface Step {
   /** What the card says now. */
   say: (view: LessonView) => string;
   /** The learner has done it. */
-  done: (view: LessonView) => boolean | undefined;
+  done: (view: LessonView) => boolean;
   /** Sets the scene. Not called again for a lesson that is taken up later. */
   enter?: (s: State) => void;
   /** Keeps the scene going, each frame. `roll` when dice are thrown at this moment. */

@@ -1,7 +1,8 @@
 // What a computer player goes by, and what it knows when it gives orders. Types only: nothing here runs.
 //
 // A computer is made of up to three layers, each over the one before: its level (`Level`), the mind of a character (`Mind`), and in an ordinary
-// war a temper (`Temper`). `step` in ai.ts lays them together into one `Brain` each time a player thinks, and everything below it reads only that.
+// war a temper (`Temper`). `brainOf` lays them together into one `Brain` each time a player thinks, and everything after
+// that reads only the `Brain`.
 //
 // Units are those of sim/types.ts: map units, seconds of war, and shares from 0 to 1. A day is `RULES.daySeconds`.
 import type { CharacterId } from '../campaign/state.ts';
@@ -25,7 +26,7 @@ export type MindName = CharacterId | 'novice';
 export type TemperName = 'raider' | 'warlord' | 'builder' | 'warden' | 'prowler' | 'engineer' | 'looter';
 
 /**
- * How much more than usual somebody fancies each piece in the morning, below 0 for less. The usual is from about 1 to 3 (`pick`), and chance
+ * How much more than usual somebody fancies each piece in the morning, below 0 for less. The usual is from about 1 to 3 (`chooseMorningPiece`), and chance
  * adds up to 1.
  */
 export type Taste = Partial<Inventory>;
@@ -74,7 +75,7 @@ export interface LevelSettings {
   temper: boolean;
   /** How many stay at every outpost while there are three sides or more. Missing means none. */
   keep?: number;
-  /** It builds around its castles, with judgement (`fort`). */
+  /** It builds around its castles, with judgement (`buildAroundCastles`). */
   fort?: boolean;
   /** What it fancies more of in the morning. */
   want?: Taste;
@@ -168,19 +169,22 @@ export interface Place {
   y: number;
 }
 
-/** Its free hands, and who they are up against, each time it thinks. `command` makes it. */
+/** Its free hands, and who they are up against. */
 export interface Hands {
-  /** Its troops with nothing better to do. The list gets shorter as they are given orders. */
+  /**
+   * Its troops with nothing better to do. The list gets shorter as they are given orders, and may be another one afterwards: ask for it each time,
+   * and never keep it.
+   */
   readonly free: Troop[];
   /** Whether this troop, building or wall is a rival's or nobody's: not its own, nor a teammate's. */
-  foe: (thing: { o: PlayerId }) => boolean;
-  /** Takes the `n` nearest to (x, y) out of `free`, or as many as there are, for an order. */
-  closest: (x: number, y: number, n: number) => TroopId[];
+  isRival: (thing: { o: PlayerId }) => boolean;
+  /** Takes the `count` nearest to a place out of `free`, or as many as there are, for an order. */
+  takeClosest: (place: Place, count: number) => TroopId[];
 }
 /** What it knows when it looks at the crates. */
 export interface CrateView extends Hands {
   /** How many rivals it sees within `radius` of a crate, and on the way there if it counts those (`LevelSettings.tally`). */
-  rush: (drop: Drop, radius: number) => number;
+  rivalsAfter: (drop: Drop, radius: number) => number;
 }
 /** What it knows when it attacks. */
 export interface Knowledge extends Hands {
@@ -188,8 +192,17 @@ export interface Knowledge extends Hands {
   mine: Struct[];
   /** Everything it could take: buildings of rivals, and grey ones. */
   others: Struct[];
-  /** How many rivals it sees within `radius` of (x, y). */
-  foes: (x: number, y: number, radius: number) => number;
-  /** How many troops it wants before it goes for this building, walls aside. */
-  need: (goal: Struct) => number;
+  /** How many rivals it sees within `radius` of a place. */
+  rivalsNear: (place: Place, radius: number) => number;
+  /** How many troops it wants before it goes for this building, walls aside. `defenders`: how many rivals it sees there, if that is known already. */
+  wantedFor: (goal: Struct, defenders?: number) => number;
+}
+/** Everything it knows while it gives orders. `lookAround` makes it each time it thinks. */
+export interface Outlook extends CrateView, Knowledge {
+  /** The same as in `Hands`. Whoever decides that some of them have to stay puts a shorter list here. */
+  free: Troop[];
+  /** Everyone it sees, its own side too. */
+  seen: Troop[];
+  /** It has siege power: a day in which walls hardly matter is a day to go for a base. */
+  sieging: boolean;
 }

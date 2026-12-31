@@ -112,10 +112,13 @@ export type CueId = PlaceCueId | LineCueId;
 /** A prompt of the war itself, which comes up when there is something to use it on. */
 export interface Cue extends Card {
   id: CueId;
-  /** Whether there is something to use it on: anything truthy is a yes. */
-  when(s: CoachedWar): unknown;
-  /** What to point at, kept in `CoachNotes.at` from when it comes up. Asked right after `when` said yes. */
-  find?(s: CoachedWar): NonNullable<CoachNotes['at']>;
+  /** Whether this is the moment for it. Missing means that it is whenever `find` finds something: a cue has one of the two at least. */
+  when?(s: CoachedWar): boolean;
+  /**
+   * What to use it on and point at, or null when there is nothing, and then it does not come up. Asked once `when` has said yes. It is kept in
+   * `CoachNotes.at` while the cue is up. Missing for a cue that points at nothing.
+   */
+  find?(s: CoachedWar): NonNullable<CoachNotes['at']> | null;
   /** It has been followed, or there is nothing left to do. */
   done(view: CoachView): boolean;
   /** It may come back, as the war goes on. */
@@ -131,7 +134,7 @@ export interface Cue extends Card {
  */
 interface WrittenCue<Id extends CueId, Spot extends NonNullable<CoachNotes['at']>> extends Cue {
   id: Id;
-  find?(s: CoachedWar): Spot;
+  find?(s: CoachedWar): Spot | null;
   mark?(view: CueView<Spot>): Mark[];
   done(view: CueView<Spot>): boolean;
   say(view: CueView<Spot>): string;
