@@ -45,6 +45,12 @@ What each rule does is in the comments in `RULES`, and as players read it, in `p
 - Compare owners only for what stays personal: orders, housing, tray, last stand. For anything else ask `Sim.ally`.
 - `s.over` names one winner, so whether you won is `Sim.ally(s, s.over, ME)`.
 
+## Perks
+
+- Only wars created with `perks: true` have them (`s.perks`): a single war, but for somebody's first two (`fresh` in `main.js`), and the wars of the lab. Never online, where the server's clock and `Net` know only of the cards.
+- A perk is the same flag on the player as a character's trick in the campaign (`drill`, `quick`, `mends`, `hauls`), so whatever changes one changes the other: check with `missions.js`. For a new one, add it to `PERKS` here, `PERKS` in `main.js` and a picture in `render.js`, and let a temper want it (`perk` in `TEMPERS`).
+- Computers take the perk but play no differently for it, so the lab says too little about what one is worth to a person.
+
 ## Duels
 
 - A duel is a war of two from the start, not teams or the campaign. `fortunes` sets `p.spur`, how much faster the weaker player trains (`RULES.behind`).

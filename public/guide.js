@@ -11,6 +11,7 @@ const WORDS = 450, PAGES = [
     ['Move', 'Hold beside troops or tap a bunch to pick them up, then tap where to go. They fight and capture by themselves.'],
     ['Build', 'Drag a piece from the tray onto open ground. Draw walls as a line.'],
     ['Dawn', `A day lasts ${R.daySeconds} seconds. Each morning you get ${R.dailyWalls} walls and pick one of two cards.`],
+    ['Perk', 'On the first morning of a single war you also choose a trick that lasts all war. Tap a colour to see whose is what.'],
     ['Keys', 'WASD or arrows move the map. Q selects all, Esc lets go. Alone: space pauses, 0, 1 and 2 set the speed.', null, 'keys'],
   ] },
   { title: 'Buildings', lines: [

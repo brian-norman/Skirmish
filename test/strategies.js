@@ -5,6 +5,7 @@
 //   uses,            the entries of RULES this plan leans on. It is left out of any game that lacks one of them or has it switched off
 //   shows,           how to tell that the script really does it: a trait from TRAITS that must be clearly above ('strikes') or below ('-first') the average
 //   mind,            laid over the ordinary computer (LEVELS in ai.js). stay: it only defends and opens crates, the plan does the attacking
+//                    perk: the trick it takes when that is dealt
 //   keeps,           pieces only the plan may place, so the computer does not put them somewhere random first
 //   pick(k),         which morning card, 0 or 1. Without it: the computer's taste, shifted by mind.want
 //   plan(k, mem),    runs about as often as the computer thinks, and gives orders before it does. k: see kit. mem: an empty object to remember things in
@@ -13,7 +14,7 @@
 const CATALOG = [
   { id: 'allrounder', words: 'A bit of everything: the ordinary computer', uses: [], mind: {} },
   { id: 'rusher', words: 'Everyone at the nearest rival base, from the first day', uses: ['base', 'barracks'], shows: '-first',
-    mind: { stay: true, guard: 0, want: { barracks: 1, strike: 1 } }, keeps: ['barracks'],
+    mind: { perk: 'drill', stay: true, guard: 0, want: { barracks: 1, strike: 1 } }, keeps: ['barracks'],
     plan(k) { const goal = k.bases().sort((a, b) => k.walk(a) - k.walk(b))[0]; if (!goal) return; const home = k.mine('base')[0]; // barracks go up close to the victim, and new troops with them
       if (k.me.inv.barracks) { const d = k.dist(home, goal), at = Math.max(0.3, 1 - 330 / d); k.build('barracks', { x: home.x + (goal.x - home.x) * at, y: home.y + (goal.y - home.y) * at }, 220); }
       const hands = k.hands(0); if (hands.length >= Math.max(k.s.t < 60 ? 14 : 10, k.need(goal, 1.05))) k.send(hands, goal, 999); else for (const b of k.greys()) if (!k.going(b) && k.far(b) < 450) k.send(hands, b, k.need(b, 1.2), true); } },
@@ -37,10 +38,10 @@ const CATALOG = [
       for (const b of [...k.bases(), ...k.outposts(false)]) { const n = k.guards(b), score = n * (b.k === 'base' ? 1.5 : 1) - k.far(b) / 200; if (n >= 7 && hands.length >= n * 0.8 + 4 && score > most) { most = score; best = b; } }
       if (!best) return; const crowd = k.crowd(best, 170); if (!crowd) return; k.drop(crowd); k.send(hands, best, 999); } },
   { id: 'scavenger', words: 'First at every crate, and in force', uses: ['supply'], shows: 'crates',
-    mind: { nerve: 1.8, guard: 4, loot: 1, want: { strike: 1 } },
+    mind: { perk: 'quick', nerve: 1.8, guard: 4, loot: 1, want: { strike: 1 } },
     plan(k) { const hands = k.hands(3); for (const d of k.s.drops) if (d.k !== 'siege' && !k.going(d, 60, 6)) k.send(hands, d, Math.ceil(k.rivals(d, 160) * 1.3) + 7, true); } },
   { id: 'carter', words: 'Goes for every wagon in force, and sees it home', uses: ['wagon'], from: 4, shows: 'wagons',
-    mind: { nerve: 1.6, guard: 4, loot: 0.8 },
+    mind: { perk: 'hauls', nerve: 1.6, guard: 4, loot: 0.8 },
     plan(k) { const hands = k.hands(3); for (const d of k.wagons()) { const ours = d.capBy >= 0 && !k.foe(d.capBy), to = k.meet(d), n = Math.ceil(k.rivals(d, 200) * 1.3) + 8 - k.friends(d, 80); if (n > 0 && !k.going(to, 110, n)) k.send(hands, to, n, !ours); } } },
   { id: 'highwayman', words: 'Lets others load the wagon, walls off the road ahead of it, and robs them there', uses: ['wagon', 'wall'], from: 4, shows: 'robbed',
     mind: { nerve: 1.5, guard: 4, loot: 0.4 }, keeps: ['wall'],
@@ -57,6 +58,11 @@ const CATALOG = [
         const b = goals.filter(b => k.dist(b, w) < 420 && hid.length >= k.need(b, 1.1)).sort((a, b) => k.dist(a, w) - k.dist(b, w))[0]; if (b) { k.send(hid, b, 999); return; } }
       for (const w of woods) for (const b of goals) { const d = k.dist(w, b) + k.far(w) * 0.6; if (k.dist(w, b) < 330 && k.far(w) < 800 && d < near) { near = d; best = w; } }
       if (best) k.send(hands.filter(t => k.dist(t, best) > best.r + 40), best, 999, false, 7); } },
+  { id: 'lancer', words: 'Drills its troops, keeps them together and charges any smaller crowd out in the open', uses: ['perk', 'charge'], shows: 'abroad',
+    mind: { perk: 'drill', guard: 4, want: { barracks: 1 } },
+    plan(k) { const hands = k.hands(4), run = k.R.charge.run * k.R.perk.drill; if (hands.length < 10) return; const at = hands[Math.floor(hands.length / 2)], near = hands.filter(t => k.dist(t, at) < 200);
+      const prey = k.crowd(at, 420); if (prey && k.dist(prey, at) > run && near.length >= k.rivals(prey, 90) * 1.2) return void k.send(near, prey, 999);
+      const goal = k.weakest(true); if (goal && hands.length >= k.need(goal, 1.2)) k.send(hands, goal, 999); } },
   { id: 'kingslayer', words: 'Grows quietly and hits whoever wears the crown, for the reward', uses: ['crown'], shows: 'crowned',
     mind: { firstRaid: 1.5, nerve: 1.7, guard: 5, want: { barracks: 1 } },
     plan(k) { const o = k.s.crown; if (o < 0 || !k.foe(o)) return; const hands = k.hands(3), theirs = k.s.structs.filter(b => b.o === o).sort((a, b) => k.far(a) * (1 + k.guards(a) / 8) - k.far(b) * (1 + k.guards(b) / 8)); for (const b of theirs) if (hands.length >= k.need(b, 0.9)) return k.send(hands, b, k.need(b, 1.4)); } },
@@ -66,7 +72,7 @@ const CATALOG = [
       const open = k.bases().filter(b => hands.length >= k.need(b, 1.3) + 4).sort((a, b) => k.guards(a) * 40 + k.far(a) - k.guards(b) * 40 - k.far(b))[0]; if (open) k.send(hands, open, 999);
       else if (k.full()) { const b = k.outposts(false).sort((a, b) => k.need(a, 1) - k.need(b, 1))[0]; if (b && hands.length >= k.need(b, 1.2)) k.send(hands, b, k.need(b, 1.5)); } } },
   { id: 'warden', words: 'Rings its outposts with walls, so that nearly everyone can go and fight', uses: ['wall'], shows: 'walls',
-    mind: { guard: 2, share: 0.9, nerve: 1.3, want: { wall: 3 } }, keeps: ['wall'],
+    mind: { perk: 'mends', guard: 2, share: 0.9, nerve: 1.3, want: { wall: 3 } }, keeps: ['wall'],
     plan(k) { const open = [...k.mine('barracks'), ...k.mine('castle')].filter(b => k.ringed(b) < 7).sort((a, b) => k.threat(a) - k.threat(b))[0]; if (open && k.me.inv.wall >= 6) k.ring(open, 58); else if (k.me.inv.wall >= 24) k.ring(k.mine('base')[0], k.R.gate.radius + 30); } },
   { id: 'finisher', words: 'Stays strong and out of trouble, and wins the endgame with the siege crate', uses: ['final', 'castle'], shows: 'sieges',
     mind: { firstRaid: 2, nerve: 1.6, guard: 7, want: { barracks: 1, castle: 0.5 } },
@@ -80,7 +86,7 @@ const CATALOG = [
 // Entries of RULES that nobody can build a plan on, and why. A new rule must be used by a strategy or stand here: `lab.js check` insists.
 const AMBIENT = {
   daySeconds: 'pace', evening: 'a picture, and the campaign\'s bees', battleTick: 'pace', startTroops: 'the same for all', startKit: 'the same for all', dailyWalls: 'the same for all', wallBundle: 'size of a card', troop: 'how everyone moves and fights', mostDice: 'a limit',
-  behind: 'happens to you', stand: 'happens to you', mend: 'campaign only', gate: 'everyone has one', river: 'part of the map', bridge: 'part of the map', water: 'part of the map',
+  behind: 'happens to you', stand: 'happens to you', mend: 'part of a perk', gate: 'everyone has one', river: 'part of the map', bridge: 'part of the map', water: 'part of the map',
 };
 const has = (R, k) => R[k] !== undefined && R[k] !== false && R[k].on !== false;
 // Those that can be played under these rules, and any that come with a rule tried by --mod.
