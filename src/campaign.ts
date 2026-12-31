@@ -1,11 +1,47 @@
-// @ts-nocheck
 // The campaign: one story in twenty missions, played in order, with six characters who turn out to be friends or enemies.
 // A mission is an ordinary solo war on a hand-made map with s.mission set. Its progress lives there as plain data, so
 // saving works; the functions here are found again by its id. Players: you, the foe, then any friends (`pals`) on your team, or others out for themselves (`rivals`).
+import type { CharacterId, Mission, MissionId, Mood, Speech } from './campaign/state.ts';
+import type {
+  Acquaintance,
+  AnyMission,
+  BuildOptions,
+  Character,
+  Costume,
+  Exchange,
+  FlockOptions,
+  Goal,
+  HeistOptions,
+  March,
+  Mark,
+  MissionDefinition,
+  RaidOptions,
+  Site,
+  Spot,
+  Tricks,
+  Wearer,
+  Wins,
+} from './campaign/types.ts';
 import * as Sim from './sim.ts';
+import type {
+  Circle,
+  Drop,
+  DropKind,
+  MissionWar,
+  Outline,
+  PlayerId,
+  Point,
+  ScriptJob,
+  ScriptNotes,
+  Segment,
+  State,
+  Struct,
+  Troop,
+  TroopId,
+} from './sim/types.ts';
 
 const { RULES, ally, sin, cos, atan2 } = Sim;
-const hyp = (x, y) => Math.sqrt(x * x + y * y);
+const hyp = (x: number, y: number) => Math.sqrt(x * x + y * y);
 const TAU = Math.PI * 2;
 const DAY = RULES.daySeconds;
 const ME = 0;
@@ -25,7 +61,7 @@ const FOE = 1;
 // the Mason's bridge (`stones`), the Beekeeper has heard its boots (`honey`), the Postmaster knows her wax (`parcels`), and the Major leads it (`bridge`).
 // The Beekeeper cannot warn the Mason, as they do not speak, until the fair (`king`): too late, as you take the bridge for her.
 const SPARE = 7;
-const CAST = {
+const CAST: Record<CharacterId, Character> = {
   duchess: {
     name: 'The Duchess',
     short: 'Duchess',
@@ -126,7 +162,7 @@ const CAST = {
 };
 // What any two of them say to each other when they meet on a map: one exchange a mission, drawn by chance, so another go may bring
 // another. The names are in alphabetical order. Rare pairs are the fun of it.
-const BANTER = {
+const BANTER: Record<string, Exchange[]> = {
   'bees+duchess': [
     [
       ['duchess', 'Your honey is far too dear.'],
@@ -338,9 +374,10 @@ const BANTER = {
     ],
   ],
 };
-const hue = (who, mine) => (CAST[who].color === mine ? SPARE : CAST[who].color);
+/** The colour a character wears, `mine` being the player's. */
+const hue = (who: CharacterId, mine: number): number => (CAST[who].color === mine ? SPARE : CAST[who].color);
 // What friends teach you, from the mission after the one that wins them over
-const GIFTS = {
+const GIFTS: Record<string, Tricks> = {
   siege: { quick: true },
   tower: { mends: true },
   orchard: { pace: 1.15 },
@@ -353,10 +390,12 @@ const GIFTS = {
 const STEP = 0.08;
 const LOW = -3;
 const HIGH = 1.5;
-const form = (now, won) => Math.max(LOW, Math.min(HIGH, (now || 0) + (won ? 0.5 : -1)));
+/** How the player has been doing, after one more mission won or lost. `now` is how it was, missing before the first. */
+const form = (now: number | undefined, won: boolean): number =>
+  Math.max(LOW, Math.min(HIGH, (now || 0) + (won ? 0.5 : -1)));
 
 // ---- laying out a map ---------------------------------------------------------
-const crowd = (s, o, n, x, y) => {
+const crowd = (s: State, o: PlayerId, n: number, x: number, y: number) => {
   for (let i = 0; i < n; i++) {
     const r = 14 + Math.sqrt(i) * 11;
     const a = i * 2.39996;
@@ -369,9 +408,9 @@ const crowd = (s, o, n, x, y) => {
   }
 };
 // Wall pieces along part of a circle. Angles in degrees: 0 is east, 90 is south.
-function arc(cx, cy, r, from, to) {
+function arc(cx: number, cy: number, r: number, from: number, to: number): Segment[] {
   const n = Math.round((((to - from) / 360) * TAU * r) / 39);
-  const at = (i) => {
+  const at = (i: number): Point => {
     const a = ((from + ((to - from) * i) / n) * TAU) / 360;
     return [cx + cos(a) * r, cy + sin(a) * r];
   };
@@ -383,8 +422,8 @@ function arc(cx, cy, r, from, to) {
 }
 // ---- water ---------------------------------------------------------------------
 // A shore through these points, rounded off
-function shore(P) {
-  const out = [];
+function shore(P: Outline): Outline {
+  const out: Outline = [];
   for (let i = 0; i < P.length - 1; i++) {
     const [a, b, c, d] = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]];
     const n = Math.max(1, Math.round(hyp(c[0] - b[0], c[1] - b[1]) / 26));
@@ -399,29 +438,36 @@ function shore(P) {
                 (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u * u +
                 (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u * u * u),
           ),
-        ),
+        ) as Point, // one number for each of the two
       );
     }
   }
   return [...out, P[P.length - 1]];
 }
-const round = (x, y, r) =>
+const round = (x: number, y: number, r: number): Outline =>
   Array.from({ length: 24 }, (_, i) => [
     Math.round(x + cos((i * TAU) / 24) * r * (1 + 0.05 * cos((i * TAU) / 8))),
     Math.round(y - sin((i * TAU) / 24) * r * 0.86),
   ]); // a pond
-const wall = (s, o, segs) => {
+const wall = (s: State, o: PlayerId, segs: Segment[]) => {
   for (const w of segs) Sim.addWall(s, o, w.x1, w.y1, w.x2, w.y2);
 };
-const grove = (x, y, r) =>
+const grove = (x: number, y: number, r: number): Circle[] =>
   [
     [x, y, r],
     [x + r * 0.9, y + r * 0.35, r * 0.75],
     [x - r * 0.85, y + r * 0.45, r * 0.7],
     [x + r * 0.1, y - r * 0.85, r * 0.65],
-  ].map((c) => c.map(Math.round));
-function start(id, w, h, color, seed, push) {
-  const M = find(id);
+  ].map((c) => c.map(Math.round) as Circle); // still three numbers
+function start<Id extends MissionId>(
+  id: Id,
+  w: number,
+  h: number,
+  color: number,
+  seed: number,
+  push: number,
+): MissionWar<Id> {
+  const M = find(id)!;
   const cast = [M.foe, ...(M.pals || M.rivals || [])];
   const s = Sim.blank({
     players: 1 + cast.length,
@@ -432,11 +478,17 @@ function start(id, w, h, color, seed, push) {
   });
   s.scripted = true;
   s.nextDrop = 1e9;
-  s.mission = { id, said: [] };
+  // The notes that this mission starts with are still missing: its `build` puts them there before anyone looks.
+  s.mission = { id, said: [] } as Mission;
   if (M.pals) s.teams = true;
-  return enlist(s, M, cast, push);
+  return enlist(s as MissionWar<Id>, M, cast, push); // just made so, by the same id
 }
-function enlist(s, M, cast, push) {
+function enlist<War extends MissionWar>(
+  s: War,
+  M: MissionDefinition,
+  cast: CharacterId[],
+  push: number,
+): War {
   cast.forEach((c, i) => {
     const p = s.players[i + 1];
     const C = CAST[c];
@@ -453,12 +505,12 @@ function enlist(s, M, cast, push) {
   if (M.real) s.mission.real = true;
   return s;
 }
-const base = (s, o, x, y, n) => {
+const base = (s: State, o: PlayerId, x: number, y: number, n: number) => {
   Sim.addStruct(s, 'base', o, x, y);
   wall(s, o, arc(x, y, RULES.gate.radius, 0, 360));
   crowd(s, o, n, x, y);
 };
-const posts = (s, o, spots, n = 0) => {
+const posts = (s: State, o: PlayerId, spots: Point[], n = 0) => {
   for (const [x, y] of spots) {
     Sim.addStruct(s, 'barracks', o, x, y);
     crowd(s, o, n, x, y);
@@ -466,26 +518,33 @@ const posts = (s, o, spots, n = 0) => {
 };
 
 // ---- what characters say and do by the script -----------------------------------
-const hour = (s) => ((s.t / DAY) % 1) * 24;
-const count = (s, o, x, y, r) => s.troops.reduce((n, t) => n + (t.o === o && hyp(t.x - x, t.y - y) < r), 0);
-const home = (s, o = FOE) => s.structs.find((b) => b.k === 'base' && b.o === o);
-const say = (s, text, o = FOE, big = false) => s.ev.push({ k: 'say', text, o, big });
+const hour = (s: State) => ((s.t / DAY) % 1) * 24;
+const count = (s: State, o: PlayerId, x: number, y: number, r: number) =>
+  s.troops.reduce((n, t) => n + +(t.o === o && hyp(t.x - x, t.y - y) < r), 0);
+const home = (s: State, o: PlayerId = FOE) => s.structs.find((b) => b.k === 'base' && b.o === o);
+const say = (s: State, text: string, o: PlayerId = FOE, big = false) => s.ev.push({ k: 'say', text, o, big });
 // Somebody speaks, on the map or not, with a face to match: calm, glad or cross. Nobody gets more than eight words or so.
-const quote = (who, line) => `${CAST[who].name.replace('The ', '')}: “${line}”`;
-const speak = (s, who, line, mood = 'calm') =>
+/** What somebody says, with their name, as it is written on the page. */
+const quote = (who: CharacterId, line: string): string => `${CAST[who].name.replace('The ', '')}: “${line}”`;
+const speak = (s: State, who: CharacterId, line: string, mood: Mood = 'calm') =>
   s.ev.push({ k: 'say', text: quote(who, line), who, o: s.players.findIndex((p) => p.mind === who), mood });
-const once = (s, key, f) => {
+const once = (s: MissionWar, key: string, f: () => void) => {
   const M = s.mission;
   if (!M.said.includes(key)) {
     M.said.push(key);
     f();
   }
 };
-const tell = (s, key, ...a) => once(s, key, () => speak(s, ...a));
+const tell = (s: MissionWar, key: string, ...a: Speech) => once(s, key, () => speak(s, ...a));
 // Notes a script keeps for one player. The foe's are on the mission itself.
-const own = (s, o) => (o === FOE ? s.mission : ((s.mission.pals ||= {})[o] ||= {}));
+const own = (s: MissionWar, o: PlayerId): ScriptNotes =>
+  o === FOE ? s.mission : ((s.mission.pals ||= {})[o] ||= {});
 // A march that keeps hours: gather at `at`, set off at `go`. `where` says how many, where to and where to meet, or nothing today.
-function raid(s, where, { o = FOE, at = 9, go = 12, M = own(s, o) } = {}) {
+function raid(
+  s: MissionWar,
+  where: () => March | false | undefined,
+  { o = FOE, at = 9, go = 12, M = own(s, o) }: RaidOptions = {},
+) {
   // M: where it keeps its notes, for a second march a day
   const h = hour(s);
   if (h >= at && h < go && M.muster !== s.day) {
@@ -513,7 +572,7 @@ function raid(s, where, { o = FOE, at = 9, go = 12, M = own(s, o) } = {}) {
     }
   }
   if (h >= go && M.band?.length && M.muster === s.day) {
-    const [x, y, x2, y2] = M.off;
+    const [x, y, x2, y2] = M.off!;
     const half = x2 === x && y2 === y ? M.band.length : Math.ceil(M.band.length * 0.6);
     Sim.order(s, o, M.band.slice(0, half), x, y);
     Sim.order(s, o, M.band.slice(half), x2, y2);
@@ -522,7 +581,11 @@ function raid(s, where, { o = FOE, at = 9, go = 12, M = own(s, o) } = {}) {
 }
 // The Major never counts and never looks round: a fresh column forms up, and two hours later goes straight at its goal.
 // `list` has the times in days. Returns the ids that have just set off.
-function column(s, list, form) {
+function column(
+  s: MissionWar,
+  list: number[],
+  form: (i: number) => [n: number, x: number, y: number],
+): TroopId[] | null {
   const M = s.mission;
   const i = M.sent || 0;
   if (i >= list.length) return null;
@@ -540,10 +603,10 @@ function column(s, list, form) {
   return ids;
 }
 // A quick grab: whoever is free and nearest home goes straight for a spot, leaving `keep` behind
-function pounce(s, o, n, x, y, keep = 6) {
+function pounce(s: State, o: PlayerId, n: number, x: number, y: number, keep = 6) {
   const h = home(s, o);
   if (!h) return;
-  const far = (t) => hyp(t.x - h.x, t.y - h.y);
+  const far = (t: Troop) => hyp(t.x - h.x, t.y - h.y);
   const idle = s.troops
     .filter((t) => t.o === o && !t.moving)
     .sort((a, b) => far(a) - far(b) || a.id - b.id)
@@ -557,7 +620,7 @@ function pounce(s, o, n, x, y, keep = 6) {
   );
 }
 // Two people on the map get talking, once a mission, some time after the first night. The answer comes a moment later.
-function chat(s) {
+function chat(s: MissionWar) {
   const M = s.mission;
   if (M.reply && s.t > M.reply.at) {
     const [w, l, m] = M.reply.line;
@@ -578,15 +641,15 @@ function chat(s) {
   M.reply = { at: s.t + 3, line: b };
 }
 // The Beekeeper's troops come out by day, all at once, to whatever needs them most, and go home to bed at night.
-const awake = (s) => hour(s) < RULES.evening; // asleep for as long as the map is dark
-function swarm(s, o, spots, keep) {
+const awake = (s: State) => hour(s) < RULES.evening; // asleep for as long as the map is dark
+function swarm(s: MissionWar, o: PlayerId, spots: Point[], keep: number) {
   if (s.n % 30) return;
   const M = own(s, o);
   const hive = home(s, o);
   if (!hive) return;
-  const foes = (p) =>
+  const foes = (p: Point) =>
     s.troops.some((t) => !ally(s, t.o, o) && hyp(t.x - p[0], t.y - p[1]) < 200 && !Sim.hidden(s, t, o));
-  const lost = (p) => s.structs.some((b) => b.x === p[0] && b.y === p[1] && !ally(s, b.o, o));
+  const lost = (p: Point) => s.structs.some((b) => b.x === p[0] && b.y === p[1] && !ally(s, b.o, o));
   const to = awake(s)
     ? spots
         .filter((p) => foes(p) || lost(p))
@@ -595,7 +658,7 @@ function swarm(s, o, spots, keep) {
   const all = s.troops.filter((t) => t.o === o);
   const out = all.filter((t) => M.out?.includes(t.id));
   if (!to) {
-    if (out.length) Sim.order(s, o, M.out, hive.x, hive.y);
+    if (out.length) Sim.order(s, o, M.out!, hive.x, hive.y);
     M.out = [];
     M.to = null;
     return;
@@ -612,7 +675,7 @@ function swarm(s, o, spots, keep) {
   }
 }
 // One piece of wall a second, while the ground is theirs
-function raise(s, segs) {
+function raise(s: State, segs: Segment[]) {
   if (s.n % 30) return;
   const p = s.players[FOE];
   const had = p.inv.wall;
@@ -622,23 +685,25 @@ function raise(s, segs) {
   }
   p.inv.wall = had;
 }
-const end = (s, won, why) => {
+const end = (s: MissionWar, won: boolean, why?: string) => {
   if (s.over !== null) return;
   s.mission.why = why;
   s.over = won ? ME : FOE;
   s.ev.push({ k: 'over', who: s.over });
 };
-const owns = (s, o, [x, y]) => s.structs.some((b) => b.o === o && b.x === x && b.y === y);
+const owns = (s: State, o: PlayerId, [x, y]: Spot) =>
+  s.structs.some((b) => b.o === o && b.x === x && b.y === y);
 // A crate at a chosen spot. `own` makes it part of somebody's hoard, already on the ground.
-function drop(s, k, [x, y], own) {
-  const d = { id: s.next++, k, x, y, at: own >= 0 ? s.t : s.t + RULES.supply.fall, capBy: -1, cap: 0 };
-  if (own >= 0) d.own = own;
+// (Without `own`, `undefined >= 0` is false, which is what is meant.)
+function drop(s: State, k: DropKind, [x, y]: Spot, own?: PlayerId): Drop {
+  const d: Drop = { id: s.next++, k, x, y, at: own! >= 0 ? s.t : s.t + RULES.supply.fall, capBy: -1, cap: 0 };
+  if (own! >= 0) d.own = own;
   else s.ev.push({ k: 'drop', x, y, kind: k });
   s.drops.push(d);
   return d;
 }
 // A band runs off with part of the hoard, round and round these places until somebody catches them.
-function carry(s, d, lap, n) {
+function carry(s: State, d: Drop, lap: Point[], n: number) {
   const all = s.troops.filter((t) => t.o === FOE);
   if (!d.band) {
     d.band = all
@@ -651,7 +716,7 @@ function carry(s, d, lap, n) {
       0,
     );
   }
-  const band = all.filter((t) => d.band.includes(t.id));
+  const band = all.filter((t) => d.band!.includes(t.id));
   if (!band.length) {
     d.band = [];
     return false;
@@ -661,22 +726,27 @@ function carry(s, d, lap, n) {
   const k = Math.min(1, 2 / (hyp(x - d.x, y - d.y) || 1));
   d.x += (x - d.x) * k;
   d.y += (y - d.y) * k;
-  if (hyp(x - lap[d.leg][0], y - lap[d.leg][1]) < 70) {
-    d.leg = (d.leg + 1) % lap.length;
+  if (hyp(x - lap[d.leg!][0], y - lap[d.leg!][1]) < 70) {
+    d.leg = (d.leg! + 1) % lap.length;
     d.set = s.t;
   } // and a short breather
   if (s.t > (d.set || 0) + 3) {
     d.set = s.t;
-    Sim.order(s, FOE, d.band, ...lap[d.leg]);
+    Sim.order(s, FOE, d.band, ...lap[d.leg!]);
   }
   return true;
 }
 // Wagons: a band goes for any that nobody of theirs is walking home, to where it will be by the time they get there, but only if they would outnumber whoever is with it
-function heist(s, o, push, { keep = 6, cap = 14 + s.day * 5, edge = 1.35 } = {}) {
+function heist(
+  s: State,
+  o: PlayerId,
+  push: number,
+  { keep = 6, cap = 14 + s.day * 5, edge = 1.35 }: HeistOptions = {},
+) {
   if (s.n % 45) return;
   const h = home(s, o);
   if (!h) return;
-  const far = (t, q) => hyp(t.x - q.x, t.y - q.y);
+  const far = (t: Pick<Troop, 'x' | 'y'>, q: Pick<Troop, 'x' | 'y'>) => hyp(t.x - q.x, t.y - q.y);
   for (const d of s.drops) {
     if (d.k !== 'wagon' || s.t < d.at - 5) continue;
     const idle = s.troops
@@ -684,7 +754,7 @@ function heist(s, o, push, { keep = 6, cap = 14 + s.day * 5, edge = 1.35 } = {})
       .sort((a, b) => far(a, h) - far(b, h) || a.id - b.id)
       .slice(Math.round(keep));
     if (!idle.length) continue;
-    let q = d;
+    let q: { x: number; y: number } = d;
     for (let i = 0; i < 3; i++) {
       q = Sim.whither(d, idle.reduce((m, t) => Math.min(m, far(t, q)), 1e9) / RULES.troop.speed);
     }
@@ -717,9 +787,17 @@ function heist(s, o, push, { keep = 6, cap = 14 + s.day * 5, edge = 1.35 } = {})
 // would outnumber whoever they can see there, wait in the trees first if there are any, and scatter once outnumbered.
 // Troops hidden in a forest fool them. Bands grow by the day, but it is never an army.
 function flock(
-  s,
-  push,
-  { o = FOE, from = 0, most = 1, keep = 6, bold = false, cap = 11 + s.day * 4, edge = 1.5 } = {},
+  s: MissionWar,
+  push: number,
+  {
+    o = FOE,
+    from = 0,
+    most = 1,
+    keep = 6,
+    bold = false,
+    cap = 11 + s.day * 4,
+    edge = 1.5,
+  }: FlockOptions = {},
 ) {
   const nest = home(s, o);
   const M = own(s, o);
@@ -727,14 +805,14 @@ function flock(
   M.jobs ||= [];
   const all = new Map(s.troops.filter((t) => t.o === o).map((t) => [t.id, t]));
   const seen = s.troops.filter((t) => !ally(s, t.o, o) && !Sim.hidden(s, t, o));
-  const foes = (x, y, r = 150) => seen.reduce((n, t) => n + (hyp(t.x - x, t.y - y) < r), 0);
-  const coming = (x, y) =>
-    seen.reduce((n, t) => n + (hyp(t.x - x, t.y - y) < 150 || hyp(t.tx - x, t.ty - y) < 70), 0);
-  const fly = (ids) => Sim.order(s, o, ids, nest.x + 50, nest.y + 50);
+  const foes = (x: number, y: number, r = 150) => seen.reduce((n, t) => n + +(hyp(t.x - x, t.y - y) < r), 0);
+  const coming = (x: number, y: number) =>
+    seen.reduce((n, t) => n + +(hyp(t.x - x, t.y - y) < 150 || hyp(t.tx - x, t.ty - y) < 70), 0);
+  const fly = (ids: TroopId[]) => Sim.order(s, o, ids, nest.x + 50, nest.y + 50);
   M.jobs = M.jobs.filter((j) => {
     j.ids = j.ids.filter((i) => all.has(i));
     if (!j.ids.length) return false;
-    const band = j.ids.map((i) => all.get(i));
+    const band = j.ids.map((i) => all.get(i)!);
     const x = band.reduce((n, t) => n + t.x, 0) / band.length;
     const y = band.reduce((n, t) => n + t.y, 0) / band.length;
     const done =
@@ -760,23 +838,23 @@ function flock(
     return true;
   });
   const busy = new Set(M.jobs.flatMap((j) => j.ids));
-  const far = (t, b) => hyp(t.x - b.x, t.y - b.y);
+  const far = (t: Pick<Troop, 'x' | 'y'>, b: Pick<Troop, 'x' | 'y'>) => hyp(t.x - b.x, t.y - b.y);
   const idle = [...all.values()]
     .filter((t) => !t.moving && !busy.has(t.id) && !s.drops.some((d) => d.own === o && far(t, d) < 100))
     .sort((a, b) => far(a, nest) - far(b, nest) || a.id - b.id)
     .slice(Math.round(keep * push));
-  const send = (k, id, x, y, n, via) => {
+  const send = (k: ScriptJob['k'], id: ScriptJob['id'], x: number, y: number, n: number, via?: Point) => {
     if (idle.length < n || n > Math.round(cap * push)) return false;
     idle.sort((a, b) => far(a, { x, y }) - far(b, { x, y }) || a.id - b.id);
     const ids = idle.splice(0, n).map((t) => t.id);
-    M.jobs.push({ k, id, x, y, ids, via, at: s.t });
+    M.jobs!.push({ k, id, x, y, ids, via, at: s.t });
     Sim.order(s, o, ids, ...(via || [x, y]));
     return true;
   };
   // On easy they only set out for a crate once it has landed
   for (const d of s.drops) {
     if (
-      !(d.own >= 0) &&
+      !(d.own! >= 0) && // in nobody's hoard, and undefined is not either
       (push >= 1 || s.t >= d.at) &&
       !M.jobs.some((j) => j.id === d.id) &&
       !s.troops.some((t) => t.o !== o && ally(s, t.o, o) && hyp(t.tx - d.x, t.ty - d.y) < 60)
@@ -792,7 +870,7 @@ function flock(
         b.o >= 0 &&
         !ally(s, b.o, o) &&
         (b.k === 'base' ? bold : !den.some((q) => hyp(q.x - b.x, q.y - b.y) < 230)) &&
-        !M.jobs.some((j) => j.id === b.id),
+        !M.jobs!.some((j) => j.id === b.id),
     )
     .map((b) => ({ b, n: coming(b.x, b.y) }))
     .sort((a, b) => a.n - b.n || far(a.b, nest) - far(b.b, nest));
@@ -808,39 +886,39 @@ function flock(
 // What a mission calls by a name of its own also looks like it: these are pieces in render.ts, worn by whatever stands on these spots.
 // `named` writes the name on the roof for the first day, until the place is yours; `looks` is for a mission's `look`.
 const looks =
-  (...list) =>
-  (s, b) =>
+  (...list: [costume: Costume, spots: Spot[]][]) =>
+  (s: State, b: Wearer) =>
     b.k && list.find(([, spots]) => spots.some(([x, y]) => b.x === x && b.y === y))?.[0];
-const named = (s, spots, tag, roof = 32, mine = (p) => ours(s, p)) =>
+const named = (s: State, spots: Spot[], tag: string, roof = 32, mine = (p: Spot) => ours(s, p)): Mark[] =>
   s.t < DAY ? spots.filter((p) => !mine(p)).map(([x, y]) => ({ at: [x, y], tag, roof })) : [];
-const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-const left = (d) => (d < 1 ? 'less than a day' : plural(Math.ceil(d), 'day'));
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const left = (d: number) => (d < 1 ? 'less than a day' : plural(Math.ceil(d), 'day'));
 
-const ours = (s, [x, y]) => s.structs.some((b) => b.x === x && b.y === y && ally(s, b.o, ME));
+const ours = (s: State, [x, y]: Spot) => s.structs.some((b) => b.x === x && b.y === y && ally(s, b.o, ME));
 
 // ---- the missions ---------------------------------------------------------------
 // star: whose face stands for it on the line, if not the foe's. from: who asks. how: the one or two rules it turns on. tip: how to play it better, shown after a loss. won: who speaks at the end, and in what mood. Keep all of it short: people come to play.
 // piece: the place or thing it is about, as a picture beside the task and the goal. look: which piece a building or crate wears, if not its own. site: a tower going up.
 const PAL = 2; // the first friend's number
-const HILL = [800, 550];
+const HILL: Point = [800, 550];
 const HOLD = 4;
 const TOWER = 3;
 const top = arc(...HILL, 128, 115, 245);
-const NEAR = [700, 525];
-const FAR = [1015, 525];
+const NEAR: Point = [700, 525];
+const FAR: Point = [1015, 525];
 const DAWN = 6;
-const KEEP = [1480, 540];
+const KEEP: Point = [1480, 540];
 const JOINT = 4;
 const GUARD = 3;
 const MENDED = 6;
 const HER = PAL + 1;
 const CROSS = 22;
-const AMBUSH = [
+const AMBUSH: Point[] = [
   [1040, 230],
   [1230, 960],
 ]; // the Duchess in `bridge`, how many seconds she takes to turn on you, and where her army waits
 const RACE = 7;
-const FAIR = [
+const FAIR: Point[] = [
   [620, 420],
   [890, 640],
   [560, 690],
@@ -851,21 +929,21 @@ const FAIR = [
   [420, 470],
 ];
 // The valley where you live, in 'posts' and again in 'siege'
-const HOUSE = [850, 600];
-const NEST = [1500, 1040];
-const DOORS = [
+const HOUSE: Point = [850, 600];
+const NEST: Point = [1500, 1040];
+const DOORS: Point[] = [
   [490, 330],
   [1240, 390],
   [830, 1010],
 ];
-const YARD = [965, 940];
-const STAND = [955, 635];
+const YARD: Point = [965, 940];
+const STAND: Point = [955, 635];
 const LOOT = 16;
 const SHUT = 5;
 const SACK = 1.7;
 const FRIDAY = 4;
 const CHARGES = [16, 32, 40, 56, 64, 80, 88].map((h) => h / 24);
-function valley(s) {
+function valley(s: State) {
   s.river = [
     [-120, 770],
     [160, 800],
@@ -893,7 +971,7 @@ function valley(s) {
   ];
 }
 // The river in flood, in 'stones' and again in 'bridge'
-function flood(s) {
+function flood(s: State) {
   s.wade = 0.1;
   s.river = [
     [835, -80],
@@ -917,7 +995,7 @@ function flood(s) {
   s.woods = [...grove(1040, 230, 58), ...grove(620, 760, 50)];
 }
 // The hill the Mason wants, in 'hill' and again in 'tower'
-const ridge = (s) => {
+const ridge = (s: State) => {
   s.hills = [
     [...HILL, 168],
     [905, 625, 105],
@@ -925,9 +1003,9 @@ const ridge = (s) => {
   s.woods = [...grove(600, 270, 50), ...grove(990, 860, 50)];
 };
 // The twins' orchard, in 'honey' and again in 'orchard': the Mason's house to the west, the Beekeeper's to the east, and the wall between them
-const LODGE = [240, 930];
-const APIARY = [1180, 440];
-const HIVE = [
+const LODGE: Point = [240, 930];
+const APIARY: Point = [1180, 440];
+const HIVE: Point[] = [
   [930, 230],
   [930, 650],
   [1240, 790],
@@ -936,12 +1014,12 @@ const HIVE = [
 ];
 const HIVES = 4;
 const BREAKFAST = 5;
-const CAMPS = [
+const CAMPS: [x: number, y: number, facing: number][] = [
   [560, 620, 135],
   [1120, 830, 150],
   [1500, 330, 120],
 ];
-const oldWall = () =>
+const oldWall = (): Segment[] =>
   [
     [80, 330],
     [400, 720],
@@ -953,7 +1031,7 @@ const oldWall = () =>
       y2: a + 40 + i * 40,
     })),
   );
-function grove2(s) {
+function grove2(s: State) {
   s.hills = [
     [1230, 610, 80],
     [420, 640, 85],
@@ -966,7 +1044,7 @@ function grove2(s) {
     ...grove(560, 440, 42),
   ];
 }
-const CACHE = [
+const CACHE: Point[] = [
   [1250, 330],
   [1180, 830],
   [1330, 560],
@@ -975,7 +1053,7 @@ const CACHE = [
   [1790, 860],
 ];
 const FLIT = 7;
-const LAP = [
+const LAP: Point[] = [
   [1250, 170],
   [1000, 420],
   [1010, 740],
@@ -985,19 +1063,19 @@ const LAP = [
   [1560, 130],
 ];
 // How much of a column takes the north bridge. Less of it after every loss: whoever loses the parade loses it there, however small the columns are.
-const north = (push) => Math.max(0.1, Math.min(0.4, 0.4 - (1.3 - push) * 0.6));
+const north = (push: number) => Math.max(0.1, Math.min(0.4, 0.4 - (1.3 - push) * 0.6));
 const PASS = 40;
-const EXIT = [20, 540];
+const EXIT: Point = [20, 540];
 const COLUMNS = [18, 32, 46, 60, 74, 88].map((h) => h / 24);
-const TROLLEY = [420, 760];
-const TEA = [
+const TROLLEY: Point = [420, 760];
+const TEA: Point[] = [
   [620, 590],
   [860, 690],
   [1080, 520],
   [1330, 350],
 ];
 const COLD = 4;
-const QUARRY = [
+const QUARRY: Point[] = [
   [450, 480],
   [1120, 800],
   [1210, 290],
@@ -1005,7 +1083,7 @@ const QUARRY = [
 const STONE = 8;
 const MARKET = 5; // quarry-days for a bridge
 const PARCELS = 4;
-const DROPS = [
+const DROPS: Point[] = [
   [610, 570],
   [1010, 560],
   [520, 250],
@@ -1015,14 +1093,14 @@ const DROPS = [
 ];
 const REIGN = 2; // days with the paper crown
 const COACHES = [12, 23, 34, 45, 56, 67, 78, 89, 100, 111].map((h) => h / 24);
-const DEPOTS = [
+const DEPOTS: Point[] = [
   [80, 330],
   [700, 80],
   [1240, 1210],
 ];
 const ROBBED = 5;
 const SAFE = 4;
-const MANOR = [
+const MANOR: Point[] = [
   [540, 830],
   [500, 560],
   [860, 900],
@@ -1035,7 +1113,7 @@ const MANOR = [
 ];
 const MANORS = 6;
 const SUNDAY = 6;
-const LOCKS = [
+const LOCKS: Point[] = [
   [1180, 575],
   [1180, 245],
   [1180, 905],
@@ -1045,7 +1123,7 @@ const SPIRE = 3;
 const RAZE = 2.5;
 const STORM = [16, 32, 40, 56, 64, 80, 88, 104, 112, 128, 136, 152, 160].map((h) => h / 24);
 const SQUAD = 20;
-const ROAD = [
+const ROAD: Point[] = [
   [1500, 330],
   [1230, 420],
   [950, 300],
@@ -1055,9 +1133,9 @@ const ROAD = [
 ];
 const HUNT = [58, 68, 80, 94, 108, 122, 136, 150, 164, 178].map((h) => h / 24);
 // The end of `bridge`. The war is won, and for these few seconds you can only watch what you won it for.
-function crossing(s) {
+function crossing(s: MissionWar<'bridge'>) {
   const M = s.mission;
-  const t = s.t - M.turned;
+  const t = s.t - M.turned!;
   tell(s, 'done', 'duchess', 'Both ends! Oh, well done, dear!', 'glad');
   if (t > 4) tell(s, 'late', 'mason', 'Too late, then. Look behind me.');
   if (t > 6.5) {
@@ -1107,7 +1185,7 @@ function crossing(s) {
   if (t > 18) tell(s, 'house', 'duchess', 'And my house, dear.', 'glad');
   if (t > CROSS) end(s, true);
 }
-const MISSIONS = [
+const MISSIONS: AnyMission[] = [
   {
     id: 'crates',
     push: 0.6,
@@ -1146,7 +1224,7 @@ const MISSIONS = [
             !s.drops.some((d) => hyp(d.x - x, d.y - y) < 330) && (x !== M.last?.[0] || y !== M.last?.[1]),
         );
         const spot = M.n < 3 ? FAIR[M.n] : free[Math.floor(Sim.rnd(s) * free.length)];
-        drop(s, ['reinforce', 'rush', 'strike', 'reinforce', 'turncoat', 'rush'][M.n % 6], spot);
+        drop(s, (['reinforce', 'rush', 'strike', 'reinforce', 'turncoat', 'rush'] as const)[M.n % 6], spot);
         M.last = spot;
         M.n++;
         M.at = s.t + (M.n > 3 && M.n % 2 ? 3 : 19);
@@ -1339,7 +1417,10 @@ const MISSIONS = [
       const p = TEA[s.mission.leg];
       return [
         ...(d
-          ? [{ at: [d.x, d.y], r: 66 }, ...named(s, [[d.x, d.y]], 'Tea trolley', 40, () => s.t > 14)]
+          ? ([
+              { at: [d.x, d.y], r: 66 },
+              ...named(s, [[d.x, d.y]], 'Tea trolley', 40, () => s.t > 14),
+            ] satisfies Mark[])
           : []),
         ...(p ? [{ at: p, r: 30 }] : []),
       ];
@@ -1731,13 +1812,13 @@ const MISSIONS = [
           tell(
             s,
             'theirs' + o,
-            s.players[o].mind,
+            s.players[o].mind as CharacterId, // everybody here but the player is one
             {
               magpie: 'It is not even real gold!',
               mason: 'It is not level.',
               bees: 'The bees think it is a flower.',
               post: 'Nobody signed for this.',
-            }[s.players[o].mind],
+            }[s.players[o].mind as 'magpie' | 'mason' | 'bees' | 'post'], // whom this mission has
           );
         }
       }
@@ -1859,7 +1940,7 @@ const MISSIONS = [
           foeText: s.mission.said.includes('army') ? 'The Duchess is crossing' : 'It is very quiet',
         };
       }
-      const n = ours(s, NEAR) + ours(s, FAR);
+      const n = +ours(s, NEAR) + +ours(s, FAR);
       const d = DAWN - s.t / DAY;
       return {
         text: `Take both ends of the bridge: ${n} of 2`,
@@ -1912,7 +1993,7 @@ const MISSIONS = [
         Sim.order(s, FOE, ids, h.x, h.y);
         say(
           s,
-          s.mission.sent < n ? 'The Major charges' : "The Major's last charge",
+          s.mission.sent! < n ? 'The Major charges' : "The Major's last charge",
           FOE,
           s.mission.sent === n,
         );
@@ -2017,7 +2098,7 @@ const MISSIONS = [
       base(s, FOE, 1600, 600, 30 * push);
       base(s, PAL, 420, 1110, 14);
       CACHE.forEach((p, i) => {
-        drop(s, ['reinforce', 'strike', 'rush', 'reinforce', 'turncoat', 'strike'][i], p, FOE);
+        drop(s, (['reinforce', 'strike', 'rush', 'reinforce', 'turncoat', 'strike'] as const)[i], p, FOE);
         crowd(s, FOE, (13 + i * 2) * push, ...p);
         const a = Math.round((atan2(620 - p[1], 240 - p[0]) / TAU) * 360);
         wall(s, FOE, arc(...p, 92, a - 85, a + 85));
@@ -2050,14 +2131,16 @@ const MISSIONS = [
         M.fell = half;
         drop(
           s,
-          ['rush', 'strike', 'reinforce'][half % 3],
-          [
-            [700, 860],
-            [740, 470],
-            [960, 720],
-            [700, 200],
-            [1050, 420],
-          ][half % 5],
+          (['rush', 'strike', 'reinforce'] as const)[half % 3],
+          (
+            [
+              [700, 860],
+              [740, 470],
+              [960, 720],
+              [700, 200],
+              [1050, 420],
+            ] as const
+          )[half % 5],
         );
       } // just before dawn and just before dusk
       tell(s, 'hello', 'magpie', 'Mind the third step. It squeaks.', 'glad');
@@ -2068,7 +2151,7 @@ const MISSIONS = [
       if (n <= 3 && !M.run) {
         // the furthest from your troops
         const us = s.troops.filter((t) => t.o === ME);
-        const gap = (d) => us.reduce((n, t) => Math.min(n, hyp(t.x - d.x, t.y - d.y)), 1e9);
+        const gap = (d: Drop) => us.reduce((n, t) => Math.min(n, hyp(t.x - d.x, t.y - d.y)), 1e9);
         const d = [...stash].sort((a, b) => gap(b) - gap(a))[0];
         if (d) {
           M.run = d.id;
@@ -2162,7 +2245,8 @@ const MISSIONS = [
     step(s, dt, push) {
       const M = s.mission;
       const z = M.zone;
-      const at = (f) => s.troops.some((t) => f(ally(s, t.o, ME)) && hyp(t.x - z.x, t.y - z.y) < z.r);
+      const at = (f: (friendly: boolean) => boolean) =>
+        s.troops.some((t) => f(ally(s, t.o, ME)) && hyp(t.x - z.x, t.y - z.y) < z.r);
       const us = at((v) => v);
       const them = at((v) => !v);
       z.who = us && !them ? ME : them && !us ? FOE : -1;
@@ -2264,8 +2348,8 @@ const MISSIONS = [
         M.band = s.troops.filter((t) => t.id >= from).map((t) => t.id);
       }
       if (h >= 12 && M.band?.length) {
-        const band = s.troops.filter((t) => M.band.includes(t.id) && t.o === FOE);
-        const near = (t) => hyp(t.x - 380, t.y - 330) < hyp(t.x - APIARY[0], t.y - APIARY[1]);
+        const band = s.troops.filter((t) => M.band!.includes(t.id) && t.o === FOE);
+        const near = (t: Troop) => hyp(t.x - 380, t.y - 330) < hyp(t.x - APIARY[0], t.y - APIARY[1]);
         M.band = [];
         for (const o of twin) {
           const b = home(s, o);
@@ -2286,7 +2370,7 @@ const MISSIONS = [
     },
     goal: (s) => {
       const n = CAMPS.filter((p) => ours(s, p)).length;
-      const [a, b] = [PAL, PAL + 1].map((o) => s.troops.reduce((n, t) => n + (t.o === o), 0));
+      const [a, b] = [PAL, PAL + 1].map((o) => s.troops.reduce((n, t) => n + +(t.o === o), 0));
       return {
         text: `Take the camps: ${n} of ${CAMPS.length}`,
         k: n / CAMPS.length,
@@ -2295,7 +2379,7 @@ const MISSIONS = [
       };
     },
     marks: (s) => [
-      ...CAMPS.filter((p) => !ours(s, p)).map(([x, y]) => ({ at: [x, y], r: 46 })),
+      ...CAMPS.filter((p) => !ours(s, p)).map(([x, y]) => ({ at: [x, y] satisfies Point, r: 46 })),
       ...named(s, CAMPS, 'Camp', 41),
     ],
     won: ['mason', 'The wall can come down.” The Beekeeper nods. “Leave the bit with bees in.', 'glad'],
@@ -2476,7 +2560,7 @@ const MISSIONS = [
       const ids = column(s, COLUMNS, (i) => [(18 + i * 7) * push, 1660, 540]);
       if (ids) {
         M.march.push(...ids);
-        const split = M.sent > 2 ? Math.ceil(ids.length * (1 - north(push))) : ids.length;
+        const split = M.sent! > 2 ? Math.ceil(ids.length * (1 - north(push))) : ids.length;
         Sim.order(s, FOE, ids.slice(0, split), ...EXIT);
         if (split < ids.length) {
           Sim.order(s, FOE, ids.slice(split), 1130, 250);
@@ -2486,7 +2570,7 @@ const MISSIONS = [
         if (M.sent === n) speak(s, 'major', 'I ride with this one! Where is my horse?');
       }
       if (M.sent) tell(s, 'left', 'major', 'Left! Left! The other left!');
-      if (M.sent > 2) tell(s, 'drum', 'magpie', 'I may have borrowed the drums.', 'glad');
+      if (M.sent! > 2) tell(s, 'drum', 'magpie', 'I may have borrowed the drums.', 'glad');
       if (s.n % 15 === 0) {
         const on = s.troops.filter((t) => t.o === FOE && M.march.includes(t.id));
         const out = on.filter((t) => t.x < 60);
@@ -2577,7 +2661,7 @@ const MISSIONS = [
       if (!n) return end(s, false, 'The Major has been arrested, and thinks it is a hotel.');
       const x = us.reduce((k, t) => k + t.x, 0) / n;
       const y = us.reduce((k, t) => k + t.y, 0) / n;
-      const near = (px, py, r) =>
+      const near = (px: number, py: number, r: number) =>
         s.troops.some((t) => t.o === FOE && hyp(t.x - px, t.y - py) < r) ||
         s.structs.some((b) => b.o === FOE && hyp(b.x - px, b.y - py) < 120);
       M.at = [Math.round(x), Math.round(y)];
@@ -2627,7 +2711,7 @@ const MISSIONS = [
     },
     goal: (s) => {
       const M = s.mission;
-      const n = s.troops.reduce((k, t) => k + (t.o === PAL + 1), 0);
+      const n = s.troops.reduce((k, t) => k + +(t.o === PAL + 1), 0);
       return {
         text: M.wait ? 'Clear the road for the Major' : 'Walk the Major home',
         k: M.leg / ROAD.length,
@@ -2660,7 +2744,7 @@ const MISSIONS = [
     build(color, seed, push) {
       const s = start('crowning', 1900, 1250, color, seed, push);
       s.crown = FOE;
-      s.players[FOE].pace *= 1.3;
+      s.players[FOE].pace! *= 1.3;
       s.hills = [
         [1010, 740, 90],
         [1330, 470, 100],
@@ -2690,7 +2774,7 @@ const MISSIONS = [
       const M = s.mission;
       const mine = MANOR.filter((p) => ours(s, p));
       const n = mine.length;
-      const far = (p) => hyp(p[0] - 1640, p[1] - 300);
+      const far = (p: Point) => hyp(p[0] - 1640, p[1] - 300);
       tell(s, 'hello', 'duchess', 'Do stand up straight, everyone.');
       if (n) tell(s, 'one', 'duchess', 'That was my summer house!', 'cross');
       if (n > 2) tell(s, 'three', 'magpie', 'Is the crown heavy? Asking for me.', 'glad');
@@ -2798,7 +2882,7 @@ const MISSIONS = [
     },
     step(s, dt, push) {
       for (const o of [PAL, PAL + 1]) {
-        if (Sim.sieging(s, o)) s.players[ME].siege = Math.max(s.players[ME].siege || 0, s.players[o].siege);
+        if (Sim.sieging(s, o)) s.players[ME].siege = Math.max(s.players[ME].siege || 0, s.players[o].siege!);
       } // whichever of you is there first, it is for you
       const M = s.mission;
       const d = s.drops.find((d) => d.k === 'siege');
@@ -2897,7 +2981,7 @@ const MISSIONS = [
     build(color, seed, push) {
       const s = start('masterpiece', 2100, 1350, color, seed, push);
       s.nextDrop = DAY * 0.8;
-      s.players[FOE].pace *= 1.6;
+      s.players[FOE].pace! *= 1.6;
       s.crown = FOE;
       s.lakes = [
         [
@@ -2931,7 +3015,7 @@ const MISSIONS = [
       base(s, PAL + 1, 240, 430, 14);
       base(s, PAL + 2, 660, 180, 14);
       base(s, PAL + 4, 690, 720, 12);
-      const spot = (a, r) => [
+      const spot = (a: number, r: number): Point => [
         Math.round(KEEP[0] + cos((a * TAU) / 360) * r),
         Math.round(KEEP[1] + sin((a * TAU) / 360) * r),
       ];
@@ -2960,9 +3044,9 @@ const MISSIONS = [
     step(s, dt, push) {
       const M = s.mission;
       const OLD = PAL + 3;
-      const at = (b) => hyp(b.x - KEEP[0], b.y - KEEP[1]);
+      const at = (b: Struct) => hyp(b.x - KEEP[0], b.y - KEEP[1]);
       const charge =
-        s.troops.reduce((n, t) => n + (t.o === ME && hyp(t.x - KEEP[0], t.y - KEEP[1]) < 560), 0) > 8; // friends go for the palace itself only beside you
+        s.troops.reduce((n, t) => n + +(t.o === ME && hyp(t.x - KEEP[0], t.y - KEEP[1]) < 560), 0) > 8; // friends go for the palace itself only beside you
       tell(s, 'hello', 'duchess', 'Visitors! Do wipe your feet, dears.', 'glad');
       if (s.day === 1) tell(s, 'key', 'magpie', 'I still have a key. Wrong door, though.');
       if (s.t > DAY * 2.2) tell(s, 'stamps', 'magpie', 'About those stamps. They were very shiny.');
@@ -2986,7 +3070,7 @@ const MISSIONS = [
           s,
           OLD,
           s.troops.filter((t) => t.o === OLD && !t.moving).map((t) => t.id),
-          ...(charge ? KEEP : [800, 860]),
+          ...(charge ? KEEP : ([800, 860] satisfies Point)),
         );
       }
       if (s.day && hour(s) > 5) {
@@ -2998,7 +3082,7 @@ const MISSIONS = [
       if (s.day >= JOINT) {
         once(s, 'joint', () => {
           // three pieces of each ring, on your side, and nobody can mend them
-          const weak = (x, y) => {
+          const weak = (x: number, y: number) => {
             const d = hyp(x - KEEP[0], y - KEEP[1]);
             const a = (atan2(y - KEEP[1], x - KEEP[0]) / TAU) * 360;
             return d < 245 && a > 145 && a < 172;
@@ -3065,10 +3149,14 @@ const MISSIONS = [
         raid(
           s,
           () => {
-            const h = home(s, o);
+            const h = home(s, o); // without one nobody marches, so the order below does not matter then
             const [b] = s.structs
               .filter((b) => b.o === FOE && (charge || at(b) > 260))
-              .sort((a, c) => hyp(a.x - h?.x, a.y - h?.y) - hyp(c.x - h?.x, c.y - h?.y) || a.id - c.id);
+              .sort(
+                (a, c) =>
+                  hyp(a.x - (h?.x as number), a.y - (h?.y as number)) -
+                    hyp(c.x - (h?.x as number), c.y - (h?.y as number)) || a.id - c.id,
+              );
             return (
               h &&
               b &&
@@ -3123,8 +3211,8 @@ const MISSIONS = [
     tip: 'Let them wear each other out. Take grey posts, rob the crown, and be first at the hammer.',
     build(color, seed, push) {
       // a war like any other, on a map that is always the same
-      const M = find('friday');
-      const cast = [M.foe, ...M.rivals];
+      const M = find('friday')!;
+      const cast = [M.foe, ...M.rivals!];
       const s = Sim.create({
         players: 7,
         seed: 5,
@@ -3134,7 +3222,7 @@ const MISSIONS = [
       });
       s.mission = { id: 'friday', said: [] };
       s.rng = seed | 0;
-      return enlist(s, M, cast, push);
+      return enlist(s as MissionWar<'friday'>, M, cast, push); // it has just become that mission
     },
     step(s) {
       const out = s.players.filter((p) => !p.alive).length;
@@ -3167,45 +3255,58 @@ const MISSIONS = [
 ];
 
 // The story comes in five chapters. Each starts with the mission named here.
-const CHAPTERS = {
+const CHAPTERS: Partial<Record<MissionId, string>> = {
   crates: 'Small favours',
   honey: 'Good neighbours',
   siege: 'Notice to quit',
   mail: 'Old letters',
   masterpiece: 'At home',
 };
-const chapter = (id) => MISSIONS.slice(0, index(id) + 1).reduce((c, m) => CHAPTERS[m.id] || c, '');
-const find = (id) => MISSIONS.find((m) => m.id === id);
-const of = (s) => find(s.mission.id);
-const index = (id) => MISSIONS.findIndex((m) => m.id === id);
-const open = (id, done) => {
+/** The chapter that a mission belongs to. */
+const chapter = (id: string): string =>
+  MISSIONS.slice(0, index(id) + 1).reduce((c, m) => CHAPTERS[m.id] || c, '');
+/** The mission with this id. None, if a save names one that is no more. */
+const find = (id: string): MissionDefinition | undefined => MISSIONS.find((m) => m.id === id);
+/** The mission being played. main.ts opens no save whose mission is no more. */
+const of = (s: MissionWar): MissionDefinition => find(s.mission.id)!;
+/** The place of a mission in the story, from 0. */
+const index = (id: string): number => MISSIONS.findIndex((m) => m.id === id);
+/** Whether a mission can be played: it is won, or the one before it is. */
+const open = (id: string, done: Wins): boolean => {
   const i = index(id);
   return !!done[id] || i === 0 || !!done[MISSIONS[i - 1].id];
 };
-const next = (id) => MISSIONS[index(id) + 1];
-// Who the player has come across, in order, with what is said of them now and where they stand
-function people(done) {
-  const all = [];
+/** The mission after this one, if there is one. */
+const next = (id: string): MissionDefinition | undefined => MISSIONS[index(id) + 1];
+// `people`: who the player has come across, in order, with what is said of them now and where they stand
+function people(done: Wins): Acquaintance[] {
+  const all: CharacterId[] = [];
   for (const m of MISSIONS) {
     if (open(m.id, done)) {
       for (const c of [m.from, m.foe, ...(m.pals || m.rivals || [])]) if (!all.includes(c)) all.push(c);
     }
   }
   return all.map((id) => {
-    const [, side, text] = CAST[id].lore.filter(([m]) => !m || done[m]).pop();
+    const [, side, text] = CAST[id].lore.filter(([m]) => !m || done[m]).pop()!;
     return { id, side, text, ...CAST[id] };
   });
 }
+/** A mission ready to play, with all that friends have taught the player by then. */
 function build(
-  id,
-  { color = 0, seed = 1, done = {}, form = 0, push = find(id).push * (1 + form * STEP) } = {},
-) {
-  const s = find(id).build(color, seed, push);
+  id: string,
+  { color = 0, seed = 1, done = {}, form = 0, push = find(id)!.push * (1 + form * STEP) }: BuildOptions = {},
+): MissionWar {
+  const s = find(id)!.build(color, seed, push);
   s.mission.push = push;
   for (const m in GIFTS) if (done[m] && index(m) < index(id)) Object.assign(s.players[ME], GIFTS[m]);
   return s;
 }
-function step(s, dt) {
+/**
+ * Goes on with the script by `dt` seconds. It comes after the steps of the computer players and of the simulation. Only for a war with a `mission`:
+ * whoever calls it has looked, but TypeScript does not take a `State` for a `MissionWar` because of that, so it is not asked for here.
+ */
+function step(s: State, dt: number): void;
+function step<War extends MissionWar>(s: War, dt: number): void {
   if (s.over !== null) return;
   const M = of(s);
   if (!s.players[ME].alive) return end(s, !!s.mission.turned); // friends do not fight on without you, but a bridge once taken is won
@@ -3215,7 +3316,7 @@ function step(s, dt) {
   M.step(s, dt, s.mission.push || 1); // a mission saved before it had its own push
 }
 // The Mason has no use for other people's buildings: takes them from you, leaves them empty and goes home.
-function leave(s) {
+function leave(s: MissionWar) {
   const M = s.mission;
   M.own ||= s.structs.filter((b) => b.o === FOE).map((b) => b.id);
   for (const e of [...s.ev]) {
@@ -3230,20 +3331,26 @@ function leave(s) {
           s,
           FOE,
           s.troops.filter((t) => t.o === FOE && hyp(t.x - e.x, t.y - e.y) < 130).map((t) => t.id),
-          home(s).x,
-          home(s).y + 60,
+          home(s)!.x,
+          home(s)!.y + 60,
         );
       }
       tell(s, 'shoddy', 'mason', 'Shoddy work. Leave it.');
     }
   }
 }
-const tune = (s) => s.mission.tune || of(s).tune || s.players[FOE].mind;
-const goal = (s) => of(s).goal(s);
-const look = (s, b) => of(s).look?.(s, b);
-const site = (s) =>
+/** Whose set of music plays, a key of `SETS` in songs.ts. */
+const tune = (s: MissionWar): CharacterId =>
+  s.mission.tune || of(s).tune || (s.players[FOE].mind as CharacterId); // in a mission everybody but the player is a character
+/** How the mission is going, for the panel at the top. */
+const goal = (s: MissionWar): Goal => of(s).goal(s);
+/** What a building or a crate looks like in this mission, if not like itself. */
+const look = (s: MissionWar, b: Struct | Drop): Costume | false | undefined => of(s).look?.(s, b);
+/** The tower that is going up, unless it stands already. */
+const site = (s: MissionWar): Site | false | undefined =>
   !s.structs.some((b) => b.x === HILL[0] && b.y === HILL[1] && of(s).look?.(s, b)) && of(s).site?.(s);
-const marks = (s) => of(s).marks(s);
+/** What to point out on the map now. */
+const marks = (s: MissionWar): Mark[] => of(s).marks(s);
 export {
   chapter,
   tune,
