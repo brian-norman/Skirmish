@@ -1,12 +1,12 @@
-// What main.ts remembers: the player's settings, what it keeps in the browser, and what is going on on the screen. Types only: nothing here runs.
+// What the page remembers: the player's settings, what it keeps in the browser, and what is going on on the screen. Types only: nothing here runs.
 //
 // Moments are seconds on the page's clock (`View.now`), and places on the screen are in CSS pixels, unless a field says otherwise.
-import type { SlipKind } from '../coach/types.ts';
+import type { NoteId, SlipKind } from '../coach/types.ts';
 import type { Lodge, Ticket } from '../net.ts';
 import type { Level } from '../protocol.ts';
 import type { Camera } from '../render/types.ts';
 import type { Mission, MissionId } from '../campaign/state.ts';
-import type { Point, SavedState, TroopId, Wall } from '../sim/types.ts';
+import type { Piece, PlayerId, Point, SavedState, State, TroopId, Wall } from '../sim/types.ts';
 import type { War } from '../stats.ts';
 import type { StepId } from '../tutorial/types.ts';
 
@@ -75,6 +75,77 @@ export interface Saves {
 export type Won = { [Id in MissionId]?: { day: number } };
 
 // ---- what is going on ------------------------------------------------------------------
+// The objects of state.ts, and what is in them.
+
+/** The war on the screen, and our part in it. */
+export interface Session {
+  state: State;
+  /** How well the computer plays. */
+  level: Level;
+  /** A menu is up, and the war is only there to look at. With a mission in it, it is the map behind a briefing, and stands still. */
+  demo: boolean;
+  /** How fast the player has set the war: times. 0 is a pause. */
+  speed: number;
+  /** Seconds that have passed on the page and not yet in the war, which only goes on in whole steps. */
+  timeOwed: number;
+  /** Who we are in `state.players`. */
+  mySeat: PlayerId;
+  /** The online war, while there is one. */
+  online: OnlineView | null;
+  /** What stats.ts is told about this war. Null when it is not counted. */
+  warStats: War | null;
+  /** The end screen has come up, for us or for everyone, or the one that says we were cut off. It may have been put away since, to watch. */
+  endShown: boolean;
+  /** It came up when the war was over for everyone. */
+  endShownForAll: boolean;
+}
+/** The size of the window, and how many pixels of the canvas make one of it. */
+export interface Viewport {
+  width: number;
+  height: number;
+  pixelRatio: number;
+}
+/** What moves the camera besides a finger. Each is null when it does not. */
+export interface CameraMotion {
+  /** Where it glides to by itself. */
+  glideTo: Camera | null;
+  /** The map keeps some speed when it is let go of. */
+  fling: Fling | null;
+  /** The mouse wheel zooms in smoothly. */
+  wheelZoom: WheelZoom | null;
+  /** A new war opens on the whole map, then flies home. Moving the map yourself ends that; giving an order only puts it off. */
+  opening: Intro | null;
+}
+/** What the player is doing on the map, with fingers, mouse and keys. */
+export interface Hand {
+  /** What is in hand to be put on the map. */
+  tool: Piece | null;
+  /** The finger or button that is down on the map, or the walls being dragged out of the tray. */
+  press: Press | null;
+  /** A piece is being dragged out of the tray. */
+  fromTray: boolean;
+  /** The fingers on the map, by `pointerId`. */
+  fingers: Map<number, { x: number; y: number }>;
+  pinch: Pinch | null;
+  /** The keys that move the map, while they are down. */
+  panKeysDown: Set<string>;
+}
+/** Who teaches, if anyone does. Never both. */
+export interface Learning {
+  /** The practice map, while it is played. */
+  lesson: LessonOnScreen | null;
+  /** The first war, while it is played. Then `state.coach` is there, and `state` a `CoachedWar`. */
+  coach: CoachOnScreen | null;
+}
+/** What is waiting to be told. */
+export interface Messages {
+  /** The lines of `NOTES` to show, in turn. The first is on the screen. */
+  notes: NoteId[];
+  /** Big words that would cover the whole map, kept until the look at it is over. Null when there is no need to wait. */
+  untilLookedOver: (() => void)[] | null;
+  /** Since when the line that is up has been there. */
+  hintSince: number;
+}
 
 /** An online war, as far as the screen goes. */
 export interface OnlineView {
