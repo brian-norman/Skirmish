@@ -1,0 +1,27 @@
+// The numbers that several files of online play share. Those that only one needs are at the top of that one.
+import type { Mode } from '../protocol.ts';
+
+/** Which messages this copy of the game understands. Pages with another number cannot play together. */
+export const VERSION = 3;
+
+/** The most players in a war, computers included. */
+export const SEATS = 8;
+
+/** How many colours there are. */
+export const COLORS = 8;
+
+/** For how many seconds the world holds still each morning, at most. */
+export const CHOOSE = 15;
+
+export const MODES: Mode[] = ['free', 'sides', 'coop'];
+
+/** How many steps of the simulation a turn has. */
+export const STEPS_PER_TURN = 3;
+
+export const STEPS_PER_SECOND = 30;
+
+/** How long a step of the simulation is, in seconds. */
+export const STEP = 1 / STEPS_PER_SECOND;
+
+/** The moment of what has never happened, in seconds. */
+export const NEVER = -1e9;
