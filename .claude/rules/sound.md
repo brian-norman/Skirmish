@@ -2,7 +2,7 @@
 paths:
   - "src/music.ts"
   - "src/songs.ts"
-  - "test/music.js"
+  - "test/pages/music.test.ts"
 ---
 
 # Sound

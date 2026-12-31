@@ -14,9 +14,11 @@ Pages and comments describe the game as it is now. Never record what was tried, 
     npm run typecheck
     npm run lint                    # lint:fix also mends what it can, and formats
     npm run format
-    node test/verify.js             # the tests this change needs
-    npm test                        # the everyday tests, whatever changed
-    node test/<name>.js             # any one test
+    npm run check                   # format, linter, types and every test: before a push
+    npm test                        # every test
+    npm run test:changed            # the tests that what differs from origin/main can break
+    npx vitest run <name>           # one test that runs in Node: test/unit, test/wars, test/server
+    npx playwright test <name>      # one that needs a browser: test/pages
 
 Every push to `main` goes live; other branches get a preview. Edit `src/`, `index.html` and `public/` (pictures, served as they are), never `dist/`, which the build makes.
 
@@ -35,7 +37,7 @@ To check a change, use the `verify` skill. To play the running game and take scr
 
 ## Never break these
 
-- **Repeatable:** players' browsers must agree to the last bit (`test/engines.js` tries the built game in several). In `sim.ts`, `ai.ts`, `campaign.ts` and `coach.ts`, no `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks: the linter refuses them. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos` and `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
+- **Repeatable:** players' browsers must agree to the last bit (`test/pages/engines.test.ts` tries the built game in several). In `sim.ts`, `ai.ts`, `campaign.ts` and `coach.ts`, no `Math.random`, built-in trigonometry, `Math.hypot`, `**` or clocks: the linter refuses them. Use `Sim.rnd(s)`, `Sim.sin`, `Sim.cos` and `Sim.atan2`; `+ - * /` and `Math.sqrt` are safe.
 - **Plain data:** the state must survive `JSON.stringify` and go on exactly alike afterwards, AI timers included. It is saved, cloned, and handed to returning players.
 - **New state** that affects play belongs in `mark(s)`, the fingerprint players compare to detect drift, and needs a default in `fit(s)` so older saves still load.
 - **Rivals:** never write `t.o !== pid` to mean a rival. Ask `Sim.ally(s, a, b)`, which is also true for the same player.
@@ -60,18 +62,18 @@ Each page has the rules and reasons for one part. Claude Code loads it by itself
 | Missions and characters (`campaign.ts`, `faces.ts`) | [campaign](.claude/rules/campaign.md) |
 | Anonymous statistics (`stats.ts`, `worker/stats.ts`) | [stats](.claude/rules/stats.md) |
 | Build, deploy and hosting (`tools/build.js`, `vite.config.ts`, `wrangler.jsonc`) | [deploying](.claude/rules/deploying.md) |
-| Tests (`test/`) | [testing](.claude/rules/testing.md) |
-| How to judge a change (`test/lab.js`) | [measuring](.claude/rules/measuring.md) |
+| Tests (`test/`), and which instruments a change calls for (`tools/lab/`) | [testing](.claude/rules/testing.md) |
+| How to judge a change (`tools/lab/lab.js`) | [measuring](.claude/rules/measuring.md) |
 
 ## Before you push
 
-Use the `verify` skill. `node test/verify.js` picks the tests that the changed files need and runs them side by side; GitHub only runs `npm test`, the linter, and the checks of types and format. A new test, or a new file in `src/` or `worker/`, needs its line in the lists at the top of that script.
+Use the `verify` skill. It runs `npm run check`, the same as GitHub does, and adds what no test can tell: which instruments the change calls for, and how it looks.
 
 ## Adding a mechanic
 
 It should get all of these. `npm test` fails without the first:
 
-- a plan built on it in `strategies.js`, and one for each common mix with older ones
+- a plan built on it in `tools/lab/strategies.js`, and one for each common mix with older ones
 - a sound, in `music.ts`
 - a line on the rules page (`guide.ts`)
 - a cue in `coach.ts` if a first war is likely to meet it, otherwise a line in `NOTES` (`main.ts`)

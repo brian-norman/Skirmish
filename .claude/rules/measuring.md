@@ -1,15 +1,15 @@
 ---
 paths:
-  - "test/lab.js"
-  - "test/metrics.js"
-  - "test/strategies.js"
-  - "test/improve.js"
-  - "test/balance.js"
+  - "tools/lab/lab.js"
+  - "tools/lab/metrics.js"
+  - "tools/lab/strategies.js"
+  - "tools/lab/improve.js"
+  - "tools/lab/balance.js"
 ---
 
 # Judging the game
 
-A war should be **short, dramatic and fair**, and no two alike. `metrics.js` says what each measure means, why it matters and what it should be. `node test/improve.js` runs them all and lists what misses its aim; the first lines of `lab.js` have the other ways to ask.
+A war should be **short, dramatic and fair**, and no two alike. `metrics.js` says what each measure means, why it matters and what it should be. `node tools/lab/improve.js` runs them all and lists what misses its aim; the first lines of `lab.js` have the other ways to ask.
 
 ## How to decide
 
@@ -25,7 +25,7 @@ There is no overall score on purpose: it would let a gain in one hide a loss in 
 - `ok` and `MISS` are settled. `ok?` and `MISS?` mean that more wars might change the answer. *Could be* is a 95% range.
 - In *win chances, said → came true* the two numbers of each pair should be close, or the drama measures cannot be trusted. The last pair is always a few points timid.
 - The players are computers, which plan little, never switch plans and do not know about a rule tried with `--mod`. Teams and the campaign are not covered.
-- Whether a rule is missed takes two questions: `lab.js` for whole wars, and `fights.js` for what a person could do with it and computers do not.
+- Whether a rule is missed takes two questions: `lab.js` for whole wars, and `test/unit/fights.test.ts` for what a person could do with it and computers do not.
 - In a `--mod` file use `Sim.rnd(s)`, never `Math.random`. If it changes `RULES`, put them back in `start(s)`.
 
 ## Many ways to win
@@ -41,7 +41,7 @@ A new mechanic should add a way to win without making another pointless. `strate
 
 ## Real wars
 
-`node test/lab.js --real wars.json --level normal` judges the wars people played. The last question in `worker/queries.sql` fetches them.
+`node tools/lab/lab.js --real wars.json --level normal` judges the wars people played. The last question in `worker/queries.sql` fetches them.
 
 - *In doubt* is coarser there, as win chances are looked at once a day. A loser leaves before the end, so length, *In doubt* and *Comebacks* come from wars they won.
 - **The best sign of fun** is how often a war is followed by another within ten minutes (`queries.sql`). If an idea does well in the lab and people play again less often, the people are right.

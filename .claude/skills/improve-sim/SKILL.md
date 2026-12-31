@@ -8,10 +8,10 @@ The loop: **measure, pick one weakness, try something, compare, keep or drop, ch
 ## 1. Measure
 
 ```bash
-node test/improve.js
+node tools/lab/improve.js
 ```
 
-It takes a few minutes and prints one page: speed, the scorecard for two and four players, whether hard beats normal, and whether each temper is balanced and recognisable. `MISS` lines are the to-do list. What each measure means is in `test/metrics.js`. Read `.claude/rules/measuring.md` before going on: it says how to decide.
+It takes a few minutes and prints one page: speed, the scorecard for two and four players, whether hard beats normal, and whether each temper is balanced and recognisable. `MISS` lines are the to-do list. What each measure means is in `tools/lab/metrics.js`. Read `.claude/rules/measuring.md` before going on: it says how to decide.
 
 ## 2. Pick one weakness
 
@@ -29,18 +29,18 @@ git worktree add --detach /tmp/try HEAD
 
 | Idea | Try it with |
 | --- | --- |
-| Another value for a rule | `node test/lab.js 2,4 --set crown.lead=1.4` |
-| A rule that does not exist | `node test/lab.js 2,4 --mod idea.mjs` (see the first lines of `lab.js`), or edit the worktree and use `--vs HEAD` |
+| Another value for a rule | `node tools/lab/lab.js 2,4 --set crown.lead=1.4` |
+| A rule that does not exist | `node tools/lab/lab.js 2,4 --mod idea.mjs` (see the first lines of `lab.js`), or edit the worktree and use `--vs HEAD` |
 | No longer having a rule | `--set stand.on=false`: if nothing gets worse, the game is better without it |
-| A habit of the computer | a setting in `LEVELS`, then `node test/brains.js 2,4 --vs now --level hard --set hard.wing=0` to see what it is worth |
-| Better numbers for the computer | `node test/tune.js hard --minutes 15`, which searches by itself and prints what to keep |
-| A temper | `node test/cast.js 4 160` |
-| Speed | `node test/speed.js`, before and after |
+| A habit of the computer | a setting in `LEVELS`, then `node tools/lab/brains.js 2,4 --vs now --level hard --set hard.wing=0` to see what it is worth |
+| Better numbers for the computer | `node tools/lab/tune.js hard --minutes 15`, which searches by itself and prints what to keep |
+| A temper | `node tools/lab/cast.js 4 160` |
+| Speed | `node tools/lab/speed.js`, before and after |
 
 ## 4. Compare and decide
 
 ```bash
-node test/improve.js --vs origin/main
+node tools/lab/improve.js --vs origin/main
 ```
 
 - Decide by *How to decide* in `.claude/rules/measuring.md`.
@@ -50,9 +50,9 @@ node test/improve.js --vs origin/main
 
 ## 5. Check
 
-- Only faster: `node test/verify.js same` must say every war came out the same. If it cannot be exact, `improve.js --vs` must say `same?` throughout.
+- Only faster: `node tools/lab/same.js` must say every war came out the same. If it cannot be exact, `improve.js --vs` must say `same?` throughout.
 - Always: the `verify` skill.
-- New state must survive JSON, be in `mark(s)` if it affects play, and use only `Sim.rnd`, `Sim.sin` and friends. `exact.js` catches most mistakes.
+- New state must survive JSON, be in `mark(s)` if it affects play, and use only `Sim.rnd`, `Sim.sin` and friends. `exact.test.ts` catches most mistakes.
 
 ## 6. Write it down
 
@@ -64,6 +64,6 @@ Commit one idea at a time, with its numbers in the message.
 
 - **Time a speed-up** on the same wars, with the same AI, before and after.
 - **Check that a comparison ties with itself:** `brains.js --vs now` without `--set` must say exactly 1.00×.
-- **Look before tuning.** Watch what the computer does in one staged scene (`fights.js`), or in a war that shows the problem.
+- **Look before tuning.** Watch what the computer does in one staged scene (`fights.test.ts`), or in a war that shows the problem.
 - **When something new works,** switch the older habits off one at a time: two cures for one illness can hurt each other.
 - **Test what people really meet:** the same levels, tempers and numbers of players as in a real war.

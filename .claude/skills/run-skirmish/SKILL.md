@@ -101,7 +101,7 @@ console.log('day', s.day + 1, 'troops', s.players.map(p => Sim.troopCount(s, p.i
 The `verify` skill runs the tests a change needs. After editing `sim.ts` or `ai.ts`, always run the quick check that the simulation still repeats exactly:
 
 ```bash
-node test/exact.js
+npx vitest run exact
 ```
 
 ## Gotchas

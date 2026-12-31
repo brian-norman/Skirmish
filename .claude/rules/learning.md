@@ -2,8 +2,10 @@
 paths:
   - "src/coach.ts"
   - "src/tutorial.ts"
-  - "test/first.js"
-  - "test/lesson.js"
+  - "test/pages/first.test.ts"
+  - "test/pages/lesson.test.ts"
+  - "test/unit/first-war.test.ts"
+  - "test/unit/practice-map.test.ts"
 ---
 
 # Learning to play
@@ -26,8 +28,8 @@ This is how people learn, and many have never played anything like it. Keep it a
 - **Cues:** each is a single thing to do now, when there is something to use it on. `note` on a cue names the line in `NOTES` it replaces, so nobody is told twice.
 - **The page's side:** `advise` in `main.ts` shows the card. What it only needs for showing is in `coach`, and progress is plain data in `s.coach`.
 - **The rival** never sets out by itself. `Coach.step` sends its visits.
-- **Following the coach must win.** `first.js` plays a bot that does just what it is told, which should win most wars, while doing nothing loses. Run it after every change to a cue: advice that is right by itself can still lose the war by leaving the base empty.
-- **`attack` waits until `strong`** says that sending everyone would take the base, not just until you have more troops. `first.js` tries it each time. Until then `rob`, `grey` and `siege` give something to do.
+- **Following the coach must win.** `first-war.test.ts` plays a bot that does just what it is told, which should win most wars, while doing nothing loses. Run it after every change to a cue: advice that is right by itself can still lose the war by leaving the base empty.
+- **`attack` waits until `strong`** says that sending everyone would take the base, not just until you have more troops. `first-war.test.ts` tries it each time. Until then `rob`, `grey` and `siege` give something to do.
 
 ## The practice map (`tutorial.ts`)
 

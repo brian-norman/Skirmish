@@ -3,14 +3,14 @@ paths:
   - "tools/build.js"
   - "vite.config.ts"
   - "wrangler.jsonc"
-  - "test/mixed.js"
+  - "test/pages/mixed.test.ts"
 ---
 
 # Build and deploy
 
 The comments in `tools/build.js` and `wrangler.jsonc` say how the build works. It runs by itself before every deploy, preview and `npm run dev`. Branch builds fail without bindings of their own under `previews`.
 
-**While an update spreads,** a browser can be handed a page whose script or stylesheet is not there. The script `freshness` in `index.html` notices and loads the page again, a few times at most. The build fails without it, and `mixed.js` tests it.
+**While an update spreads,** a browser can be handed a page whose script or stylesheet is not there. The script `freshness` in `index.html` notices and loads the page again, a few times at most. The build fails without it, and `mixed.test.ts` tests it.
 
 **Do not raise the `target`s** in `vite.config.ts` lightly: they shut out older phones.
 

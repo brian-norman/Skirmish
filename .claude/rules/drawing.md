@@ -18,7 +18,7 @@ Motion that is only for show is keyed by object or id.
 
 ## Speed
 
-`node test/frames.js origin/main` compares frames in crowded wars. The worst frame matters more than the usual one.
+`node tools/lab/frames.js origin/main` compares frames in crowded wars. The worst frame matters more than the usual one.
 
 - Leave out what `on` says is off the screen, but call `age` first, or things pop up as if new when the camera gets there.
 - Draw many circles one at a time, never as one path.

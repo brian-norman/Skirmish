@@ -2,10 +2,7 @@
 paths:
   - "src/sim.ts"
   - "src/sim/**"
-  - "test/fights.js"
-  - "test/cargo.js"
-  - "test/maps.js"
-  - "test/teams.js"
+  - "test/unit/**"
 ---
 
 # The simulation
@@ -28,10 +25,10 @@ What each rule does is in the comments in `RULES`, and as players read it, in `s
 
 - Terrain (`s.woods`, `s.hills`, `s.bridges`) is part of the state, listed in seat order.
 - A country is a shape (`SHAPES`), a climate (`CLIMATES`), and hills and forests of several forms (`HILLS`, `WOODS`). `heart` puts one landmark in the middle.
-- A shape with `land` is built in `LANDS`: a field that is above 0 on land, put together from pieces with `join` and `cut`. `mould` traces the shore from it, gives every base its room and keeps only the biggest land, so a field must join everyone by land. Leave open ground in the middle too: the siege crate needs a place about as far from everyone (`fights.js`).
-- On the continents every continent has a nature of its own, so rivals start in different country. Check a new shape for seats that keep winning with `node test/fair.js 4 <shape>`.
+- A shape with `land` is built in `LANDS`: a field that is above 0 on land, put together from pieces with `join` and `cut`. `mould` traces the shore from it, gives every base its room and keeps only the biggest land, so a field must join everyone by land. Leave open ground in the middle too: the siege crate needs a place about as far from everyone (`fights.test.ts`).
+- On the continents every continent has a nature of its own, so rivals start in different country. Check a new shape for seats that keep winning with `node tools/lab/fair.js 4 <shape>`.
 - Names of shapes and climates are at most 12 small letters, or the statistics refuse them.
-- Ways round (`quickest`) ignore hills, because going over the top is about as quick as going round. Check that again (`fights.js`) before making slopes steeper.
+- Ways round (`quickest`) ignore hills, because going over the top is about as quick as going round. Check that again (`fights.test.ts`) before making slopes steeper.
 - **Each thing does one thing:** a forest hides, a hill gives a die, water slows and takes the extra die away. Every exception is one more line on the rules page.
 
 ## Water

@@ -1,9 +1,10 @@
 ---
 paths:
   - "src/ai.ts"
-  - "test/brains.js"
-  - "test/cast.js"
-  - "test/tune.js"
+  - "tools/lab/brains.js"
+  - "tools/lab/cast.js"
+  - "test/wars/cast.test.ts"
+  - "tools/lab/tune.js"
 ---
 
 # The computer players
@@ -22,7 +23,7 @@ The comments above `PLAIN`, `MINDS` and `TEMPERS` say what each setting does.
 - Check `--level hard` for length, because whoever picks hard meets only hard rivals.
 
 - **Normal belongs halfway between easy and hard, for a person.** Tempers multiply the level, so a low `guard` or a high `share` there turns some of them into hard rivals. Judge it by someone patient who builds up and then strikes in force, and with two rivals or more: a rival who swallows the others is what beats people.
-- **The campaign has its own numbers** (`FOES`), so that changing normal does not change it. `node test/verify.js --only same` must find every mission the same.
+- **The campaign has its own numbers** (`FOES`), so that changing normal does not change it. `node tools/lab/same.js` must find every mission the same.
 
 ## Tempers
 

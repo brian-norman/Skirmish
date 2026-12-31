@@ -1,12 +1,12 @@
 // Plays the running game from a script: one command per line on stdin. See SKILL.md for the list.
 // node .claude/skills/run-skirmish/driver.js [--phone] [--dark] [--calm] [--rooms] [--url URL] [--out DIR] < script
-import { chromium, devices } from 'playwright';
+import { chromium, devices } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import readline from 'node:readline';
-import serve from '../../../test/serve.js';
-import worker from '../../../test/worker.js';
+import { serve } from '../../../test/support/serve.ts';
+import { startWorker } from '../../../test/support/worker.ts';
 
 const arg = process.argv.slice(2);
 const has = (f) => arg.includes(f);
@@ -312,15 +312,15 @@ const DO = {
   },
 };
 (async () => {
-  let srv;
   if (!site) {
     if (has('--rooms')) {
-      const d = await worker();
-      site = d.site + '/';
-      stop = d.stop;
+      const worker = await startWorker();
+      site = `${worker.site}/`;
+      stop = worker.stop;
     } else {
-      srv = await serve();
-      site = `http://localhost:${srv.address().port}/`;
+      const game = await serve();
+      site = game.url;
+      stop = game.stop;
     }
   }
   browser = await chromium.launch();
@@ -346,7 +346,6 @@ const DO = {
     bad = 1;
   }
   await browser.close();
-  srv?.close();
   await stop();
   process.exit(bad);
 })().catch(async (e) => {

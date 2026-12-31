@@ -4,11 +4,10 @@ paths:
   - "src/relay-client.ts"
   - "worker/relay.ts"
   - "worker/war.ts"
-  - "test/clock.js"
-  - "test/net.js"
-  - "test/pace.js"
-  - "test/relay.js"
-  - "test/room.js"
+  - "test/unit/clock.test.ts"
+  - "test/unit/pace.test.ts"
+  - "test/pages/online/**"
+  - "test/server/**"
 ---
 
 # Online play
@@ -28,4 +27,4 @@ The comments at the top of `net.ts`, `relay.ts` and `war.ts` say how players kee
 - **Teams:** the lobby sends only the mode and each person's side. `Net.teams` works out everyone's team from that, the same in every browser.
 - **Changing the messages:** pages stay open for days, so old and new ones meet in a room. Raise `V` in `net.ts` when they can no longer play together.
 - **A rematch** (`rematch`) stays in the room of the war that ended. Whoever is still on the end screen has no seat in it until they ask (`again`), or a computer would soon play for them. The relay refuses a new war while somebody is still in the old one (`finished`), so `start` asks again for a while.
-- **Connection limit:** the relay limits new connections from one address (`JOINS` in `wrangler.jsonc`), which is why every part of `test/relay.js` starts a relay of its own.
+- **Connection limit:** the relay limits new connections from one address (`JOINS` in `wrangler.jsonc`), which is why every test on the real Worker starts a relay of its own.

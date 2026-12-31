@@ -2,8 +2,9 @@
 paths:
   - "src/campaign.ts"
   - "src/faces.ts"
-  - "test/campaign.js"
-  - "test/missions.js"
+  - "test/pages/campaign.test.ts"
+  - "test/wars/missions.test.ts"
+  - "tools/lab/missions.js"
 ---
 
 # The campaign
@@ -22,7 +23,7 @@ Solo only: one line of missions (`MISSIONS`), each opened by the one before, in 
 ## Words
 
 - **Keep reading low.** A mission has one `quote`, one `task`, one or two rules in `how` and one line at the end (`won`). Nobody says more than about eight words on the map.
-- `test/campaign.js` fails a briefing that is too long, or one whose `how` is hidden until you scroll. On a phone the line of missions slides sideways to leave room for it.
+- `test/pages/campaign.test.ts` fails a briefing that is too long, or one whose `how` is hidden until you scroll. On a phone the line of missions slides sideways to leave room for it.
 - Hint at the past in jokes and in the drawings, never in paragraphs.
 - A new character needs lines in `BANTER` with everyone.
 - **Changing sides is a scene, not a line.** `betray` and `join` events with an `x` and `y` turn the camera there, and `s.mission.tune` changes the music. `crossing` is the one in `bridge`: the war is won by then, so nothing in it can lose it.
@@ -67,6 +68,6 @@ A character is five things:
 It is never chosen: the comment above `STEP` explains `push` and `form`.
 
 - **Where push goes:** into the foe's numbers, training and wits (`sharp`, see `honed` in `ai.ts`; friends always think like `normal`). It is fixed when a mission is built and kept in `s.mission.push`.
-- **Setting it:** the numbers do not rise in order, because the same push is harsher on some maps. Set one so that the bots in `missions.js` win a little less often than in the mission before. `missions.js 8 masterpiece 1.4,1.8,2.2` tries values, with the gifts a player would have by then.
+- **Setting it:** the numbers do not rise in order, because the same push is harsher on some maps. Set one so that the bots in `missions.js` win a little less often than in the mission before. `node tools/lab/missions.js 8 masterpiece 1.4,1.8,2.2` tries values, with the gifts a player would have by then.
 - **Every mission needs a way to be lost,** or push only makes it longer. A loss shows the mission's `tip`, one or two sentences on how to play it better.
 - **Check any balance change with `missions.js`:** every mission is a gate, so plain play must get through each one after a few losses.

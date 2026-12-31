@@ -3,7 +3,7 @@ paths:
   - "src/stats.ts"
   - "worker/stats.ts"
   - "worker/queries.sql"
-  - "test/stats.js"
+  - "test/pages/online/stats.test.ts"
 ---
 
 # Statistics

@@ -15,7 +15,7 @@ With [Node](https://nodejs.org) 24 or newer:
 
 That includes online rooms, and builds the game again whenever a file changes.
 
-The tests take a few minutes, and need the browser of [Playwright](https://playwright.dev), once:
+The tests take a few minutes, and need a browser from [Playwright](https://playwright.dev), once:
 
     npx playwright install chromium
     npm test
@@ -53,4 +53,7 @@ Every push to `main` goes live. To host a copy of your own, see [deploying](.cla
 | `index.html` | The page |
 | `public/` | The logo, `icon.svg`. `favicon.ico` and `apple-touch-icon.png` are the copies that browsers and phones show |
 | `tools/build.js`, `vite.config.ts` | Make the game that goes online, in `dist/` |
+| `test/`, `vitest.config.ts`, `playwright.config.ts` | The tests: rules and whole wars in Node, and the game in a browser |
+| `tools/lab/` | Instruments that measure how wars go, to judge a change by |
+| `tools/test-changed.js` | Runs the tests that a change can break |
 | `oxlint.config.ts`, `tools/lint-rules.js` | What the linter checks, and why |
