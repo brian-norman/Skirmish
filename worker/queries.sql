@@ -51,8 +51,8 @@ FROM wars WHERE mode = 'online' GROUP BY people, computers, level ORDER BY peopl
 SELECT people, rivals AS others, level, count(won) AS finished, round(100.0 * avg(won), 1) AS win_percent
 FROM wars WHERE mode = 'teams' GROUP BY people, others, level ORDER BY people, others;
 
--- Wars given up: started over a day ago and never finished
-SELECT mode, rivals, level, count(*) AS started, sum(ended IS NULL) AS given_up, round(100.0 * sum(ended IS NULL) / count(*), 1) AS percent
+-- Wars given up: started over a day ago and never finished. "replaced" are those among them left for a new war, which is a restart rather than somebody leaving the game.
+SELECT mode, rivals, level, count(*) AS started, sum(ended IS NULL) AS given_up, sum(ended IS NULL AND quit IS 'new') AS replaced, round(100.0 * sum(ended IS NULL) / count(*), 1) AS percent
 FROM wars WHERE started < unixepoch() - 86400 GROUP BY mode, rivals, level ORDER BY mode, rivals, level;
 
 -- Does practice help? Solo win rate by how many solo wars that player had already finished
@@ -71,6 +71,12 @@ FROM wars WHERE mode = 'solo' AND won IS NOT NULL GROUP BY rivals, level ORDER B
 -- Where do people give up on a war? The day they had reached when last seen, for wars never finished and over a day old. An early peak means a dull or confusing start.
 SELECT rivals, level, seconds / 45 + 1 AS day, count(*) AS left_here FROM wars
 WHERE mode = 'solo' AND ended IS NULL AND seconds IS NOT NULL AND started < unixepoch() - 86400 GROUP BY rivals, level, day ORDER BY rivals, level, day;
+
+-- How do people leave a solo war, and were they losing? "new" replaced it with another war, "menu" went to the menu, "hidden" closed the page or looked away. Empty is from before this was counted.
+-- "outnumbered" had less than half the troops of the strongest rival. Few "orders" a minute means somebody did not know what to do.
+SELECT rivals, level, quit, count(*) AS wars, count(DISTINCT player) AS players, round(avg(seconds) / 60, 1) AS minutes, round(avg(acts * 60.0 / max(seconds, 1)), 1) AS orders_a_minute,
+  round(100.0 * avg(CAST(stand AS INTEGER) * 2 < CAST(substr(stand, instr(stand, '.') + 1) AS INTEGER)), 1) AS outnumbered_percent
+FROM wars WHERE mode = 'solo' AND ended IS NULL AND started < unixepoch() - 86400 GROUP BY rivals, level, quit ORDER BY rivals, level, quit;
 
 -- The best sign of fun there is: how often is a finished war followed by another within ten minutes, after a win and after a loss?
 SELECT rivals, level, won, count(*) AS finished, round(100.0 * avg(EXISTS (SELECT 1 FROM wars n WHERE n.player = w.player AND n.war <> w.war AND n.started BETWEEN w.ended AND w.ended + 600)), 1) AS played_again_percent
