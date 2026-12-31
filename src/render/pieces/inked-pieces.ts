@@ -4,8 +4,12 @@ import { PIECES } from './piece-looks.ts';
 
 /** The paths of each piece in `PIECES`. */
 export const PIECE_PATHS: Record<string, PiecePaths> = Object.fromEntries(
-  Object.entries(PIECES).map(([k, p]) => [
-    k,
-    { body: new Path2D(p.body), gap: new Path2D(p.gap || ''), line: new Path2D(p.line || '') },
+  Object.entries(PIECES).map(([name, look]) => [
+    name,
+    {
+      body: new Path2D(look.body),
+      gap: new Path2D(look.gap || ''),
+      line: new Path2D(look.line || ''),
+    },
   ]),
 );

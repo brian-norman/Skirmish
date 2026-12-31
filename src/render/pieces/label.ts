@@ -1,24 +1,34 @@
 // Words in a pill, for all that is written on the map.
 
-/** Words in a pill, in the middle of (x, y). `W`: the width of the screen, for one that must not stick out of it, or 0. */
+/** The height of a pill, and how much wider it is than its words. */
+const HEIGHT = 28;
+const PADDING = 22;
+/** How far it stays from the edges of the screen. */
+const MARGIN = 6;
+/** Letters look right a little below the middle. */
+const LOWERED = 1.5;
+
+/** Words in a pill, in the middle of (x, y). `screenWidth` is for one that must not stick out of the screen, and 0 for all others. */
 export function drawLabel(
   g: CanvasRenderingContext2D,
   text: string,
   x: number,
   y: number,
-  bg: string,
-  fg: string,
-  W: number,
+  background: string,
+  textColour: string,
+  screenWidth: number,
 ) {
   g.font = '700 16px Overpass, system-ui, sans-serif';
-  const w = g.measureText(text).width + 22;
-  if (W) x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
-  g.fillStyle = bg;
+  const width = g.measureText(text).width + PADDING;
+  const middle = screenWidth
+    ? Math.max(width / 2 + MARGIN, Math.min(screenWidth - width / 2 - MARGIN, x))
+    : x;
+  g.fillStyle = background;
   g.beginPath();
-  g.roundRect(x - w / 2, y - 14, w, 28, 14);
+  g.roundRect(middle - width / 2, y - HEIGHT / 2, width, HEIGHT, HEIGHT / 2);
   g.fill();
-  g.fillStyle = fg;
+  g.fillStyle = textColour;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(text, x, y + 1.5);
+  g.fillText(text, middle, y + LOWERED);
 }

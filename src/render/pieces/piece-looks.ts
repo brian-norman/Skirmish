@@ -99,9 +99,15 @@ export const PIECES: Record<PieceName, PieceLook> = {
   }, // the same, on its way out
 };
 
+/** How many times as big a piece is on the map: more than once only for the campaign's own. */
+export const sizeOf = (name: PieceName) => PIECES[name].size || 1;
+
+/** The parts of a piece in its picture, from the lowest up. style.css colours each by its name. */
+const PARTS = ['body', 'gap', 'line', 'shine'] as const;
+
 /** A piece as an SVG picture, for the menus. */
-export const icon = (k: PieceName): string => {
-  const p = PIECES[k];
-  const part = (c: 'body' | 'gap' | 'line' | 'shine') => (p[c] ? `<path class="${c}" d="${p[c]}"/>` : ''); // coloured in style.css
-  return `<svg class="piece${p.size ? ' fine' : ''}" viewBox="-26 -26 52 52" aria-hidden="true"><g transform="rotate(${p.turn || 0})">${(['body', 'gap', 'line', 'shine'] as const).map(part).join('')}</g></svg>`;
+export const icon = (name: PieceName): string => {
+  const look = PIECES[name];
+  const paths = PARTS.map((part) => (look[part] ? `<path class="${part}" d="${look[part]}"/>` : ''));
+  return `<svg class="piece${look.size ? ' fine' : ''}" viewBox="-26 -26 52 52" aria-hidden="true"><g transform="rotate(${look.turn || 0})">${paths.join('')}</g></svg>`;
 };

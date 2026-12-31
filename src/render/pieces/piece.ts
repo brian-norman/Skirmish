@@ -3,13 +3,27 @@ import type { Site } from '../../campaign/types.ts';
 import { GOLD } from '../palette.ts';
 import type { Palette, PieceName } from '../types.ts';
 import { PIECE_PATHS } from './inked-pieces.ts';
-import { PIECES } from './piece-looks.ts';
+import { sizeOf } from './piece-looks.ts';
+
+/** How thick the ink is round a piece and in it, in map units. */
+const OUTLINE = 6;
+const INNER_LINE = 4;
+
+/** Where the top of a tower is before its first stone, and how much higher when it stands, on a tower of its usual size. */
+const TOWER_FOOT = 22;
+const TOWER_HEIGHT = 47;
 
 /** A crown in gold, so it reads on every colour. */
-export function drawCrown(g: CanvasRenderingContext2D, x: number, y: number, r: number, P: Palette) {
+export function drawCrown(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  palette: Palette,
+) {
   g.save();
   g.translate(x, y);
-  g.scale(r / 10, r / 10);
+  g.scale(radius / 10, radius / 10);
   g.beginPath();
   g.moveTo(-10, 6);
   g.lineTo(-11, -5);
@@ -21,7 +35,7 @@ export function drawCrown(g: CanvasRenderingContext2D, x: number, y: number, r: 
   g.closePath();
   g.lineJoin = 'round';
   g.lineWidth = 5;
-  g.strokeStyle = P.ink;
+  g.strokeStyle = palette.ink;
   g.stroke();
   g.fillStyle = GOLD;
   g.fill();
@@ -31,65 +45,66 @@ export function drawCrown(g: CanvasRenderingContext2D, x: number, y: number, r: 
 /** One piece. The campaign's own are bigger, with ink as thick as everyone's. */
 export function drawPiece(
   g: CanvasRenderingContext2D,
-  k: PieceName,
+  name: PieceName,
   x: number,
   y: number,
   fill: string,
-  P: Palette,
+  palette: Palette,
   scale = 1,
 ) {
-  const { body, gap, line } = PIECE_PATHS[k];
-  const n = PIECES[k].size || 1;
-  scale *= n;
+  const { body, gap, line } = PIECE_PATHS[name];
+  const size = sizeOf(name);
   g.save();
   g.translate(x, y);
-  g.scale(scale, scale);
-  g.lineJoin = g.lineCap = 'round';
+  g.scale(scale * size, scale * size);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
   g.fillStyle = fill;
   g.fill(body);
-  g.lineWidth = 6 / n;
-  g.strokeStyle = P.ink;
+  g.lineWidth = OUTLINE / size;
+  g.strokeStyle = palette.ink;
   g.stroke(body);
-  g.fillStyle = P.paper;
+  g.fillStyle = palette.paper;
   g.fill(gap);
-  g.lineWidth = 4 / n;
+  g.lineWidth = INNER_LINE / size;
   g.stroke(line);
   g.restore();
 }
 
-/** A tower going up inside its scaffolding. `k`: how much of it stands. */
+/** A tower going up inside its scaffolding. The `k` of the site says how much of it stands. */
 export function drawTowerInScaffolding(
   g: CanvasRenderingContext2D,
-  { at: [x, y], k }: Site,
+  { at: [x, y], k: built }: Site,
   fill: string,
-  P: Palette,
+  palette: Palette,
 ) {
-  const { size } = PIECES.tower as { size: number }; // it has one
-  const top = 22 - 47 * k;
+  const size = sizeOf('tower');
+  const top = TOWER_FOOT - TOWER_HEIGHT * built;
   g.save();
   g.translate(x, y);
   g.scale(size, size);
-  g.lineCap = g.lineJoin = 'round';
-  g.strokeStyle = P.ink;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.strokeStyle = palette.ink;
   g.save();
   g.beginPath();
   g.rect(-30, top, 60, 60);
   g.clip();
-  drawPiece(g, 'tower', 0, 0, fill, P, 1 / size);
+  drawPiece(g, 'tower', 0, 0, fill, palette, 1 / size);
   g.restore();
   g.lineWidth = 2;
   g.beginPath();
-  if (k < 1) {
+  if (built < 1) {
     g.moveTo(-12, top);
     g.lineTo(12, top);
   }
-  for (const i of [-20, 20]) {
-    g.moveTo(i, 21);
-    g.lineTo(i, -26);
+  for (const postX of [-20, 20]) {
+    g.moveTo(postX, 21);
+    g.lineTo(postX, -26);
   }
-  for (const j of [8, -7, -22]) {
-    g.moveTo(-23, j);
-    g.lineTo(23, j);
+  for (const plankY of [8, -7, -22]) {
+    g.moveTo(-23, plankY);
+    g.lineTo(23, plankY);
   }
   g.stroke();
   g.restore();
