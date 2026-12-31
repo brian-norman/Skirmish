@@ -321,7 +321,7 @@ export interface LakeShores extends MadeFrom<Outline[]> {
 export interface Countryside {
   /** Everything it was made from. It is made again when one of these changes. */
   of: unknown[];
-  c: HTMLCanvasElement;
+  canvas: HTMLCanvasElement;
 }
 /** Where the ground takes after a forest, pond or hill: a circle, and the grid to add it to. */
 export type Halo = [x: number, y: number, radius: number, grid: Float32Array];
@@ -331,10 +331,10 @@ export interface Tiles {
   /** Pixels of the canvas to a map unit. */
   k: number;
   /** The zoom it was painted for, `Camera.z`, which says how much detail there is. */
-  z: number;
+  zoom: number;
   tiles: Map<number, HTMLCanvasElement>;
   /** The same tiles by night, and what lit each: `Lights.near` of then. */
-  lit: Map<number, { c: HTMLCanvasElement; h: number }>;
+  nightTiles: Map<number, { canvas: HTMLCanvasElement; seal: number }>;
   /** `Lights.seal` when all on the screen were last found to be right. Missing until then. */
   seal?: number;
 }
@@ -342,15 +342,15 @@ export interface Tiles {
 export interface PaintedGround {
   /** Everything it was painted from. All of it is painted afresh when one of these changes. */
   of: unknown[];
-  /** The whole map in one small picture: `q` pixels to a map unit, and `far` map units of what lies round it on every side. */
-  wide: { c: HTMLCanvasElement; q: number; far: number };
+  /** The whole map in one small picture: `scale` pixels to a map unit, and `margin` map units of what lies round it on every side. */
+  wide: { canvas: HTMLCanvasElement; scale: number; margin: number };
   /** The tiles for the zoom of now. */
   tiles: Tiles;
   /** Those of the zoom before, until the new ones cover the screen. */
   last: Tiles | null;
   /** The zoom at the last frame, and when it last changed. */
-  z: number;
-  moved: number;
+  zoom: number;
+  zoomedAt: number;
 }
 
 // ---- light -------------------------------------------------------------------------------------------

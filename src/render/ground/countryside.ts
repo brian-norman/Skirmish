@@ -30,7 +30,7 @@ let lastCountryside: Countryside | null = null;
  * in every tile are slow, and the browser's own are speckled, which shows when stretched.
  */
 export function paintCountryside(g: CanvasRenderingContext2D, s: SeenWar, palette: Palette) {
-  const { c: picture } = countrysideOf(s, palette);
+  const { canvas: picture } = countrysideOf(s, palette);
   g.drawImage(picture, 0, 0, picture.width * COUNTRYSIDE_CELL, picture.height * COUNTRYSIDE_CELL);
 }
 
@@ -49,7 +49,7 @@ function countrysideOf(s: SeenWar, palette: Palette): Countryside {
   for (const halo of halosOf(s, moss, heath)) addHalo(halo, width, height);
   mixColours(image.data, moss, heath, palette);
   g.putImageData(image, 0, 0);
-  lastCountryside = { of: sources, c: canvas };
+  lastCountryside = { of: sources, canvas };
   return lastCountryside;
 }
 
