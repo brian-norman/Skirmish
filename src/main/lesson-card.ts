@@ -43,12 +43,7 @@ export const countReadingTime = (card: CardOnScreen) => {
  * Sets what the card says. While a card asks for something the war stands still (`waits`), from when it is asked until the player gives an
  * order, right or wrong. asks: undefined leaves it as it is.
  */
-export const setCard = (
-  card: CardOnScreen,
-  say: string,
-  plain: boolean | number,
-  asks: boolean | undefined,
-) => {
+export const setCard = (card: CardOnScreen, say: string, plain: boolean, asks: boolean | undefined) => {
   if (asks !== undefined) {
     card.waits = asks && (card.waits || !card.asked);
     card.asked = asks;

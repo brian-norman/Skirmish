@@ -10,6 +10,7 @@ import { forgetFinger } from './empty-hand.ts';
 import { buzz } from './haptics.ts';
 import { noteSlip } from './lesson-card.ts';
 import { showNews } from './news.ts';
+import { TIP_GATHER } from './note-list.ts';
 import { toggleRules } from './rules-page.ts';
 import { clearSelection, sendTroops, pickUpTroops, troopsUnderFinger } from './selection.ts';
 import { camera, cameraMotion, hand, learning, session, view } from './state.ts';
@@ -34,9 +35,6 @@ const WHEEL_ZOOM = { pixel: 0.0016, line: 0.05, pinch: 0.01 };
 
 /** How long the hand feels a button, in milliseconds. */
 const BUTTON_BUZZ = 6;
-
-/** The place of `TIPS` that is done by gathering troops. */
-const TIP_GATHER = 0;
 
 /** The page's clock. */
 const seconds = () => performance.now() / 1000;

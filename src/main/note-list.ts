@@ -15,6 +15,14 @@ export const TIPS = [
   'A run-up or a hit from behind rolls an extra die. Attack from two sides',
 ];
 
+/** The places in `TIPS` that are done by gathering troops, by sending them, by putting down a barracks and by taking a building. */
+export const TIP_GATHER = 0;
+export const TIP_SEND = 1;
+export const TIP_BARRACKS = 2;
+export const TIP_TAKE = 3;
+/** The first that goes by itself, as nothing the player does moves it on. All after it do too. The basics of the first war show what those before it say. */
+export const FIRST_TIMED_TIP = 4;
+
 /** Notes explain a thing the first time you meet it, in whatever order that happens. Each is shown once ever. */
 export const NOTES: Record<NoteId, string> = {
   wood: 'Forest: rivals cannot see your troops in here until they are close',

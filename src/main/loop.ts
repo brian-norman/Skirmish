@@ -15,6 +15,7 @@ import { updateLesson } from './practice.ts';
 import { saveWar } from './saves.ts';
 import { growGatherRing } from './selection.ts';
 import { camera, cameraMotion, hand, learning, messages, session, view, viewport } from './state.ts';
+import { FIRST_TIMED_TIP } from './note-list.ts';
 import { prefs } from './storage.ts';
 import { finishTip, noteSurroundings, showHint } from './tips.ts';
 import { stayAwake } from './wake-lock.ts';
@@ -31,8 +32,6 @@ const SAVE_EVERY = 5;
 const PING_LASTS = 0.7;
 const NOTE_LASTS = 11;
 const TIP_LASTS = 14;
-/** The first of `TIPS` that goes by itself. All after it do too. */
-const FIRST_TIMED_TIP = 4;
 
 /** The mark where troops were sent goes at the latest after so many seconds, but never before they have had time to set out. */
 const GOAL_LASTS = 45;

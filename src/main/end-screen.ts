@@ -13,6 +13,7 @@ import { endWords, isPlaceWorthTelling, ordinal, placeOf, takerInWords } from '.
 import type { EndedWar, EndWords } from './end-words.ts';
 import { beginFirstWar } from './first-war.ts';
 import { showFriends, returnToRoom, askForRematch } from './lobby.ts';
+import { LEARNT_ALL } from './menu-choices.ts';
 import { showWarChoices } from './menu.ts';
 import { faceSvg, textElement } from './page-parts.ts';
 import { nameOf, ourselves } from './players.ts';
@@ -20,12 +21,8 @@ import { toggleRules } from './rules-page.ts';
 import { roomToRejoin, saveOnlineWar, saveKey, missionsWon } from './saves.ts';
 import { beginSingleWar } from './single-war.ts';
 import { learning, session } from './state.ts';
-import { PREFS_KEY, CAMPAIGN_KEY, prefs, store } from './storage.ts';
+import { CAMPAIGN_KEY, NO_MORE_TIPS, PREFS_KEY, prefs, store } from './storage.ts';
 import { returnToMenu } from './war.ts';
-
-/** `prefs.learnt` after the practice map, and `prefs.tips` for somebody who needs no more of them. */
-const LEARNT_ALL = 2;
-const NO_MORE_TIPS = 99;
 
 /** Whether the war is over, and ours. */
 export const weHaveWon = () =>
