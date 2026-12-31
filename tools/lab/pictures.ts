@@ -11,7 +11,7 @@
 // frame is asked for here. `performance.now` stands still, or in the scenes marked `slow` goes on a little each time it is asked, so that the ground gets only some of
 // its tiles in a frame. A change to how often it is asked will therefore show there, though nothing is wrong.
 //
-// What it cannot see: anything outside the canvas (main.ts and style.css), how long a frame takes (frames.ts), other browsers and graphics cards. The words are in the
+// What it cannot see: anything outside the canvas (src/main/ and style.css), how long a frame takes (frames.ts), other browsers and graphics cards. The words are in the
 // computer's own font, as nothing is fetched. The wars are played by each version's own simulation, so when that has changed too, it says so and proves nothing.
 //
 // Where things are, in pictures/:

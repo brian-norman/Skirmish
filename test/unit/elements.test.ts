@@ -1,4 +1,4 @@
-// `ELEMENTS` tells main.ts which element each id of the page is. It is only believed by the compiler, so index.html must agree.
+// `ELEMENTS` tells src/main/ which element each id of the page is. It is only believed by the compiler, so index.html must agree.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { ELEMENTS } from '../../src/main/elements.ts';

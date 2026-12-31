@@ -1,7 +1,7 @@
 // How hard the missions are for this player.
 
 // There is no difficulty to choose. `push` is how many the foe starts with and sends, how fast they train more and how sharp they are.
-// Each mission has its own, so that the story gets harder step by step (tools/lab/missions.js measures it), and `form`, how the player has been
+// Each mission has its own, so that the story gets harder step by step (tools/lab/missions.ts measures it), and `form`, how the player has been
 // doing, moves it a little: every loss takes a step off the next try, every win puts half a step back or on top.
 
 /** What share of its `push` a mission gains for each step of `form`. */

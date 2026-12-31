@@ -7,7 +7,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
 const SPEED = 5;
-// In one frame, in ms. main.ts counts no more than 100.
+// In one frame, in ms. src/main/loop.ts counts no more than 100.
 const LONGEST_FRAME = 90;
 
 // In the page, before anything of the game's.

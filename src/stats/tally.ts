@@ -1,4 +1,4 @@
-// What is counted while a war goes on, for the statistics: what tools/lab/metrics.js needs to judge real wars as it does simulated ones.
+// What is counted while a war goes on, for the statistics: what tools/lab/metrics.ts needs to judge real wars as it does simulated ones.
 import type { StatProgress } from '../protocol.ts';
 import type { GameEvent, Piece, PlayerId, Player, State, StructKind } from '../sim/types.ts';
 
@@ -28,7 +28,7 @@ export interface Tally {
   told?: number;
 }
 
-/** Seconds without anything happening to someone before it counts as dead air, as in tools/lab/metrics.js. */
+/** Seconds without anything happening to someone before it counts as dead air, as in tools/lab/metrics.ts. */
 const LULL = 15;
 /** The last day of a war whose dawn is told in the story. */
 const STORY_DAYS = 40;

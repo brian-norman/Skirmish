@@ -1,4 +1,4 @@
-// What idle troops do by themselves. Whole scenes are in fights.test.ts, and here is who is sent where.
+// What idle troops do by themselves. Whole scenes are in test/unit/fights/, and here is who is sent where.
 import { describe, expect, test } from 'vitest';
 import * as Sim from '../../../../src/sim.ts';
 import { rally } from '../../../../src/sim/phases/rally.ts';
