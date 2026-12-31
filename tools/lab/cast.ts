@@ -1,12 +1,12 @@
 // Is every temper (TEMPERS in ai.ts) a real somebody? Each must win its share, and play so differently that a person could tell.
-//   node tools/lab/cast.js [players, 4] [wars, 160] [level, normal] [raider.guard=0.5,warlord.likes.base=2, to try other numbers]
-// Under each temper: how far it is from the average of all, in the usual gaps between equal computers (USUAL in metrics.js). Beyond 0.5 somebody would notice.
+//   node tools/lab/cast.ts [players, 4] [wars, 160] [level, normal] [raider.guard=0.5,warlord.likes.base=2, to try other numbers]
+// Under each temper: how far it is from the average of all, in the usual gaps between equal computers (USUAL in metrics.ts). Beyond 0.5 somebody would notice.
 // test/wars/cast.test.ts asks the same, and fails if one of them is nobody.
 import { farm, isHand, work } from './farm.ts';
 import * as Sim from '../../src/sim.ts';
 import * as AI from '../../src/ai.ts';
-import * as P from './strategies.js';
-import * as M from './metrics.js';
+import * as P from './strategies.ts';
+import * as M from './metrics.ts';
 
 const H = 1 / 30;
 

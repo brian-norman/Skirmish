@@ -1,9 +1,9 @@
-// Can the campaign's missions be won, and lost, and do they get harder? Bots of different skill play each one: node tools/lab/missions.js [wars] [mission or foe]
+// Can the campaign's missions be won, and lost, and do they get harder? Bots of different skill play each one: node tools/lab/missions.ts [wars] [mission or foe]
 //   idle   touches nothing and must always lose
 //   plain  takes what is free, then throws everyone at the goal
 //   keen   also flanks, spends what mornings bring, and waits for a proper army
 // with whatever friends have taught you by then, at the mission's own strength (f0), after a run of losses (f-3) and on a roll (f1.5), see `form` in campaign.ts. To find the right `push`
-// for a mission, try some: node tools/lab/missions.js 8 masterpiece 1.4,1.8,2.2
+// for a mission, try some: node tools/lab/missions.ts 8 masterpiece 1.4,1.8,2.2
 // A `real` mission is an ordinary war, so there the computer itself plays for you: plain is one that thinks slowly, keen one that thinks well
 // test/wars/missions.test.ts plays them all and fails if one cannot be won, or the story does not get harder.
 import * as Sim from '../../src/sim.ts';

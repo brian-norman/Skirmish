@@ -1,10 +1,10 @@
-// How long does a step of the simulation take? node tools/lab/speed.js [commit to compare with, e.g. origin/main]
+// How long does a step of the simulation take? node tools/lab/speed.ts [commit to compare with, e.g. origin/main]
 // The same wars for everyone, with the computers of today. With a commit: its simulation against this one. Times are the best of three rounds, as other programs only ever make it slower.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import cp from 'node:child_process';
-import { NOW, load, mainFile, passOn, put, sourcesOf } from './versions.js';
+import { NOW, load, mainFile, passOn, put, sourcesOf } from './versions.ts';
 
 const H = 1 / 30;
 if (process.argv[2] === 'time') {

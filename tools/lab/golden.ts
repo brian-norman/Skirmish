@@ -2,7 +2,7 @@
 // went differently, and test/pages/engines.test.ts plays some of them in every browser. After a change that is meant to alter how
 // wars go, record them again:  node tools/lab/golden.ts
 // Wars of 2 to 8 at every level, in teams, and every mission: on its own, and at each end and the middle of its strength.
-// same.js asks the same of another commit. This needs no old source files, so it also works when those have moved.
+// same.ts asks the same of another commit. This needs no old source files, so it also works when those have moved.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

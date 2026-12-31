@@ -1,5 +1,5 @@
 // What "short, dramatic and fair" means, as numbers. How to decide with them is in .claude/rules/measuring.md.
-// Everything here works on the plain records lab.js keeps of each war, so a definition can change without playing again.
+// Everything here works on the plain records lab.ts keeps of each war, so a definition can change without playing again.
 const DAY = 45;
 const SURE = 0.8;
 const STEP = 5; // seconds in a day, the chance at which a war counts as decided, seconds between samples
@@ -288,7 +288,7 @@ const MEASURES = [
   },
 ];
 // How differently the players at one table play: the usual gap between two of them over how often they do what, against the gap that luck alone makes
-// between equal computers. USUAL holds the spread of each trait (TRAITS in strategies.js), and LUCK the gap, among computers that were all alike.
+// between equal computers. USUAL holds the spread of each trait (TRAITS in strategies.ts), and LUCK the gap, among computers that were all alike.
 const USUAL = {
   first: 2.58,
   abroad: 5.29,
@@ -407,7 +407,7 @@ function honest(R) {
 }
 
 // ---- strategies against each other -------------------------------------------------
-// From wars between the plans in strategies.js. A win share of 1 is an even one: half the duels, a quarter of the wars of four.
+// From wars between the plans in strategies.ts. A win share of 1 is an even one: half the duels, a quarter of the wars of four.
 const PULL = Math.log(2) / 0.2; // how fast people drift to what wins: twice as many pick a plan that wins 60% of its duels as one that wins 50%
 const band = (n) => (n < 3 ? [0.8, 1.2] : n < 4 ? [0.7, 1.35] : [0.6, 1.5]);
 const KNOWN = 8; // viable: neither below nor above this. KNOWN: how many wars a guess at a match-up is worth

@@ -1,5 +1,5 @@
 // Plays AI-only games headlessly, one process per player count.
-//   node tools/lab/balance.js [games] [level]
+//   node tools/lab/balance.ts [games] [level]
 import * as Sim from '../../src/sim.ts';
 import * as AI from '../../src/ai.ts';
 import cp from 'node:child_process';

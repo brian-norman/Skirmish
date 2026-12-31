@@ -1,4 +1,4 @@
-// How long does a frame take in a crowded war? node tools/lab/frames.js [commit to compare with, e.g. origin/main]
+// How long does a frame take in a crowded war? node tools/lab/frames.ts [commit to compare with, e.g. origin/main]
 // The real page and its own loop, in two late wars of eight, with the camera still, moving and zooming, by day and at night. Each frame counts until its last pixel
 // is drawn. There is no graphics card here, so filling the screen looks dearer than it is on a phone; the worst frame is what people feel as a stutter. Prints, never fails.
 import fs from 'node:fs';
@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test';
 import { builtGame, serve } from '../../test/support/serve.ts';
 import * as Sim from '../../src/sim.ts';
 import * as AI from '../../src/ai.ts';
-import { builtAt } from './versions.js';
+import { builtAt } from './versions.ts';
 
 const ref = process.argv[2];
 const H = 1 / 30;

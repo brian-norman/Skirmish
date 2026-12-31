@@ -1,4 +1,4 @@
-// The catalog of strategies: plans people are likely to follow, each as a script a computer can play. `lab.js --suite strategies` plays them
+// The catalog of strategies: plans people are likely to follow, each as a script a computer can play. `lab.ts --suite strategies` plays them
 // against each other and counts how many are worth playing. .claude/rules/measuring.md says how to read it.
 //
 // { id, words,       what a person would say they are doing
@@ -345,7 +345,7 @@ const CATALOG = [
     },
   },
 ];
-// Entries of RULES that nobody can build a plan on, and why. A new rule must be used by a strategy or stand here: `lab.js check` insists.
+// Entries of RULES that nobody can build a plan on, and why. A new rule must be used by a strategy or stand here: `lab.ts check` insists.
 const AMBIENT = {
   daySeconds: 'pace',
   evening: "a picture, and the campaign's bees",

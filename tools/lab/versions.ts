@@ -98,7 +98,7 @@ export async function builtAt(ref, temporary) {
     cp.execFileSync('tar', ['-xf', archive, '-C', from]);
   }
   if (!fs.existsSync(path.join(from, 'src'))) return path.join(from, 'public');
-  const { build } = await import('../build.js'); // Vite takes a moment to load, and the other scripts do not need it
+  const { build } = await import('../build.ts'); // Vite takes a moment to load, and the other scripts do not need it
   const to = path.join(temporary, 'dist');
   await build({ root: from, to });
   return to;

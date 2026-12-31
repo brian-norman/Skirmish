@@ -1,5 +1,5 @@
 // Plays one war from start to end and reduces everything that happens in it to a hash, so two versions of the game can be
-// compared exactly. Shared by same.js (against another commit), and the tests golden and engines (against the hashes in golden.json).
+// compared exactly. Shared by same.ts (against another commit), and the tests golden and engines (against the hashes in golden.json).
 // The last of these runs it inside a browser, so nothing here may need Node.
 import type * as AIModule from '../../src/ai.ts';
 import type * as CampaignModule from '../../src/campaign.ts';

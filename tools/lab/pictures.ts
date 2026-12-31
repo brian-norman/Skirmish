@@ -1,4 +1,4 @@
-// Does the game still draw exactly the same pictures? node tools/lab/pictures.js <commit or folder> [part of a scene's name]
+// Does the game still draw exactly the same pictures? node tools/lab/pictures.ts <commit or folder> [part of a scene's name]
 // For work on the drawing that must not change it: src/render.ts and what is behind it. Both versions are built and opened in Chromium, given the
 // same wars and the same views, and asked for the same frames one after the other. Every pixel must be the same. It ends with an error when one is not, and
 // leaves both pictures and one of where they differ in a temporary folder.
@@ -11,7 +11,7 @@
 // frame is asked for here. `performance.now` stands still, or in the scenes marked `slow` goes on a little each time it is asked, so that the ground gets only some of
 // its tiles in a frame. A change to how often it is asked will therefore show there, though nothing is wrong.
 //
-// What it cannot see: anything outside the canvas (main.ts and style.css), how long a frame takes (frames.js), other browsers and graphics cards. The words are in the
+// What it cannot see: anything outside the canvas (main.ts and style.css), how long a frame takes (frames.ts), other browsers and graphics cards. The words are in the
 // computer's own font, as nothing is fetched. The wars are played by each version's own simulation, so when that has changed too, it says so and proves nothing.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,7 +22,7 @@ import * as AI from '../../src/ai.ts';
 import * as Campaign from '../../src/campaign.ts';
 import * as Sim from '../../src/sim.ts';
 import * as Lesson from '../../src/tutorial.ts';
-import { builtAt } from './versions.js';
+import { builtAt } from './versions.ts';
 
 const STEP = 1 / 30;
 const DAY = Sim.RULES.daySeconds;
@@ -641,7 +641,7 @@ async function checkSmallPictures(pages) {
 async function main() {
   const [ref, part = ''] = process.argv.slice(2);
   if (!ref) {
-    console.log('Compare with what? node tools/lab/pictures.js <commit or folder> [part of a scene’s name]');
+    console.log('Compare with what? node tools/lab/pictures.ts <commit or folder> [part of a scene’s name]');
     process.exitCode = 2;
     return;
   }

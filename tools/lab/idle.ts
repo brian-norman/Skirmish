@@ -1,4 +1,4 @@
-// How long does someone who never touches the controls last? node tools/lab/idle.js
+// How long does someone who never touches the controls last? node tools/lab/idle.ts
 import * as Sim from '../../src/sim.ts';
 import * as AI from '../../src/ai.ts';
 import cp from 'node:child_process';

@@ -1,4 +1,4 @@
-// One page on how the game is doing, to find what to improve and to judge what was changed: node tools/lab/improve.js [--vs origin/main] [--quick]
+// One page on how the game is doing, to find what to improve and to judge what was changed: node tools/lab/improve.ts [--vs origin/main] [--quick]
 // It only runs the other tools, one after the other as each uses every core. .claude/skills/improve-sim says how to work with it. --quick: fewer wars, for a first look.
 import cp from 'node:child_process';
 import path from 'node:path';
@@ -20,14 +20,14 @@ const run = (title, file, ...a) => {
   return r.stdout;
 };
 const vs = ref ? ['--vs', ref] : [];
-run('Speed', 'speed.js', ...(ref ? [ref] : []));
-const card = run('Short, dramatic, fair, varied', 'lab.js', '2,4', '--wars', wars, ...vs);
-const skill = run('Does the better computer win?', 'lab.js', '2,4', '--suite', 'skill', '--wars', wars);
-const cast = run('Is every rival somebody?', 'cast.js', 4, wars);
+run('Speed', 'speed.ts', ...(ref ? [ref] : []));
+const card = run('Short, dramatic, fair, varied', 'lab.ts', '2,4', '--wars', wars, ...vs);
+const skill = run('Does the better computer win?', 'lab.ts', '2,4', '--suite', 'skill', '--wars', wars);
+const cast = run('Is every rival somebody?', 'cast.ts', 4, wars);
 if (ref) {
   run(
     'Is the computer cleverer?',
-    'brains.js',
+    'brains.ts',
     '2,4',
     '--vs',
     ref,
@@ -37,7 +37,7 @@ if (ref) {
     quick ? 30 : 80,
   );
 }
-const aims = ref ? run('', 'lab.js', '2,4', '--wars', wars) : ''; // a comparison does not say what misses its aim. These wars are kept, so asking is free
+const aims = ref ? run('', 'lab.ts', '2,4', '--wars', wars) : ''; // a comparison does not say what misses its aim. These wars are kept, so asking is free
 let who = '';
 const lines = [card, aims, skill, cast]
   .join('\n')

@@ -1,7 +1,7 @@
 // Puts the game in dist/, which is what Cloudflare serves: index.html and src/ made into one page, one script and one stylesheet
 // by Vite (vite.config.ts), and public/ as it is. The script and stylesheet are named after what is in them, so the same
 // sources always give the same files, and index.html can tell when it was served without the ones it belongs to.
-// Wrangler runs this by itself (`build` in wrangler.jsonc), so nobody has to: node tools/build.js
+// Wrangler runs this by itself (`build` in wrangler.jsonc), so nobody has to: node tools/build.ts
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

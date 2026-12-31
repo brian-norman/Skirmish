@@ -1,10 +1,10 @@
 // While an update spreads, a browser can be given a page without the files that belong to it, and must sort itself out. And the build
-// in tools/build.js must be safe to run at any time, as several copies of wrangler do.
+// in tools/build.ts must be safe to run at any time, as several copies of wrangler do.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Browser, Page, Route } from '@playwright/test';
-import { build } from '../../tools/build.js';
+import { build } from '../../tools/build.ts';
 import { expect, test as base } from '../support/game-page.ts';
 import { serve } from '../support/serve.ts';
 

@@ -1,5 +1,5 @@
 // Do these rules still play exactly the same wars as another commit? For changes to sim.ts or ai.ts that should only make them faster.
-//   node tools/lab/same.js [commit, origin/main if left out] [wars of each kind, 2]
+//   node tools/lab/same.ts [commit, origin/main if left out] [wars of each kind, 2]
 // Compares every event, the fingerprint of every second and the whole state every ten, in wars of 2 to 8, in teams, and in every mission.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { farm, isHand, work } from './farm.ts';
 import { replay } from './replay.ts';
-import { NOW, load, put, sourcesOf } from './versions.js';
+import { NOW, load, put, sourcesOf } from './versions.ts';
 
 const MODULES = ['sim', 'ai', 'campaign'];
 if (isHand) {

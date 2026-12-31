@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const SHIPPED =
-  /^(src\/|public\/|worker\/|index\.html$|tools\/build\.js$|(vite|playwright)\.config\.ts$|wrangler\.jsonc$|package(-lock)?\.json$)/;
+  /^(src\/|public\/|worker\/|index\.html$|tools\/build\.ts$|(vite|playwright)\.config\.ts$|wrangler\.jsonc$|package(-lock)?\.json$)/;
 const since = process.argv[2] ?? 'origin/main';
 
 function run(command, args) {

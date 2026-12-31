@@ -1,8 +1,8 @@
 // Can the campaign's missions be won, and lost, and do they get harder? Bots of different skill play each one. For one mission by
-// itself, or to try other values of `push`:  node tools/lab/missions.js
+// itself, or to try other values of `push`:  node tools/lab/missions.ts
 import { beforeAll, expect, test } from 'vitest';
 import * as Campaign from '../../src/campaign.ts';
-import { playMissions, verdicts } from '../../tools/lab/missions.js';
+import { playMissions, verdicts } from '../../tools/lab/missions.ts';
 
 let judged: ReturnType<typeof verdicts>;
 

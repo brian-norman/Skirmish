@@ -4,9 +4,9 @@ import { expect, test } from 'vitest';
 // The lab loads the game by itself. These tell vitest --changed that a change to it needs this test.
 import '../../src/sim.ts';
 import '../../src/ai.ts';
-import { gameOf, lived, loaded, play, rulesOf, tables, wars } from '../../tools/lab/lab.js';
-import * as M from '../../tools/lab/metrics.js';
-import * as P from '../../tools/lab/strategies.js';
+import { gameOf, lived, loaded, play, rulesOf, tables, wars } from '../../tools/lab/lab.ts';
+import * as M from '../../tools/lab/metrics.ts';
+import * as P from '../../tools/lab/strategies.ts';
 
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
 const war = (rows, o = {}) => ({
@@ -172,7 +172,7 @@ test('the catalog has a strategy for every rule', () => {
     .soft(
       lost.length,
       lost.length
-        ? `a rule no strategy uses: ${lost.join(', ')}. Add one to tools/lab/strategies.js, or say in AMBIENT why nobody can plan around it`
+        ? `a rule no strategy uses: ${lost.join(', ')}. Add one to tools/lab/strategies.ts, or say in AMBIENT why nobody can plan around it`
         : 'every rule has a strategy that uses it, or a reason why not',
     )
     .toBeFalsy();

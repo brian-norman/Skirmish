@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
-import { build } from '../../tools/build.js';
+import { build } from '../../tools/build.ts';
 
 const GAME = path.join(import.meta.dirname, '../../dist');
 const TYPES: Record<string, string> = {

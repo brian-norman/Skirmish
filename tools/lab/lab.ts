@@ -1,24 +1,24 @@
-// Is it short, dramatic and fair? Plays computer wars and judges them by the measures in metrics.js (how to decide: .claude/rules/measuring.md).
-//   node tools/lab/lab.js                        scorecard for four players
-//   node tools/lab/lab.js 2,3,6 --wars 60        other numbers of players, and how many wars of each
-//   node tools/lab/lab.js --set crown.lead=1.1   today's game against the same wars with another rule value
-//   node tools/lab/lab.js --mod idea.mjs         or with a rule that does not exist yet: export default (Sim, AI) => ({ start(s), tick(s), strategies: [] })
-//   node tools/lab/lab.js --vs origin/main              the files as they are now against another commit
-//   node tools/lab/lab.js --suite skill          one hard computer among normal ones. Also: styles, cards
-//   node tools/lab/lab.js 2,4 --suite strategies every plan in strategies.js against every other: how many are worth playing? --wars is per pair in a duel,
+// Is it short, dramatic and fair? Plays computer wars and judges them by the measures in metrics.ts (how to decide: .claude/rules/measuring.md).
+//   node tools/lab/lab.ts                        scorecard for four players
+//   node tools/lab/lab.ts 2,3,6 --wars 60        other numbers of players, and how many wars of each
+//   node tools/lab/lab.ts --set crown.lead=1.1   today's game against the same wars with another rule value
+//   node tools/lab/lab.ts --mod idea.mjs         or with a rule that does not exist yet: export default (Sim, AI) => ({ start(s), tick(s), strategies: [] })
+//   node tools/lab/lab.ts --vs origin/main              the files as they are now against another commit
+//   node tools/lab/lab.ts --suite skill          one hard computer among normal ones. Also: styles, cards
+//   node tools/lab/lab.ts 2,4 --suite strategies every plan in strategies.ts against every other: how many are worth playing? --wars is per pair in a duel,
 //                                           tables in all with more players. --only a,b shows just these, and works with --set, --mod and --vs like the scorecard
-//   node tools/lab/lab.js --shape mere           only one shape of map (SHAPES in sim.ts), with any of the above
-//   node tools/lab/lab.js --real wars.json       real wars, from the stats database, by the same measures. The end of worker/queries.sql says how to get the file
+//   node tools/lab/lab.ts --shape mere           only one shape of map (SHAPES in sim.ts), with any of the above
+//   node tools/lab/lab.ts --real wars.json       real wars, from the stats database, by the same measures. The end of worker/queries.sql says how to get the file
 // Also --level easy|normal|hard and --shapes (length by kind of map). Wars already played with the same rules are kept in tools/lab/.lab,
 // so asking again is free, and asking for more wars only plays the new ones.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
-import * as M from './metrics.js';
-import * as P from './strategies.js';
+import * as M from './metrics.ts';
+import * as P from './strategies.ts';
 import os from 'node:os';
-import { load, loadScript, put, sourcesOf } from './versions.js';
+import { load, loadScript, put, sourcesOf } from './versions.ts';
 
 const HOME = path.join(import.meta.dirname, '.lab');
 const CAP = 25;
@@ -868,7 +868,7 @@ async function main() {
     else if (/^--(wars|level|set|mod|vs|suite|real|only|shape)$/.test(a) && args[i + 1]) {
       opt[a.slice(2)] = args[++i];
     } else {
-      console.error(`what is ${a}? See the top of tools/lab/lab.js`);
+      console.error(`what is ${a}? See the top of tools/lab/lab.ts`);
       process.exit(2);
     }
   }
@@ -877,7 +877,7 @@ async function main() {
     !['easy', 'normal', 'hard'].includes(opt.level) ||
     (opt.wars && !(opt.wars >= (opt.suite === 'strategies' ? 2 : 6)))
   ) {
-    console.error('see the top of tools/lab/lab.js');
+    console.error('see the top of tools/lab/lab.ts');
     process.exit(2);
   }
   if (opt.real) return real(JSON.parse(fs.readFileSync(opt.real, 'utf8')), opt);
@@ -893,7 +893,7 @@ async function main() {
       process.exit(2);
     }
     if (only && who.some((n) => n > 2)) {
-      console.error('--only is for duels: node tools/lab/lab.js 2 --suite strategies --only ...');
+      console.error('--only is for duels: node tools/lab/lab.ts 2 --suite strategies --only ...');
       process.exit(2);
     }
     const sets = who.flatMap((n) =>

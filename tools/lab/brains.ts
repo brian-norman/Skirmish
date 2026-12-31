@@ -1,13 +1,13 @@
 // Is the computer cleverer than it was? Some seats at a table are played by ai.ts as it is now and the others by another version, under today's rules.
-//   node tools/lab/brains.js [players, 2,4] [--vs origin/main or now or an ai.ts] [--level hard] [--maps 60] [--set hard.pincer=false,hard.want.castle=1]
+//   node tools/lab/brains.ts [players, 2,4] [--vs origin/main or now or an ai.ts] [--level hard] [--maps 60] [--set hard.pincer=false,hard.want.castle=1]
 // Half the seats are new (one seat with an odd number of players), and every map is played again with the seats swapped, so two equal versions tie exactly.
 // --set changes LEVELS on the new side only, and with --vs now that is all there is between them: what is this habit worth?
-// Wins are shown against an even share, 1.00×. tune.js uses this to look for better numbers by itself.
+// Wins are shown against an even share, 1.00×. tune.ts uses this to look for better numbers by itself.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import cp from 'node:child_process';
-import { NOW, load, mainFile, passOn, put, sourcesOf } from './versions.js';
+import { NOW, load, mainFile, passOn, put, sourcesOf } from './versions.ts';
 
 const change = (LEVELS, set) => {
   for (const kv of set) {
