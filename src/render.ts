@@ -166,15 +166,17 @@ function absorb(s: SeenWar, view: Frame) {
               : e.k === 'break'
                 ? 2
                 : 0;
-    if (hit) quake = Math.min(18, Math.max(quake, hit * (seen ? 1 : 0.25)));
+    if (hit) motion.shake = Math.min(18, Math.max(motion.shake, hit * (seen ? 1 : 0.25)));
     if ((e.k === 'take' && e.b === 'base' && seen) || e.k === 'out') burst(e, e.k === 'out' ? 54 : 30, now);
   }
 }
-let quake = 0; // how far the ground shakes, in pixels
 let was = 0; // when the last frame was
 // Little movements that belong to the picture, not the war: arriving, hopping to an order, lunging in a duel.
-let born = new WeakMap<object, number>(); // when each thing was first seen
-let hops = new WeakMap<object, number>(); // when each troop hops
+const motion = {
+  shake: 0, // how far the ground shakes, in pixels
+  firstSeen: new WeakMap<object, number>(), // when each thing was first seen
+  hopAt: new WeakMap<object, number>(), // when each troop hops
+};
 const lunge = new Map<TroopId, Lunge>();
 const rattle = new Map<WallId, number>(); // when each wall was last struck
 const beat = new Map<StructId, number>(); // when each building last trained a troop
@@ -182,13 +184,13 @@ const shoreside = new WeakMap<object, boolean>(); // castles whose reach ends at
 const back = (u: number) => 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; // overshoots a little, then settles
 // How long ago it was first seen. Now, if this is the first time.
 const age = (o: object, now: number) => {
-  let t = born.get(o);
-  if (t === undefined) born.set(o, (t = now));
+  let t = motion.firstSeen.get(o);
+  if (t === undefined) motion.firstSeen.set(o, (t = now));
   return now - t;
 };
 /** Makes troops hop, one after another, because they were picked up or have an order. `now` is `View.now`. */
 function hop(list: readonly Seen<Troop>[], now: number): void {
-  list.forEach((t, i) => hops.set(t, now + Math.min(0.12, i * 0.003)));
+  list.forEach((t, i) => motion.hopAt.set(t, now + Math.min(0.12, i * 0.003)));
 }
 // `n` bits fly off where a building was taken or somebody is out
 function burst(e: Extract<SeenEvent, { k: 'take' | 'out' }>, n: number, now: number) {
@@ -1662,11 +1664,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
   const { cam, W, H, dpr, now } = view;
   const z = cam.z;
   absorb(s, view);
-  quake *= Math.exp(-Math.min(0.1, now - was) * 5.5);
+  motion.shake *= Math.exp(-Math.min(0.1, now - was) * 5.5);
   was = now;
-  if (quake < 0.2) quake = 0;
-  const jx = quake * Math.sin(now * 61);
-  const jy = quake * Math.sin(now * 47 + 2);
+  if (motion.shake < 0.2) motion.shake = 0;
+  const jx = motion.shake * Math.sin(now * 61);
+  const jy = motion.shake * Math.sin(now * 47 + 2);
   const { night, red, soon } = sky(s);
   const flashes: Flash[] = night
     ? fx
@@ -1685,8 +1687,8 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
   const far = Math.max(1, Math.min(1.8, 0.42 / z));
   const big = (k: PieceName) => (PIECES[k].size ? far : 1); // on a map seen from far off, the campaign's own places stand out
 
-  const mx = (W / 2 + quake) / z;
-  const my = (H / 2 + quake) / z;
+  const mx = (W / 2 + motion.shake) / z;
+  const my = (H / 2 + motion.shake) / z;
   const on = (x: number, y: number, d: number) =>
     Math.abs(x - cam.x) < mx + d && Math.abs(y - cam.y) < my + d; // is it on the screen, if it reaches d far?
   if (!lit) {
@@ -1977,7 +1979,7 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     let r = 1;
     if (!view.calm) {
       const a = age(t, now);
-      const h = now - (hops.get(t) ?? -9);
+      const h = now - (motion.hopAt.get(t) ?? -9);
       r =
         (a < 0.28 ? Math.max(0.05, back(a / 0.28)) : 1) *
         (h > 0 && h < 0.24 ? 1 + 0.38 * Math.sin((h / 0.24) * Math.PI) : 1);
@@ -2618,9 +2620,9 @@ function label(
 /** Forgets every effect and little movement, for another war. */
 function clear(): void {
   fx.length = 0;
-  quake = 0;
-  born = new WeakMap();
-  hops = new WeakMap();
+  motion.shake = 0;
+  motion.firstSeen = new WeakMap();
+  motion.hopAt = new WeakMap();
   lunge.clear();
   rattle.clear();
   beat.clear();
