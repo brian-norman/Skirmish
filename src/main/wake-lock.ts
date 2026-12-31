@@ -2,36 +2,47 @@
 import { $ } from './elements.ts';
 import { session } from './state.ts';
 
+/** After so many refusals it stops asking. */
+const MOST_REFUSALS = 3;
+
 /** What keeps the phone awake, while there is one. */
 let wakeLock: WakeLockSentinel | null = null;
 /** One has been asked for, or is being let go. */
-let wakeLockPending = false;
+let isPending = false;
 /** How many times that was refused. */
 let timesRefused = 0;
 
-/** Keeps the phone awake while a war is on. Called every frame. After three refusals it stops asking. */
+/** Whether a war is going on, and somebody looks at it. */
+const isWarOn = () =>
+  !session.demo &&
+  !document.hidden &&
+  $('paused').hidden &&
+  $('end').hidden &&
+  (session.online || session.speed > 0);
+
+/** Asks for a lock. The browser takes it back by itself when the page is out of sight. */
+async function takeLock() {
+  wakeLock = await navigator.wakeLock.request('screen');
+  wakeLock.addEventListener('release', () => {
+    wakeLock = null;
+  });
+}
+
+/** Keeps the phone awake while a war is on. Called every frame. */
 export async function stayAwake() {
-  const want =
-    !session.demo &&
-    !document.hidden &&
-    $('paused').hidden &&
-    $('end').hidden &&
-    (session.online || session.speed > 0);
-  if (timesRefused >= 3 || wakeLockPending || !navigator.wakeLock || want === !!wakeLock) return;
-  wakeLockPending = true;
+  const isWanted = isWarOn();
+  if (timesRefused >= MOST_REFUSALS || isPending || !navigator.wakeLock || isWanted === !!wakeLock) return;
+  isPending = true;
   try {
-    if (want) {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => {
-        wakeLock = null;
-      });
+    if (isWanted) {
+      await takeLock();
     } else {
-      await wakeLock!.release();
+      await wakeLock?.release();
       wakeLock = null;
     }
   } catch {
     wakeLock = null;
     timesRefused++;
   }
-  wakeLockPending = false;
+  isPending = false;
 }
