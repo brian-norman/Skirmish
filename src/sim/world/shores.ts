@@ -3,99 +3,164 @@ import { rnd } from '../chance.ts';
 import { cos, lengthOf, sin, TAU } from '../exact-math.ts';
 import { inside, segDist } from '../geometry.ts';
 import { RULES } from '../rules.ts';
-import type { Outline, Shape, State } from '../types.ts';
+import type { Outline, Point, Shape, State, Struct } from '../types.ts';
 
-/** The outline of a lake with a wobbly shore, at most 1 + 2 * wild times r across. */
-export function lakeOutline(s: State, x: number, y: number, r: number, wild: number) {
-  const a = rnd(s) * TAU;
-  const b = rnd(s) * TAU;
-  const long = 1 - rnd(s) * 0.22;
+/** A lake has a corner about every so many map units along its radius, but never fewer than this. */
+const LAKE_UNITS_PER_CORNER = 8;
+const FEWEST_LAKE_CORNERS = 18;
+
+/** How many corners a coast has. */
+const COAST_CORNERS = 120;
+/** How much sea there is between the coast and the edge of the map, before it wobbles. */
+const SEA_AT_EDGE = 20;
+/** How near to the edge of the map the coast may come. */
+const COAST_MARGIN = 10;
+/** How much the coast wobbles, as a share of the way out from the middle. */
+const COAST_WOBBLE = 0.035;
+/** How much land there is at least between a gate and a corner of the coast, and a stretch of it. */
+const LAND_TO_CORNER = 62;
+const LAND_TO_STRETCH = 44;
+/** How far a corner is moved out at a time when its stretch comes too near, and how many times at most all of them are looked at. */
+const PUSH_STEP = 9;
+const PUSH_ROUNDS = 6;
+
+/** A bay: the angle at which it bites into the land, and how deep, as a share of the way to the middle. */
+interface Bay {
+  angle: number;
+  depth: number;
+}
+
+/** The outline of a lake with a wobbly shore, at most 1 + 2 * wild times `radius` from its middle. Four random draws. */
+export function lakeOutline(s: State, x: number, y: number, radius: number, wild: number): Outline {
+  const wobbleOfTwo = rnd(s) * TAU;
+  const wobbleOfThree = rnd(s) * TAU;
+  const narrowing = 1 - rnd(s) * 0.22;
   const turn = rnd(s) * TAU;
-  const c = cos(turn);
-  const q = sin(turn);
-  const n = Math.max(18, Math.round(r / 8));
-  const out: Outline = [];
-  for (let i = 0; i < n; i++) {
-    const t = (i * TAU) / n;
-    const k = r * (1 + wild * (cos(2 * t + a) + cos(3 * t + b)));
-    const u = cos(t) * k;
-    const v = sin(t) * k * long;
-    out.push([Math.round(x + u * c - v * q), Math.round(y + u * q + v * c)]);
+  const cosTurn = cos(turn);
+  const sinTurn = sin(turn);
+  const corners = Math.max(FEWEST_LAKE_CORNERS, Math.round(radius / LAKE_UNITS_PER_CORNER));
+  const outline: Outline = [];
+  for (let i = 0; i < corners; i++) {
+    const angle = (i * TAU) / corners;
+    const far = radius * (1 + wild * (cos(2 * angle + wobbleOfTwo) + cos(3 * angle + wobbleOfThree)));
+    const along = cos(angle) * far;
+    const across = sin(angle) * far * narrowing;
+    outline.push([
+      Math.round(x + along * cosTurn - across * sinTurn),
+      Math.round(y + along * sinTurn + across * cosTurn),
+    ]);
   }
-  return out;
+  return outline;
+}
+
+/** How deep a bay bites when there are `count` of them: the fewer, the deeper. One random draw. */
+function drawBayDepth(s: State, count: number): number {
+  if (count > 2) return 0.34 + rnd(s) * 0.06;
+  if (count === 2) return 0.44 + rnd(s) * 0.12;
+  return 0.55 + rnd(s) * 0.15;
 }
 
 /**
- * Gives the map a coast: something between a circle and a rectangle, with a wobble, and bays biting in halfway between bases.
- * Only for a shape with a `coast`.
+ * Bays halfway between bases, beginning at any of the gaps: two on opposite sides, any others side by side. One random draw, and one for each bay.
  */
-export function makeCoast(s: State, a0: number, F: Shape) {
-  const n = s.players.length;
-  const N = 120;
+function drawBays(s: State, ringTurn: number, count: number): Bay[] {
+  const players = s.players.length;
+  const firstGap = Math.floor(rnd(s) * players);
+  const gapsApart = count === 2 ? Math.floor(players / 2) : 1;
+  return Array.from({ length: Math.min(players, count) }, (_, i): Bay => {
+    const gap = firstGap + i * gapsApart;
+    return { angle: ringTurn + ((gap + 0.5) * TAU) / players, depth: drawBayDepth(s, count) };
+  });
+}
+
+/** Half the width of each bay, as an angle seen from the middle. A single one is a little wider. */
+const bayReach = (players: number, count: number) =>
+  Math.min(0.8, ((0.46 * TAU) / players) * (count === 1 ? 1.15 : 1));
+
+/** How much of the way out from the middle, `far`, is left at this angle once the bays have bitten into it. */
+function bitten(far: number, angle: number, bays: Bay[], reach: number): number {
+  let left = far;
+  for (const bay of bays) {
+    let off = angle - bay.angle;
+    off -= TAU * Math.round(off / TAU);
+    off /= reach;
+    if (off * off < 1) left *= 1 - bay.depth * (1 - off * off) * (1 - off * off);
+  }
+  return left;
+}
+
+/** The nearest place along one side of the map that a coast may have. `size`: how long that side is. */
+const withinMargin = (place: number, size: number) =>
+  Math.max(COAST_MARGIN, Math.min(size - COAST_MARGIN, place));
+
+/** Moves a place on the coast out until there is room to walk round every gate. */
+function outsideGates(bases: Struct[], place: Point): Point {
+  const room = RULES.gate.radius + LAND_TO_CORNER;
+  let [x, y] = place;
+  for (const base of bases) {
+    const dx = x - base.x;
+    const dy = y - base.y;
+    const distance = lengthOf(dx, dy);
+    if (distance < room) {
+      x = base.x + (dx / distance) * room;
+      y = base.y + (dy / distance) * room;
+    }
+  }
+  return [x, y];
+}
+
+/** Moves a corner of the coast one step away from a base. Changes the corner itself. */
+function pushAway(s: State, corner: Point, base: Struct) {
+  const [x, y] = corner;
+  const distance = lengthOf(x - base.x, y - base.y);
+  corner[0] = withinMargin(Math.round(x + ((x - base.x) / distance) * PUSH_STEP), s.w);
+  corner[1] = withinMargin(Math.round(y + ((y - base.y) / distance) * PUSH_STEP), s.h);
+}
+
+/** Straight shores between two corners can still cut close: move both corners out until they do not. Changes the corners of `coast`. */
+function clearStretches(s: State, coast: Outline, bases: Struct[]) {
+  const room = RULES.gate.radius + LAND_TO_STRETCH;
+  for (let round = 0; round < PUSH_ROUNDS; round++) {
+    for (let i = 0; i < coast.length; i++) {
+      const from = coast[i];
+      const to = coast[(i + 1) % coast.length];
+      for (const base of bases) {
+        if (segDist(base.x, base.y, ...from, ...to) >= room) continue;
+        pushAway(s, from, base);
+        pushAway(s, to, base);
+      }
+    }
+  }
+}
+
+/**
+ * Gives the map a coast: something between a circle and a rectangle, with a wobble, and bays biting in halfway between bases, the first of which
+ * is at the angle `ringTurn`. Only for a shape with a `coast`, and while there are no buildings but the bases. Sets `s.coast`, unless a base
+ * would end up in the sea.
+ */
+export function makeCoast(s: State, ringTurn: number, shape: Shape) {
+  const { coast: squareness = 0, bays: bayCount = 0 } = shape;
   const bases = s.structs;
-  const gap = (i: number) => a0 + ((i + 0.5) * TAU) / n;
-  const first = Math.floor(rnd(s) * n);
-  const bays: [at: number, deep: number][] = [];
-  if (F.bays) {
-    for (let i = 0; i < Math.min(n, F.bays); i++) {
-      bays.push([
-        gap(F.bays === 2 ? first + i * Math.floor(n / 2) : first + i),
-        F.bays > 2 ? 0.34 + rnd(s) * 0.06 : F.bays === 2 ? 0.44 + rnd(s) * 0.12 : 0.55 + rnd(s) * 0.15,
-      ]);
-    }
-  }
-  const wide = Math.min(0.8, ((0.46 * TAU) / n) * (F.bays === 1 ? 1.15 : 1));
-  const p = [0, 1, 2].map(() => rnd(s) * TAU);
-  const v: Outline = [];
-  for (let i = 0; i < N; i++) {
-    const a = (i * TAU) / N;
-    const c = cos(a);
-    const q = sin(a);
-    const box = 1 / Math.sqrt(Math.sqrt(c * c * c * c + q * q * q * q));
-    let r = 1 + (box - 1) * F.coast! + 0.035 * (cos(2 * a + p[0]) + cos(3 * a + p[1]) + cos(5 * a + p[2]));
-    for (const [at, deep] of bays) {
-      let d = a - at;
-      d -= TAU * Math.round(d / TAU);
-      d /= wide;
-      if (d * d < 1) r *= 1 - deep * (1 - d * d) * (1 - d * d);
-    }
-    let x = s.w / 2 + c * r * (s.w / 2 - 20);
-    let y = s.h / 2 + q * r * (s.h / 2 - 20);
-    for (const b of bases) {
-      const dx = x - b.x;
-      const dy = y - b.y;
-      const l = lengthOf(dx, dy);
-      const R = RULES.gate.radius + 62;
-      if (l < R) {
-        x = b.x + (dx / l) * R;
-        y = b.y + (dy / l) * R;
-      }
-    } // room to walk round every gate
-    v.push([
-      Math.round(Math.max(10, Math.min(s.w - 10, x))),
-      Math.round(Math.max(10, Math.min(s.h - 10, y))),
+  const bays = drawBays(s, ringTurn, bayCount);
+  const reach = bayReach(s.players.length, bayCount);
+  const wobbleOfTwo = rnd(s) * TAU;
+  const wobbleOfThree = rnd(s) * TAU;
+  const wobbleOfFive = rnd(s) * TAU;
+  const coast: Outline = [];
+  for (let i = 0; i < COAST_CORNERS; i++) {
+    const angle = (i * TAU) / COAST_CORNERS;
+    const dx = cos(angle);
+    const dy = sin(angle);
+    const box = 1 / Math.sqrt(Math.sqrt(dx * dx * dx * dx + dy * dy * dy * dy));
+    const wobble =
+      cos(2 * angle + wobbleOfTwo) + cos(3 * angle + wobbleOfThree) + cos(5 * angle + wobbleOfFive);
+    const far = bitten(1 + (box - 1) * squareness + COAST_WOBBLE * wobble, angle, bays, reach);
+    const [x, y] = outsideGates(bases, [
+      s.w / 2 + dx * far * (s.w / 2 - SEA_AT_EDGE),
+      s.h / 2 + dy * far * (s.h / 2 - SEA_AT_EDGE),
     ]);
+    coast.push([Math.round(withinMargin(x, s.w)), Math.round(withinMargin(y, s.h))]);
   }
-  // Straight shores between two corners can still cut close: move both corners out until they do not.
-  for (let k = 0; k < 6; k++) {
-    for (let i = 0; i < N; i++) {
-      for (const b of bases) {
-        const p = v[i];
-        const q = v[(i + 1) % N];
-        const d = segDist(b.x, b.y, ...p, ...q);
-        if (d < RULES.gate.radius + 44) {
-          for (const c of [p, q]) {
-            const l = lengthOf(c[0] - b.x, c[1] - b.y);
-            for (const j of [0, 1]) {
-              c[j] = Math.max(
-                10,
-                Math.min((j ? s.h : s.w) - 10, Math.round(c[j] + ((c[j] - (j ? b.y : b.x)) / l) * 9)),
-              );
-            }
-          }
-        }
-      }
-    }
-  }
-  if (bases.every((b) => inside(v, b.x, b.y))) s.coast = v;
+  clearStretches(s, coast, bases);
+  if (bases.every((base) => inside(coast, base.x, base.y))) s.coast = coast;
 }

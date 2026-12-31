@@ -37,8 +37,10 @@ export const CLIMATES: Record<ClimateName, Climate> = {
   fens: { name: 'misty fens', woods: 1, hills: -1, lakes: 3, river: 0.3, ponds: true },
 };
 
-/** What to call a map, for anyone who looks at it. */
-export const country = (s: State): string =>
-  s.place
-    ? `${SHAPES[s.place[0]].name}: ${s.place[1] === 'mixed' ? 'a land of many kinds' : CLIMATES[s.place[1]].name}`
-    : '';
+/** What to call a map, for anyone who looks at it. '' for one made by hand. */
+export const country = (s: State): string => {
+  if (!s.place) return '';
+  const [shape, climate] = s.place;
+  const grows = climate === 'mixed' ? 'a land of many kinds' : CLIMATES[climate].name;
+  return `${SHAPES[shape].name}: ${grows}`;
+};
