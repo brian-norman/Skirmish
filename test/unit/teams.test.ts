@@ -1,276 +1,296 @@
-// @ts-nocheck
-// Wars in teams: the rules between teammates, then whole wars between computers. N=6 plays more wars for each line-up.
-import { expect, test } from 'vitest';
-import * as Sim from '../../src/sim.ts';
+// Wars in teams: the rules between teammates, then whole wars between computers.
+import { beforeAll, describe, expect, test } from 'vitest';
 import * as AI from '../../src/ai.ts';
+import * as Sim from '../../src/sim.ts';
+import type { PlayerId, Point, State } from '../../src/sim.ts';
+import {
+  addLandedDrop,
+  addTroops,
+  baseOf,
+  emptyPlain,
+  inRows,
+  middleOf,
+  ofKind,
+  run,
+  savedAndLoaded,
+  STEP,
+  troopsOf,
+} from '../support/staged-war.ts';
 
-const R = Sim.RULES;
-const N = +process.env.N || 2;
-// 0 and 1 are a team, against 2 and 3, on bare ground with nobody training
-function stage(teams = [0, 0, 1, 1]) {
-  const s = Sim.create({
-    players: teams.length,
-    seed: 11,
-    human: false,
-    teams,
-    shape: 'plains',
-    climate: 'meadow',
+const { RULES, NOBODY } = Sim;
+
+// Who is who on the plain.
+const WE = 0;
+const MATE = 1;
+const RIVAL = 2;
+const OTHER_RIVAL = 3;
+
+/** Bare ground with a base for each of us, where nobody trains troops. */
+const plain = () => emptyPlain({ players: 4, seed: 11, teams: [0, 0, 1, 1] });
+
+const addSquad = (s: State, owner: PlayerId, count: number, at: Point) =>
+  addTroops(s, owner, inRows(count, at, 5));
+
+describe('troops', () => {
+  test('do not fight teammates, only rivals', () => {
+    const s = plain();
+    const [x, y] = middleOf(s);
+    addSquad(s, WE, 10, [x, y]);
+    addSquad(s, MATE, 10, [x + 6, y + 6]);
+    run(s, 6);
+    expect(Sim.troopCount(s, WE)).toBe(10);
+    expect(Sim.troopCount(s, MATE)).toBe(10);
+
+    addSquad(s, RIVAL, 10, [x + 3, y + 3]);
+    run(s, 6);
+
+    expect(s.troops.length).toBeLessThan(30);
   });
-  Object.assign(s, {
-    river: [],
-    bridges: [],
-    woods: [],
-    hills: [],
-    lakes: [],
-    coast: [],
-    troops: [],
-    walls: [],
-    nextDrop: 1e9,
-  });
-  s.structs = s.structs.filter((b) => b.k === 'base');
-  for (const b of s.structs) b.spawn = -1e6;
-  return s;
-}
-const put = (s, o, n, x, y) => {
-  for (let i = 0; i < n; i++) Sim.addTroop(s, o, x + (i % 5) * 13, y + Math.floor(i / 5) * 13);
-};
-const run = (s, secs, each) => {
-  for (let i = 0; i < secs * 30 && s.over === null; i++) {
-    s.ev.length = 0;
-    Sim.step(s, 1 / 30);
-    each?.();
-  }
-};
-const count = (s, o) => Sim.troopCount(s, o);
-const base = (s, o) => s.structs.find((b) => b.k === 'base' && b.o === o);
-const mid = (s) => [s.w / 2, s.h / 2];
 
-test('teammates do not fight', () => {
-  const s = stage();
-  const [x, y] = mid(s);
-  put(s, 0, 10, x, y);
-  put(s, 1, 10, x + 6, y + 6);
-  run(s, 6);
-  expect.soft(count(s, 0) === 10 && count(s, 1) === 10, 'teammates do not fight').toBeTruthy();
-  put(s, 2, 10, x + 3, y + 3);
-  run(s, 6);
-  expect.soft(count(s, 0) + count(s, 1) + count(s, 2), 'rivals still do').toBeLessThan(30);
-});
-
-test("a teammate's wall", () => {
-  const go = (o) => {
-    const s = stage();
-    const [x, y] = mid(s);
-    Sim.addWall(s, 1, x, y - 300, x, y + 300);
-    put(s, o, 1, x - 60, y);
-    Sim.order(s, o, [s.troops[0].id], x + 60, y);
+  /** Somebody walks at a wall of our teammate. Returns whether they get through, and how much of the wall is left. */
+  function walkAtWallOfMate(owner: PlayerId) {
+    const s = plain();
+    const [x, y] = middleOf(s);
+    const wall = Sim.addWall(s, MATE, x, y - 300, x, y + 300);
+    const [walker] = addSquad(s, owner, 1, [x - 60, y]);
+    Sim.order(s, owner, [walker.id], x + 60, y);
     run(s, 5);
-    return [s.troops[0].x > x + 30, s.walls[0].hp === R.wall.hp];
-  };
-  const [through, whole] = go(0);
-  const [past] = go(2);
-  expect.soft(through && whole, "troops walk through a teammate's wall and leave it whole").toBeTruthy();
-  expect.soft(past, 'a rival is stopped by it').toBeFalsy();
-});
+    return { isThrough: walker.x > x + 30, hp: wall.hp };
+  }
 
-test("a teammate's base", () => {
-  const s = stage();
-  const b = base(s, 1);
-  put(s, 0, 12, b.x + 30, b.y);
-  run(s, 25);
-  expect.soft(b.o === 1 && b.cap === 0, "nobody can take a teammate's base").toBeTruthy();
-});
-
-test('a takeover, shared', () => {
-  const s = stage();
-  const [x, y] = mid(s);
-  const b = Sim.addStruct(s, 'barracks', -1, x, y);
-  put(s, 0, 3, x + 30, y);
-  run(s, 5);
-  const cap = b.cap;
-  put(s, 1, 3, x - 40, y);
-  s.troops = s.troops.filter((t) => t.o === 1);
-  run(s, 0.2);
-  expect.soft(b.capBy === 1 && b.cap >= cap && cap > 0.3, 'a teammate carries on a takeover').toBeTruthy();
-  s.troops = [];
-  put(s, 2, 3, x + 30, y);
-  run(s, 0.2);
-  expect.soft(b.capBy === 2 && b.cap < 0.1, 'a rival starts over').toBeTruthy();
-});
-
-test('a crate, shared', () => {
-  const s = stage();
-  const [x, y] = mid(s);
-  const d = { id: s.next++, k: 'strike', x, y, at: 0, capBy: -1, cap: 0 };
-  s.drops = [d];
-  put(s, 1, 2, x - 30, y);
-  run(s, 2);
-  put(s, 0, 2, x + 20, y);
-  run(s, 1);
-  expect.soft(!d.mixed && d.capBy === 1 && d.cap > 0.3, 'teammates share the ring of a crate').toBeTruthy();
-  run(s, 6);
-  expect
-    .soft(s.players[1].inv.strike === 1 && !s.players[0].inv.strike, 'and whoever began gets what is in it')
-    .toBeTruthy();
-});
-
-test('turncoats', () => {
-  const s = stage();
-  const [x, y] = mid(s);
-  put(s, 1, 40, x + 200, y);
-  put(s, 2, 6, x - 200, y);
-  s.drops = [{ id: s.next++, k: 'turncoat', x, y, at: 0, capBy: -1, cap: 0 }];
-  put(s, 0, 2, x, y);
-  let from = -1;
-  run(s, 8, () => {
-    for (const e of s.ev) if (e.k === 'open') from = e.from;
+  test("walk through a teammate's wall and leave it whole", () => {
+    expect(walkAtWallOfMate(WE)).toEqual({ isThrough: true, hp: RULES.wall.hp });
   });
-  expect
-    .soft(from === 2 && count(s, 1) === 40, 'turncoats never come from a teammate, however strong')
-    .toBeTruthy();
-});
 
-test('teammates share what they see', () => {
-  const s = stage();
-  const [x, y] = mid(s);
-  s.woods = [[x, y, 60]];
-  put(s, 2, 1, x, y);
-  run(s, 0.1);
-  const t = s.troops[0];
-  const dark = Sim.hidden(s, t, 0);
-  put(s, 1, 1, x + 40, y);
-  const lit = !Sim.hidden(s, t, 0);
-  expect.soft(dark && lit && !Sim.hidden(s, s.troops[1], 0), 'teammates share what they see').toBeTruthy();
-});
+  test("are stopped by a rival's wall", () => {
+    expect(walkAtWallOfMate(RIVAL).isThrough).toBe(false);
+  });
 
-test("a teammate's castle", () => {
-  const lone = (helper) => {
-    let won = 0;
-    for (let g = 0; g < 80; g++) {
-      const s = stage();
-      const [x, y] = mid(s);
-      s.rng = g * 99 + 1;
-      Sim.addStruct(s, 'castle', helper, x, y);
-      put(s, 0, 12, x + 40, y);
-      put(s, 2, 12, x + 40, y + 40);
-      run(s, 12);
-      won += count(s, 0) > count(s, 2);
-    }
-    return won / 80;
-  };
-  const a = lone(1);
-  const b = lone(-1);
-  expect
-    .soft(a, `a teammate's castle helps: wins ${Math.round(a * 100)}% against ${Math.round(b * 100)}%`)
-    .toBeGreaterThan(b + 0.15);
-});
+  test('see whoever a teammate sees', () => {
+    const s = plain();
+    const [x, y] = middleOf(s);
+    s.woods = [[x, y, 60]];
+    const [lurker] = addSquad(s, RIVAL, 1, [x, y]);
+    run(s, 0.1);
+    expect(Sim.hidden(s, lurker, WE)).toBe(true);
 
-test('idle troops help', () => {
-  const s = stage();
-  const [x, y] = mid(s);
-  put(s, 0, 8, x, y);
-  put(s, 1, 10, x + 130, y);
-  put(s, 2, 10, x + 200, y);
-  let came = false;
-  run(s, 2, () => (came ||= s.troops.some((t) => t.o === 0 && t.aid)));
-  expect.soft(came, 'idle troops go to help a teammate nearby').toBeTruthy();
-});
+    const [scout] = addSquad(s, MATE, 1, [x + 40, y]);
 
-test('when a war in teams is over', () => {
-  const s = stage();
-  const fall = (o, by) => {
-    const b = base(s, o);
-    s.troops = [];
-    put(s, by, 8, b.x + 30, b.y);
-    run(s, 25);
-  };
-  fall(2, 0);
-  expect.soft(s.over === null && !s.players[2].alive, 'the war goes on while a rival is left').toBeTruthy();
-  fall(1, 3);
-  expect.soft(s.over === null && !s.players[1].alive, 'and when a teammate falls').toBeTruthy();
-  for (let i = 0; i < 2; i++) fall(3, 0);
-  expect
-    .soft(
-      s.over !== null && Sim.ally(s, s.over, 0) && Sim.ally(s, s.over, 1) && !Sim.ally(s, s.over, 3),
-      'the last team standing wins, the fallen too',
-    )
-    .toBeTruthy();
-});
+    expect(Sim.hidden(s, lurker, WE)).toBe(false);
+    expect(Sim.hidden(s, scout, WE)).toBe(false);
+  });
 
-test('the crown and the last stand', () => {
-  const s = stage();
-  s.t = R.crown.from + 1;
-  const b = base(s, 0);
-  put(s, 0, 60, b.x, b.y + 60);
-  put(s, 1, 2, base(s, 1).x, base(s, 1).y + 50);
-  run(s, 1.1);
-  expect.soft(s.crown, 'with two teams nobody is crowned').toBe(-1);
-  expect
-    .soft(!s.players[1].stand && s.players[2].stand, 'a strong teammate is no reason for a last stand')
-    .toBeTruthy();
-});
-
-test('where teammates sit', () => {
-  let near = true;
-  let apart = true;
-  for (let seed = 1; seed < 40; seed++) {
-    const s = Sim.create({ players: 6, seed, teams: [0, 1, 0, 1, 0, 1] });
-    const a = s.players.map((_, o) => {
-      const b = base(s, o);
-      return Math.atan2((b.y - s.h / 2) / s.h, (b.x - s.w / 2) / s.w);
-    });
-    const ring = [0, 1, 2, 3, 4, 5].sort((p, q) => a[p] - a[q]).map((o) => o % 2);
-    near &&= ring.filter((k, i) => k !== ring[(i + 1) % 6]).length === 2;
-    apart &&= new Set(a.map((v) => v.toFixed(2))).size === 6;
-  }
-  expect.soft(near && apart, 'teammates sit next to each other').toBeTruthy();
-});
-
-test('saves and fingerprints', () => {
-  const a = Sim.create({ players: 4, seed: 3, teams: [0, 0, 1, 1] });
-  const b = JSON.parse(JSON.stringify(a));
-  const m = Sim.mark(a);
-  b.players[1].team = 1;
-  expect.soft(Sim.mark(b), 'players who disagree about teams notice').not.toBe(m);
-  const old = JSON.parse(JSON.stringify(Sim.create({ players: 3, seed: 3 })));
-  for (const p of old.players) delete p.team;
-  Sim.fit(old);
-  expect
-    .soft(!Sim.ally(old, 0, 1) && Sim.ally(old, 2, 2), 'a war saved before teams is everyone for themselves')
-    .toBeTruthy();
-});
-
-// Computers against each other: does it end, and is it even?
-test.each(['0011', '010101', '00011', '001122'])('whole wars between computers, teams %s', (line) => {
-  const teams = [...line].map(Number);
-  const wins = {};
-  const days = [];
-  let bad = 0;
-  for (let g = 0; g < N; g++) {
-    const s = Sim.create({ players: teams.length, seed: 500 + g * 31, human: false, teams });
-    while (s.over === null && s.day < 20) {
-      s.ev.length = 0;
-      Sim.step(s, 1 / 30);
-      for (const e of s.ev) {
-        if (
-          (e.k === 'duel' && Sim.ally(s, e.a[0], e.b[0])) ||
-          (e.k === 'take' && e.was >= 0 && Sim.ally(s, e.o, e.was))
-        ) {
-          bad++;
-        }
+  test("fight better near a teammate's castle", () => {
+    const TIMES = 80;
+    /** How often our twelve beat twelve rivals next to a castle: a share. */
+    const winNextToCastleOf = (owner: PlayerId) => {
+      let won = 0;
+      for (let round = 0; round < TIMES; round++) {
+        const s = plain();
+        const [x, y] = middleOf(s);
+        s.rng = round * 99 + 1;
+        Sim.addStruct(s, 'castle', owner, x, y);
+        addSquad(s, WE, 12, [x + 40, y]);
+        addSquad(s, RIVAL, 12, [x + 40, y + 40]);
+        run(s, 12);
+        if (Sim.troopCount(s, WE) > Sim.troopCount(s, RIVAL)) won++;
       }
-      AI.step(s, 1 / 30, 'normal');
-    }
-    if (s.over !== null) {
-      const k = teams[s.over];
-      wins[k] = (wins[k] || 0) + 1;
-      days.push((s.t / R.daySeconds).toFixed(0));
-    } else days.push('-');
-  }
-  expect
-    .soft(
-      bad,
-      `${teams.join('')}: no blow between teammates in ${N} wars. Wins by team ${JSON.stringify(wins)}, days ${days.join(' ')}`,
-    )
-    .toBeFalsy();
+      return won / TIMES;
+    };
+
+    expect(winNextToCastleOf(MATE)).toBeGreaterThan(winNextToCastleOf(NOBODY) + 0.15);
+  });
+
+  test('go to help a teammate nearby when they are idle', () => {
+    const s = plain();
+    const [x, y] = middleOf(s);
+    addSquad(s, WE, 8, [x, y]);
+    addSquad(s, MATE, 10, [x + 130, y]);
+    addSquad(s, RIVAL, 10, [x + 200, y]);
+    let haveCome = false;
+
+    run(s, 2, () => {
+      haveCome ||= troopsOf(s, WE).some((troop) => troop.aid);
+    });
+
+    expect(haveCome).toBe(true);
+  });
 });
+
+describe('buildings and crates', () => {
+  test("nobody can take a teammate's base", () => {
+    const s = plain();
+    const base = baseOf(s, MATE);
+    addSquad(s, WE, 12, [base.x + 30, base.y]);
+
+    run(s, 25);
+
+    expect(base).toMatchObject({ o: MATE, cap: 0 });
+  });
+
+  test('a teammate carries on a takeover, and a rival starts over', () => {
+    const s = plain();
+    const [x, y] = middleOf(s);
+    const barracks = Sim.addStruct(s, 'barracks', NOBODY, x, y);
+    addSquad(s, WE, 3, [x + 30, y]);
+    run(s, 5);
+    const reached = barracks.cap;
+    expect(reached).toBeGreaterThan(0.3);
+
+    s.troops = [];
+    addSquad(s, MATE, 3, [x - 40, y]);
+    run(s, 0.2);
+    expect(barracks.capBy).toBe(MATE);
+    expect(barracks.cap).toBeGreaterThanOrEqual(reached);
+
+    s.troops = [];
+    addSquad(s, RIVAL, 3, [x + 30, y]);
+    run(s, 0.2);
+    expect(barracks.capBy).toBe(RIVAL);
+    expect(barracks.cap).toBeLessThan(0.1);
+  });
+
+  test('teammates share the ring of a crate, and whoever began gets what is in it', () => {
+    const s = plain();
+    const [x, y] = middleOf(s);
+    const crate = addLandedDrop(s, 'strike', [x, y]);
+    addSquad(s, MATE, 2, [x - 30, y]);
+    run(s, 2);
+    addSquad(s, WE, 2, [x + 20, y]);
+    run(s, 1);
+    expect(crate.mixed).toBe(false);
+    expect(crate.capBy).toBe(MATE);
+    expect(crate.cap).toBeGreaterThan(0.3);
+
+    run(s, 6);
+
+    expect(s.players.map((player) => player.inv.strike)).toEqual([0, 1, 0, 0]);
+  });
+
+  test('turncoats never come from a teammate, however strong', () => {
+    const s = plain();
+    const [x, y] = middleOf(s);
+    addSquad(s, MATE, 40, [x + 200, y]);
+    addSquad(s, RIVAL, 6, [x - 200, y]);
+    addLandedDrop(s, 'turncoat', [x, y]);
+    addSquad(s, WE, 2, [x, y]);
+
+    const opened = ofKind(run(s, 8), 'open');
+
+    expect(opened.map((event) => event.from)).toEqual([RIVAL]);
+    expect(Sim.troopCount(s, MATE)).toBe(40);
+  });
+});
+
+describe('the war', () => {
+  test('goes on while a rival is left, and is won by the last team standing, the fallen too', () => {
+    const s = plain();
+    const takeBase = (owner: PlayerId, taker: PlayerId) => {
+      const base = baseOf(s, owner);
+      s.troops = [];
+      addSquad(s, taker, 8, [base.x + 30, base.y]);
+      run(s, 25);
+    };
+
+    takeBase(RIVAL, WE);
+    expect(s.players[RIVAL].alive).toBe(false);
+    expect(s.over).toBeNull();
+
+    takeBase(MATE, OTHER_RIVAL);
+    expect(s.players[MATE].alive).toBe(false);
+    expect(s.over).toBeNull();
+
+    // They have the base of our teammate too by now.
+    takeBase(OTHER_RIVAL, WE);
+    takeBase(OTHER_RIVAL, WE);
+    expect(s.over).not.toBeNull();
+    const winners = s.players.filter((player) => Sim.ally(s, s.over!, player.id));
+    expect(winners.map((player) => player.id)).toEqual([WE, MATE]);
+  });
+
+  test('has no crown between two teams, and a strong teammate is no reason for a last stand', () => {
+    const s = plain();
+    s.t = RULES.crown.from + 1;
+    const [ours, theirs] = [baseOf(s, WE), baseOf(s, MATE)];
+    addSquad(s, WE, 60, [ours.x, ours.y + 60]);
+    addSquad(s, MATE, 2, [theirs.x, theirs.y + 50]);
+
+    run(s, 1.1);
+
+    expect(s.crown).toBe(NOBODY);
+    expect(s.players[MATE].stand).toBe(false);
+    expect(s.players[RIVAL].stand).toBe(true);
+  });
+});
+
+describe('the seats of two teams of three', () => {
+  /** For each of many countries, in which direction from the middle everyone's base is. */
+  let directions: number[][];
+
+  beforeAll(() => {
+    directions = Array.from({ length: 39 }, (_, i) => {
+      const s = Sim.create({ players: 6, seed: i + 1, teams: [0, 1, 0, 1, 0, 1] });
+      return s.players.map(({ id }) => {
+        const base = baseOf(s, id);
+        return Math.atan2((base.y - s.h / 2) / s.h, (base.x - s.w / 2) / s.w);
+      });
+    });
+  });
+
+  test('are next to those of teammates', () => {
+    for (const angles of directions) {
+      const seats = angles.map((angle, id) => ({ angle, team: id % 2 }));
+      const teamsRound = seats.sort((a, b) => a.angle - b.angle).map((seat) => seat.team);
+      const changes = teamsRound.filter((team, i) => team !== teamsRound[(i + 1) % 6]);
+      expect(changes).toHaveLength(2);
+    }
+  });
+
+  test('are all in different directions', () => {
+    for (const angles of directions) {
+      expect(new Set(angles.map((angle) => angle.toFixed(2))).size).toBe(6);
+    }
+  });
+});
+
+test('players who disagree about teams notice', () => {
+  const s = Sim.create({ players: 4, seed: 3, teams: [0, 0, 1, 1] });
+  const other = savedAndLoaded(s);
+
+  other.players[1].team = 1;
+
+  expect(Sim.mark(other)).not.toBe(Sim.mark(s));
+});
+
+test('a war that was saved before there were teams is everyone for themselves', () => {
+  const saved: Sim.SavedState = savedAndLoaded(Sim.create({ players: 3, seed: 3 }));
+  for (const player of saved.players) delete player.team;
+
+  const s = Sim.fit(saved);
+
+  expect(Sim.ally(s, 0, 1)).toBe(false);
+  expect(Sim.ally(s, 2, 2)).toBe(true);
+});
+
+// N=6 plays more of them for each line-up.
+test.each(['0011', '010101', '00011', '001122'])(
+  'in whole wars of %s nobody strikes a teammate or takes their building',
+  (line) => {
+    const WARS = Number(process.env.N) || 2;
+    const teams = Array.from(line, Number);
+    const amongFriends: object[] = [];
+    for (let i = 0; i < WARS; i++) {
+      const seed = 500 + i * 31;
+      const s = Sim.create({ players: teams.length, seed, human: false, teams });
+      while (s.over === null && s.day < 20) {
+        const happened = run(s, STEP);
+        const blows = ofKind(happened, 'duel').filter(({ a, b }) => Sim.ally(s, a[0], b[0]));
+        const takeovers = ofKind(happened, 'take').filter(({ o, was }) => was >= 0 && Sim.ally(s, o, was));
+        amongFriends.push(...[...blows, ...takeovers].map((event) => ({ seed, time: s.t, event })));
+        AI.step(s, STEP, 'normal');
+      }
+    }
+
+    expect(amongFriends).toEqual([]);
+  },
+);
