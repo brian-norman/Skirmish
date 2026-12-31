@@ -6,39 +6,42 @@ import { ashore } from './ground/deep-water.ts';
 import { NOBODY, RULES } from './rules.ts';
 import type { PlayerId, State, Struct, StructKind, Troop, Wall } from './types.ts';
 
+/** `Troop.best` before it has walked anywhere: further than any way, so that the first look at it finds it nearer. */
+const FURTHEST = 1e9;
+
 /** Puts up a building, whatever is in the way. */
-export function addStruct(s: State, k: StructKind, o: PlayerId, x: number, y: number): Struct {
-  const b: Struct = { id: s.next++, k, o, x, y, spawn: 0, capBy: NOBODY, cap: 0 };
-  s.structs.push(b);
-  return b;
+export function addStruct(s: State, kind: StructKind, owner: PlayerId, x: number, y: number): Struct {
+  const struct: Struct = { id: s.next++, k: kind, o: owner, x, y, spawn: 0, capBy: NOBODY, cap: 0 };
+  s.structs.push(struct);
+  return struct;
 }
 
 /** Puts up a piece of wall, whatever is in the way. */
-export function addWall(s: State, o: PlayerId, x1: number, y1: number, x2: number, y2: number): Wall {
-  const w: Wall = { id: s.next++, o, x1, y1, x2, y2, hp: RULES.wall.hp };
-  s.walls.push(w);
+export function addWall(s: State, owner: PlayerId, x1: number, y1: number, x2: number, y2: number): Wall {
+  const wall: Wall = { id: s.next++, o: owner, x1, y1, x2, y2, hp: RULES.wall.hp };
+  s.walls.push(wall);
   cacheOf(s).walls = null;
-  return w;
+  return wall;
 }
 
 /** Puts a troop on the map, on the nearest dry ground, with that place as its post. */
-export function addTroop(s: State, o: PlayerId, x: number, y: number): Troop {
-  [x, y] = ashore(s, x, y);
-  const t: Troop = {
+export function addTroop(s: State, owner: PlayerId, x: number, y: number): Troop {
+  const [dryX, dryY] = ashore(s, x, y);
+  const troop: Troop = {
     id: s.next++,
-    o,
-    x,
-    y,
-    px: x,
-    py: y,
-    tx: x,
-    ty: y,
+    o: owner,
+    x: dryX,
+    y: dryY,
+    px: dryX,
+    py: dryY,
+    tx: dryX,
+    ty: dryY,
     a: rnd(s) * TAU,
     moving: false,
     wp: null,
     wall: 0,
     wait: 0,
-    best: 1e9,
+    best: FURTHEST,
     stuck: 0,
     run: 0,
     land: 0,
@@ -48,6 +51,6 @@ export function addTroop(s: State, o: PlayerId, x: number, y: number): Troop {
     raze: 0,
     dead: false,
   };
-  s.troops.push(t);
-  return t;
+  s.troops.push(troop);
+  return troop;
 }
