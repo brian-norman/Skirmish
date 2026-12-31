@@ -26,7 +26,7 @@ This is what players are promised, so keep it true. For each person in each war:
 - the kind of war (first war, solo, campaign, online or online in teams), how many people and rivals, the difficulty, the mission
 - when it started and ended, and the result: won, lost or conceded, with their team if they had one, days, duels won, captures
 - the kind of map, how long it ran, how long they played it, and how long nothing happened to them
-- which morning cards they took and left, and how many rivals were left
+- which morning cards and which perk they took and left, and how many rivals were left
 - which characters the rivals were, and which one took their base
 - when a war came down to two, how many troops each of the two had
 - everyone's number of troops and buildings at each dawn (not in teams)

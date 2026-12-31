@@ -9,8 +9,9 @@
 //   two: when a war of three or more came down to this person and one rival, seconds.own troops.troops of that rival
 //   quit: how they last left it before its end, if they did: hidden (looked away from the page), menu, or new (started another war in its place)
 //   acts: orders they gave. stand: own troops.troops of the strongest rival, when they left or it ended
+//   perk: the perk they took for the whole war, then those they left
 //   story: at every dawn, everyone's troops.bases.barracks.castles in base 36, this person first; players split by "," and dawns by ";"
-const MORE = { gave: 'INTEGER', seconds: 'INTEGER', played: 'INTEGER', quiet: 'INTEGER', foes: 'INTEGER', map: 'TEXT', picks: 'TEXT', story: 'TEXT', device: 'TEXT', tempers: 'TEXT', beat: 'TEXT', two: 'TEXT', quit: 'TEXT', acts: 'INTEGER', stand: 'TEXT' };
+const MORE = { gave: 'INTEGER', seconds: 'INTEGER', played: 'INTEGER', quiet: 'INTEGER', foes: 'INTEGER', map: 'TEXT', picks: 'TEXT', story: 'TEXT', device: 'TEXT', tempers: 'TEXT', beat: 'TEXT', two: 'TEXT', quit: 'TEXT', acts: 'INTEGER', stand: 'TEXT', perk: 'TEXT' };
 const TABLE = `CREATE TABLE IF NOT EXISTS wars (
   war TEXT NOT NULL, player TEXT NOT NULL, mode TEXT NOT NULL, people INTEGER NOT NULL, rivals INTEGER NOT NULL, level TEXT, mission TEXT,
   started INTEGER NOT NULL, ended INTEGER, won INTEGER, days INTEGER, kills INTEGER, taken INTEGER, ${Object.entries(MORE).map(c => c.join(' ')).join(', ')},
@@ -26,14 +27,14 @@ const id = v => typeof v === 'string' && /^[a-z0-9]{8,32}$/.test(v), int = (v, l
 function sofar(q) { // the part about how it went, or null if it makes no sense
   const text = (v, like) => typeof v === 'string' && like.test(v);
   if (typeof q !== 'object' || ![q.seconds, q.played, q.quiet].every(v => int(v, 0, 1e6)) || !int(q.foes, 0, 7) || q.map != null && !text(q.map, /^[a-z]{1,12},[a-z]{1,12}$/) || !text(q.picks, /^([bcws]{2}){0,40}$/) || !text(q.story, /^[0-9a-z.,;]{0,3000}$/)) return null;
-  if (q.tempers != null && !text(q.tempers, /^[a-z]{1,12}(,[a-z]{1,12}){0,6}$/) || q.beat != null && !text(q.beat, /^[a-z]{1,12}$/) || q.two != null && !text(q.two, /^\d{1,6}\.\d{1,4}\.\d{1,4}$/) || q.acts != null && !int(q.acts, 0, 1e6) || q.stand != null && !text(q.stand, /^\d{1,4}\.\d{1,4}$/)) return null; // a page from before these were sent has none
+  if (q.tempers != null && !text(q.tempers, /^[a-z]{1,12}(,[a-z]{1,12}){0,6}$/) || q.beat != null && !text(q.beat, /^[a-z]{1,12}$/) || q.two != null && !text(q.two, /^\d{1,6}\.\d{1,4}\.\d{1,4}$/) || q.acts != null && !int(q.acts, 0, 1e6) || q.stand != null && !text(q.stand, /^\d{1,4}\.\d{1,4}$/) || q.perk != null && !text(q.perk, /^[a-z]{1,12}(,[a-z]{1,12}){1,3}$/)) return null; // a page from before these were sent has none
   return [q.seconds, q.played, q.quiet, q.foes, q.map ?? null, q.picks, q.story];
 }
 function row(m, t) { // what a browser sent, as values to store, or null if it makes no sense
   if (!m || typeof m !== 'object' || !id(m.war) || !id(m.player) || !MODES.includes(m.mode) || !int(m.people, 1, 8) || !int(m.rivals, 1, 7) || m.people > m.rivals + 1) return null;
   if (m.level != null && !LEVELS.includes(m.level) || m.mission != null && !(typeof m.mission === 'string' && /^[a-z]{1,20}$/.test(m.mission))) return null;
   if (m.device != null && !DEVICES.includes(m.device) || m.quit != null && !QUITS.includes(m.quit)) return null; // a page from before this was sent has none
-  const so = m.so == null ? Array(7).fill(null) : sofar(m.so); if (!so) return null; const who = [m.device, m.so?.tempers, m.so?.beat, m.so?.two, m.quit, m.so?.acts, m.so?.stand].map(v => v ?? null);
+  const so = m.so == null ? Array(7).fill(null) : sofar(m.so); if (!so) return null; const who = [m.device, m.so?.tempers, m.so?.beat, m.so?.two, m.quit, m.so?.acts, m.so?.stand, m.so?.perk].map(v => v ?? null);
   const what = [m.war, m.player, m.mode, m.people, m.rivals, m.level ?? null, m.mission ?? null, t];
   if (m.end == null) return [...what, null, null, null, null, null, null, ...so, ...who];
   const e = m.end; if (typeof e.won !== 'boolean' || !int(e.days, 1, 9999) || !int(e.kills, 0, 1e6) || !int(e.taken, 0, 1e6) || e.gave != null && typeof e.gave !== 'boolean') return null;

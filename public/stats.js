@@ -16,7 +16,7 @@ const others = (s, me) => s.players.map(p => p.id).filter(i => i !== me); // in 
 const stand = (s, me) => { const n = s.players.map(() => 0); for (const t of s.troops) if (t.o >= 0) n[t.o]++; return `${n[me]}.${Math.max(0, ...n.filter((_, i) => s.players[i].team !== s.players[me].team))}`; }; // own troops, and those of the strongest rival
 const kind = p => p.temper || p.mind || 'person'; // who a rival is: a temper, a campaign character, or somebody at another screen
 function sofar(war, s) { const m = war.seen; if (!m) return; const lull = s.t - m.last;
-  return { seconds: m.seconds, played: Math.round(m.played), quiet: Math.round(m.quiet + (lull >= LULL ? lull : 0)), foes: m.foes, map: s.place ? s.place.join() : null, picks: m.picks, tempers: m.tempers, beat: m.beat ?? null, two: m.two ?? null, acts: m.acts || 0, stand: stand(s, war.me ?? 0), story: m.story.join(';').slice(0, 3000) }; }
+  return { seconds: m.seconds, played: Math.round(m.played), quiet: Math.round(m.quiet + (lull >= LULL ? lull : 0)), foes: m.foes, map: s.place ? s.place.join() : null, picks: m.picks, perk: m.perk ?? null, tempers: m.tempers, beat: m.beat ?? null, two: m.two ?? null, acts: m.acts || 0, stand: stand(s, war.me ?? 0), story: m.story.join(';').slice(0, 3000) }; }
 const Stats = {
   // Called every frame of a war. Keeps count, in the war itself, of what test/metrics.js needs to judge real wars as it does simulated ones.
   // played: real seconds spent on it, dt being 0 while it is paused.
@@ -32,6 +32,8 @@ const Stats = {
   },
   // The morning card somebody took, and the one they left.
   pick(war, took, left) { const m = war?.seen; if (m && m.picks.length < 80) m.picks += took[0] + left[0]; },
+  // The perk they took (RULES.perk), and those they left.
+  perk(war, took, dealt) { const m = war?.seen; if (m) m.perk = [took, ...dealt.filter(k => k !== took)].join(); },
   // An order that was carried out. Next to none means somebody never found out how to play.
   act(war) { const m = war?.seen; if (m) m.acts = (m.acts || 0) + 1; },
   // Somebody leaves and may not come back: say how far they got, and how they left. "hidden": they looked away from the page, told at most once a day of the war.
