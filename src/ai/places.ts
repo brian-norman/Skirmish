@@ -1,41 +1,68 @@
 // Distances, and what is nearest to a place.
-import { ally } from '../sim.ts';
-import type { Circle, Player, State } from '../sim/types.ts';
+import * as Sim from '../sim.ts';
+import type { Circle, Player, State, Struct, Troop } from '../sim/types.ts';
 import type { Place } from './types.ts';
 
-export const lengthOf = (x: number, y: number) => Math.sqrt(x * x + y * y);
+/** A full turn, in radians. */
 export const TAU = Math.PI * 2;
 
-export const nearestTo = <T extends Place>(list: T[], x: number, y: number): T | null => {
-  let m: T | null = null;
-  let d = 1e9;
-  for (const b of list) {
-    const q = lengthOf(b.x - x, b.y - y);
-    if (q < d) {
-      d = q;
-      m = b;
+/** How long the way (x, y) is. `Math.hypot` may differ between browsers, so it is worked out here. */
+export const lengthOf = (x: number, y: number) => Math.sqrt(x * x + y * y);
+
+/** How far apart two places are. */
+export const distance = (a: Place, b: Place) => lengthOf(a.x - b.x, a.y - b.y);
+
+/** How far from a place a troop will be once it is where it was sent. */
+export const distanceFromGoal = (troop: Troop, place: Place) =>
+  lengthOf(troop.tx - place.x, troop.ty - place.y);
+
+/** Whether a troop is on its way to within `radius` of a place. */
+export const isBoundFor = (troop: Troop, place: Place, radius: number) =>
+  troop.moving && distanceFromGoal(troop, place) < radius;
+
+/** Whichever of these is nearest to a place, the first of them if several are, or null when there are none. */
+export const nearestTo = <Item extends Place>(list: Item[], place: Place): Item | null => {
+  let nearest: Item | null = null;
+  let least = 1e9;
+  for (const candidate of list) {
+    const away = distance(candidate, place);
+    if (away < least) {
+      least = away;
+      nearest = candidate;
     }
   }
-  return m;
+  return nearest;
 };
-export const nearestRivalBase = (s: State, p: Player, x: number, y: number) =>
-  nearestTo(
-    s.structs.filter((b) => b.k === 'base' && !ally(s, b.o, p.id)),
-    x,
-    y,
-  );
 
-// The circle of forest or hill closest to any of these buildings. The list runs in seat order, so never just take the first.
-export function nearestCircle(list: Circle[], from: Place[], d: number): Circle | null {
-  let m: Circle | null = null;
-  for (const c of list) {
-    for (const b of from) {
-      const q = lengthOf(b.x - c[0], b.y - c[1]);
-      if (q < d) {
-        d = q;
-        m = c;
+/** How far the nearest of these is from a place. */
+export const distanceToNearest = (list: Place[], place: Place) => {
+  const nearest = nearestTo(list, place);
+  return nearest ? distance(nearest, place) : Infinity;
+};
+
+/** The bases of a player's rivals. */
+export const rivalBases = (s: State, player: Player): Struct[] =>
+  s.structs.filter((struct) => struct.k === 'base' && !Sim.ally(s, struct.o, player.id));
+
+/** The rival base nearest to a place, or null when none is left. */
+export const nearestRivalBase = (s: State, player: Player, place: Place) =>
+  nearestTo(rivalBases(s, player), place);
+
+/**
+ * The circle of forest or hill closest to any of these buildings, if one is less than `within` away. The list runs in seat order, so never just
+ * take the first.
+ */
+export function nearestCircle(circles: Circle[], from: Place[], within: number): Circle | null {
+  let nearest: Circle | null = null;
+  let least = within;
+  for (const circle of circles) {
+    for (const place of from) {
+      const away = lengthOf(place.x - circle[0], place.y - circle[1]);
+      if (away < least) {
+        least = away;
+        nearest = circle;
       }
     }
   }
-  return m;
+  return nearest;
 }

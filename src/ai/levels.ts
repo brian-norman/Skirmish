@@ -2,17 +2,25 @@
 import type { Level, LevelName } from './types.ts';
 
 // What each setting means is in ai/types.ts: `LevelSettings`, `Mind` and `Temper`.
+/** What `LevelSettings.alarm` and `LevelSettings.reach` are for whoever does not say, as in an ordinary war at the level normal. */
+export const USUAL_ALARM = 1.4;
+export const USUAL_REACH = 900;
+
+// No flanks, no retreats, one attack at a time, and no temper.
 const WITHOUT_TRICKS = {
   wing: 0,
   flee: 0,
   fronts: 1,
   grudge: 1,
   tally: false,
-  alarm: 1.4,
-  reach: 900,
+  alarm: USUAL_ALARM,
+  reach: USUAL_REACH,
   temper: false,
 };
-const CAMPAIGN_FOES = { think: 2.6, nerve: 1.5, guard: 7, firstRaid: 0.6, share: 0.75, posts: undefined }; // the campaign sets its difficulty with `push`, against rivals this sharp
+
+// The campaign sets its difficulty with `push`, against rivals this sharp. `posts` is there to take away the limit that the level has.
+const CAMPAIGN_FOES = { think: 2.6, nerve: 1.5, guard: 7, firstRaid: 0.6, share: 0.75, posts: undefined };
+
 // How the computer plays at each level. One object that everyone shares, and that the instruments change in place.
 export const LEVELS: Record<LevelName, Level> & Record<string, Level> = {
   easy: {

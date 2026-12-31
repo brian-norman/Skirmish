@@ -140,7 +140,6 @@ const NOT_YET = {
   ],
   'max-lines': ['src/campaign.ts', 'src/main.ts', 'src/music.ts', 'src/net.ts', 'src/render.ts'],
   'max-lines-per-function': [
-    'src/ai/**',
     'src/campaign.ts',
     'src/main.ts',
     'src/music.ts',
@@ -152,7 +151,6 @@ const NOT_YET = {
     'src/sim/world/mould.ts',
   ],
   'no-nested-ternary': [
-    'src/ai/**',
     'src/campaign.ts',
     'src/coach/**',
     'src/faces.ts',
@@ -210,7 +208,6 @@ const NOT_YET = {
   'no-useless-assignment': ['tools/lab/missions.js'],
   'no-shadow': [
     '.claude/skills/run-skirmish/driver.js',
-    'src/ai/**',
     'src/campaign.ts',
     'src/coach/**',
     'src/faces.ts',
@@ -253,7 +250,6 @@ const NOT_YET = {
   ],
   'id-length': [
     '.claude/skills/run-skirmish/driver.js',
-    'src/ai/**',
     'src/campaign.ts',
     'src/coach/**',
     'src/faces.ts',
