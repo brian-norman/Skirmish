@@ -1,15 +1,77 @@
-// @ts-nocheck
 // The pieces of music, as plain data. music.ts plays them.
 // All are written on D and moved to the key of the day. Everything counts in sixteenths.
 // 'D4 6 E4 2 - 8' is a D for six sixteenths, an E for two, and a rest of eight.
-const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const pitch = (p) => {
-  const [, l, a, o] = /^([A-G])([#b]?)(\d)$/.exec(p);
+import type { CharacterId } from './campaign/state.ts';
+
+/** A note of a tune: when it starts, how high it is (60 is the C in the middle of a piano) and how long it lasts. */
+type Note = [at: number, pitch: number, length: number];
+/** A tune, in the order it is played. `size` is how long it is, rests included. */
+type Melody = Note[] & { size: number };
+/** Five pitches, the bass note first. */
+type Chord = [number, number, number, number, number];
+/** Who plays a tune, an instrument of music.ts. */
+type Lead = 'flute' | 'horn' | 'pluck' | 'strings' | 'whistle' | 'glass';
+/** What a piece says that is played as it is written. One letter or number in `snare`, `timp` and the like stands for a sixteenth, and a dot for silence. */
+interface Arrangement {
+  /** Beats a minute, a beat being four sixteenths. */
+  bpm: number;
+  /** Sixteenths in a bar. */
+  len: number;
+  /** Bars per chord. */
+  hold: number;
+  /** Who plays the tune while it is quiet, and when it warms up. */
+  lead: [quiet: Lead, warm: Lead];
+  /** The low brass, over two bars: when, which note of the chord, and how long. */
+  call: [at: number, note: number, length: number][];
+  /** 1 to 9 for how hard, as in `hats` and `anvil`. */
+  snare: string;
+  hats?: string;
+  anvil?: string;
+  /** a, b and c from low to high, capitals louder. */
+  toms?: string;
+  /** Kettledrums: r the root of the chord, f its fifth and o the octave, capitals louder. The same in `bass` and `chug`. */
+  timp: string;
+  bass: string;
+  /** The low strings that keep it going. */
+  chug: string;
+  /** It is in a major key. */
+  major?: boolean;
+  /** Voices join in. */
+  choir?: boolean;
+  /** The chords held under it are louder. */
+  dark?: boolean;
+  /** Something is at stake: it never settles down. */
+  urgent?: boolean;
+  /** A hammer keeps time. */
+  clock?: boolean;
+}
+/** A piece as it is written down here. */
+interface Sheet extends Arrangement {
+  /** The names of its chords. */
+  chords: string;
+  /** Eight bars, as notes with their lengths. */
+  tune: string;
+}
+/** A piece, ready to be played. */
+export interface Song extends Arrangement {
+  name: string;
+  chords: Chord[];
+  tune: Melody;
+}
+/** The pieces there are. */
+export type SongName =
+  'march' | 'ride' | 'road' | 'ford' | 'watch' | 'drums' | 'mason' | 'mail' | 'waltz' | 'stand' | 'last';
+/** Which pieces take turns: in an ordinary war, in its endgame, in a last stand, and for each character of the campaign. */
+export type SetName = 'war' | 'last' | 'stand' | CharacterId;
+
+const NOTE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const pitch = (p: string) => {
+  const [, l, a, o] = /^([A-G])([#b]?)(\d)$/.exec(p)!; // every note below is written like that
   return 12 * (+o + 1) + NOTE[l] + (a === '#' ? 1 : a === 'b' ? -1 : 0);
 };
-const line = (text) => {
+const line = (text: string): Melody => {
   const w = text.replace(/\|/g, ' ').trim().split(/\s+/);
-  const out = [];
+  const out: Note[] = [];
   let at = 0;
   for (let i = 0; i < w.length; i += 2) {
     const d = +w[i + 1];
@@ -19,7 +81,7 @@ const line = (text) => {
   return Object.assign(out, { size: at });
 };
 // Each chord starts with its bass note. The rest are what the accompaniment and the answers pick from.
-const CHORD = {
+const CHORD: Record<string, Chord> = {
   Dm: [50, 57, 62, 65, 69],
   Bb: [46, 53, 58, 62, 65],
   Gm: [43, 50, 58, 62, 67],
@@ -268,15 +330,16 @@ const SONGS = {
     bass: 'R.......R...f...',
     chug: 'R.r.R.r.R.r.R.f.',
   },
-};
+  // They are written as sheets, and the loop below makes songs of them before anyone else sees them.
+} satisfies Record<SongName, Sheet> as unknown as Record<SongName, Song>;
 for (const k in SONGS) {
-  const p = SONGS[k];
+  const p = SONGS[k as SongName];
   p.name = k;
-  p.tune = line(p.tune);
-  p.chords = p.chords.split(' ').map((c) => CHORD[c]);
+  p.tune = line(p.tune as unknown as string); // still the text of the sheet, as the chords are
+  p.chords = (p.chords as unknown as string).split(' ').map((c) => CHORD[c]);
 }
 // Which pieces take turns, and when. The first is always heard first; the rest come round shuffled. In the campaign the foe's `mind` picks, unless the mission names another (`tune`).
-const SETS = {
+const SETS: Record<SetName, SongName[]> = {
   war: ['march', 'ride', 'road', 'ford', 'watch', 'drums'],
   last: ['last', 'ride', 'march'],
   stand: ['stand'],
