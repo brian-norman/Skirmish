@@ -1,7 +1,12 @@
-// @ts-nocheck
 // Anonymous numbers about wars, kept in a D1 database: one row for each person in each war, written when it
 // starts and filled in when it ends. No names, addresses or room codes. queries.sql reads them back.
 // Without a STATS binding (previews, a copy with no database) reports are dropped. npm run dev uses a local database.
+import type { StatProgress, StatReport } from '../src/protocol.ts';
+import type { Env } from './types.ts';
+
+/** Something that a column of the table can hold. */
+type Value = string | number | null;
+
 // Columns added since the first version. A table from before gets them by itself, the first time a report needs one.
 //   gave: conceded. seconds: how long the war had run, in the game's own time. played: real seconds spent on it. quiet: seconds in lulls of 15 or more
 //   foes: rival sides still standing. map: shape,climate. picks: morning cards in pairs of letters, taken then left (b, c, w, s)
@@ -44,12 +49,15 @@ const MODES = ['first', 'solo', 'campaign', 'online', 'teams'];
 const LEVELS = ['easy', 'normal', 'hard'];
 const DEVICES = ['phone', 'tablet', 'desktop'];
 const BYTES = 4000;
-const id = (v) => typeof v === 'string' && /^[a-z0-9]{8,32}$/.test(v);
-const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const id = (v: unknown) => typeof v === 'string' && /^[a-z0-9]{8,32}$/.test(v);
+// `as number`: what isInteger has just looked at.
+const int = (v: unknown, lo: number, hi: number) =>
+  Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
-function sofar(q) {
+// Whatever these two get came from the network and can be anything. Their types are what it claims to be, and no field is used before it was looked at.
+function sofar(q: StatProgress): Value[] | null {
   // the part about how it went, or null if it makes no sense
-  const text = (v, like) => typeof v === 'string' && like.test(v);
+  const text = (v: unknown, like: RegExp) => typeof v === 'string' && like.test(v);
   if (
     typeof q !== 'object' ||
     ![q.seconds, q.played, q.quiet].every((v) => int(v, 0, 1e6)) ||
@@ -69,7 +77,7 @@ function sofar(q) {
   } // a page from before these were sent has none
   return [q.seconds, q.played, q.quiet, q.foes, q.map ?? null, q.picks, q.story];
 }
-function row(m, t) {
+function row(m: StatReport | null, t: number): Value[] | null {
   // what a browser sent, as values to store, or null if it makes no sense
   if (
     !m ||
@@ -90,7 +98,7 @@ function row(m, t) {
     return null;
   }
   if (m.device != null && !DEVICES.includes(m.device)) return null; // a page from before this was sent has none
-  const so = m.so == null ? Array(7).fill(null) : sofar(m.so);
+  const so: Value[] | null = m.so == null ? Array(7).fill(null) : sofar(m.so);
   if (!so) return null;
   const who = [m.device, m.so?.tempers, m.so?.beat, m.so?.two].map((v) => v ?? null);
   const what = [m.war, m.player, m.mode, m.people, m.rivals, m.level ?? null, m.mission ?? null, t];
@@ -108,34 +116,38 @@ function row(m, t) {
   return [...what, t, +e.won, e.days, e.kills, e.taken, e.gave == null ? null : +e.gave, ...so, ...who];
 }
 
-export async function stat(req, env, url) {
-  const say = (status) => new Response(null, { status });
+/** Answers a POST to /stat, which `url` is. 204: stored, or there is nowhere to store it. */
+export async function stat(req: Request, env: Env, url: URL): Promise<Response> {
+  const say = (status: number) => new Response(null, { status });
   if (req.method !== 'POST') return say(405);
   if (req.headers.get('origin') !== url.origin) return say(403); // only this copy of the game
   if (!env.STATS) return say(204);
-  if (!(+req.headers.get('content-length') <= BYTES)) return say(413);
+  // `!`: without the header it is null, which counts as 0. Then only the length of the text below decides.
+  if (!(+req.headers.get('content-length')! <= BYTES)) return say(413);
   const ok = await env.JOINS.limit({ key: 'stat ' + (req.headers.get('cf-connecting-ip') || 'local') });
   if (!ok.success) return say(429);
-  let values = null;
+  let values: Value[] | null = null;
   try {
     const text = await req.text();
     if (text.length <= BYTES) values = row(JSON.parse(text), Math.floor(Date.now() / 1000));
   } catch {}
   if (!values) return say(400);
   const write = () =>
-    env.STATS.prepare(WRITE)
-      .bind(...values)
+    env
+      .STATS!.prepare(WRITE)
+      .bind(...values!)
       .run();
   try {
-    await write().catch(async (e) => {
+    await write().catch(async (e: Error) => {
       if (/no such table/.test(e.message)) {
-        await env.STATS.prepare(TABLE).run();
+        await env.STATS!.prepare(TABLE).run();
       } // a new database makes its own table
       else if (/no such column|no column named/.test(e.message)) {
         for (const [k, kind] of Object.entries(MORE)) {
-          await env.STATS.prepare(`ALTER TABLE wars ADD COLUMN ${k} ${kind}`)
+          await env
+            .STATS!.prepare(`ALTER TABLE wars ADD COLUMN ${k} ${kind}`)
             .run()
-            .catch((x) => {
+            .catch((x: Error) => {
               if (!/duplicate column/.test(x.message)) throw x;
             });
         }
@@ -144,7 +156,7 @@ export async function stat(req, env, url) {
       await write();
     });
   } catch (e) {
-    console.error('stats:', e.message);
+    console.error('stats:', (e as Error).message);
     return say(503);
   }
   return say(204);
