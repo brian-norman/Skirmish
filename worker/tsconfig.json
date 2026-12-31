@@ -4,5 +4,6 @@
     "lib": ["ES2023"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["."]
+  // What the pages and the server say to each other. It must also hold here, where there is no page.
+  "include": [".", "../src/protocol.ts"]
 }
