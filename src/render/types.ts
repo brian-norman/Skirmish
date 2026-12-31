@@ -223,7 +223,7 @@ export interface PieceLook {
   label?: [x: number, y: number, size: number];
 }
 /** The paths of a piece, ready to draw. */
-export interface InkedPiece {
+export interface PiecePaths {
   body: Path2D;
   gap: Path2D;
   line: Path2D;
@@ -244,7 +244,7 @@ export interface CrateLook {
 /** A troop darts at its rival: when it began, and in which direction. */
 export type Lunge = [since: number, ux: number, uy: number];
 /** A troop on the screen in this frame. */
-export interface Dot {
+export interface ShownTroop {
   t: Seen<Troop>;
   /** Where it is drawn, between two steps and in the middle of a lunge. */
   x: number;
@@ -297,28 +297,28 @@ export type Terrace = [x: number, y: number, radius: number, drop: number];
 /** A crack in a rock face: where it begins, and how far from there it ends. */
 export type Crack = [x: number, y: number, dx: number, dy: number];
 /** Something worked out from a list of the terrain. It holds for as long as the war has this very list, and as long a one. */
-interface From<List> {
+interface MadeFrom<List> {
   of: List;
   n: number;
 }
 /** What is drawn of all hills. */
-export interface Relief extends From<Circle[]> {
+export interface Relief extends MadeFrom<Circle[]> {
   /** From the lowest top up, one for each of `RULES.hill.rings`. */
   steps: { rings: Terrace[]; cracks: Crack[] }[];
   /** Where grass grows on them. */
   tufts: Point[];
 }
 /** All trees: where each stands, and how many times its usual size it has. */
-export interface Trees extends From<Circle[]> {
+export interface Trees extends MadeFrom<Circle[]> {
   all: [x: number, y: number, size: number][];
 }
 /** The shores of the lakes: `seam` where one lies in another lake and is no shore, `rim` everywhere else. */
-export interface Shores extends From<Outline[]> {
+export interface LakeShores extends MadeFrom<Outline[]> {
   seam: Path2D;
   rim: Path2D;
 }
 /** The soft colours of the country, on a small picture. */
-export interface Regions {
+export interface Countryside {
   /** Everything it was made from. It is made again when one of these changes. */
   of: unknown[];
   c: HTMLCanvasElement;
@@ -339,7 +339,7 @@ export interface Tiles {
   seal?: number;
 }
 /** All painted ground. */
-export interface Scene {
+export interface PaintedGround {
   /** Everything it was painted from. All of it is painted afresh when one of these changes. */
   of: unknown[];
   /** The whole map in one small picture: `q` pixels to a map unit, and `far` map units of what lies round it on every side. */
