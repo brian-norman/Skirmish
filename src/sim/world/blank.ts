@@ -2,8 +2,8 @@
 import { NOBODY, RULES } from '../rules.ts';
 import type { BlankOptions, State } from '../types.ts';
 
-/** An empty map with players and nothing else. create() fills it by chance, campaign.ts by hand. */
-export function blank({ players: n, w, h, seed = 1, colors = null, human = true }: BlankOptions): State {
+/** An empty map with players and nothing else, `w` wide and `h` high. It draws nothing at random. create() fills it by chance, campaign.ts by hand. */
+export function blank({ players, w, h, seed = 1, colors = null, human = true }: BlankOptions): State {
   const s: State = {
     v: 1,
     n: 0,
@@ -38,7 +38,7 @@ export function blank({ players: n, w, h, seed = 1, colors = null, human = true 
     crates: null,
     place: null,
   };
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < players; i++) {
     s.players.push({
       id: i,
       team: i,
@@ -59,6 +59,6 @@ export function blank({ players: n, w, h, seed = 1, colors = null, human = true 
       opened: 0,
       by: NOBODY,
     });
-  } // by: who took their last base
+  }
   return s;
 }
