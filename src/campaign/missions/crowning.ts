@@ -1,7 +1,7 @@
 // Long live the Duchess: hold most of the Duchess's manors before she is crowned.
 import * as Sim from '../../sim.ts';
 import { atan2, RULES } from '../../sim.ts';
-import type { Point } from '../../sim/types.ts';
+import type { MissionWar, Point } from '../../sim/types.ts';
 import { costumesAt, nameTags } from '../costumes.ts';
 import { endMission } from '../ending.ts';
 import { lengthOf, FULL_CIRCLE } from '../geometry.ts';
@@ -17,6 +17,15 @@ import { announce, speakOnce } from '../speech.ts';
 import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 import { daysLeft } from '../wording.ts';
+
+/** The friends, by their seats. */
+const MAGPIE = FIRST_PAL;
+const MAJOR = FIRST_PAL + 1;
+
+/** The bases of the player, the Major and the Duchess. */
+const PLAYER_BASE: Point = [230, 1010];
+const MAJOR_BASE: Point = [640, 1090];
+const DUCHESS_BASE: Point = [1640, 300];
 
 /** Where her manors are, roughly in the order of their distance from the player's base. */
 const MANORS: Point[] = [
@@ -35,6 +44,16 @@ const MANORS: Point[] = [
 const MANORS_NEEDED = 6;
 /** The day on which she is crowned: Sunday, as 0 is Monday. */
 const DEADLINE = 6;
+
+/** The first few manors are open. The others have a wall towards the player: how many are open, and how many degrees it reaches to either side. */
+const MANORS_WITHOUT_WALL = 3;
+const WALL_TO_EACH_SIDE = 75;
+
+/** Where her marches gather, and how many of her troops stay at home. */
+const DUCHESS_MEETS: Point = [1330, 560];
+const DUCHESS_AT_HOME = 12;
+/** Where the Major's marches gather. */
+const MAJOR_MEETS: Point = [720, 990];
 
 export const crowningMission: MissionDefinition<'crowning'> = {
   id: 'crowning',
@@ -64,82 +83,126 @@ export const crowningMission: MissionDefinition<'crowning'> = {
       ...grove(1420, 860, 50),
       ...grove(330, 250, 45),
     ];
-    addBase(s, ME, 230, 1010, 16);
-    addBase(s, FIRST_PAL, 230, 420, 10);
-    addBase(s, FIRST_PAL + 1, 640, 1090, 10);
-    addBase(s, FOE, 1640, 300, 30 * push);
-    MANORS.forEach((p, i) => {
-      addBarracks(s, FOE, [p], (4 + i * 1.6) * push);
-      if (i > 2) {
-        const a = Math.round((atan2(1010 - p[1], 230 - p[0]) / FULL_CIRCLE) * 360);
-        addWalls(s, FOE, wallArc(...p, 88, a - 75, a + 75));
-      }
+    addBase(s, ME, ...PLAYER_BASE, 16);
+    addBase(s, MAGPIE, 230, 420, 10);
+    addBase(s, MAJOR, ...MAJOR_BASE, 10);
+    addBase(s, FOE, ...DUCHESS_BASE, 30 * push);
+    MANORS.forEach((manor, i) => {
+      addBarracks(s, FOE, [manor], (4 + i * 1.6) * push);
+      if (i >= MANORS_WITHOUT_WALL) wallTowardsPlayer(s, manor);
     });
     Sim.addStruct(s, 'castle', FOE, 1420, 640);
     Object.assign(s.players[ME].inv, { strike: 1 });
     return s;
   },
   step(s, dt, push) {
-    const M = s.mission;
-    const mine = MANORS.filter((p) => weOwnBuildingAt(s, p));
-    const n = mine.length;
-    const far = (p: Point) => lengthOf(p[0] - 1640, p[1] - 300);
-    speakOnce(s, 'hello', 'duchess', 'Do stand up straight, everyone.');
-    if (n) speakOnce(s, 'one', 'duchess', 'That was my summer house!', 'cross');
-    if (n > 2) speakOnce(s, 'three', 'magpie', 'Is the crown heavy? Asking for me.', 'glad');
-    if (n > 4) speakOnce(s, 'five', 'duchess', 'Who is going to clap? You used to, dear.');
-    if (s.day === 2) speakOnce(s, 'pillow', 'major', 'I still have the cushion.', 'glad');
-    if (s.day === DEADLINE - 1) {
-      once(s, 'last', () => announce(s, 'Saturday. She is trying on the robe', FOE, true));
-    }
-    raid(
-      s,
-      () => {
-        const [p] = [...mine].sort((a, b) => far(a) - far(b));
-        const b = baseOf(s, ME);
-        const at = p || (s.day > 1 && b && [b.x, b.y]);
-        return at && { n: (8 + s.day * 6) * push, x: at[0], y: at[1], meet: [1330, 560], home: 12 };
-      },
-      { at: 5, go: 8 },
-    );
-    raid(
-      s,
-      () => {
-        const p = [...mine].sort((a, b) => far(a) - far(b))[1];
-        return p && s.day > 0 && { n: (4 + s.day * 5) * push, x: p[0], y: p[1], meet: [1330, 560], home: 12 };
-      },
-      { at: 16, go: 19, M: (M.eve ||= {}) },
-    );
-    raid(
-      s,
-      () => {
-        const h = baseOf(s, FIRST_PAL + 1);
-        const [p] = MANORS.filter((p) => !weOwnBuildingAt(s, p)).sort(
-          (a, b) => lengthOf(a[0] - 640, a[1] - 1090) - lengthOf(b[0] - 640, b[1] - 1090),
-        );
-        return h && p && s.day > 0 && { n: 8 + s.day * 3, x: p[0], y: p[1], meet: [720, 990] };
-      },
-      { o: FIRST_PAL + 1 },
-    );
-    flock(s, 1, { o: FIRST_PAL, from: 0.5 });
-    if (n >= MANORS_NEEDED) endMission(s, true);
+    const held = MANORS.filter((manor) => weOwnBuildingAt(s, manor));
+    tellStory(s, held.length);
+    marchInTheMorning(s, push, held);
+    marchInTheEvening(s, push, held);
+    sendTheMajor(s);
+    flock(s, 1, { o: MAGPIE, from: 0.5 });
+    if (held.length >= MANORS_NEEDED) endMission(s, true);
     else if (s.day >= DEADLINE) {
       endMission(s, false, 'Sunday. The crown is on, and she can no longer hear you.');
     }
   },
   goal: (s) => {
-    const n = MANORS.filter((p) => weOwnBuildingAt(s, p)).length;
-    const d = DEADLINE - s.t / DAY;
+    const held = MANORS.filter((manor) => weOwnBuildingAt(s, manor)).length;
+    const left = DEADLINE - s.t / DAY;
     return {
-      text: `Hold the manors: ${n} of ${MANORS_NEEDED}`,
-      k: n / MANORS_NEEDED,
-      foe: 1 - d / DEADLINE,
-      foeText: `The coronation is in ${daysLeft(d)}`,
+      text: `Hold the manors: ${held} of ${MANORS_NEEDED}`,
+      k: held / MANORS_NEEDED,
+      foe: 1 - left / DEADLINE,
+      foeText: `The coronation is in ${daysLeft(left)}`,
     };
   },
   marks: (s) => [
-    ...(s.t < 8 ? MANORS.map((p) => ({ at: p, r: 46 })) : []),
+    ...(s.t < 8 ? MANORS.map((manor) => ({ at: manor, r: 46 })) : []),
     ...nameTags(s, MANORS, 'Manor', 38),
   ],
   won: ['duchess', 'It is only a hat, dears. Do give it back. No? Then I shall take your Mason.', 'cross'],
 };
+
+/** Puts a wall round a manor, on the side from which the player comes. */
+function wallTowardsPlayer(s: MissionWar, manor: Point) {
+  const direction = Math.round(
+    (atan2(PLAYER_BASE[1] - manor[1], PLAYER_BASE[0] - manor[0]) / FULL_CIRCLE) * 360,
+  );
+  addWalls(s, FOE, wallArc(...manor, 88, direction - WALL_TO_EACH_SIDE, direction + WALL_TO_EACH_SIDE));
+}
+
+/** What is said as the manors change hands and Sunday comes nearer. */
+function tellStory(s: MissionWar<'crowning'>, held: number) {
+  speakOnce(s, 'hello', 'duchess', 'Do stand up straight, everyone.');
+  if (held > 0) speakOnce(s, 'one', 'duchess', 'That was my summer house!', 'cross');
+  if (held > 2) speakOnce(s, 'three', 'magpie', 'Is the crown heavy? Asking for me.', 'glad');
+  if (held > 4) speakOnce(s, 'five', 'duchess', 'Who is going to clap? You used to, dear.');
+  if (s.day === 2) speakOnce(s, 'pillow', 'major', 'I still have the cushion.', 'glad');
+  if (s.day === DEADLINE - 1) {
+    once(s, 'last', () => announce(s, 'Saturday. She is trying on the robe', FOE, true));
+  }
+}
+
+/** Places in the order of their distance from another, the nearest first. */
+const nearestTo = ([x, y]: Point, places: Point[]) =>
+  [...places].sort((a, b) => lengthOf(a[0] - x, a[1] - y) - lengthOf(b[0] - x, b[1] - y));
+
+/** Every morning her army comes for the manor that is nearest to her. While the player's side has none it comes for their base, from the third day on. */
+function marchInTheMorning(s: MissionWar<'crowning'>, push: number, held: Point[]) {
+  const target = () => {
+    const [manor] = nearestTo(DUCHESS_BASE, held);
+    if (manor) return manor;
+    const base = baseOf(s, ME);
+    return s.day > 1 && base && ([base.x, base.y] satisfies Point);
+  };
+  raid(
+    s,
+    () => {
+      const at = target();
+      return (
+        at && { n: (8 + s.day * 6) * push, x: at[0], y: at[1], meet: DUCHESS_MEETS, home: DUCHESS_AT_HOME }
+      );
+    },
+    { at: 5, go: 8 },
+  );
+}
+
+/** Every evening but the first a smaller march comes for the manor that is second nearest to her. */
+function marchInTheEvening(s: MissionWar<'crowning'>, push: number, held: Point[]) {
+  const notes = s.mission;
+  raid(
+    s,
+    () => {
+      const manor = nearestTo(DUCHESS_BASE, held)[1];
+      return (
+        manor &&
+        s.day > 0 && {
+          n: (4 + s.day * 5) * push,
+          x: manor[0],
+          y: manor[1],
+          meet: DUCHESS_MEETS,
+          home: DUCHESS_AT_HOME,
+        }
+      );
+    },
+    { at: 16, go: 19, M: (notes.eve ||= {}) },
+  );
+}
+
+/** The Major sets off at noon, for the nearest manor that is still hers. */
+function sendTheMajor(s: MissionWar<'crowning'>) {
+  raid(
+    s,
+    () => {
+      const hers = MANORS.filter((manor) => !weOwnBuildingAt(s, manor));
+      const [manor] = nearestTo(MAJOR_BASE, hers);
+      return (
+        baseOf(s, MAJOR) &&
+        manor &&
+        s.day > 0 && { n: 8 + s.day * 3, x: manor[0], y: manor[1], meet: MAJOR_MEETS }
+      );
+    },
+    { o: MAJOR },
+  );
+}
