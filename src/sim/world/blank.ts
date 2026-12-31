@@ -3,7 +3,7 @@ import { NOBODY, RULES } from '../rules.ts';
 import type { BlankOptions, State } from '../types.ts';
 
 // An empty map with players and nothing else. create() fills it by chance, campaign.ts by hand.
-function blank({ players: n, w, h, seed = 1, colors = null, human = true }: BlankOptions): State {
+export function blank({ players: n, w, h, seed = 1, colors = null, human = true }: BlankOptions): State {
   const s: State = {
     v: 1,
     n: 0,
@@ -62,5 +62,3 @@ function blank({ players: n, w, h, seed = 1, colors = null, human = true }: Blan
   } // by: who took their last base
   return s;
 }
-
-export { blank };

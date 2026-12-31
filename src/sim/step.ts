@@ -14,7 +14,7 @@ import { gridTroops } from './troop-grid.ts';
 import type { State } from './types.ts';
 
 // Moves the war on by `dt` seconds, which is 1/30 wherever it has to come out alike. Does nothing once it is over.
-function step(s: State, dt: number): void {
+export function step(s: State, dt: number): void {
   if (s.over !== null) return;
   s.t += dt;
   s.n++;
@@ -42,5 +42,3 @@ function step(s: State, dt: number): void {
     if (s.n % 30 === 0) fortunes(s);
   }
 }
-
-export { step };

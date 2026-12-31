@@ -16,7 +16,7 @@ import { barred } from './wagons.ts';
 
 // Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.ts): `drill` shortens the run-up of a charge, `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
 // Both `!` are for the oldest saves, where these can be missing: comparing with undefined is false, as it should be.
-const charging = (s: State, t: Troop): boolean =>
+export const charging = (s: State, t: Troop): boolean =>
   t.run! >=
   RULES.charge.run *
     (s.players[t.o].drill ? 0.6 : 1) *
@@ -29,7 +29,7 @@ const atBay = (s: State, t: Troop) =>
   !!s.players[t.o].stand &&
   s.structs.some((b) => b.k === 'base' && b.o === t.o && hyp(b.x - t.x, b.y - t.y) < RULES.stand.aura);
 
-function battle(s: State) {
+export function battle(s: State) {
   const seen = new Set<number>();
   const wg = wallGrid(s);
   let broke = false;
@@ -127,5 +127,3 @@ function battle(s: State) {
     cache(s).walls = null;
   }
 }
-
-export { charging, battle };

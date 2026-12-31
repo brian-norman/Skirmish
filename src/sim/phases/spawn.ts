@@ -10,7 +10,7 @@ import type { BuildingRules, State } from '../types.ts';
 const COUNT = new Int32Array(32);
 const ROOM = new Int32Array(32); // by player, filled anew each time
 
-function spawn(s: State, dt: number) {
+export function spawn(s: State, dt: number) {
   const n = s.players.length;
   const T = s.troops;
   const count = COUNT;
@@ -34,5 +34,3 @@ function spawn(s: State, dt: number) {
     }
   }
 }
-
-export { spawn };

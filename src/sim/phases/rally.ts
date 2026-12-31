@@ -15,7 +15,7 @@ import { barred } from './wagons.ts';
 // a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
 // pull down rival walls within reach. Rivals wading across are met on the bank, where an extra die still counts:
 // nobody goes in after them unless they have stopped there. Orders always come first.
-function rally(s: State) {
+export function rally(s: State) {
   const T = RULES.troop;
   const all = s.troops;
   const P = s.players;
@@ -166,5 +166,3 @@ function razing(s: State, t: Troop, walls: Wall[]): WallId {
   }
   return id;
 }
-
-export { rally };

@@ -10,9 +10,9 @@ import { addStruct, addWall } from './things.ts';
 import type { Bomb, OrderResult, Piece, PlayerId, Segment, State, Struct, TroopId, Wall } from './types.ts';
 
 // Puts a building or an airstrike from somebody's tray on the map. Returns it, or null when they may not.
-function place(s: State, pid: PlayerId, k: 'barracks' | 'castle', x: number, y: number): Struct | null;
-function place(s: State, pid: PlayerId, k: Piece, x: number, y: number): Struct | Bomb | null;
-function place(s: State, pid: PlayerId, k: Piece, x: number, y: number): Struct | Bomb | null {
+export function place(s: State, pid: PlayerId, k: 'barracks' | 'castle', x: number, y: number): Struct | null;
+export function place(s: State, pid: PlayerId, k: Piece, x: number, y: number): Struct | Bomb | null;
+export function place(s: State, pid: PlayerId, k: Piece, x: number, y: number): Struct | Bomb | null {
   const p = s.players[pid];
   if (!p.alive || !(p.inv[k] > 0) || k === 'wall' || blockedAt(s, pid, k, x, y)) return null;
   p.inv[k]--;
@@ -28,7 +28,7 @@ function place(s: State, pid: PlayerId, k: Piece, x: number, y: number): Struct 
 }
 
 // The same for a piece of wall
-function placeWall(s: State, pid: PlayerId, seg: Segment): Wall | null {
+export function placeWall(s: State, pid: PlayerId, seg: Segment): Wall | null {
   const p = s.players[pid];
   if (!p.alive || p.inv.wall < 1 || wallBlockedAt(s, pid, seg)) return null;
   p.inv.wall--;
@@ -37,7 +37,7 @@ function placeWall(s: State, pid: PlayerId, seg: Segment): Wall | null {
 
 // Send troops somewhere. They fan out in a tidy disc around the spot, or a ring around a building.
 // Ids of somebody else's troops, or of nobody, are passed over.
-function order(s: State, pid: PlayerId, ids: Iterable<TroopId>, x: number, y: number): OrderResult {
+export function order(s: State, pid: PlayerId, ids: Iterable<TroopId>, x: number, y: number): OrderResult {
   const set: Set<TroopId> = ids instanceof Set ? ids : new Set(ids);
   const b = structAt(s, x, y);
   if (b) {
@@ -65,7 +65,7 @@ function order(s: State, pid: PlayerId, ids: Iterable<TroopId>, x: number, y: nu
 }
 
 // Takes the first (0) or the second (1) of what somebody is offered this morning
-function choose(s: State, pid: PlayerId, i: 0 | 1): undefined {
+export function choose(s: State, pid: PlayerId, i: 0 | 1): undefined {
   const p = s.players[pid];
   if (!p.offer) return;
   const k = p.offer[i];
@@ -78,7 +78,11 @@ const num = (...v: unknown[]) =>
   v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5);
 
 // What passes the checks is a `Command`. Returns something true when it did something, but for the morning's choice.
-function apply(s: State, pid: PlayerId, c: unknown): OrderResult | Struct | Bomb | true | null | undefined {
+export function apply(
+  s: State,
+  pid: PlayerId,
+  c: unknown,
+): OrderResult | Struct | Bomb | true | null | undefined {
   if (!Array.isArray(c) || !s.players[pid]) return null;
   const [k, ...v]: unknown[] = c; // below, `as number` is for what `num` has just looked at
   if (k === 'go' && num(v[0], v[1]) && !offMap(s, v[0] as number, v[1] as number)) {
@@ -113,7 +117,7 @@ function apply(s: State, pid: PlayerId, c: unknown): OrderResult | Struct | Bomb
 }
 
 // Troop ids as base-36 gaps: a few hundred fit in one small message.
-const pack = (ids: Iterable<TroopId>): string => {
+export const pack = (ids: Iterable<TroopId>): string => {
   let p = 0;
   return [...ids]
     .sort((a, b) => a - b)
@@ -125,7 +129,7 @@ const pack = (ids: Iterable<TroopId>): string => {
     .join('.');
 };
 
-const unpack = (t: unknown): TroopId[] => {
+export const unpack = (t: unknown): TroopId[] => {
   let p = 0;
   return typeof t === 'string'
     ? t
@@ -134,5 +138,3 @@ const unpack = (t: unknown): TroopId[] => {
         .map((x) => (p += parseInt(x, 36) || 0))
     : [];
 };
-
-export { place, placeWall, order, choose, apply, pack, unpack };

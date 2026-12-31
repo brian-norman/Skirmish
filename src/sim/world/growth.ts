@@ -32,7 +32,7 @@ function room(s: State, u: number, v: number, r: number, lake: boolean, hill: bo
 
 // One forest, hill or lake for each player, all in the same place as seen from their base, so no seat is favoured.
 // Water may be in the way of some: take the layout that fits most of them.
-function grow(s: State, a0: number, kind: 'wood' | 'hill' | 'lake', shape: Growth) {
+export function grow(s: State, a0: number, kind: 'wood' | 'hill' | 'lake', shape: Growth) {
   const n = s.players.length;
   const cx = s.w / 2;
   const cy = s.h / 2;
@@ -67,7 +67,7 @@ function grow(s: State, a0: number, kind: 'wood' | 'hill' | 'lake', shape: Growt
 }
 
 // Something for one region: between two bases, halfway enough to belong to neither, or on somebody's own continent.
-function patch(s: State, a0: number, i: number, kind: 'wood' | 'hill' | 'lake', shape: Growth) {
+export function patch(s: State, a0: number, i: number, kind: 'wood' | 'hill' | 'lake', shape: Growth) {
   const n = s.players.length;
   for (let tries = 0; tries < 40; tries++) {
     const a = a0 + ((i + (rnd(s) - 0.5) * (i % 1 ? 0.5 : 0.95)) * TAU) / n;
@@ -78,5 +78,3 @@ function patch(s: State, a0: number, i: number, kind: 'wood' | 'hill' | 'lake', 
   }
   return [];
 }
-
-export { grow, patch };

@@ -3,9 +3,9 @@ import { cache, NONE } from './cache.ts';
 import { RULES } from './rules.ts';
 import type { State, WallGrid } from './types.ts';
 
-const WC = 60;
+export const WC = 60;
 
-function wallGrid(s: State): WallGrid {
+export function wallGrid(s: State): WallGrid {
   const c = cache(s);
   if (c.walls && c.list === s.walls) return c.walls; // a list swapped for another counts as changed
   c.list = s.walls;
@@ -33,11 +33,9 @@ function wallGrid(s: State): WallGrid {
   return g;
 }
 
-function wallsNear(s: State, x: number, y: number) {
+export function wallsNear(s: State, x: number, y: number) {
   const g = wallGrid(s);
   const i = Math.floor(x / WC);
   const j = Math.floor(y / WC);
   return i < 0 || j < 0 || i >= g.cols || j >= g.rows ? s.walls : g.cells[i * g.rows + j];
 }
-
-export { WC, wallGrid, wallsNear };

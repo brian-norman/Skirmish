@@ -6,7 +6,7 @@ import { RULES } from '../rules.ts';
 import type { Outline, Shape, State } from '../types.ts';
 
 // A lake with a wobbly shore, at most 1 + 2 * wild times r across.
-function pool(s: State, x: number, y: number, r: number, wild: number) {
+export function pool(s: State, x: number, y: number, r: number, wild: number) {
   const a = rnd(s) * TAU;
   const b = rnd(s) * TAU;
   const long = 1 - rnd(s) * 0.22;
@@ -27,7 +27,7 @@ function pool(s: State, x: number, y: number, r: number, wild: number) {
 
 // The coast: something between a circle and a rectangle, with a wobble, and bays biting in halfway between bases.
 // Only for a shape with a `coast`.
-function makeCoast(s: State, a0: number, F: Shape) {
+export function makeCoast(s: State, a0: number, F: Shape) {
   const n = s.players.length;
   const N = 120;
   const bases = s.structs;
@@ -97,5 +97,3 @@ function makeCoast(s: State, a0: number, F: Shape) {
   }
   if (bases.every((b) => inside(v, b.x, b.y))) s.coast = v;
 }
-
-export { pool, makeCoast };

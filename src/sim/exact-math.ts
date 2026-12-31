@@ -1,7 +1,7 @@
 // Lengths and angles that come out alike to the last bit in every browser, unlike the ones built into Math.
 
-const hyp = (x: number, y: number) => Math.sqrt(x * x + y * y);
-const TAU = Math.PI * 2;
+export const hyp = (x: number, y: number) => Math.sqrt(x * x + y * y);
+export const TAU = Math.PI * 2;
 
 // Online, every player runs this same simulation, so it must give identical results in every browser.
 // + - * / and sqrt are exact everywhere; the built-in sin, cos, atan2 and ** are not, so use these.
@@ -19,16 +19,16 @@ const cosr = (r: number) => {
   return 1 - (q / 2) * (1 - (q / 12) * (1 - (q / 30) * (1 - (q / 56) * (1 - (q / 90) * (1 - q / 132)))));
 };
 
-function sin(x: number): number {
+export function sin(x: number): number {
   const k = Math.round(x / Q);
   const r = x - k * Q;
   const m = ((k % 4) + 4) % 4;
   return m === 0 ? sinr(r) : m === 1 ? cosr(r) : m === 2 ? -sinr(r) : -cosr(r);
 }
-const cos = (x: number): number => sin(x + Q);
+export const cos = (x: number): number => sin(x + Q);
 
 // The angle of the way (x, y)
-function atan2(y: number, x: number): number {
+export function atan2(y: number, x: number): number {
   const ax = Math.abs(x);
   const ay = Math.abs(y);
   if (!ax && !ay) return 0;
@@ -42,7 +42,7 @@ function atan2(y: number, x: number): number {
 }
 
 // Which way something lies, to within half a degree and without a root: good enough for the way troops face, which is worked out for everyone on the move.
-function bearing(y: number, x: number) {
+export function bearing(y: number, x: number) {
   const ax = Math.abs(x);
   const ay = Math.abs(y);
   if (!ax && !ay) return 0;
@@ -52,5 +52,3 @@ function bearing(y: number, x: number) {
   if (x < 0) a = Math.PI - a;
   return y < 0 ? -a : a;
 }
-
-export { hyp, TAU, sin, cos, atan2, bearing };

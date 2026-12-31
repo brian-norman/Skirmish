@@ -13,7 +13,7 @@ import { wallGrid, WC } from '../wall-grid.ts';
 import { jostle, PUSH } from './crowding.ts';
 import { findGap, wallInWay } from './walls-in-the-way.ts';
 
-const REST = 3; // steps between two thoughts of those who have nothing to do, and between two looks at the takeovers
+export const REST = 3; // steps between two thoughts of those who have nothing to do, and between two looks at the takeovers
 const SLIDE = [
   [0.7, 0.7],
   [0.7, -0.7],
@@ -41,7 +41,7 @@ const dry = (g: RiverGrid | SeaChart, size: number, x: number, y: number) => {
   return i >= 0 && j >= 0 && i < g.cols && j < g.rows && g.cells[i * g.rows + j] === 1;
 }; // surely: a square that has been looked at, with no water in it
 
-function move(s: State, dt: number) {
+export function move(s: State, dt: number) {
   const T = RULES.troop;
   const g = cache(s).troops!; // `step` has just filled it
   const { x: X, y: Y } = g;
@@ -277,5 +277,3 @@ function move(s: State, dt: number) {
     }
   }
 }
-
-export { REST, move };

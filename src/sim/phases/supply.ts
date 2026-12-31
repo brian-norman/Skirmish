@@ -13,7 +13,7 @@ import { haul } from './wagons.ts';
 
 const CRATES: CrateKind[] = ['reinforce', 'strike', 'rush', 'turncoat'];
 
-function supply(s: State, dt: number) {
+export function supply(s: State, dt: number) {
   const R = RULES.supply;
   const live = s.players.filter((p) => p.alive);
   if (!R.on) return;
@@ -151,5 +151,3 @@ function dropSpot(s: State, live: Player[]): Point | null {
   }
   return best;
 }
-
-export { supply };

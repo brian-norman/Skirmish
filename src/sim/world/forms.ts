@@ -3,7 +3,7 @@ import { rnd } from '../chance.ts';
 import { cos, sin, TAU } from '../exact-math.ts';
 import type { Circle, Growth, HillForm, State, WoodForm } from '../types.ts';
 
-const ground = (form: Circle[], x: number, y: number, c: number, q: number) =>
+export const ground = (form: Circle[], x: number, y: number, c: number, q: number) =>
   form.map(([u, v, r]): Circle => [
     Math.round(x + u * c - v * q),
     Math.round(y + u * q + v * c),
@@ -67,7 +67,7 @@ const WOODS: Record<WoodForm, (s: State, r: number) => Circle[]> = {
   },
 };
 
-const hill = (r0: number, form?: HillForm): Growth => {
+export const hill = (r0: number, form?: HillForm): Growth => {
   let k: HillForm | null = null;
   return (s, tries) => {
     k ||= form || oneOf(s, { pair: 0.3, tor: 0.2, ridge: 0.3, horns: 0.2 });
@@ -75,7 +75,7 @@ const hill = (r0: number, form?: HillForm): Growth => {
   };
 };
 
-const wood = (big?: boolean, form?: WoodForm): Growth => {
+export const wood = (big?: boolean, form?: WoodForm): Growth => {
   let k: WoodForm | null = null;
   return (s, tries) => {
     k ||= form || oneOf(s, { clump: 0.35, belt: 0.35, great: big ? 0.3 : 0.15, grove: 0.15 });
@@ -83,10 +83,8 @@ const wood = (big?: boolean, form?: WoodForm): Growth => {
   };
 };
 
-const lake = (s: State, r0: number): Growth => {
+export const lake = (s: State, r0: number): Growth => {
   let r = r0;
   return (s) => [[0, 0, (r = Math.max(82, r * 0.96)) + rnd(s) * 24]];
 };
-const pond: Growth = (s) => [[0, 0, 50 + rnd(s) * 22]];
-
-export { ground, hill, wood, lake, pond };
+export const pond: Growth = (s) => [[0, 0, 50 + rnd(s) * 22]];

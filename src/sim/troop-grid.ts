@@ -4,13 +4,13 @@ import { WOOD } from './ground/hills-and-woods.ts';
 import { RULES } from './rules.ts';
 import type { State, Troop, TroopGrid } from './types.ts';
 
-const TC = 40;
-const FC = 20;
+export const TC = 40;
+export const FC = 20;
 
 // Troops by square. Each square is a chain: head[k] is its first troop, as a place in s.troops, next[q] the one after q. x and y are where
 // they stand now, cell the square they stood in when it was filled, sides which teams a square holds, so most can be passed over.
 // Only squares in use are cleared, so a big empty map costs nothing. close, link: the same in squares half as wide.
-function gridTroops(s: State): TroopGrid {
+export function gridTroops(s: State): TroopGrid {
   const c = cache(s);
   const T = s.troops;
   const n = T.length;
@@ -60,7 +60,7 @@ function gridTroops(s: State): TroopGrid {
   return g;
 }
 
-function gridClose(g: TroopGrid) {
+export function gridClose(g: TroopGrid) {
   const { x, y, close, link, spot, closeRows, closeCols, n } = g;
   for (let q = 0; q < g.m; q++) close[spot[q]] = -1;
   g.m = n;
@@ -73,7 +73,7 @@ function gridClose(g: TroopGrid) {
   }
 }
 
-function nearestEnemy(s: State, t: Troop, R: number) {
+export function nearestEnemy(s: State, t: Troop, R: number) {
   const { head, next, sides, cols, rows, x, y } = cache(s).troops!; // `step` fills it first
   const T = s.troops;
   const P = s.players;
@@ -108,5 +108,3 @@ function nearestEnemy(s: State, t: Troop, R: number) {
   }
   return best;
 }
-
-export { TC, FC, gridTroops, gridClose, nearestEnemy };

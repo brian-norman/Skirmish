@@ -16,8 +16,6 @@ const BIG = new Set<EventKind>([
   'spent',
 ]); // never dropped, however busy the moment
 
-const emit = <K extends EventKind>(s: State, k: K, o: EventMap[K]) => {
+export const emit = <K extends EventKind>(s: State, k: K, o: EventMap[K]) => {
   if (s.ev.length < 400 || BIG.has(k)) s.ev.push({ k, ...o } as GameEvent); // as `o` is what belongs to `k`
 };
-
-export { emit };

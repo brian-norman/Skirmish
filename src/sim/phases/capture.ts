@@ -9,7 +9,7 @@ import { gridTroops, TC } from '../troop-grid.ts';
 import type { State } from '../types.ts';
 import { knockOut } from './knock-out.ts';
 
-function capture(s: State, dt: number) {
+export function capture(s: State, dt: number) {
   let g = cache(s).troops!; // filled before the troops moved, or after the last fight, and kept up with since
   for (const b of s.structs) {
     const R = RULES[b.k];
@@ -76,5 +76,3 @@ function capture(s: State, dt: number) {
     }
   }
 }
-
-export { capture };

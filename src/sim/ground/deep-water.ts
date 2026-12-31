@@ -6,10 +6,10 @@ import type { Outline, Point, SeaChart, ShoreLine, State } from '../types.ts';
 
 // s.coast is the outline of the land, empty when the land fills the map. s.lakes is a list of outlines. All are [x, y] corners.
 // What follows from them (which ground is dry, the ways round) is worked out once and kept outside the state.
-const shores = (s: State) => (s.coast.length ? [s.coast, ...s.lakes] : s.lakes);
+export const shores = (s: State) => (s.coast.length ? [s.coast, ...s.lakes] : s.lakes);
 
 // How far it is to the nearest shore, from land or water. 1e9 when there is none
-function shoreDist(s: State, x: number, y: number): number {
+export function shoreDist(s: State, x: number, y: number): number {
   let m = 1e9;
   for (const v of shores(s)) {
     for (let i = 0, j = v.length - 1; i < v.length; j = i++) {
@@ -19,7 +19,7 @@ function shoreDist(s: State, x: number, y: number): number {
   return m;
 }
 
-function chart(s: State): SeaChart {
+export function chart(s: State): SeaChart {
   const c = cache(s);
   let g = c.chart;
   if (!g || g.coast !== s.coast || g.lakes !== s.lakes || g.n !== s.lakes.length) {
@@ -40,7 +40,7 @@ const sunk = (s: State, x: number, y: number) =>
   (s.coast.length > 0 && !inside(s.coast, x, y)) || s.lakes.some((l) => inside(l, x, y));
 
 // Is this in a lake or the sea, where nobody can go?
-function deep(s: State, x: number, y: number): boolean {
+export function deep(s: State, x: number, y: number): boolean {
   if (!s.coast.length && !s.lakes.length) return false;
   const g = chart(s);
   const i = Math.floor(x / SC);
@@ -57,7 +57,7 @@ function deep(s: State, x: number, y: number): boolean {
 }
 
 // Is there dry land all along a straight line?
-function dryWay(s: State, x1: number, y1: number, x2: number, y2: number): boolean {
+export function dryWay(s: State, x1: number, y1: number, x2: number, y2: number): boolean {
   if (!s.coast.length && !s.lakes.length) return true;
   const g = chart(s);
   const ci = Math.floor(x1 / SC);
@@ -106,7 +106,7 @@ function outline(v: Outline): ShoreLine {
 }
 
 // The nearest dry ground, for anything that would otherwise end up in deep water.
-function ashore(s: State, x: number, y: number): Point {
+export function ashore(s: State, x: number, y: number): Point {
   if (!deep(s, x, y)) return [x, y];
   for (let r = 8; r < s.w + s.h; r += 8) {
     for (let i = 0; i < 24; i++) {
@@ -117,5 +117,3 @@ function ashore(s: State, x: number, y: number): Point {
   }
   return [x, y];
 }
-
-export { shores, shoreDist, chart, deep, dryWay, ashore };

@@ -8,7 +8,7 @@ import { RULES } from './rules.ts';
 import type { Obstacle, PlayerId, Segment, State, Struct, StructKind } from './types.ts';
 
 // Why a building cannot go here, or '' when it can.
-function blockedAt(s: State, pid: PlayerId, k: StructKind | 'strike', x: number, y: number): Obstacle {
+export function blockedAt(s: State, pid: PlayerId, k: StructKind | 'strike', x: number, y: number): Obstacle {
   const r = RULES[k].r;
   if (k === 'strike') return offMap(s, x, y) ? 'Off the map' : '';
   if (x < r + 16 || y < r + 16 || x > s.w - r - 16 || y > s.h - r - 16) return 'Off the map';
@@ -26,7 +26,7 @@ function blockedAt(s: State, pid: PlayerId, k: StructKind | 'strike', x: number,
 }
 
 // The same for a piece of wall
-function wallBlockedAt(s: State, pid: PlayerId, seg: Segment, also: Segment[] = []): Obstacle {
+export function wallBlockedAt(s: State, pid: PlayerId, seg: Segment, also: Segment[] = []): Obstacle {
   // `also`: walls about to be laid before this one
   const mx = (seg.x1 + seg.x2) / 2;
   const my = (seg.y1 + seg.y2) / 2;
@@ -60,11 +60,9 @@ function wallBlockedAt(s: State, pid: PlayerId, seg: Segment, also: Segment[] = 
   }
   return '';
 }
-const offMap = (s: State, x: number, y: number): boolean => x < 0 || y < 0 || x > s.w || y > s.h;
+export const offMap = (s: State, x: number, y: number): boolean => x < 0 || y < 0 || x > s.w || y > s.h;
 
 // The building at a place, or within `pad` of it
-function structAt(s: State, x: number, y: number, pad = 12): Struct | undefined {
+export function structAt(s: State, x: number, y: number, pad = 12): Struct | undefined {
   return s.structs.find((b) => hyp(b.x - x, b.y - y) < RULES[b.k].r + pad);
 }
-
-export { blockedAt, wallBlockedAt, offMap, structAt };

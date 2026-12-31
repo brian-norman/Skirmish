@@ -11,9 +11,9 @@ import { NOBODY, RULES } from '../rules.ts';
 import type { PlayerId, Point, State, Struct } from '../types.ts';
 
 // Do walls break fast for this player just now? In the oldest saves `siege` can be missing: comparing with undefined is false, as it should be.
-const sieging = (s: State, o: PlayerId): boolean => o >= 0 && s.players[o].siege! > s.t;
+export const sieging = (s: State, o: PlayerId): boolean => o >= 0 && s.players[o].siege! > s.t;
 
-function sieges(s: State) {
+export function sieges(s: State) {
   const F = RULES.final;
   const D = RULES.daySeconds;
   if (s.final === null || s.scripted || s.t < s.siegeAt - F.fall) return;
@@ -115,5 +115,3 @@ function fairSpot(s: State): Point | null {
   }
   return null;
 }
-
-export { sieging, sieges };

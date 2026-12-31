@@ -6,9 +6,9 @@ import { NOBODY, RULES } from '../rules.ts';
 import { addTroop } from '../things.ts';
 import type { Drop, PlayerId, State } from '../types.ts';
 
-const ringOf = (d: Pick<Drop, 'k'>): number => (d.k === 'siege' ? RULES.final.r : RULES.supply.r); // how near you must be to open a crate
+export const ringOf = (d: Pick<Drop, 'k'>): number => (d.k === 'siege' ? RULES.final.r : RULES.supply.r); // how near you must be to open a crate
 
-function openCrate(s: State, d: Drop, o: PlayerId) {
+export function openCrate(s: State, d: Drop, o: PlayerId) {
   const R = RULES.supply;
   const p = s.players[o];
   let n = 0;
@@ -63,5 +63,3 @@ function openCrate(s: State, d: Drop, o: PlayerId) {
   }
   emit(s, 'open', { x: d.x, y: d.y, o, kind: d.k, n, from });
 }
-
-export { ringOf, openCrate };

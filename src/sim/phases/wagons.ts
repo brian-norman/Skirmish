@@ -12,7 +12,7 @@ import { wallGrid, wallsNear } from '../wall-grid.ts';
 import { openCrate, ringOf } from './crates.ts';
 
 // A wagon goes home with whoever has it to themselves, and those standing by it walk along. d.wp is its way, as a troop's.
-function haul(s: State, d: Drop, who: PlayerId, dt: number) {
+export function haul(s: State, d: Drop, who: PlayerId, dt: number) {
   const W = RULES.wagon;
   d.bar = 0;
   if (who !== d.capBy) {
@@ -84,7 +84,7 @@ function haul(s: State, d: Drop, who: PlayerId, dt: number) {
 }
 
 // Where a wagon on its way will be in so many seconds
-function whither(d: Drop, secs: number): { x: number; y: number } {
+export function whither(d: Drop, secs: number): { x: number; y: number } {
   if (d.k !== 'wagon' || d.capBy < 0 || !d.to || d.bar) return d;
   let x = d.x;
   let y = d.y;
@@ -100,7 +100,7 @@ function whither(d: Drop, secs: number): { x: number; y: number } {
 }
 
 // The wall in the way of the wagon this troop is walking home, if there is one
-const barred = (s: State, t: Troop) => {
+export const barred = (s: State, t: Troop) => {
   if (t.moving) return null;
   const d = s.drops.find(
     (d) => d.bar && d.capBy >= 0 && ally(s, d.capBy, t.o) && hyp(d.x - t.x, d.y - t.y) < ringOf(d),
@@ -108,5 +108,3 @@ const barred = (s: State, t: Troop) => {
   const w = d && wallGrid(s).byId.get(d.bar!);
   return w && !ally(s, w.o, t.o) ? w : null;
 };
-
-export { haul, whither, barred };

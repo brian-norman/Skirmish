@@ -4,7 +4,7 @@ import type { Climate, ClimateName, Shape, ShapeName, State } from '../types.ts'
 // The lie of the land. A country is a shape (the outline of its land) and a climate (what grows on it). Whatever is
 // drawn, seats are treated alike: bays bite between bases, never at one, and what a climate adds is set out per seat, or
 // alternates round the map so that every base lies between two different regions.
-const SHAPES: Record<ShapeName, Shape> = {
+export const SHAPES: Record<ShapeName, Shape> = {
   plains: { name: 'Open plains', odds: 3 },
   valley: { name: 'The long valley', odds: 2, ratio: 0.6 },
   island: { name: 'The island', odds: 3, coast: 0.45, size: 1.06, ratio: 0.8 },
@@ -23,7 +23,7 @@ const SHAPES: Record<ShapeName, Shape> = {
 };
 
 // woods, hills: how many more each seat gets than usual. lakes: how many each. river: how likely one is. form: which hills it has most of. ponds: its lakes are many and small.
-const CLIMATES: Record<ClimateName, Climate> = {
+export const CLIMATES: Record<ClimateName, Climate> = {
   meadow: { name: 'gentle meadows', woods: 0, hills: 0, lakes: 0, river: 0.85 },
   forest: { name: 'deep forest', woods: 2, hills: 0, lakes: 0, river: 0.6, big: true },
   highland: { name: 'high ground', woods: -1, hills: 2, lakes: 0, river: 0.5 },
@@ -33,9 +33,7 @@ const CLIMATES: Record<ClimateName, Climate> = {
 };
 
 // What to call a map, for anyone who looks at it.
-const country = (s: State): string =>
+export const country = (s: State): string =>
   s.place
     ? `${SHAPES[s.place[0]].name}: ${s.place[1] === 'mixed' ? 'a land of many kinds' : CLIMATES[s.place[1]].name}`
     : '';
-
-export { SHAPES, CLIMATES, country };

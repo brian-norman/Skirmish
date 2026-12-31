@@ -75,7 +75,7 @@ function ways(s: State): Ways {
 }
 
 // The quickest way between two places, by bridges and round lakes. a and b are its first and last turns, or -1 when straight is best.
-function quickest(s: State, x1: number, y1: number, x2: number, y2: number): Way {
+export function quickest(s: State, x1: number, y1: number, x2: number, y2: number): Way {
   let cost = leg(s, x1, y1, x2, y2);
   let a = -1;
   let b = -1;
@@ -104,7 +104,7 @@ function quickest(s: State, x1: number, y1: number, x2: number, y2: number): Way
 }
 
 // Go round when the straight way is under deep water, or when a bridge is quicker than wading.
-function route(s: State, t: Walker) {
+export function route(s: State, t: Walker) {
   if (!s.bridges.length && !s.lakes.length && !s.coast.length) return;
   if (fords(s, t.x, t.y, t.tx, t.ty) % 2 === 0 && dryWay(s, t.x, t.y, t.tx, t.ty)) return;
   const q = quickest(s, t.x, t.y, t.tx, t.ty);
@@ -123,5 +123,3 @@ function turns(s: State, t: Walker, a: number, b: number) {
     if (i === b) return out;
   }
 }
-
-export { quickest, route };

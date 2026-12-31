@@ -13,7 +13,7 @@ function deal(s: State): Offer {
   return pool as Offer; // three, less one
 }
 
-function morning(s: State) {
+export function morning(s: State) {
   const pair = s.morrow || deal(s);
   s.morrow = deal(s); // nothing was announced before the first dawn, or in an older save
   if (!tale(s) || s.final !== null) crumble(s);
@@ -27,5 +27,3 @@ function morning(s: State) {
   }
   emit(s, 'day', { day: s.day });
 }
-
-export { morning };

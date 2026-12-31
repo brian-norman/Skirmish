@@ -7,10 +7,10 @@ import { RULES } from '../rules.ts';
 import type { Circle, GroundGrid, PlayerId, State, Troop } from '../types.ts';
 
 // Forests and hills are made of circles, [x, y, r]. A bridge is [x, y, ux, uy]: its middle, and the way across.
-const WOOD = 1;
+export const WOOD = 1;
 
 // How many steps up a hill a place is
-const height = (s: State, x: number, y: number, hills = s.hills): number => {
+export const height = (s: State, x: number, y: number, hills = s.hills): number => {
   let n = 0;
   const K = RULES.hill.rings;
   for (const c of hills) {
@@ -22,7 +22,7 @@ const height = (s: State, x: number, y: number, hills = s.hills): number => {
   return n;
 }; // 0 on the flat
 
-function lay(s: State): GroundGrid {
+export function lay(s: State): GroundGrid {
   const c = cache(s);
   let g = c.ground;
   if (
@@ -57,7 +57,7 @@ function lay(s: State): GroundGrid {
 }
 
 // How steeply a step in the direction (ux, uy) climbs: 1 straight up a hill, -1 straight down, 0 along it, on the flat or on the level top.
-function climb(s: State, x: number, y: number, ux: number, uy: number, hills = s.hills) {
+export function climb(s: State, x: number, y: number, ux: number, uy: number, hills = s.hills) {
   const top = 1 - RULES.hill.rings[RULES.hill.rings.length - 1];
   let best = 0;
   let m: Circle | null = null;
@@ -77,7 +77,7 @@ function climb(s: State, x: number, y: number, ux: number, uy: number, hills = s
 }
 
 // Can this player not see that troop? Only forests hide anyone.
-function hidden(s: State, t: Troop, pid: PlayerId): boolean {
+export function hidden(s: State, t: Troop, pid: PlayerId): boolean {
   if (t.land !== WOOD || ally(s, t.o, pid)) return false;
   const R = RULES.wood.spot; // teammates share what they see
   for (const u of s.troops) {
@@ -91,5 +91,3 @@ function hidden(s: State, t: Troop, pid: PlayerId): boolean {
     (b) => ally(s, b.o, pid) && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius + 40,
   );
 }
-
-export { WOOD, height, lay, climb, hidden };

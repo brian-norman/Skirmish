@@ -3,22 +3,22 @@ import { hyp } from './exact-math.ts';
 import type { Circle, Outline, Point, Segment } from './types.ts';
 
 // How far (px, py) is from the line between two ends
-function segDist(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+export function segDist(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const l = dx * dx + dy * dy;
   const k = l ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l)) : 0;
   return hyp(px - x1 - dx * k, py - y1 - dy * k);
 }
-const side = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) =>
+export const side = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) =>
   (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
 
 // Does the line from (a, b) to (c, d) cross this one?
-const cross = (a: number, b: number, c: number, d: number, w: Segment): boolean =>
+export const cross = (a: number, b: number, c: number, d: number, w: Segment): boolean =>
   side(a, b, c, d, w.x1, w.y1) * side(a, b, c, d, w.x2, w.y2) < 0 &&
   side(w.x1, w.y1, w.x2, w.y2, a, b) * side(w.x1, w.y1, w.x2, w.y2, c, d) < 0;
 
-function segSeg(a: Segment, b: Segment) {
+export function segSeg(a: Segment, b: Segment) {
   if (cross(a.x1, a.y1, a.x2, a.y2, b)) return 0;
   return Math.min(
     segDist(a.x1, a.y1, b.x1, b.y1, b.x2, b.y2),
@@ -28,21 +28,21 @@ function segSeg(a: Segment, b: Segment) {
   );
 }
 
-const shrink = (w: Segment, by: number): Segment => {
+export const shrink = (w: Segment, by: number): Segment => {
   const l = hyp(w.x2 - w.x1, w.y2 - w.y1) || 1;
   const ux = ((w.x2 - w.x1) / l) * by;
   const uy = ((w.y2 - w.y1) / l) * by;
   return { x1: w.x1 + ux, y1: w.y1 + uy, x2: w.x2 - ux, y2: w.y2 - uy };
 };
 
-function nearestOn(w: Segment, x: number, y: number): Point {
+export function nearestOn(w: Segment, x: number, y: number): Point {
   const dx = w.x2 - w.x1;
   const dy = w.y2 - w.y1;
   const k = Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / (dx * dx + dy * dy || 1)));
   return [w.x1 + dx * k, w.y1 + dy * k];
 }
 
-const inside = (v: Outline, x: number, y: number): boolean => {
+export const inside = (v: Outline, x: number, y: number): boolean => {
   let c = false;
   for (let i = 0, j = v.length - 1; i < v.length; j = i++) {
     const a = v[i];
@@ -52,7 +52,7 @@ const inside = (v: Outline, x: number, y: number): boolean => {
   return c;
 };
 
-const within = (list: Circle[], x: number, y: number, pad = 0) => {
+export const within = (list: Circle[], x: number, y: number, pad = 0) => {
   for (const c of list) {
     const dx = x - c[0];
     const dy = y - c[1];
@@ -61,5 +61,3 @@ const within = (list: Circle[], x: number, y: number, pad = 0) => {
   }
   return false;
 };
-
-export { segDist, side, cross, segSeg, shrink, nearestOn, inside, within };

@@ -4,10 +4,10 @@ import { segDist, side } from '../geometry.ts';
 import { RULES } from '../rules.ts';
 import type { RiverGrid, State } from '../types.ts';
 
-const RC = 16; // squares for the sea and the lie of the land, and for the river
+export const RC = 16; // squares for the sea and the lie of the land, and for the river
 
 // How far it is to the middle of the river, 1e9 without one
-function riverDist(s: State, x: number, y: number): number {
+export function riverDist(s: State, x: number, y: number): number {
   let m = 1e9;
   for (let i = 1; i < s.river.length; i++) {
     const a = s.river[i - 1];
@@ -17,7 +17,7 @@ function riverDist(s: State, x: number, y: number): number {
   return m;
 }
 
-function onBridge(s: State, x: number, y: number): boolean {
+export function onBridge(s: State, x: number, y: number): boolean {
   const B = RULES.bridge;
   for (const [bx, by, ux, uy] of s.bridges) {
     const dx = x - bx;
@@ -28,7 +28,7 @@ function onBridge(s: State, x: number, y: number): boolean {
 }
 
 // Whether a square is all river, all dry or both is worked out once, outside the state, like `deep`. A new river must be a new list.
-function banks(s: State): RiverGrid {
+export function banks(s: State): RiverGrid {
   const c = cache(s);
   const half = RULES.river.width / 2;
   let g = c.wet;
@@ -56,10 +56,10 @@ function inRiver(s: State, x: number, y: number) {
 }
 
 // Does whoever stands here have to wade?
-const inWater = (s: State, x: number, y: number): boolean =>
+export const inWater = (s: State, x: number, y: number): boolean =>
   s.river.length > 0 && inRiver(s, x, y) && !onBridge(s, x, y);
 
-function fords(s: State, x1: number, y1: number, x2: number, y2: number) {
+export function fords(s: State, x1: number, y1: number, x2: number, y2: number) {
   // how often a straight walk crosses the river
   let n = 0;
   const v = s.river;
@@ -75,5 +75,3 @@ function fords(s: State, x1: number, y1: number, x2: number, y2: number) {
   }
   return n;
 }
-
-export { RC, riverDist, onBridge, banks, inWater, fords };

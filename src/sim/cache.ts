@@ -6,14 +6,12 @@ const caches = new WeakMap<State, Cache>();
 let last: State | null = null;
 let lastCache: Cache | null = null; // asked for all the time, and nearly always for the same state
 
-const cache = (s: State): Cache => {
+export const cache = (s: State): Cache => {
   if (s === last) return lastCache!; // the two are set together
   let c = caches.get(s);
   if (!c) caches.set(s, (c = { walls: null, troops: null }));
   last = s;
   return (lastCache = c);
 };
-const NONE: never[] = [];
-const SC = 32;
-
-export { cache, NONE, SC };
+export const NONE: never[] = [];
+export const SC = 32;

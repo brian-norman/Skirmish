@@ -6,7 +6,7 @@ import { NOBODY } from '../rules.ts';
 import type { PlayerId, State, Struct } from '../types.ts';
 
 // Losing your last base ends you: outposts go grey for anyone to take, walls fall, troops scatter.
-function knockOut(s: State, who: PlayerId, by: PlayerId, at: Struct) {
+export function knockOut(s: State, who: PlayerId, by: PlayerId, at: Struct) {
   const p = s.players[who];
   p.alive = p.stand = false;
   p.place = 1 + s.players.filter((q) => q.alive).length;
@@ -44,7 +44,7 @@ function knockOut(s: State, who: PlayerId, by: PlayerId, at: Struct) {
 }
 
 // Giving up is only for the endgame. In a team the others fight on, and what was theirs goes grey.
-function concede(s: State, pid: PlayerId) {
+export function concede(s: State, pid: PlayerId) {
   const p = s.players[pid];
   const b = s.structs.find((q) => q.k === 'base' && q.o === pid);
   if (s.over !== null || s.final === null || !p.alive || !b) return null;
@@ -55,5 +55,3 @@ function concede(s: State, pid: PlayerId) {
   knockOut(s, pid, by, b);
   return true;
 }
-
-export { knockOut, concede };

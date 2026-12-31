@@ -42,7 +42,7 @@ function scatter(s: State, k: 'barracks' | 'castle', x: number, y: number, reach
 }
 
 // teams: a number for each player, or null for everyone against everyone. Teammates get bases next to each other.
-function create({
+export function create({
   players = 4,
   seed = 1,
   colors = null,
@@ -257,5 +257,3 @@ function create({
   } // somebody is cut off: never seen, never allowed
   return s;
 }
-
-export { create };

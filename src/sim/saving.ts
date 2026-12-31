@@ -7,7 +7,7 @@ import { SHAPES } from './world/countries.ts';
 // A short fingerprint of a state, to notice if two players ever drift apart.
 const KINDS = ['barracks', 'castle', 'wall', 'strike'];
 
-function mark(s: State): number {
+export function mark(s: State): number {
   let h = s.rng ^ s.n;
   const f = (v: number) => {
     h = Math.imul(h ^ Math.round(v * 1000), 16777619);
@@ -47,7 +47,7 @@ function mark(s: State): number {
 }
 
 // Wars saved before drops, forests and hills, or lakes and coasts, existed, or while there were still boats
-function fit(s: SavedState): State {
+export function fit(s: SavedState): State {
   s.coast ||= [];
   s.lakes ||= [];
   s.woods ||= [];
@@ -86,5 +86,3 @@ function disembark(s: State) {
   }
   return s;
 }
-
-export { mark, fit };

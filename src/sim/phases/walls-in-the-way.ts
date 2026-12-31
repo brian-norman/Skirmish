@@ -8,7 +8,7 @@ import { RULES } from '../rules.ts';
 import type { State, Troop, Wall, Waypoint } from '../types.ts';
 import { wallsNear } from '../wall-grid.ts';
 
-function wallInWay(s: State, t: Troop, nx: number, ny: number) {
+export function wallInWay(s: State, t: Troop, nx: number, ny: number) {
   let hit: Wall | null = null;
   let hd = RULES.wall.thick;
   for (const w of wallsNear(s, nx, ny)) {
@@ -32,7 +32,7 @@ function wallInWay(s: State, t: Troop, nx: number, ny: number) {
 }
 
 // Look a short way along a rival wall for an opening, so breaches and loose ends get used.
-function findGap(s: State, t: Troop, w: Wall, gx: number, gy: number): Waypoint[] | null {
+export function findGap(s: State, t: Troop, w: Wall, gx: number, gy: number): Waypoint[] | null {
   const l = hyp(w.x2 - w.x1, w.y2 - w.y1) || 1;
   const ux = (w.x2 - w.x1) / l;
   const uy = (w.y2 - w.y1) / l;
@@ -70,5 +70,3 @@ function findGap(s: State, t: Troop, w: Wall, gx: number, gy: number): Waypoint[
   }
   return null;
 }
-
-export { wallInWay, findGap };

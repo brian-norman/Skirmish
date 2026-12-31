@@ -4,7 +4,7 @@ import type { CastleRules, State } from './types.ts';
 /** The numbers the game is balanced by. One object that everyone shares, and that tests change in place. */
 export type Rules = typeof RULES;
 
-const RULES = {
+export const RULES = {
   daySeconds: 45, // one lap of the clock at normal speed
   evening: 16, // from this hour to the new day it is night: a picture (render.ts), and bedtime for the Beekeeper (campaign.ts)
   battleTick: 0.5, // seconds between dice rolls
@@ -98,11 +98,9 @@ const RULES = {
   water: { lakes: true, coast: true, margin: 26 }, // margin: how far from the shore a detour keeps
   neutrals: true, // unowned posts in the middle of the map
 };
-const HOUR = RULES.daySeconds / 24;
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const NOBODY = -1; // instead of a player's id, when it is no player's
+export const HOUR = RULES.daySeconds / 24;
+export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const NOBODY = -1; // instead of a player's id, when it is no player's
 
 // A mission of the campaign with rules of its own: no endgame, no wagons among the crates, no wear on walls. A `real` one is played by the rules of any other war.
-const tale = (s: State): boolean => !!s.mission && !s.mission.real;
-
-export { RULES, HOUR, DAYS, NOBODY, tale };
+export const tale = (s: State): boolean => !!s.mission && !s.mission.real;

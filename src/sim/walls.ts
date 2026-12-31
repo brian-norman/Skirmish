@@ -10,7 +10,7 @@ import { addWall } from './things.ts';
 import type { Player, PlayerId, State, Wall } from './types.ts';
 
 // Walls out in the open last a few days. Those round a base of your side stand, until the endgame, when nothing stays walled in for long.
-const rings = (s: State, w: Wall): boolean =>
+export const rings = (s: State, w: Wall): boolean =>
   s.structs.some(
     (b) =>
       b.k === 'base' &&
@@ -19,7 +19,7 @@ const rings = (s: State, w: Wall): boolean =>
       hyp((w.x1 + w.x2) / 2 - b.x, (w.y1 + w.y2) / 2 - b.y) < RULES.gate.radius + 12,
   );
 
-function crumble(s: State) {
+export function crumble(s: State) {
   for (const w of s.walls) {
     if ((w.hp -= s.final !== null ? RULES.final.wear : rings(s, w) ? 0 : RULES.wall.wear) <= 0) {
       fell(s, w);
@@ -31,12 +31,12 @@ function crumble(s: State) {
 }
 
 // Whoever mends keeps the plan of every wall they lose, and has it back at dawn. Standing in the gap prevents it.
-const fell = (s: State, w: Wall) => {
+export const fell = (s: State, w: Wall) => {
   const p = s.players[w.o];
   if (p?.mends) (p.rubble ||= []).push([w.x1, w.y1, w.x2, w.y2]);
 };
 
-function mend(s: State, p: Player) {
+export function mend(s: State, p: Player) {
   let n = 0;
   for (const w of s.walls) if (w.o === p.id) w.hp = RULES.wall.hp;
   p.rubble = (p.rubble || []).filter(([x1, y1, x2, y2]) => {
@@ -53,7 +53,7 @@ function mend(s: State, p: Player) {
 }
 
 // Mends the ring of walls round somebody's base, and closes its gaps except where a rival stands
-function mendGate(s: State, o: PlayerId): void {
+export function mendGate(s: State, o: PlayerId): void {
   const b = s.structs.find((q) => q.k === 'base' && q.o === o);
   const G = RULES.gate;
   if (!b) return;
@@ -78,5 +78,3 @@ function mendGate(s: State, o: PlayerId): void {
     }
   }
 }
-
-export { rings, crumble, fell, mend, mendGate };

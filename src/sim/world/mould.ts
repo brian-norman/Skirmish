@@ -6,7 +6,7 @@ import type { Field, Outline, Point, State } from '../types.ts';
 import { join } from './fields.ts';
 
 // The biggest land there is becomes the coast, and the water inside it lakes. Every base gets room to walk round its gate.
-function mould(s: State, field: Field) {
+export function mould(s: State, field: Field) {
   const q = 24;
   const n = Math.ceil(s.w / q) + 1;
   const m = Math.ceil(s.h / q) + 1;
@@ -90,5 +90,3 @@ function mould(s: State, field: Field) {
     )
     .map(([v]) => smooth(v)); // a puddle is not worth the way round it, and an island in a lake is out of reach
 }
-
-export { mould };

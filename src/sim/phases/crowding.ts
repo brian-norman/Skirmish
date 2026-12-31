@@ -6,9 +6,9 @@ import type { Troop, TroopGrid } from '../types.ts';
 // Which way the neighbours of the troop at place `me` push, into PUSH. False when there are none. The order of a sum decides its last digit, and
 // every browser and every older version must agree on it: by square, column by column, then as in s.troops.
 const NEAR = new Int32Array(4096);
-const PUSH = new Float64Array(2); // NEAR: whoever stands within arm's reach
+export const PUSH = new Float64Array(2); // NEAR: whoever stands within arm's reach
 
-function jostle(g: TroopGrid, me: number, t: Troop, jumped: boolean) {
+export function jostle(g: TroopGrid, me: number, t: Troop, jumped: boolean) {
   const { x: X, y: Y, cell, reach } = g;
   const x = X[me];
   const y = Y[me];
@@ -54,5 +54,3 @@ function jostle(g: TroopGrid, me: number, t: Troop, jumped: boolean) {
   PUSH[1] = sy;
   return true;
 }
-
-export { PUSH, jostle };

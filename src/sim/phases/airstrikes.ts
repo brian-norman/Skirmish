@@ -9,7 +9,7 @@ import { RULES } from '../rules.ts';
 import type { State } from '../types.ts';
 import { fell } from '../walls.ts';
 
-function bombs(s: State) {
+export function bombs(s: State) {
   const R = RULES.strike;
   let hit = false;
   for (const m of s.bombs) {
@@ -43,5 +43,3 @@ function bombs(s: State) {
     cache(s).walls = null;
   }
 }
-
-export { bombs };

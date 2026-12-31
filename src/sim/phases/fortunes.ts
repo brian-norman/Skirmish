@@ -5,7 +5,7 @@ import { NOBODY, RULES, tale } from '../rules.ts';
 import type { PlayerId, State } from '../types.ts';
 import { sieging } from './siege.ts';
 
-function fortunes(s: State) {
+export function fortunes(s: State) {
   if (s.scripted) return; // the tutorial hands these out itself
   const might = s.players.map((p) => (p.alive ? strength(s, p.id) : 0));
   const top = Math.max(...might);
@@ -63,5 +63,3 @@ function fortunes(s: State) {
     }
   }
 }
-
-export { fortunes };
