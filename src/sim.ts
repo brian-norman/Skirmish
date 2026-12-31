@@ -21,7 +21,7 @@ export type { Rules } from './sim/rules.ts';
 export { RULES, HOUR, DAYS, NOBODY, tale } from './sim/rules.ts';
 export { sin, cos, atan2 } from './sim/exact-math.ts';
 export { rnd } from './sim/chance.ts';
-export { segDist, cross, inside } from './sim/geometry.ts';
+export { segDist, nearestPointOn, cross, inside } from './sim/geometry.ts';
 export { ally, housing, troopCount, strength } from './sim/players.ts';
 export { WOOD, height, hidden } from './sim/ground/hills-and-woods.ts';
 export { riverDist, onBridge, inWater } from './sim/ground/river.ts';
