@@ -32,9 +32,9 @@ const RULES = {
   // A tank is a morning card, dealt on `odds` of days from `from` on, and rolls out of a base of your choice. From there it is ordered about like a troop, at `speed`.
   // Every `reload` ticks it fires at a rival within `range`, over walls and troops, first at whoever is fighting your own: everyone rival within `blast` of the target rolls,
   // and falls below `hit`. Higher ground or a castle gives it the better of two shots. With nobody in range it shells a wall, for `wall`. It has `hp`, and never mends: each
-  // troop beside it takes one off with a roll of `dent` or more, or `late` in the endgame, with the usual extra dice, another tank's shell takes `shell` and an airstrike `strike`.
+  // troop beside it takes one off with a roll of `dent` or more, with the usual extra dice, another tank's shell takes `shell` and an airstrike `strike`.
   // Your idle troops go to its aid first, `helpers` to each attacker, and those marching past within `cover` stop to help. `worth`: how many troops it counts for in judging who is strongest.
-  tank:     { on: true, odds: 0.25, from: 1, speed: 24, range: 135, reload: 6, blast: 20, hit: 4, wall: 16, hp: 42, dent: 5, late: 3, shell: 8, strike: 21, helpers: 4, cover: 90, worth: 5, r: 15 },
+  tank:     { on: true, odds: 0.25, from: 1, speed: 24, range: 135, reload: 6, blast: 20, hit: 4, wall: 16, hp: 42, dent: 5, shell: 8, strike: 21, helpers: 4, cover: 90, worth: 5, r: 15 },
   // The leader wears a crown once `lead` times as strong as the next player, until below `keep` times, from `from`
   // seconds on and with three or more sides left, or in a duel: a war of two from the start. Taking one of their buildings brings this many troops on the spot.
   crown:    { on: true, lead: 1.25, keep: 1.1, from: 40, base: 30, barracks: 14, castle: 14 },
@@ -45,7 +45,7 @@ const RULES = {
   // mended every morning. It lasts `days`, or until back to `until` of the strongest, which also earns another.
   stand:    { on: true, under: 0.5, until: 0.7, aura: 170, days: 1 },
   // The endgame, once two sides are left and `from` days have passed, or after `late` days with any number, so that no
-  // stand-off lasts: takeovers go `capture` times as fast, nobody is given walls or dealt tanks, and every wall loses `wear` at dawn. A siege crate lands `first`
+  // stand-off lasts: takeovers go `capture` times as fast, nobody is given walls, and every wall loses `wear` at dawn. A siege crate lands `first`
   // seconds in, then every dawn, announced `fall` seconds ahead: it takes `open` seconds in a ring of `r`, and brings `troops`
   // and, for `days`, siege power: walls break `raze` times as fast. Takeovers do not, so that whoever is attacked has time to come home. Anyone may concede.
   final:    { on: true, from: 5, late: 8, capture: 2, wear: 40, first: 26, fall: 22.5, r: 90, open: 14, troops: 10, days: 1, raze: 4 },
@@ -694,8 +694,8 @@ function step(s, dt) {
   if (s.n % REST === 0) capture(s, dt * REST);
   if (s.over === null) { sieges(s); supply(s, dt); bombs(s); if (s.n % 30 === 0) fortunes(s); }
 }
-// Tanks are left out where they would only be one thing more to learn: the first war, and stories told without them. Like walls, none are given in the endgame.
-const armed = s => RULES.tank.on && s.final === null && !tale(s) && !s.coach && !s.scripted;
+// Tanks are left out where they would only be one thing more to learn: the first war, and stories told without them.
+const armed = s => RULES.tank.on && !tale(s) && !s.coach && !s.scripted;
 // Two things to choose between at dawn. Everyone gets the same two, and s.morrow holds the next day's so they can plan.
 function deal(s) {
   const pool = ['barracks', 'castle', 'wall']; pool.splice(Math.floor(rnd(s) * 3), 1); if (rnd(s) < 0.25) pool[Math.floor(rnd(s) * 2)] = 'strike';
@@ -949,7 +949,7 @@ const inCastle = (s, t) => s.structs.some(b => b.k === 'castle' && ally(s, b.o, 
 function batter(s, t, e) {
   const d = hyp(e.x - t.x, e.y - t.y) || 1, ux = (e.x - t.x) / d, uy = (e.y - t.y) / d, rear = -(cos(e.a) * ux + sin(e.a) * uy) < RULES.flank.side, run = charging(s, t); t.run = Math.max(0, t.run - RULES.charge.run);
   const extra = !inWater(s, t.x, t.y) && (run || rear || (t.high || 0) > (e.high || 0) || inCastle(s, t) || atBay(s, t)), a = d6(s), b = extra ? d6(s) : 0;
-  return Math.max(a, b) >= (s.final !== null ? RULES.tank.late : RULES.tank.dent) && dent(s, e, 1, t.o, 'blow');
+  return Math.max(a, b) >= RULES.tank.dent && dent(s, e, 1, t.o, 'blow');
 }
 function battle(s) {
   const seen = new Set(), wg = wallGrid(s); let broke = false, died = false; const shot = [false, false, []];

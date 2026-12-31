@@ -44,7 +44,6 @@ What each rule does is in the comments in `RULES`, and as players read it, in `p
 - **It needs company, and company needs it.** Alone it falls to a crowd, and beside troops it decides a fight. `escort` is the troops' side of that and `sighted` the tank's. Keep both when changing how anyone picks a target.
 - What a tank's shell does to another tank waits until everyone has fired (`shoot`), or the first seat would win every duel of two.
 - `armed` keeps tanks out of the first war and out of missions. A mission that wants one gives it to somebody's tray.
-- In the endgame blows get through to it more often (`late`) and no more are dealt, as with walls, or evenly matched armies would never finish.
 - The answers to it are a rush from several sides, an airstrike, and a tank of one's own. A change to its numbers must leave all three worth trying (`fights.js`).
 
 ## Teams
