@@ -14,7 +14,7 @@ import { camera, hand, session, view, viewport } from './state.ts';
 import { finishTip } from './tips.ts';
 import { extendLine, layWalls, startLine } from './walls.ts';
 
-// Only with a piece in hand, and not for walls.
+/** Shows the piece in hand where it would go. Only with a piece in hand, and not for walls. */
 export function showGhost(x: number, y: number, touch?: boolean) {
   // fingers hide what is under them, so lift the piece above the touch
   const sy = y - (touch ? 56 : 0);
@@ -29,6 +29,8 @@ export function showGhost(x: number, y: number, touch?: boolean) {
     why: Sim.blockedAt(session.state, session.mySeat, hand.tool as PieceGhost['k'], X, Y),
   };
 }
+
+/** Builds the piece in hand where it is shown, if it can stand there. */
 export function placePiece() {
   const G = view.ghost;
   view.ghost = null;
@@ -43,9 +45,11 @@ export function placePiece() {
     buzz([10, 40, 10]);
   }
 }
-// Carrying a building to the edge of the screen moves the map along.
-/** Since when it has been there, or 0. */
+
+/** Since when a piece has been carried at the edge of the screen, or 0. */
 let atEdgeSince = 0;
+
+/** Carrying a building to the edge of the screen moves the map along. */
 export function panAtEdge(dt: number) {
   const G = view.ghost;
   if (!G || G.sx === undefined || (!hand.fingers.size && !hand.fromTray)) {
@@ -76,6 +80,7 @@ export function panAtEdge(dt: number) {
   } else if (hand.press?.nodes) extendLine(x, y);
 }
 
+/** Makes the buttons of the tray, and connects them. */
 export function wireTray() {
   $('tray').innerHTML = (Object.keys(KIT) as Piece[]) // it has no others
     .map(

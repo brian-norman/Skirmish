@@ -12,6 +12,7 @@ import { toggleRules } from './rules-page.ts';
 import { saveWar } from './saves.ts';
 import { hand, session, view } from './state.ts';
 
+/** The world holds still, and the player chooses one of two cards. */
 export function showMorning() {
   toggleRules(false);
   const p = session.state.players[session.mySeat];
@@ -50,12 +51,13 @@ export function showMorning() {
   ($('cards').firstChild as HTMLElement).focus({ preventScroll: true });
 }
 
+/** Connects the cards. */
 export function wireMorning() {
   $('cards').onclick = (e) => {
     const b = (e.target as Element).closest('button');
     if (!b || !session.state.players[session.mySeat].offer) return;
     Music.touch('card', +b.dataset.i!);
-    const i = +b.dataset.i! as 0 | 1; // `dawn` made two
+    const i = +b.dataset.i! as 0 | 1; // `showMorning` made two
     const two = session.state.players[session.mySeat].offer!;
     const took = () => Stats.pick(session.warStats, two[i], two[1 - i]);
     if (session.online) {

@@ -4,7 +4,10 @@ import { giveCommand } from './commands.ts';
 import { $ } from './elements.ts';
 import { session } from './state.ts';
 
-let speedBeforePause = 1; // the speed to go back to after a pause
+/** The speed to go back to after a pause. */
+let speedBeforePause = 1;
+
+/** Sets how fast the war goes, and shows it on the buttons. 0 is a pause. */
 export function setSpeed(v: number) {
   session.speed = v;
   if (v) speedBeforePause = v;
@@ -21,26 +24,36 @@ export function setSpeed(v: number) {
     } // folded away, a war standing still must say why
   }
 }
+
+/** The same, when the player asks for it: with a sound. */
 export const changeSpeed = (v: number) => {
   if (v !== session.speed) Music.touch(!v ? 'halt' : v > session.speed ? 'faster' : 'slower');
   setSpeed(v);
 };
+
 /** Goes on at the speed there was before the pause. */
 export const unpause = () => setSpeed(speedBeforePause);
+
+/** Pauses, or goes on. An online war cannot be paused. */
 export const togglePause = () => {
   if (session.online) return;
   changeSpeed(session.speed ? 0 : speedBeforePause);
 };
+
+/** Giving up takes two taps. on: the first has been made. */
 const toggleConcedeConfirmation = (on: boolean) => {
   $('concede').classList.toggle('sure', on);
   $('concede').textContent = on ? 'Tap again to concede' : 'Concede';
 };
+
+/** Unfolds the menu, or folds it away. */
 export const toggleWarMenu = (on: boolean) => {
   toggleConcedeConfirmation(false);
   $('more').hidden = !on;
   $('moreBtn').setAttribute('aria-expanded', String(on));
 };
 
+/** Connects its buttons, and folds it away at any touch elsewhere. */
 export function wireWarMenu() {
   // Here and below, `e.target as Element`: these events only come from elements.
   $('speed').onclick = (e) => {

@@ -7,8 +7,10 @@ import { hand, session, view, viewport } from './state.ts';
 import { prefs } from './storage.ts';
 import { changeSpeed, togglePause } from './war-menu.ts';
 
+/** The keys that move the map, for as long as they are down. */
 const PAN_KEYS = new Set(['arrowup', 'arrowleft', 'arrowdown', 'arrowright', 'w', 'a', 's', 'd']);
 
+/** Listens to the keys. The rules page has to do so first, as it keeps an Escape to itself. */
 export function wireKeyboard() {
   addEventListener('keydown', (e) => {
     if (isMapFrozen() || e.metaKey || e.ctrlKey || (e.target as Element).tagName === 'INPUT') return;

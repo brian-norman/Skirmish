@@ -142,10 +142,12 @@ type Named = {
 interface BoxOf<Child extends Element> extends HTMLDivElement {
   readonly children: HTMLCollectionOf<Child>;
 }
+
 /** A button for a piece. `data-k` says which. */
 export interface PieceButton extends HTMLButtonElement {
   readonly dataset: DOMStringMap & { k: Piece };
 }
+
 /** The buttons and fields of the menu that have a name. */
 interface MenuControls extends HTMLFormControlsCollection {
   color: RadioNodeList;
@@ -155,6 +157,7 @@ interface MenuControls extends HTMLFormControlsCollection {
 interface MenuForm extends HTMLFormElement {
   readonly elements: MenuControls;
 }
+
 /** Those whose contents the game makes itself, or always finds there. */
 interface Known {
   menu: MenuForm;
@@ -176,6 +179,6 @@ type Made = { [Id in `t-${Piece}`]: PieceButton } & {
 /** Every element that can be looked up, by its id. */
 export type Elements = Omit<Named, keyof Known> & Known & Made;
 
-// An element of the page by its id. `as`: all of these are there, as `ELEMENTS` says, and a test looks whether it is right.
+/** An element of the page by its id. `as`: all of these are there, as `ELEMENTS` says, and a test looks whether it is right. */
 export const $ = <Id extends keyof Elements>(id: Id) =>
   document.getElementById(id) as unknown as Elements[Id];

@@ -14,10 +14,13 @@ import { camera, hand, learning, session, view, viewport } from './state.ts';
 import { finishTip } from './tips.ts';
 import type { MapPress } from './types.ts';
 
+/** Lets go of the troops that are picked up. */
 export const clearSelection = () => {
   if (view.sel.size) Music.touch('release');
   view.sel = new Set();
 };
+
+/** Picks up everyone. */
 export const selectAll = () => {
   hand.tool = null;
   const all = session.state.troops.filter((t) => t.o === session.mySeat);
@@ -27,7 +30,11 @@ export const selectAll = () => {
   buzz(10);
   finishTip(0);
 };
+
+/** From when on a finger that stays where it is gathers troops, and is no longer a tap. */
 const HOLD_SECONDS = 0.17;
+
+/** Sends the troops that are picked up to where the finger came down. */
 export function sendTroops(p: MapPress) {
   const x = roundToTenth(mapX(p.x));
   const y = roundToTenth(mapY(p.y));
@@ -69,7 +76,8 @@ export function sendTroops(p: MapPress) {
   Music.accent('send', go.length);
   finishTip(1);
 }
-// A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all.
+
+/** Our troops under this finger, or near enough. */
 export const troopsUnderFinger = (p: MapPress) => {
   const X = mapX(p.x);
   const Y = mapY(p.y);
@@ -77,6 +85,8 @@ export const troopsUnderFinger = (p: MapPress) => {
     (t) => t.o === session.mySeat && Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / camera.z,
   );
 };
+
+/** A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all. */
 export function pickUpTroops(p: MapPress) {
   const mine = session.state.troops.filter((t) => t.o === session.mySeat);
   const hit = troopsUnderFinger(p);
@@ -107,6 +117,8 @@ export function pickUpTroops(p: MapPress) {
   buzz(10);
   finishTip(0);
 }
+
+/** While a finger is held down, a ring grows round it and picks up our troops inside. Called every frame. */
 export function growGatherRing(dt: number) {
   if (!hand.press || hand.press.wall) return;
   if (hand.press.mode === 'wait' && view.now - hand.press.t > 0.05) {
@@ -153,6 +165,7 @@ export function growGatherRing(dt: number) {
   view.gather.t = hand.press.pop;
 }
 
+/** Connects the two buttons above the tray. */
 export function wireSelection() {
   $('selChip').onclick = clearSelection;
   $('allBtn').onclick = selectAll;

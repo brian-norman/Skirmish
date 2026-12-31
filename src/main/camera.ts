@@ -3,19 +3,30 @@ import type { Point } from '../sim/types.ts';
 import { $ } from './elements.ts';
 import { camera, cameraMotion, hand, learning, session, view, viewport } from './state.ts';
 
+/** From a place on the screen to one on the map, across. */
 export const mapX = (x: number) => (x - viewport.width / 2) / camera.z + camera.x;
+
+/** And down. */
 export const mapY = (y: number) => (y - viewport.height / 2) / camera.z + camera.y;
+
+/** The zoom at which the whole map just fits the window. */
 export const zoomToFit = () =>
   Math.min(viewport.width / (session.state.w + 60), viewport.height / (session.state.h + 60));
+
+/** Never too near or too far, and with the middle of the screen always on the map. */
 export function keepCameraOnMap() {
   camera.z = Math.max(zoomToFit() * 0.85, Math.min(2.6, camera.z));
   camera.x = Math.max(0, Math.min(session.state.w, camera.x));
   camera.y = Math.max(0, Math.min(session.state.h, camera.y));
 }
+
+/** The player has moved the map, so it no longer flies home by itself, and the coach takes note. */
 export const playerMovedMap = () => {
   cameraMotion.opening = null;
   if (learning.coach && ++learning.coach.way > 7) learning.coach.looked = true;
 };
+
+/** Zooms by `k` times, with this place on the screen staying where it is. */
 export function zoomAt(x: number, y: number, k: number) {
   cameraMotion.glideTo = cameraMotion.fling = null;
   playerMovedMap();
@@ -27,6 +38,8 @@ export function zoomAt(x: number, y: number, k: number) {
   camera.y = b - (y - viewport.height / 2) / camera.z;
   keepCameraOnMap();
 }
+
+/** Makes the canvas as large as the window, and shows the same part of the map in it. */
 export function fitCanvasToWindow() {
   viewport.width = innerWidth;
   viewport.height = innerHeight;
@@ -42,6 +55,8 @@ export function fitCanvasToWindow() {
         : keepCameraOnMap();
   }
 }
+
+/** Moves the camera so that the live battle, or the mission's map, is clear of the menu. */
 export function showDemoBesideMenu() {
   // keep the live battle, or the mission's map, clear of the menu panel
   const tall = viewport.width <= 640;
@@ -72,12 +87,16 @@ export function showDemoBesideMenu() {
   camera.x = session.state.w / 2 - mw / 2 / camera.z;
   camera.y = session.state.h / 2 + mh / 2 / camera.z;
 }
+
+/** Moves the camera so that all of the map is on the screen. */
 export function showWholeMap() {
   camera.z = zoomToFit();
   camera.x = session.state.w / 2;
   camera.y = session.state.h / 2;
   keepCameraOnMap();
 }
+
+/** Goes from the whole map to our base, a little every frame. Only while there is an `opening`. */
 export function flyHome(dt: number) {
   // only while there is an `opening`
   if (hand.press || hand.pinch || hand.tool || view.ghost || view.sel.size) {
@@ -99,6 +118,8 @@ export function flyHome(dt: number) {
   camera.x = b.x + (a.x - b.x) * left;
   camera.y = b.y + (a.y - b.y) * left;
 }
+
+/** Moves the camera to our base, near enough to play. */
 export function centreOnHome() {
   const b = session.state.structs.find((b) => b.k === 'base' && b.o === session.mySeat);
   camera.z = Math.max(
@@ -111,14 +132,19 @@ export function centreOnHome() {
   }
   keepCameraOnMap();
 }
-// Each part of the page clears its own, when another war comes on the screen.
+
+/** Forgets whatever was moving it. */
 export function stopCamera() {
   cameraMotion.opening = null;
   cameraMotion.fling = cameraMotion.wheelZoom = null;
   cameraMotion.glideTo = null;
 }
+
+/** The room the card takes at the left, on a phone on its side. 0 on any other screen. */
 export const cardRoomAtSide = () =>
-  viewport.height <= 480 && viewport.width > viewport.height ? Math.min(290, viewport.width * 0.36) + 24 : 0; // the room the card takes at the left, on a phone on its side
+  viewport.height <= 480 && viewport.width > viewport.height ? Math.min(290, viewport.width * 0.36) + 24 : 0;
+
+/** Has the camera glide to where all these points are in the space between the clock and the card. */
 export function glideToShow(pts: Point[]) {
   // fit these points into the space between the clock and the tutorial card
   const xs = pts.map((p) => p[0]);
@@ -137,6 +163,7 @@ export function glideToShow(pts: Point[]) {
   cameraMotion.glideTo = { z, x: (x0 + x1) / 2 - side / 2 / z, y: (y0 + y1) / 2 + (bot - top) / 2 / z };
 }
 
+/** Asks whether to leave out what only moves for show, and follows the size of the window. */
 export function wireCamera() {
   view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   addEventListener('resize', fitCanvasToWindow);

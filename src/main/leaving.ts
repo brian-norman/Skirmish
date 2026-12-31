@@ -7,7 +7,7 @@ import { hand, session, view } from './state.ts';
 import { unpause, setSpeed } from './war-menu.ts';
 import { returnToMenu } from './war.ts';
 
-// Leaving the page pauses a solo war, and says so when you come back. The morning and end screens already wait.
+/** Leaving the page pauses a solo war, and says so when you come back. The morning and end screens already wait. */
 function pauseForAbsence() {
   hand.press = null;
   hand.fingers.clear();
@@ -19,6 +19,7 @@ function pauseForAbsence() {
   $('unpause').focus({ preventScroll: true });
 }
 
+/** Connects every way out of a war but the one on the end screen, and notices when the page goes out of sight. */
 export function wireLeaving() {
   $('menuBtn').onclick = returnToMenu;
   $('awayMenu').onclick = returnToMenu;

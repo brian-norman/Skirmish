@@ -15,6 +15,7 @@ import { HOST_KEY, PREFS_KEY, ROOM_KEY, prefs, store } from './storage.ts';
 import type { SavedLodge, SavedTicket } from './types.ts';
 import { returnToMenu } from './war.ts';
 
+/** Why it did not work out, in words, for each `Why` of net.ts and what else can go wrong. */
 export const REASONS: Record<Exclude<Why, 'left' | 'none'> | 'wait' | 'nowhere', string> &
   Partial<Record<Why, string>> = {
   over: 'That war is over.',
@@ -34,9 +35,16 @@ export const REASONS: Record<Exclude<Why, 'left' | 'none'> | 'wait' | 'nowhere',
     'That room is running another version of the game. Reload this page, and ask the host to do the same.',
   nowhere: 'This copy of the game has no server behind it, so it can only be played solo.',
 };
-const roomLink = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
+
+/** The address of the page with the code of the room filled in. */
+const roomLink = () => `${location.origin}${location.pathname}#${Net.code}`;
+
+/** Who we are to the others in a room. */
 const ourProfile = () => ({ name: prefs.name || '', color: prefs.color });
+/** What to say to somebody who came by a link, once the server has answered. */
 let invitation = '';
+
+/** Opens the page for playing with friends, and looks for the server. say: a line to begin with. */
 export function showFriends(say = '') {
   returnToMenu();
   $('menu').hidden = true;
@@ -45,18 +53,25 @@ export function showFriends(say = '') {
   Net.open();
   updateRoom(say);
 }
-// Back to the room everyone is in, for the same war once more. Without a connection to it, a new one has to do.
+
+/** Back to the room everyone is in, for the same war once more. Without a connection to it, a new one has to do. */
 export function askForRematch() {
   const ok = Net.rematch(ourProfile());
   if (ok) {
     session.online = null;
-    session.demo = true;
+    session.demo = true; // the war is over, so there is nothing left to save
   }
   showFriends();
-} // demo: the war is over, so there is nothing left to save
+}
+
+/** What we are in the middle of, in words: opening or entering a room. Empty when it is nothing. */
 let busyWith = '';
+/** At the door of a room without a host, so another code may be tried as well. */
 let waitingForHost = false;
-let seatedBefore = 0; // waiting: at the door of a room without a host, so another code may be tried as well
+/** How many were in the room when it was last shown. */
+let seatedBefore = 0;
+
+/** Shows the page as it should be now: the door, or the room and everyone in it. say: another line at the top. */
 export function updateRoom(say?: string) {
   const here = (Net.phase === 'lobby' && Net.view?.seats.length) || 0;
   if (here !== seatedBefore) {
@@ -153,8 +168,13 @@ export function updateRoom(say?: string) {
   for (const r of $('frModes').querySelectorAll('input')) r.checked = r.value === v.mode;
   showDemoBesideMenu();
 }
+
+/** What `busyWith` says on the way back into a war. */
 const REJOINING = 'Getting you back into the war…';
+/** And into our own room. */
 const REOPENING = 'Getting you back into your room…';
+
+/** Back into the war or the room we were in. */
 export function returnToRoom(t: SavedLodge | SavedTicket | null) {
   showFriends();
   if (!t) return updateRoom(REASONS.over);
@@ -162,6 +182,8 @@ export function returnToRoom(t: SavedLodge | SavedTicket | null) {
   if (t.go) enterRoom(() => Net.resume(t), REJOINING);
   else enterRoom(() => Net.reopen(t, ourProfile()), REOPENING);
 }
+
+/** Goes through a door (`f`), saying this meanwhile, and says why if that fails. One at a time, unless we are only waiting for a host. */
 async function enterRoom(f: () => Promise<unknown>, label: string) {
   if (waitingForHost) {
     Net.close();
@@ -180,7 +202,7 @@ async function enterRoom(f: () => Promise<unknown>, label: string) {
     if ((e as Error).message === 'left') return; // net.ts throws nothing else
     busyWith = '';
     waitingForHost = false;
-    let why = (e as Error).message as Why; // or that of a fault, which has no line in `WHY`
+    let why = (e as Error).message as Why; // or that of a fault, which has no line in `REASONS`
     if (why === 'nobody' && label === REJOINING) {
       store.set(ROOM_KEY, null);
       why = 'over';
@@ -190,7 +212,11 @@ async function enterRoom(f: () => Promise<unknown>, label: string) {
     updateRoom(REASONS[why] || 'That did not work. Try again in a moment.');
   }
 }
+
+/** The timer that takes the word Copied off the button again, or 0. */
 let copiedTimer = 0;
+
+/** Somebody opened a friend's link, so show them the door with the code filled in. */
 export function followInvitation() {
   // someone opened a friend's link
   const c = location.hash.slice(1).toUpperCase();
@@ -201,6 +227,7 @@ export function followInvitation() {
   updateRoom(Net.status === 'ready' ? invitation : undefined);
 }
 
+/** Connects everything on the page, and listens for changes in the room. */
 export function wireLobby() {
   $('rejoin').onclick = () => returnToRoom(roomToReopen() || roomToRejoin());
   $('friendsBtn').onclick = () => showFriends();

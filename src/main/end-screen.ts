@@ -19,8 +19,14 @@ import { hand, learning, session, view } from './state.ts';
 import { PREFS_KEY, CAMPAIGN_KEY, prefs, store } from './storage.ts';
 import { returnToMenu } from './war.ts';
 
+/** Whether the war is over, and ours. */
 export const weHaveWon = () =>
   session.state.over !== null && Sim.ally(session.state, session.state.over, session.mySeat);
+
+/**
+ * Shows how it ended, for us or for everyone, and what can be done next. Closes the books on the war: its save, the statistics, and what the
+ * player has reached.
+ */
 export function showEnd(victory: boolean) {
   toggleRules(false);
   $('end').dataset.net = session.online ? '1' : '';
@@ -160,6 +166,7 @@ export function showEnd(victory: boolean) {
   $('again').focus({ preventScroll: true });
 }
 
+/** Connects its buttons. The first does what it says, which `showEnd` has chosen. */
 export function wireEndScreen() {
   $('again').onclick = () => {
     if (session.state.mission) {

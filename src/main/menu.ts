@@ -10,7 +10,10 @@ import { roomToRejoin, lessonToResume, roomToReopen, missionToResume, missionsWo
 import { session } from './state.ts';
 import { FIRST_WAR_KEY, PREFS_KEY, SINGLE_WAR_KEY, prefs, store } from './storage.ts';
 
-// The menu leads with one thing: whatever was left behind, else the first war, else the campaign. The rest is smaller, and what a war needs to know is asked only once you want one.
+/**
+ * The menu leads with one thing: whatever was left behind, else the first war, else the campaign. The rest is smaller, and what a war needs to
+ * know is asked only once you want one.
+ */
 export function showHome() {
   type Offered = [name: string, more: string, offered: unknown];
   type Choice = 'rejoin' | 'resume' | 'firstBtn' | 'learn' | 'campaignBtn' | 'soloBtn' | 'friendsBtn';
@@ -95,23 +98,29 @@ export function showHome() {
     : 'Every rival is out for themselves.';
   toggleSetup(false);
 }
+
+/** Shows the page where a single war is set up, or goes back to the first. */
 function toggleSetup(on: boolean) {
   $('home').hidden = on;
   $('setup').hidden = !on;
   $('menu').scrollTop = 0;
   showDemoBesideMenu();
 }
+
+/** Shows the settings of a single war, after something else than the player has changed them. */
 export const showWarChoices = () => {
   for (const k of ['rivals', 'level'] as const) $('menu').elements[k].value = String(prefs[k]);
   showWarLength();
 };
-// More rivals mean a bigger map and a longer war. No minutes: difficulty and the player change those too much.
+
+/** More rivals mean a bigger map and a longer war. No minutes: difficulty and the player change those too much. */
 const showWarLength = () => {
   const n = prefs.rivals;
   $('howLong').textContent =
     n < 3 ? 'Small map, quick war' : n < 6 ? 'Medium map, longer war' : 'Big map, long war';
 };
 
+/** Fills in what there is to choose, and connects the menu, all but the buttons that begin a war (single-war.ts and others). */
 export function wireMenu() {
   fillColourChoices('inks', 'color', 'c');
   fillChoices(

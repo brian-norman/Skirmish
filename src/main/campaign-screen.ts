@@ -16,6 +16,8 @@ import { beginWar, countWar, resumeWar, randomSeed, openOnWholeMap, returnToMenu
 /** The mission being looked at, and the character: their ids. */
 let shownMission: string | null = null;
 let shownCharacter: string | null = null;
+
+/** Opens the campaign at this mission, or at the one that was left or comes next. */
 export function showCampaign(id?: string) {
   returnToMenu();
   $('menu').hidden = true;
@@ -28,10 +30,12 @@ export function showCampaign(id?: string) {
   shownCharacter = null;
   showBriefing();
 }
+
+/** Shows the line of missions, and what the one being looked at is about. */
 function showBriefing() {
   const done = missionsWon();
   const old = missionToResume();
-  const M = Campaign.find(shownMission!)!; // `campaign` has picked one that is there
+  const M = Campaign.find(shownMission!)!; // `showCampaign` has picked one that is there
   const on = old?.s.mission.id === shownMission;
   const d = (done as Record<string, Won[keyof Won]>)[shownMission!]; // undefined for anything that is not won
   $('cpList').replaceChildren(
@@ -78,7 +82,11 @@ function showBriefing() {
   showCharacters();
   showMissionMap();
 }
-// Behind the briefing lies the map of that mission as you will find it: at its start, or where you left it. It stands still: `demo` with an `s.mission` is this.
+
+/**
+ * Behind the briefing lies the map of that mission as you will find it: at its start, or where you left it. It stands still: `demo` with a
+ * mission in the war is this.
+ */
 function showMissionMap() {
   const old = missionToResume();
   session.state = Sim.fit(
@@ -93,6 +101,8 @@ function showMissionMap() {
   Render.clear();
   showDemoBesideMenu();
 }
+
+/** Shows everyone met so far. Tap a face for a word about them. */
 function showCharacters() {
   // everyone met so far. Tap a face for a word about them
   const all = Campaign.people(missionsWon());
@@ -114,6 +124,8 @@ function showCharacters() {
   $('cpLore').hidden = !who;
   if (who) $('cpLore').replaceChildren(textElement('b', who.name), ' ' + who.text);
 }
+
+/** Begins this mission from its start. */
 export function beginMission(id: string) {
   prefs.wars ||= 1;
   store.set(PREFS_KEY, prefs);
@@ -128,6 +140,7 @@ export function beginMission(id: string) {
   countWar('campaign');
 }
 
+/** Connects the list, the faces and the buttons. */
 export function wireCampaign() {
   $('campaignBtn').onclick = () => showCampaign();
   $('cpBack').onclick = returnToMenu;

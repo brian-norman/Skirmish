@@ -7,11 +7,13 @@ import { $ } from './elements.ts';
 import { learning, messages, session, view } from './state.ts';
 import { PREFS_KEY, prefs, store } from './storage.ts';
 
+/** Drops all that is still waiting to be told. */
 export function forgetMessages() {
   messages.notes = [];
   messages.untilLookedOver = null;
 }
-// Tips move on when you do the thing.
+
+/** Tips move on when you do the thing. */
 const TIPS = [
   'Press and hold near your troops to gather them',
   'Now tap anywhere on the map to send them',
@@ -20,7 +22,8 @@ const TIPS = [
   'Take a rival base the same way. Break their gate first',
   'A run-up or a hit from behind rolls an extra die. Attack from two sides',
 ];
-// Notes explain a thing the first time you meet it, in whatever order that happens. Each is shown once ever.
+
+/** Notes explain a thing the first time you meet it, in whatever order that happens. Each is shown once ever. */
 const NOTES: Record<NoteId, string> = {
   wood: 'Forest: rivals cannot see your troops in here until they are close',
   hill: 'Hill: whoever stands on a higher ring rolls an extra die, and climbing is slow',
@@ -42,12 +45,22 @@ const NOTES: Record<NoteId, string> = {
   team: "Teammates share castles and what they see, walk through each other's walls and help each other's troops nearby. Those edged in your colour are on your team",
   full: `No room for more troops. Each barracks makes room for ${RULES.barracks.houses} more`,
 };
+
+/**
+ * This note has been shown, or something else has said the same, so it never comes again. Nothing happens for undefined, or for what has no
+ * line in `NOTES`.
+ */
 export const markNoteSeen = (k: NoteId | undefined) => {
   if (NOTES[k!] && !prefs.seen.includes(k!)) {
     prefs.seen.push(k!); // nobody has a line for undefined
     store.set(PREFS_KEY, prefs);
   }
 };
+
+/**
+ * Shows a note once those before it are read, unless it was shown before or the coach will come to it. A crate does not wait, nor does a
+ * golden die, so their lines go next.
+ */
 export const queueNote = (k: NoteId) => {
   if (
     learning.coach &&
@@ -66,7 +79,9 @@ export const queueNote = (k: NoteId) => {
     );
     if (messages.notes.length === 1) showHint();
   }
-}; // a crate does not wait, nor does a golden die, so their lines go next
+};
+
+/** Explains what our troops are standing on, and how the war stands for us, if that is new. */
 export function noteSurroundings() {
   // what are your troops standing on?
   for (const t of session.state.troops) {
@@ -88,6 +103,8 @@ export function noteSurroundings() {
   }
   if (session.state.players[session.mySeat].spur >= RULES.behind.most) queueNote('behind');
 }
+
+/** Shows the first of the notes, else the next tip, else nothing. The card of the first war has the place to itself. */
 export function showHint() {
   if (learning.coach && !$('lesson').hidden) {
     $('hint').hidden = true;
@@ -99,6 +116,8 @@ export function showHint() {
   if (say) $('hintText').textContent = say;
   messages.hintSince = view.now;
 }
+
+/** The player has done what tip `i` asks for, so on to the next one, if that is the one that is up. */
 export function finishTip(i: number) {
   if (session.demo || learning.lesson || learning.coach || prefs.tips !== i) return;
   prefs.tips++;
@@ -106,6 +125,7 @@ export function finishTip(i: number) {
   showHint();
 }
 
+/** Settles which notes were seen by somebody from before that was kept, and connects the button that wants no more tips. */
 export function wireTips() {
   prefs.seen ??= prefs.tips >= 11 ? Object.keys(NOTES) : [];
   $('hintX').onclick = () => {

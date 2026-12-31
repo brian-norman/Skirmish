@@ -23,14 +23,21 @@ import { forgetMessages, showHint } from './tips.ts';
 import type { SavedWar } from './types.ts';
 import { toggleWarMenu, setSpeed } from './war-menu.ts';
 
+/** How much of the war one step is. The simulation always takes the same. */
 export const STEP_SECONDS = 1 / 30;
+
+/** Shows all of a new war for a moment, before `flyHome`. Big news waits until then. */
 export function openOnWholeMap() {
   showWholeMap();
   cameraMotion.opening = { till: view.now + 2.2, from: null, at: 0 };
   messages.untilLookedOver = [];
   showHint();
 }
+
+/** For a war that nobody else has to have too. */
 export const randomSeed = () => Math.floor(Math.random() * 1e9);
+
+/** Nobody is picked up, nothing is in hand, and nothing is pointed at. */
 function clearView() {
   view.trail = view.goal = view.touch = view.duel = view.names = null;
   view.marks = [];
@@ -38,6 +45,10 @@ function clearView() {
   view.pings = [];
   view.gather = view.ghost = null;
 }
+
+/**
+ * Clears away all that belongs to the last war, before another comes on the screen. Each part of the page has a function that clears its own.
+ */
 function clearWarScreen() {
   $('endNote').textContent = '';
   toggleWarMenu(false);
@@ -52,6 +63,8 @@ function clearWarScreen() {
   session.endShown = session.endShownForAll = false;
   Render.clear();
 }
+
+/** Leaves the war, which is saved, and shows the menu with a war of computers behind it, which has been going on for a while. */
 export function returnToMenu() {
   if (!session.demo) saveWar();
   if (session.online) {
@@ -80,6 +93,8 @@ export function returnToMenu() {
   setPageColour(prefs.color);
   showHome();
 }
+
+/** Puts this war on the screen, and plays it. */
 export function beginWar(state: SavedState, lv: Level, sp = 1) {
   session.state = Sim.fit(state);
   session.state.ev = [];
@@ -105,10 +120,17 @@ export function beginWar(state: SavedState, lv: Level, sp = 1) {
   updateHud(true);
   showHint();
 }
+
+/** Goes on with a war that was saved. One saved by an older version is not counted. */
 export const resumeWar = (o: SavedWar) => {
   beginWar(o.s, o.level);
   session.warStats = o.war || null;
-}; // a war saved by an older version is not counted
+};
+
+/**
+ * Tells the statistics of a new war. Saved at once, so a war resumed after a crash is still the same one. id: for an online war, the name
+ * everyone in it shares.
+ */
 export function countWar(mode: War['mode'], people = 1, id?: string | null) {
   session.warStats = Stats.start({
     mode,
@@ -119,10 +141,14 @@ export function countWar(mode: War['mode'], people = 1, id?: string | null) {
     ...(id && { war: id }),
   });
   saveWar();
-} // saved at once, so a war resumed after a crash is still the same one
+}
+
+/**
+ * Says who the rivals are, when they are few enough to remember. Worked out now: by the time it is said, somebody may have taken a seat back.
+ */
 export function introduceRivals() {
   AI.meet(session.state);
   const all = session.state.players.filter((p) => temperOf(p.id));
   const say = all.map((p) => `${nameOf(p.id)} is ${temperOf(p.id)!.is}`).join('. ');
   if (all.length && all.length < 4) afterOpening(() => showNews(say));
-} // worked out now: by the time it is said, somebody may have taken a seat back
+}

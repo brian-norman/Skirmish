@@ -17,6 +17,7 @@ import { HOST_KEY, store } from './storage.ts';
 import { queueNote } from './tips.ts';
 import { beginWar, countWar, introduceRivals, openOnWholeMap } from './war.ts';
 
+/** Says on the end screen who wants to play again. */
 function showRematchRequests() {
   const all = Net.asking;
   const say = all.length
@@ -26,8 +27,14 @@ function showRematchRequests() {
   if (say) Music.touch('join');
   $('endNote').textContent = say;
 }
-/** How many seconds were left to choose when `online` last looked. Undefined before the first morning. */
+
+/** How many seconds were left to choose when `updateOnlineWar` last looked. Undefined before the first morning. */
 let leftToChoose: number | undefined;
+
+/**
+ * Shows what only an online war needs: a lost connection, the mornings that everybody waits for, and who wants a rematch. Called every frame
+ * of one.
+ */
 export function updateOnlineWar() {
   // things only an online war needs on screen
   if (session.endShownForAll) showRematchRequests();
@@ -66,6 +73,7 @@ export function updateOnlineWar() {
   if ($('netNote').textContent !== note) $('netNote').textContent = note;
 }
 
+/** Listens for what net.ts has to say about the war. */
 export function wireOnlineWar() {
   Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
     const used = seats.map((x) => x.color);

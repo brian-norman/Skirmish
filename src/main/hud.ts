@@ -11,8 +11,15 @@ import { KIT } from './pieces.ts';
 import { nameOf, isTeammate, temperOf } from './players.ts';
 import { camera, cameraMotion, hand, learning, session, view } from './state.ts';
 
+/** All that the numbers on the screen depend on, when they were last drawn, so that nothing is touched while it stays the same. */
 let shownBefore = '';
+/** How the hand of the clock is turned, as it was last set. */
 let clockHandTurn = '';
+
+/**
+ * Shows how things stand: the clock, everyone's troops, the tray and the troops picked up. Called every frame. force: even when nothing seems
+ * different.
+ */
 export function updateHud(force?: boolean) {
   const turn = `rotate(${Math.round(((session.state.t / RULES.daySeconds) % 1) * 720) / 2} 50 50)`;
   if (turn !== clockHandTurn) $('hand').setAttribute('transform', (clockHandTurn = turn)); // finer steps cannot be seen, and each costs the page a repaint
@@ -90,7 +97,8 @@ export function updateHud(force?: boolean) {
   $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
   $('allBtn').hidden = !!view.sel.size;
 }
-// Only in a mission.
+
+/** Shows how far the mission is, and points at what matters on the map. Only in a mission. */
 export function updateGoal() {
   const q = Campaign.goal(session.state as MissionWar);
   const M = Campaign.of(session.state as MissionWar);
@@ -106,6 +114,7 @@ export function updateGoal() {
   view.marks = session.state.over === null ? Campaign.marks(session.state as MissionWar) : [];
 }
 
+/** Draws the dial, and connects the colours at the top. */
 export function wireHud() {
   {
     const a = (RULES.evening / 24) * Math.PI * 2;

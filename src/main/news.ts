@@ -10,10 +10,13 @@ import { nameOf, isTeammate } from './players.ts';
 import { camera, cameraMotion, hand, learning, messages, session } from './state.ts';
 import { queueNote } from './tips.ts';
 
+/** Does this now, or once the look at the whole map is over: big words would cover it. */
 export const afterOpening = (f: () => void) => {
   if (messages.untilLookedOver) messages.untilLookedOver.push(f);
   else f();
 };
+
+/** What is in a crate, in words. */
 const CRATE_NAMES: Record<DropKind, string> = {
   wagon: 'Wagon',
   siege: 'Siege power',
@@ -22,6 +25,12 @@ const CRATE_NAMES: Record<DropKind, string> = {
   rush: 'Double time',
   turncoat: 'Turncoats',
 };
+
+/**
+ * Shows a line for a few seconds, and no more than three at once. o: in whose colour, or -1 for none. big: in large letters. said:
+ * somebody on the map says it, so it stays longer. who: somebody in the campaign is speaking, on the map or not, so show their face, in this
+ * mood.
+ */
 export function showNews(
   text: string,
   o: PlayerId = -1,
@@ -52,6 +61,8 @@ export function showNews(
   while ($('news').childElementCount > 3) $('news').firstChild!.remove();
   setTimeout(() => p.remove(), said ? 5000 : big ? 3600 : 3000);
 }
+
+/** Puts the events of this frame into words, and brings up the notes on them. */
 export function reportEvents() {
   for (const e of session.state.ev) {
     if (e.k === 'crown' && e.o >= 0) queueNote('crown');

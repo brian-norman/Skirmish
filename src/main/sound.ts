@@ -2,6 +2,7 @@
 import { Music } from '../music.ts';
 import { PREFS_KEY, prefs, store } from './storage.ts';
 
+/** Turns the sound on or off, and remembers it. */
 export function setSound(v: boolean) {
   prefs.sound = v;
   store.set(PREFS_KEY, prefs);
@@ -13,6 +14,7 @@ export function setSound(v: boolean) {
   }
 }
 
+/** Connects the buttons. Browsers only allow sound after a tap or key, so each of those wakes it. */
 export function wireSound() {
   for (const b of document.querySelectorAll<HTMLElement>('[data-sound]')) {
     b.onclick = () => setSound(!prefs.sound);

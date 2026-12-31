@@ -2,7 +2,7 @@
 import type { Camera, View } from '../render/types.ts';
 import type { CameraMotion, Hand, Learning, Messages, Session, Viewport } from './types.ts';
 
-/** The war on the screen. `toMenu` puts the first one into `state` before anything but `resize` needs it. */
+/** The war on the screen. `returnToMenu` puts the first one into `state` before anything but `fitCanvasToWindow` needs it. */
 export const session = {
   level: 'normal',
   demo: true,
@@ -14,9 +14,17 @@ export const session = {
   endShown: false,
   endShownForAll: false,
 } as Session;
+
+/** The window. */
 export const viewport: Viewport = { width: 0, height: 0, pixelRatio: 1 };
+
+/** Which part of the map is on the screen. The same object for as long as the page is open. */
 export const camera: Camera = { x: 0, y: 0, z: 1 };
+
+/** What moves the camera besides a finger. */
 export const cameraMotion: CameraMotion = { glideTo: null, fling: null, wheelZoom: null, opening: null };
+
+/** What the player is doing on the map. */
 export const hand: Hand = {
   tool: null,
   press: null,
@@ -25,8 +33,13 @@ export const hand: Hand = {
   pinch: null,
   panKeysDown: new Set(),
 };
+
+/** The first war or the practice map, while one is played. */
 export const learning: Learning = { lesson: null, coach: null };
+
+/** What is waiting to be told. */
 export const messages: Messages = { notes: [], untilLookedOver: null, hintSince: 0 };
+
 /** What render.ts is told about how the player looks at the war. */
 export const view: View = {
   cam: camera,

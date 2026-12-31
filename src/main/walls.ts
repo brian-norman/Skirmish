@@ -11,8 +11,13 @@ import { noteSlip } from './lesson-card.ts';
 import { camera, hand, session, view } from './state.ts';
 import type { Drawing, Joint } from './types.ts';
 
+/** How far apart two places are. */
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const friendlyWalls = () => session.state.walls.filter((w) => Sim.ally(session.state, w.o, session.mySeat)); // walls that are as good as yours
+
+/** Walls that are as good as yours. */
+const friendlyWalls = () => session.state.walls.filter((w) => Sim.ally(session.state, w.o, session.mySeat));
+
+/** Whether no other wall touches this end of `w`. */
 const isLooseEnd = (walls: Wall[], w: Wall, x: number, y: number) =>
   !walls.some(
     (v) =>
@@ -21,6 +26,8 @@ const isLooseEnd = (walls: Wall[], w: Wall, x: number, y: number) =>
       Math.abs(v.y1 - y) < 60 &&
       Sim.segDist(x, y, v.x1, v.y1, v.x2, v.y2) < 12,
   );
+
+/** The ends of walls that a new one could join. */
 export const looseEnds = () => {
   const walls = friendlyWalls();
   return walls.flatMap((w) =>
@@ -32,7 +39,11 @@ export const looseEnds = () => {
     ).filter((q) => isLooseEnd(walls, w, ...q)),
   );
 };
-// Where a line would join a wall near the pointer. Loose ends reach furthest: a second row beside a finished one must not be drawn into it. `line` is what has been drawn so far
+
+/**
+ * Where a line would join a wall near the pointer. Loose ends reach furthest: a second row beside a finished one must not be drawn into it.
+ * `line` is what has been drawn so far.
+ */
 function findJoint(X: number, Y: number, touch: boolean, line: Point[] = []): Joint | null {
   const walls = friendlyWalls();
   const young = line.length < 4;
@@ -69,7 +80,11 @@ function findJoint(X: number, Y: number, touch: boolean, line: Point[] = []): Jo
   }
   return best;
 }
-// The rules want a little room between walls that meet at a sharp angle or halfway along, so a piece that joins one may stop just short. Nobody fits through what is left
+
+/**
+ * The rules want a little room between walls that meet at a sharp angle or halfway along, so a piece that joins one may stop just short.
+ * Nobody fits through what is left. laid: the pieces before it. start, end: whether it joins something there. Null when no shorter piece fits.
+ */
 function fitBetweenWalls(w: Segment, laid: Segment[], start: unknown, end: unknown): Segment | null {
   const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
   const u = (w.x2 - w.x1) / l;
@@ -89,7 +104,11 @@ function fitBetweenWalls(w: Segment, laid: Segment[], start: unknown, end: unkno
   }
   return null;
 }
-// start, end: the walls it joins, or null
+
+/**
+ * The pieces between these places, each as the rules would build it after those before it, or with the reason why not. start, end: the walls
+ * the line joins, or null.
+ */
 function planWalls(nodes: Point[], start: Joint | null, end: Joint | null): PlannedWall[] {
   let left = session.state.players[session.mySeat].inv.wall;
   const laid: Segment[] = [];
@@ -115,12 +134,18 @@ function planWalls(nodes: Point[], start: Joint | null, end: Joint | null): Plan
     return w;
   });
 }
+
+/** Begins a line of walls at this place on the screen. */
 export function startLine(x: number, y: number, touch: boolean): Drawing {
   const raw: Point = [mapX(x), mapY(y)];
   const start = findJoint(...raw, touch);
   return { nodes: [start || raw], raw, start, touch };
 }
-// Takes a line on to the pointer, like a metro line; pull back to undo. The last piece swings with the pointer, and joins a wall that is near unless that puts it in the way
+
+/**
+ * Takes a line on to the pointer, like a metro line; pull back to undo. The last piece swings with the pointer, and joins a wall that is near
+ * unless that puts it in the way.
+ */
 function traceLine(nodes: Point[], start: Joint | null, at: Point, touch: boolean) {
   const N = [...nodes];
   const L = RULES.wall.length;
@@ -162,7 +187,8 @@ function traceLine(nodes: Point[], start: Joint | null, at: Point, touch: boolea
   }
   return { N, plan: planWalls(free, start, null), end: null };
 }
-// Only while a line is being drawn, so there is a `press` with all of `Drawing`.
+
+/** Draws the line on to this place on the screen. Only while a line is being drawn, so there is a `press` with all of `Drawing`. */
 export function extendLine(x: number, y: number) {
   const at: Point = [mapX(x), mapY(y)];
   const ghost = {
@@ -208,6 +234,8 @@ export function extendLine(x: number, y: number) {
     why: plan.length ? plan[plan.length - 1].why! : '', // `planWalls` tells it of each
   };
 }
+
+/** Shows a wall in hand under the mouse. */
 export function previewWall(x: number, y: number) {
   // in hand under the mouse: a loose piece, or one that carries on from the wall it would join
   const X = mapX(x);
@@ -231,6 +259,8 @@ export function previewWall(x: number, y: number) {
   }
   view.ghost = { k: 'wall', plan, joins: J ? [J] : [] };
 }
+
+/** Builds the line that was drawn. */
 export function layWalls() {
   // one line, and the tray lets go, as it does after a building, so that nobody draws walls who means to pick up troops
   const plan = (view.ghost as WallGhost | null)?.plan || []; // with walls in hand it is no other

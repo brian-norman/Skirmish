@@ -32,12 +32,18 @@ import { looseEnds } from './walls.ts';
 import { STEP_SECONDS, returnToMenu } from './war.ts';
 
 const context = $('map').getContext('2d')!;
+/** When to look again for what is new to the player (`noteSurroundings`). */
 let nextLookAt = 0;
+/** Whether the device asks for dark colours. */
 const darkColours = matchMedia('(prefers-color-scheme: dark)');
+/** When the last frame was. */
 let lastFrameAt = 0;
+/** When the war was last saved. */
 let lastSaveAt = 0;
+/** Until when a solo war holds its breath. */
 let slowMotionUntil = 0;
-// Big moments land in the hand too, and solo wars hold their breath for a blink.
+
+/** Big moments land in the hand too, and solo wars hold their breath for a blink. */
 function feelBigMoments() {
   for (const e of session.state.ev as SeenEvent[]) {
     const mine = e.o === session.mySeat || e.was === session.mySeat || e.by === session.mySeat;
@@ -57,6 +63,11 @@ function feelBigMoments() {
     else if (e.k === 'stand' && e.on && e.o === session.mySeat) buzz([40, 60, 40, 60, 40]);
   }
 }
+
+/**
+ * One frame: moves the war on by the time that has passed, then the camera, and shows it all. The events of the war are read by everyone who
+ * wants them, and thrown away at the end.
+ */
 function runFrame() {
   const now = performance.now() / 1000;
   const dt = Math.min(0.1, now - lastFrameAt);
@@ -254,6 +265,7 @@ function runFrame() {
   requestAnimationFrame(runFrame);
 }
 
+/** Runs the first frame, and each asks for the next. */
 export function startLoop() {
   lastFrameAt = performance.now() / 1000;
   requestAnimationFrame(runFrame);

@@ -14,6 +14,7 @@ import { markNoteSeen } from './tips.ts';
 import type { SavedLesson } from './types.ts';
 import { beginWar } from './war.ts';
 
+/** Goes on with the practice map where it was left. */
 function resumeLesson(o: SavedLesson) {
   Lesson.lay(o.s.h > o.s.w);
   beginWar(o.s, o.level);
@@ -23,6 +24,8 @@ function resumeLesson(o: SavedLesson) {
   $('lesson').hidden = false;
   nextStep(true, true);
 }
+
+/** Lays out the practice map, at its first step. */
 function beginLesson() {
   beginWar(Lesson.build(viewport.height > viewport.width, playerColours(prefs.color, 2)), 'easy');
   learning.lesson = { i: -1 };
@@ -30,7 +33,11 @@ function beginLesson() {
   $('lesson').hidden = false;
   nextStep(true);
 }
-// As in `teach`, there is a `lesson`.
+
+/**
+ * On to the next step, or off to the first. As in `updateLesson`, there is a `lesson`. jump: the camera is there at once. back: this step had
+ * already begun, so the map stays as it is.
+ */
 export function nextStep(jump?: boolean, back?: boolean) {
   // back: this step had already begun, so leave the map as it is
   const st = Lesson.STEPS[++learning.lesson!.i];
@@ -72,6 +79,8 @@ export function nextStep(jump?: boolean, back?: boolean) {
     }
   }
 }
+
+/** Shows the step the learner is at, and sees whether it is done. Called every frame of the practice map. */
 export function updateLesson() {
   if (!$('rules').hidden) return;
   const st = Lesson.STEPS[learning.lesson!.i];
@@ -126,6 +135,7 @@ export function updateLesson() {
   );
 }
 
+/** Connects its two buttons in the menu. */
 export function wirePractice() {
   $('learn').onclick = () => {
     const o = lessonToResume();

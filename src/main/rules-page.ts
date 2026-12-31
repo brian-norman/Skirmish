@@ -4,8 +4,13 @@ import { $ } from './elements.ts';
 import { hand, session, view } from './state.ts';
 import { toggleWarMenu } from './war-menu.ts';
 
-// The rules, over the menu or over a war. Alone, the war waits; online it goes on, so anything that needs an answer closes them.
+/** The button to go back to when they close. */
 let openedFrom: HTMLElement | null = null;
+
+/**
+ * Opens the rules, over the menu or over a war, or closes them. Alone, the war waits; online it goes on, so anything that needs an answer
+ * closes them.
+ */
 export function toggleRules(on: boolean) {
   if ($('rules').hidden === !on) return;
   $('rules').hidden = !on;
@@ -28,6 +33,7 @@ export function toggleRules(on: boolean) {
   } else openedFrom!.focus({ preventScroll: true });
 }
 
+/** Connects the buttons, and Escape. That listener has to be added before the one in keyboard.ts, which it stops. */
 export function wireRulesPage() {
   $('guideBtn').onclick = $('rulesBtn').onclick = () => toggleRules(true);
   $('rulesBack').onclick = () => toggleRules(false);

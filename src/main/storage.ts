@@ -4,6 +4,7 @@
 // `prefs` is right for whoever looks at it first.
 import type { Prefs, Saves } from './types.ts';
 
+/** Under which keys the saves are. `Saves` in types.ts says what each holds, and why these names cannot change. */
 export const SINGLE_WAR_KEY = 'skirmish.v1';
 export const PREFS_KEY = 'skirmish.prefs';
 export const MISSION_KEY = 'skirmish.mission';
@@ -21,6 +22,8 @@ try {
     localStorage.removeItem('terminus.' + k);
   }
 } catch {}
+
+/** Reads and writes them. Without `localStorage`, or with no room left in it, nothing is kept, and the game goes on. */
 export const store = {
   // Taken at its word: only what an older version may have left out is looked at, where it is used. Null when there is nothing.
   get<Key extends keyof Saves>(k: Key): Saves[Key] | null {
@@ -36,6 +39,8 @@ export const store = {
     } catch {}
   },
 };
+
+/** The player's settings. The lines below that say `??=`, and `wireTips`, add what an older version may have left out. */
 export const prefs = {
   color: 0,
   rivals: 3,

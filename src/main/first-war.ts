@@ -16,6 +16,7 @@ import { FIRST_WAR_KEY, PREFS_KEY, prefs, store } from './storage.ts';
 import { markNoteSeen, showHint } from './tips.ts';
 import { beginWar, countWar, resumeWar, randomSeed } from './war.ts';
 
+/** Begins the first war. again: after a loss, straight to the war, as they know how to move troops by now. */
 export function beginFirstWar(again = false) {
   // after a loss, straight to the war: they know how to move troops by now
   beginWar(
@@ -30,6 +31,8 @@ export function beginFirstWar(again = false) {
   countWar('first');
   updateCoach(true);
 }
+
+/** Is this mark off the screen, or behind the card and the buttons? */
 const isOutOfSight = (q: Mark) => {
   const pts = q.at ? [q.at] : q.line;
   const left = cardRoomAtSide();
@@ -39,8 +42,12 @@ const isOutOfSight = (q: Mark) => {
     const Y = (y - camera.y) * camera.z + viewport.height / 2;
     return X < left + 20 || X > viewport.width - 20 || Y < (left ? 20 : 90) || Y > foot;
   });
-}; // is this mark off the screen, or behind the card and the buttons?
-// Only in the first war, so there is a `coach`, and `s.coach` with it.
+};
+
+/**
+ * Shows what the coach has to say now, and points at it. Called every frame of the first war, so there is a `coach`, and `state.coach` with
+ * it. jump: the war has just come on the screen, so without a sound, and the camera is there at once.
+ */
 export function updateCoach(jump?: boolean) {
   if (!$('dawn').hidden || !$('rules').hidden || session.endShown) return;
   countReadingTime(learning.coach!);
@@ -130,7 +137,11 @@ export function updateCoach(jump?: boolean) {
   );
   pointFinger(st, basic);
 }
-// A finger shows the next move, over and over, until the learner makes one of their own: at once in the basics, afterwards only to somebody who has not moved for a while.
+
+/**
+ * A finger shows the next move, over and over, until the learner makes one of their own: at once in the basics, afterwards only to somebody
+ * who has not moved for a while.
+ */
 function pointFinger(st: Coach.Card, basic: boolean) {
   const f = $('finger');
   const since = view.now - Math.max(learning.coach!.since!, learning.coach!.touched || 0);
@@ -168,6 +179,8 @@ function pointFinger(st: Coach.Card, basic: boolean) {
   f.classList.toggle('down', down);
   f.style.transform = `translate(${from![0] + (to![0] - from![0]) * q}px,${from![1] + (to![1] - from![1]) * q + up}px)`; // hidden without either
 }
+
+/** Moves the camera to what the coach points at. */
 const showMarks = () => {
   cameraMotion.fling = null;
   glideToShow(
@@ -179,6 +192,8 @@ const showMarks = () => {
     ),
   );
 };
+
+/** Enough to play with: from here on it is a war like any other. told: the last card said how to win. */
 function finishBasics(told: boolean) {
   // enough to play with: from here on it is a war like any other. told: the last card said how to win
   prefs.learnt = Math.max(prefs.learnt, 1);
@@ -195,6 +210,7 @@ function finishBasics(told: boolean) {
   }
 }
 
+/** Connects its button in the menu, and the one on the card, which the practice map shares. */
 export function wireFirstWar() {
   $('firstBtn').onclick = () => {
     const o = store.get(FIRST_WAR_KEY);

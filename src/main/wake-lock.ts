@@ -2,11 +2,14 @@
 import { $ } from './elements.ts';
 import { session } from './state.ts';
 
-// Keep the phone awake while a war is on.
+/** What keeps the phone awake, while there is one. */
 let wakeLock: WakeLockSentinel | null = null;
+/** One has been asked for, or is being let go. */
 let wakeLockPending = false;
 /** How many times that was refused. */
 let timesRefused = 0;
+
+/** Keeps the phone awake while a war is on. Called every frame. After three refusals it stops asking. */
 export async function stayAwake() {
   const want =
     !session.demo &&

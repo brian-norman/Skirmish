@@ -14,6 +14,10 @@ import { camera, cameraMotion, hand, learning, session, view } from './state.ts'
 import { finishTip } from './tips.ts';
 import { extendLine, previewWall, layWalls, startLine } from './walls.ts';
 
+/**
+ * A finger or button has been lifted, and only now is it clear what it was: a tap, a line of walls, a building, or a flick of the map.
+ * cancelled: the browser took it away, so it counts for nothing.
+ */
 function liftFinger(e: PointerEvent, cancelled?: boolean) {
   if (!hand.fingers.delete(e.pointerId)) return;
   $('map').classList.remove('pan');
@@ -63,6 +67,7 @@ function liftFinger(e: PointerEvent, cancelled?: boolean) {
   } else if (p.mode === 'wait') view.sel.size ? sendTroops(p) : pickUpTroops(p);
 }
 
+/** Listens to the map, and gives every button of the page its answer to a touch. */
 export function wirePointer() {
   $('map').oncontextmenu = (e) => {
     e.preventDefault();

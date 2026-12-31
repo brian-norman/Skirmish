@@ -35,8 +35,8 @@ declare global {
 //
 // Most of it could go in any order, as each connects its own buttons and fills in its own part of the page. What must stay as it is:
 // - the rules page before the keyboard. Both listen for Escape, and the first to hear it keeps it from the other
-// - the tips before `sound`, which saves the settings, and tips.ts adds to them which notes have been seen
-// - everything before `toMenu`, which is the first to put something on the screen
+// - the tips before `setSound`, which saves the settings, and tips.ts adds to them which notes have been seen
+// - everything before `returnToMenu`, which is the first to put something on the screen
 wireCamera();
 wireHud();
 wireTray();

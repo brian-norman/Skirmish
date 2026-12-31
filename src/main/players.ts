@@ -5,7 +5,10 @@ import * as Sim from '../sim.ts';
 import type { PlayerId } from '../sim/types.ts';
 import { learning, session } from './state.ts';
 
-// Every computer in an ordinary war has a way of its own (TEMPERS in ai.ts). Few enough to remember are introduced at the start; tapping a colour at the top tells you again.
+/**
+ * Every computer in an ordinary war has a way of its own (TEMPERS in ai.ts). Few enough to remember are introduced at the start; tapping a
+ * colour at the top tells you again. Null for anybody without one.
+ */
 export const temperOf = (i: PlayerId) => {
   const p = session.state.players[i];
   return (
@@ -13,14 +16,20 @@ export const temperOf = (i: PlayerId) => {
     null
   );
 };
-export const isTeammate = (i: PlayerId) => i !== session.mySeat && Sim.ally(session.state, i, session.mySeat); // on your team, but not you
+
+/** On your team, but not you. */
+export const isTeammate = (i: PlayerId) => i !== session.mySeat && Sim.ally(session.state, i, session.mySeat);
+
+/** Everyone on the team of this player, in words, and you first. */
 export const teamInWords = (o: PlayerId) => {
   const q = session.state.players
     .filter((p) => Sim.ally(session.state, p.id, o))
     .sort((a, b) => +(b.id === session.mySeat) - +(a.id === session.mySeat) || a.id - b.id)
     .map((p) => nameOf(p.id));
   return q.length > 1 ? q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1] : q[0];
-}; // everyone on a team, in words
+};
+
+/** What to call a player in a sentence: You, their name, or else their colour. */
 export const nameOf = (i: PlayerId): string =>
   i === session.mySeat
     ? 'You'

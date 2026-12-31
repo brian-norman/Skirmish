@@ -2,6 +2,7 @@
 import { RULES } from '../sim.ts';
 import type { Piece } from '../sim/types.ts';
 
+/** What each piece is called, and what a card says about it. */
 export const KIT: Record<Piece, { name: string; about: string }> = {
   barracks: { name: 'Barracks', about: `Trains a troop every ${RULES.barracks.spawnHours} hours` },
   castle: { name: 'Castle', about: 'Nearby troops roll an extra die and keep the best' },
