@@ -1,18 +1,16 @@
-// Can the campaign's missions be won, and lost, and do they get harder? Bots of different skill play each one: node test/missions.js [wars] [mission or foe]
+// Can the campaign's missions be won, and lost, and do they get harder? Bots of different skill play each one: node tools/lab/missions.js [wars] [mission or foe]
 //   idle   touches nothing and must always lose
 //   plain  takes what is free, then throws everyone at the goal
 //   keen   also flanks, spends what mornings bring, and waits for a proper army
 // with whatever friends have taught you by then, at the mission's own strength (f0), after a run of losses (f-3) and on a roll (f1.5), see `form` in campaign.ts. To find the right `push`
-// for a mission, try some: node test/missions.js 8 masterpiece 1.4,1.8,2.2
+// for a mission, try some: node tools/lab/missions.js 8 masterpiece 1.4,1.8,2.2
 // A `real` mission is an ordinary war, so there the computer itself plays for you: plain is one that thinks slowly, keen one that thinks well
-import * as Sim from '../src/sim.ts';
-import * as AI from '../src/ai.ts';
-import * as C from '../src/campaign.ts';
-import farm from './farm.js';
+// test/wars/missions.test.ts plays them all and fails if one cannot be won, or the story does not get harder.
+import * as Sim from '../../src/sim.ts';
+import * as AI from '../../src/ai.ts';
+import * as C from '../../src/campaign.ts';
+import { farm, isHand, work } from './farm.ts';
 
-const N = +process.argv[2] || 8;
-const sweep = process.argv[4];
-const only = process.argv[3];
 const hyp = Math.hypot;
 const H = 1 / 30;
 const mine = (s) => s.troops.filter((t) => t.o === 0);
@@ -487,35 +485,59 @@ function war(id, opts, kind, seed) {
   return { win: s.over === 0, day: s.t / 45, peak, stuck: s.over === null };
 }
 // A job is mission, bot, how (a push such as 1.4, or a form such as f-3) and which war of these it is
-if (farm.hand) {
-  farm.work(([id, kind, how, i]) =>
-    war(id, how[0] === 'f' ? { form: +how.slice(1) } : { push: +how }, kind, 11 + i * 37),
-  );
-} else {
+const playJob = ([id, kind, how, i]) =>
+  war(id, how[0] === 'f' ? { form: +how.slice(1) } : { push: +how }, kind, 11 + i * 37);
+
+// only: a mission or a foe. sweep: values of `push` to try. The results are by mission/bot/how.
+export async function playMissions({ wars = 8, only, sweep } = {}) {
   const list = C.MISSIONS.filter((m) => !only || m.id === only || m.foe === only);
   const tries = sweep
     ? sweep.split(',').flatMap((p) => ['plain/' + p, 'keen/' + p])
     : ['idle/f-3', 'plain/f0', 'plain/f-3', 'keen/f0', 'keen/f1.5'];
   const jobs = [];
-  const res = {};
   for (const m of [...list].sort((a, b) => !!b.real - !!a.real)) {
     for (const t of tries) {
-      for (let i = 0; i < (t.startsWith('idle') ? Math.min(N, 4) : N); i++) {
+      for (let i = 0; i < (t.startsWith('idle') ? Math.min(wars, 4) : wars); i++) {
         jobs.push([m.id, ...t.split('/'), i]);
       }
     }
   }
-  farm(import.meta.filename, jobs).then((all) => {
-    all.forEach((r, i) => (res[jobs[i].slice(0, 3).join('/')] ||= []).push(r));
-    report(res, list, tries);
-  });
+  const res = {};
+  const all = await farm(import.meta.filename, jobs, { args: [] });
+  all.forEach((r, i) => (res[jobs[i].slice(0, 3).join('/')] ||= []).push(r));
+  return { res, list, tries };
 }
-function report(res, list, tries) {
-  const say = (ok, t) => {
-    console.log(ok ? 'ok  ' : 'FAIL', t);
-    if (!ok) process.exitCode = 1;
-  };
-  const rate = (id, t) => res[`${id}/${t}`].filter((x) => x.win).length / res[`${id}/${t}`].length;
+
+const rate = (res, id, t) => res[`${id}/${t}`].filter((x) => x.win).length / res[`${id}/${t}`].length;
+const percent = (x) => Math.round(x * 100) + '%';
+
+// What must hold: [{ id: the mission, or null for the story as a whole, good, text }]
+export function verdicts({ res, list }) {
+  const of = (m, t) => rate(res, m.id, t);
+  const each = list.flatMap((m) => {
+    const idle = of(m, 'idle/f-3');
+    const best = Math.max(of(m, 'plain/f0'), of(m, 'keen/f0'));
+    const later = of(m, 'plain/f-3');
+    return [
+      { id: m.id, good: !idle, text: `doing nothing never wins (${percent(idle)})` },
+      { id: m.id, good: best >= 0.6, text: `can be won (${percent(best)})` },
+      {
+        id: m.id,
+        good: later >= 0.6,
+        text: `plain play gets through after a few losses (${percent(later)})`,
+      },
+    ];
+  });
+  if (list.length < C.MISSIONS.length) return each;
+  const mean = (ms) =>
+    ms.reduce((n, m) => n + (of(m, 'plain/f0') + of(m, 'keen/f0') + of(m, 'keen/f1.5')) / 3, 0) / ms.length;
+  const n = list.length;
+  const w = [0, 1, 2].map((i) => mean(list.slice(Math.round((i * n) / 3), Math.round(((i + 1) * n) / 3))));
+  const text = `the story gets harder as it goes: beginning, middle and end won ${w.map(percent).join(', ')}`;
+  return [...each, { id: null, good: w[0] > w[1] && w[1] > w[2], text }];
+}
+
+function print({ res, list, tries }) {
   for (const m of list) {
     console.log(m.id, m.push);
     for (const t of tries) {
@@ -526,22 +548,19 @@ function report(res, list, tries) {
       );
     }
   }
-  if (sweep) return;
-  const mean = (ms) =>
-    ms.reduce(
-      (n, m) => n + (rate(m.id, 'plain/f0') + rate(m.id, 'keen/f0') + rate(m.id, 'keen/f1.5')) / 3,
-      0,
-    ) / ms.length;
-  for (const m of list) {
-    say(!rate(m.id, 'idle/f-3'), `${m.id}: doing nothing never wins`);
-    say(Math.max(rate(m.id, 'plain/f0'), rate(m.id, 'keen/f0')) >= 0.6, `${m.id}: can be won`);
-    say(rate(m.id, 'plain/f-3') >= 0.6, `${m.id}: plain play gets through after a few losses`);
+}
+
+if (import.meta.main) {
+  if (isHand) work(playJob);
+  else {
+    const [wars, only, sweep] = process.argv.slice(2);
+    const played = await playMissions({ wars: +wars || 8, only, sweep });
+    print(played);
+    if (!sweep) {
+      for (const { id, good, text } of verdicts(played)) {
+        console.log(good ? 'ok  ' : 'FAIL', id ? `${id}: ${text}` : text);
+        if (!good) process.exitCode = 1;
+      }
+    }
   }
-  if (only) return;
-  const n = list.length;
-  const w = [0, 1, 2].map((i) => mean(list.slice(Math.round((i * n) / 3), Math.round(((i + 1) * n) / 3))));
-  say(
-    w[0] > w[1] && w[1] > w[2],
-    `the story gets harder as it goes: beginning, middle and end won ${w.map((x) => Math.round(x * 100) + '%').join(', ')}`,
-  );
 }

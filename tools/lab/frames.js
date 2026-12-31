@@ -1,15 +1,15 @@
-// How long does a frame take in a crowded war? node test/frames.js [commit to compare with, e.g. origin/main]
+// How long does a frame take in a crowded war? node tools/lab/frames.js [commit to compare with, e.g. origin/main]
 // The real page and its own loop, in two late wars of eight, with the camera still, moving and zooming, by day and at night. Each frame counts until its last pixel
 // is drawn. There is no graphics card here, so filling the screen looks dearer than it is on a phone; the worst frame is what people feel as a stutter. Prints, never fails.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import cp from 'node:child_process';
-import { chromium } from 'playwright';
-import serve, { builtGame } from './serve.js';
-import { build } from '../tools/build.js';
-import * as Sim from '../src/sim.ts';
-import * as AI from '../src/ai.ts';
+import { chromium } from '@playwright/test';
+import { builtGame, serve } from '../../test/support/serve.ts';
+import { build } from '../build.js';
+import * as Sim from '../../src/sim.ts';
+import * as AI from '../../src/ai.ts';
 
 const ref = process.argv[2];
 const H = 1 / 30;
@@ -72,25 +72,24 @@ async function gameAt(ref) {
   const to = path.join(tmp, 'dist');
   fs.mkdirSync(from);
   cp.execSync(`git archive ${JSON.stringify(ref)} | tar -x -C ${JSON.stringify(from)}`, {
-    cwd: path.join(import.meta.dirname, '..'),
+    cwd: path.join(import.meta.dirname, '../..'),
   });
   if (!fs.existsSync(path.join(from, 'src'))) return path.join(from, 'public');
   await build({ root: from, to });
   return to;
 }
 async function time(dir) {
-  const srv = await serve(dir);
+  const game = await serve(dir);
   const browser = await chromium.launch();
   const got = {};
   for (const [name, [width, height]] of Object.entries(VIEWS)) {
     const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
-    const here = `http://localhost:${srv.address().port}/`;
     p.on('pageerror', (e) => console.log('page error:', e.message));
     await p.route(
-      (u) => !u.href.startsWith(here),
+      (u) => !u.href.startsWith(game.url),
       (r) => r.abort(),
     );
-    await p.goto(here);
+    await p.goto(game.url);
     await p.waitForFunction(() => !!self.__game);
     for (const [move, hour] of [
       ['still', 8],
@@ -110,7 +109,7 @@ async function time(dir) {
     await p.close();
   }
   await browser.close();
-  srv.close();
+  await game.stop();
   return got;
 }
 (async () => {

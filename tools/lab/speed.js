@@ -1,4 +1,4 @@
-// How long does a step of the simulation take? node test/speed.js [commit to compare with, e.g. origin/main]
+// How long does a step of the simulation take? node tools/lab/speed.js [commit to compare with, e.g. origin/main]
 // The same wars for everyone, with the computers of today. With a commit: its sim.ts against this one. Times are the best of three rounds, as other programs only ever make it slower.
 import fs from 'node:fs';
 import os from 'node:os';

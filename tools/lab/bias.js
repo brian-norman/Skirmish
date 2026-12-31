@@ -1,6 +1,6 @@
-// Is any seat favoured? Mirror duels, split over 4 processes: node test/bias.js
-import * as Sim from '../src/sim.ts';
-import * as AI from '../src/ai.ts';
+// Is any seat favoured? Mirror duels, split over 4 processes: node tools/lab/bias.js
+import * as Sim from '../../src/sim.ts';
+import * as AI from '../../src/ai.ts';
 import cp from 'node:child_process';
 
 const part = process.argv[2];

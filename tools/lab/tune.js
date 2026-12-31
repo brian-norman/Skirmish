@@ -1,9 +1,9 @@
 // Looks for better numbers for the computer by itself: tries one change to a level at a time against the level as it is, and keeps what clearly wins more.
-//   node test/tune.js [hard] [--minutes 10] [--players 2,4] [--only guard,share] [--set hard.nerve=1.1,...]
+//   node tools/lab/tune.js [hard] [--minutes 10] [--players 2,4] [--only guard,share] [--set hard.nerve=1.1,...]
 // Prints what to put in LEVELS (ai.ts) and changes no file. --set starts from other numbers, such as the last run's. A stronger computer is not always a better
 // game: judge what it finds with lab.js before keeping it (.claude/skills/improve-sim).
 import { spread, judge, fetch } from './brains.js';
-import * as AI from '../src/ai.ts';
+import * as AI from '../../src/ai.ts';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => {

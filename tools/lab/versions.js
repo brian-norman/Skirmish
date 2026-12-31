@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const ROOT = path.join(import.meta.dirname, '..');
+const ROOT = path.join(import.meta.dirname, '../..');
 const LAYOUTS = [
   { folder: 'src', extension: '.ts', type: 'module' },
   { folder: 'public', extension: '.js', type: 'commonjs' },

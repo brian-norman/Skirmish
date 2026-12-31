@@ -1,17 +1,17 @@
 // Do these rules still play exactly the same wars as another commit? For changes to sim.ts or ai.ts that should only make them faster.
-//   node test/same.js [commit, origin/main if left out] [wars of each kind, 2]
+//   node tools/lab/same.js [commit, origin/main if left out] [wars of each kind, 2]
 // Compares every event, the fingerprint of every second and the whole state every ten, in wars of 2 to 8, in teams, and in every mission.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import farm from './farm.js';
-import { replay } from './replay.js';
+import { farm, isHand, work } from './farm.ts';
+import { replay } from './replay.ts';
 import { NOW, load, put, sourcesOf } from './versions.js';
 
 const MODULES = ['sim', 'ai', 'campaign'];
-if (farm.hand) {
-  farm.work(({ dir, ...o }) => {
+if (isHand) {
+  work(({ dir, ...o }) => {
     try {
       return play(dir, o);
     } catch (e) {
@@ -50,7 +50,7 @@ function compare() {
     { ...o, i, dir: there },
     { ...o, i, dir: NOW },
   ]);
-  farm(import.meta.filename, both, (r, { i }) => {
+  const onResult = (r, { i }) => {
     if (!got[i]) return void (got[i] = r);
     const o = jobs[i];
     const ok = got[i] === r && !r.startsWith('broke');
@@ -59,7 +59,8 @@ function compare() {
       `same: ${o.id || `${o.n} players${o.teams ? ' in teams' : ''}, seed ${o.seed}`}, ${o.level}: ${r.startsWith('broke') ? r : r.split(' ')[0] + ' steps'}`,
     );
     if (!ok) process.exitCode = 1;
-  })
+  };
+  farm(import.meta.filename, both, { onResult })
     .catch((e) => {
       console.error(e.message);
       process.exitCode = 1;

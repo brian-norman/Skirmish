@@ -1,16 +1,15 @@
 // Is it short, dramatic and fair? Plays computer wars and judges them by the measures in metrics.js (how to decide: .claude/rules/measuring.md).
-//   node test/lab.js                        scorecard for four players
-//   node test/lab.js 2,3,6 --wars 60        other numbers of players, and how many wars of each
-//   node test/lab.js --set crown.lead=1.1   today's game against the same wars with another rule value
-//   node test/lab.js --mod idea.mjs         or with a rule that does not exist yet: export default (Sim, AI) => ({ start(s), tick(s), strategies: [] })
-//   node test/lab.js --vs origin/main              the files as they are now against another commit
-//   node test/lab.js --suite skill          one hard computer among normal ones. Also: styles, cards
-//   node test/lab.js 2,4 --suite strategies every plan in strategies.js against every other: how many are worth playing? --wars is per pair in a duel,
+//   node tools/lab/lab.js                        scorecard for four players
+//   node tools/lab/lab.js 2,3,6 --wars 60        other numbers of players, and how many wars of each
+//   node tools/lab/lab.js --set crown.lead=1.1   today's game against the same wars with another rule value
+//   node tools/lab/lab.js --mod idea.mjs         or with a rule that does not exist yet: export default (Sim, AI) => ({ start(s), tick(s), strategies: [] })
+//   node tools/lab/lab.js --vs origin/main              the files as they are now against another commit
+//   node tools/lab/lab.js --suite skill          one hard computer among normal ones. Also: styles, cards
+//   node tools/lab/lab.js 2,4 --suite strategies every plan in strategies.js against every other: how many are worth playing? --wars is per pair in a duel,
 //                                           tables in all with more players. --only a,b shows just these, and works with --set, --mod and --vs like the scorecard
-//   node test/lab.js --shape mere           only one shape of map (SHAPES in sim.ts), with any of the above
-//   node test/lab.js --real wars.json       real wars, from the stats database, by the same measures. The end of worker/queries.sql says how to get the file
-//   node test/lab.js check                  tests of the lab itself (part of npm test)
-// Also --level easy|normal|hard and --shapes (length by kind of map). Wars already played with the same rules are kept in test/.lab,
+//   node tools/lab/lab.js --shape mere           only one shape of map (SHAPES in sim.ts), with any of the above
+//   node tools/lab/lab.js --real wars.json       real wars, from the stats database, by the same measures. The end of worker/queries.sql says how to get the file
+// Also --level easy|normal|hard and --shapes (length by kind of map). Wars already played with the same rules are kept in tools/lab/.lab,
 // so asking again is free, and asking for more wars only plays the new ones.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -859,185 +858,11 @@ async function real(rows, { level = 'normal' }) {
   if (!rows.length) console.log(`no real solo wars on ${level} with the newer numbers in that file`);
 }
 
-// ---- the lab tests itself ---------------------------------------------------------
-async function check() {
-  const ok = (v, t) => {
-    console.log(v ? 'ok  ' : 'FAIL', 'lab:', t);
-    if (!v) process.exitCode = 1;
-  };
-  const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
-  const war = (rows, o = {}) => ({
-    n: rows[0].length,
-    over: 0,
-    min: (rows.length * 5) / 60,
-    walk: 20,
-    seed: 1,
-    out: rows[0].map(() => null),
-    quiet: rows[0].map(() => 0),
-    days: [],
-    crates: [0, 0, 0],
-    samples: rows.map((r) => r.flatMap((t) => [t, t ? 1 : 0, 0, 0])),
-    ...o,
-  });
-  const W = [1, 0, 0];
-  const times = (k, r) => Array(k).fill(r);
-  ok(
-    near(M.chances(war([[26, 6]]), W)[1][0], 0.75),
-    'three times the troops is a 75% chance when that is all that counts',
-  );
-  const calm = M.story(war(times(36, [96, 6])), W);
-  const late = M.story(war([...times(27, [6, 36]), ...times(9, [96, 6])]), W);
-  ok(
-    calm.leads === 0 && calm.back === false && near(calm.doubt, 5 / 180),
-    'a war led from start to end is never in doubt',
-  );
-  ok(
-    late.leads === 1 && late.back === true && near(late.doubt, 140 / 180),
-    'a late turn counts as a comeback, in doubt until then',
-  );
-  ok(
-    calm.swings.length === 4 && calm.swings[0] > 0.3 && calm.swings[1] === 0 && late.swings[3] > 0.5,
-    'swings are counted by the day',
-  );
-  ok(
-    calm.lost[0] === 175 && late.lost[0] === 40,
-    'time without hope runs from the last moment there was some',
-  ); // a tenth is the limit for two players
-  const next = (() => {
-    let a = 5;
-    return () => (a = (a * 16807) % 2147483647) / 2147483647;
-  })();
-  const made = Array.from({ length: 400 }, () => {
-    const t = [5 + next() * 60, 5 + next() * 60];
-    const p = (t[0] + 4) ** 2 / ((t[0] + 4) ** 2 + (t[1] + 4) ** 2);
-    return war(times(4, t), { over: next() < p ? 0 : 1 });
-  });
-  const w = M.learn(made);
-  ok(Math.abs(w[0] - 2) < 0.4, `win chances are learnt from results (${w[0].toFixed(2)}, should be about 2)`);
-  ok(
-    M.honest(made).every((b) => !b || Math.abs(b[0] - b[1]) < 8),
-    'and what they promise comes true',
-  );
-  ok(M.luck([25, 25, 25, 25]) > 0.9 && M.luck([60, 10, 15, 15]) < 0.01, 'an unfair seat is told from luck');
-  ok(M.share(12, 48)[0] < 15 && M.share(12, 48)[1] > 37, 'few wars give a wide range');
-  const seen = lived({ rivals: 1, won: 0, seconds: 200, story: 'u.1.2.0,c.1.0.0;;5.1.0.0,1a.1.2.1;4' });
-  ok(
-    seen.samples.length === 4 &&
-      seen.samples[0].join() === '30,1,2,0,12,1,0,0' &&
-      seen.samples[1] === seen.samples[0] &&
-      seen.samples[2][4] === 46 &&
-      seen.over === 1 &&
-      M.story(seen, W).leads === 1,
-    'a real war is read from the stats table, gaps and all',
-  );
-  const now = rulesOf({});
-  const again = rulesOf({ set: 'supply.on=false,final.on=false' });
-  const a = play({ rules: now, n: 2, g: 0, level: 'normal' });
-  const b = play({ rules: again, n: 2, g: 0, level: 'normal' });
-  const c = play({ rules: now, n: 2, g: 0, level: 'normal' });
-  ok(
-    JSON.stringify(a) === JSON.stringify(c),
-    'the same seed gives the same war, whatever was played in between',
-  );
-  ok(b.crates[0] === 0 && a.crates[0] > 0, 'rules can be changed for one side only');
-  const [x] = await wars([{ rules: { ...now, dir: now.dir }, n: 2, N: 2, level: 'normal' }], false);
-  ok(
-    JSON.stringify(x[0]) === JSON.stringify(a),
-    'a war played on another thread, or kept from before, is the same',
-  );
-  // Strategies: made-up results with a known answer, then the catalog itself.
-  const duels = (ids, p, N) =>
-    ids.flatMap((a, i) =>
-      ids
-        .slice(0, i)
-        .flatMap((b) => Array.from({ length: N }, () => ({ seats: [a, b], over: next() < p(a, b) ? 0 : 1 }))),
-    );
-  const four = ['a', 'b', 'c', 'd'];
-  const judged = (p) => M.field(duels(four, p, 200), four).v;
-  const level = judged(() => 0.5);
-  const king = judged((a) => (a === 'd' ? 0.9 : 0.5));
-  const ring = judged((a, b) =>
-    ['b a', 'c b', 'd c', 'a d'].includes(`${a} ${b}`) ? 0.8 : `${a} ${b}` === 'd a' ? 0.2 : 0.5,
-  );
-  const ladder = judged(() => 0.75);
-  ok(
-    level.viable === 4 && level.real > 3.8 && level.counter < 5,
-    'equal strategies are all viable, and all real choices',
-  );
-  ok(
-    king.viable === 1 && king.real < 2.6 && king.top > 1.2,
-    `one that beats everything leaves one viable (real choices ${king.real.toFixed(1)})`,
-  );
-  ok(
-    ring.viable === 4 && ring.counter > 12,
-    `rock, paper, scissors is all viable, with counterplay (${ring.counter.toFixed(0)} points)`,
-  );
-  ok(ladder.counter < ring.counter / 2, `a plain ladder has little of it (${ladder.counter.toFixed(0)})`);
-  const all = gameOf(now).plans;
-  const used = new Set([...P.CATALOG.flatMap((c) => c.uses), ...Object.keys(P.AMBIENT)]);
-  const rules = Object.keys(gameOf(now).Sim.RULES);
-  const lost = rules.filter((k) => !used.has(k));
-  const gone = [...used].filter((k) => !rules.includes(k));
-  ok(
-    !lost.length,
-    lost.length
-      ? `a rule no strategy uses: ${lost.join(', ')}. Add one to test/strategies.js, or say in AMBIENT why nobody can plan around it`
-      : 'every rule has a strategy that uses it, or a reason why not',
-  );
-  ok(!gone.length, `the catalog names only rules that exist ${gone.join(', ')}`);
-  ok(
-    P.CATALOG.every(
-      (c) =>
-        all[c.id] &&
-        c.words &&
-        [c.shows]
-          .flat()
-          .filter(Boolean)
-          .every((t) => t.replace('-', '') in P.TRAITS),
-    ),
-    'every strategy can be played, and says how to recognise it',
-  );
-  const bare = rulesOf({ set: 'crown.on=false' });
-  ok(
-    !gameOf(bare).plans.kingslayer && all.kingslayer,
-    'a strategy is left out where its rule does not exist',
-  );
-  const t1 = tables(now, 4, 40);
-  const cut = P.CATALOG.pop();
-  const kept = P.CATALOG.splice(1, 1)[0];
-  loaded.delete(now.key);
-  const t2 = new Set(
-    tables(now, 4, 40)
-      .filter((j) => !j.control)
-      .map((j) => j.key),
-  );
-  const same = t1.filter((j) => !j.control && t2.has(j.key)).length;
-  P.CATALOG.splice(1, 0, kept);
-  P.CATALOG.push(cut);
-  loaded.delete(now.key);
-  ok(same >= 18 && same < 40, `a new strategy leaves most tables as they were (${same} of 40)`);
-  const job = { rules: now, n: 2, level: 'normal', suite: 'strategies', ...tables(now, 2, 2)[0] };
-  const d1 = play(job);
-  const d2 = play(job);
-  ok(
-    JSON.stringify(d1) === JSON.stringify(d2) && d1.did.length === 2,
-    'a war between two plans is the same every time',
-  );
-  let threw = false;
-  try {
-    rulesOf({ set: 'crown.leed=2' });
-  } catch {
-    threw = true;
-  }
-  ok(threw, 'a misspelt rule is refused');
-}
-
 // ---- the command line ------------------------------------------------------------
 async function main() {
   const args = process.argv.slice(2);
   const opt = { level: 'normal' };
   let who = [4];
-  if (args[0] === 'check') return check();
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (/^[2-8](,[2-8])*$/.test(a)) who = a.split(',').map(Number);
@@ -1045,7 +870,7 @@ async function main() {
     else if (/^--(wars|level|set|mod|vs|suite|real|only|shape)$/.test(a) && args[i + 1]) {
       opt[a.slice(2)] = args[++i];
     } else {
-      console.error(`what is ${a}? See the top of test/lab.js`);
+      console.error(`what is ${a}? See the top of tools/lab/lab.js`);
       process.exit(2);
     }
   }
@@ -1054,7 +879,7 @@ async function main() {
     !['easy', 'normal', 'hard'].includes(opt.level) ||
     (opt.wars && !(opt.wars >= (opt.suite === 'strategies' ? 2 : 6)))
   ) {
-    console.error('see the top of test/lab.js');
+    console.error('see the top of tools/lab/lab.js');
     process.exit(2);
   }
   if (opt.real) return real(JSON.parse(fs.readFileSync(opt.real, 'utf8')), opt);
@@ -1070,7 +895,7 @@ async function main() {
       process.exit(2);
     }
     if (only && who.some((n) => n > 2)) {
-      console.error('--only is for duels: node test/lab.js 2 --suite strategies --only ...');
+      console.error('--only is for duels: node tools/lab/lab.js 2 --suite strategies --only ...');
       process.exit(2);
     }
     const sets = who.flatMap((n) =>
@@ -1099,7 +924,10 @@ async function main() {
     if (opt.shapes) shapes(got[two ? 2 * i + 1 : i]);
   });
 }
-if (isMainThread) {
+// For test/unit/lab.test.ts
+export { gameOf, lived, loaded, play, rulesOf, tables, wars };
+
+if (isMainThread && import.meta.main) {
   main().catch((e) => {
     console.error(e.message);
     process.exit(1);

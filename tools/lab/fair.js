@@ -1,8 +1,8 @@
 // Does one seat keep winning the same map? Each map is fought several times with other dice.
-// node test/fair.js [players] [shape|-] [climate|-] [maps] [wars on each] [level]
+// node tools/lab/fair.js [players] [shape|-] [climate|-] [maps] [wars on each] [level]
 import cp from 'node:child_process';
-import * as Sim from '../src/sim.ts';
-import * as AI from '../src/ai.ts';
+import * as Sim from '../../src/sim.ts';
+import * as AI from '../../src/ai.ts';
 
 const [, , P = 4, shape = '-', climate = '-', M = 8, K = 8, level = 'normal', part] = process.argv;
 if (part === undefined) {
