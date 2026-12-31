@@ -9,3 +9,4 @@ tools/lab/.lab/
 test-results/
 playwright-report/
 coverage/
+.claude/worktrees/

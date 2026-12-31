@@ -12,3 +12,4 @@ test/wars/golden.json
 
 # Written by hand, and laid out for reading
 *.md
+.claude/worktrees/
