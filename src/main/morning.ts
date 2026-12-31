@@ -1,76 +1,62 @@
-// The morning, when everybody chooses a card.
+// The morning, when everybody chooses a card. What it says is in morning-words.ts.
 import { Music } from '../music.ts';
 import { icon } from '../render.ts';
 import * as Sim from '../sim.ts';
-import { RULES } from '../sim.ts';
+import type { Piece } from '../sim/types.ts';
 import { Stats } from '../stats.ts';
 import { giveCommand } from './commands.ts';
 import { $ } from './elements.ts';
+import { emptyHand } from './empty-hand.ts';
 import { updateHud } from './hud.ts';
+import { cardName, giftFor } from './morning-words.ts';
 import { KIT } from './pieces.ts';
 import { toggleRules } from './rules-page.ts';
 import { saveWar } from './saves.ts';
-import { hand, session, view } from './state.ts';
+import { session } from './state.ts';
+
+const cardHtml = (piece: Piece, i: number) =>
+  `<button type="button" data-i="${i}"><span>${icon(piece)}</span><b>${cardName(piece)}</b><small>${KIT[piece].about}</small></button>`;
+
+const pictureHtml = (piece: Piece) =>
+  `<span role="img" aria-label="${KIT[piece].name}" title="${KIT[piece].name}">${icon(piece)}</span>`;
 
 /** The world holds still, and the player chooses one of two cards. */
 export function showMorning() {
+  const { state, mySeat } = session;
   toggleRules(false);
-  const p = session.state.players[session.mySeat];
   Music.accent('dawn');
-  hand.tool = null;
-  view.gather = view.ghost = null;
-  hand.press = null;
-  $('dawnTitle').textContent = Sim.DAYS[session.state.day % 7];
-  const now = session.state.final !== null && session.state.final >= session.state.day * RULES.daySeconds; // it began with this very morning, after the walls were handed out
-  const wait =
-    Sim.tale(session.state) || !RULES.final.on ? -1 : now ? 0 : RULES.final.late - session.state.day; // the endgame comes on this day at the latest
-  $('gift').textContent =
-    session.state.final !== null && !now
-      ? 'The endgame: no free walls, and those standing crumble.'
-      : wait === 0 || wait === 1
-        ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}`
-        : `You receive ${RULES.dailyWalls} walls.${!Sim.tale(session.state) && session.state.walls.some((w) => w.o === session.mySeat && !Sim.rings(session.state, w)) ? ' Walls away from a base lose a third of their strength.' : ''}`;
-  $('cards').innerHTML = p
-    .offer! // there is one, or it would be no morning
-    .map(
-      (k, i) =>
-        `<button type="button" data-i="${i}"><span>${icon(k)}</span><b>${k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name}</b><small>${KIT[k].about}</small></button>`,
-    )
-    .join('');
-  $('morrow').hidden = !session.state.morrow;
-  if (session.state.morrow) {
-    $('morrow').innerHTML =
-      'Tomorrow' +
-      session.state.morrow
-        .map((k) => `<span role="img" aria-label="${KIT[k].name}" title="${KIT[k].name}">${icon(k)}</span>`)
-        .join('');
-  }
+  emptyHand();
+  $('dawnTitle').textContent = Sim.DAYS[state.day % Sim.DAYS.length];
+  $('gift').textContent = giftFor(state, mySeat);
+  const offer = state.players[mySeat].offer ?? []; // there is one, or it would be no morning
+  $('cards').innerHTML = offer.map(cardHtml).join('');
+  $('morrow').hidden = !state.morrow;
+  if (state.morrow) $('morrow').innerHTML = `Tomorrow${state.morrow.map(pictureHtml).join('')}`;
   $('cards').inert = false;
   $('dawnWait').textContent = '';
   $('dawn').hidden = false;
-  ($('cards').firstChild as HTMLElement).focus({ preventScroll: true });
+  $('cards').querySelector('button')?.focus({ preventScroll: true });
+}
+
+/** The player takes the first card (0) or the second (1). Online the page waits until the room has heard. */
+function takeCard(which: 0 | 1) {
+  const { offer } = session.state.players[session.mySeat];
+  if (!offer) return;
+  Music.touch('card', which);
+  const isTaken = giveCommand(['pick', which]);
+  if (session.online && !isTaken) return;
+  if (session.online) $('cards').inert = true;
+  Stats.pick(session.warStats, offer[which], offer[1 - which]);
+  if (session.online) return;
+  $('dawn').hidden = true;
+  updateHud(true);
+  saveWar();
 }
 
 /** Connects the cards. */
 export function wireMorning() {
-  $('cards').onclick = (e) => {
-    const b = (e.target as Element).closest('button');
-    if (!b || !session.state.players[session.mySeat].offer) return;
-    Music.touch('card', +b.dataset.i!);
-    const i = +b.dataset.i! as 0 | 1; // `showMorning` made two
-    const two = session.state.players[session.mySeat].offer!;
-    const took = () => Stats.pick(session.warStats, two[i], two[1 - i]);
-    if (session.online) {
-      if (giveCommand(['pick', i])) {
-        $('cards').inert = true;
-        took();
-      }
-      return;
-    }
-    giveCommand(['pick', i]);
-    took();
-    $('dawn').hidden = true;
-    updateHud(true);
-    saveWar();
+  $('cards').onclick = (event) => {
+    const card = (event.target as Element).closest('button');
+    if (card) takeCard(card.dataset.i === '1' ? 1 : 0);
   };
 }
