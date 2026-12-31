@@ -1,4 +1,4 @@
-// What the page tests share: the built game on an address of its own, a browser with the game in it, and a hand to play with.
+// What the page tests share: the built game on an address of its own, and a browser with the game in it. The hand that plays is in page-play.ts.
 import {
   test as base,
   devices,

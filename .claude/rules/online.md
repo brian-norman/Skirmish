@@ -28,7 +28,7 @@ paths:
 
 The comments at the top of `src/net.ts`, `worker/relay.ts`, `room.ts` and `war.ts` say how players keep in step, what the relay does, and where things are.
 
-- **Nobody waits for anybody.** Phones lose their connection all the time: a lift, a change from Wi-Fi to mobile data, a look at a message. Only the phone it happens to may notice. So nothing in the war may depend on one particular player's browser, and the clock must never stop for one. The case `faults` in `test/pages/online/` checks it. The mornings are the one exception, and a rule of the game (`CHOOSE` in `src/net/limits.ts`).
+- **Nobody waits for anybody.** Phones lose their connection all the time: a lift, a change from Wi-Fi to mobile data, a look at a message. Only the phone it happens to may notice. So nothing in the war may depend on one particular player's browser, and the clock must never stop for one. The case `faults` in `test/pages/online/cases/` checks it. The mornings are the one exception, and a rule of the game (`CHOOSE` in `src/net/limits.ts`).
 - **The relay is only told when a war is over** (`over`), by each player for themselves. The clock runs for as long as somebody checks in, so `follow` (`src/net/heartbeat.ts`) stops doing that soon after the end.
 - **A silent line is a dead line.** Browsers can take minutes to report a lost connection. Turns come ten times a second, so `follow` dials again as soon as they stop.
 - **Even before quick.** `drive` (`src/net/playback.ts`) stays a few turns behind the clock (`margin`), so that a late one is not seen. An empty hand adds a turn, and one is given up only after a while in which there was always one to spare. The picture may slow down or stand still, but never go back. `npx vitest run pace` measures it.
