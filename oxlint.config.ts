@@ -86,15 +86,8 @@ const debugGlobals = ['globalThis', 'window', 'self'].flatMap((object) =>
   })),
 );
 
-// What some page tests keep on the page for themselves, set with `self.name = …` and then read by its bare name.
+// What warp.ts puts on the page of a test, which reads it by its bare name. Whatever else a test keeps there is reached as `self.name`.
 const SET_BY_TESTS = {
-  'test/pages/feel.test.ts': ['buzzes', 'locks', 'pasts', 'copies'],
-  'test/pages/music.test.ts': ['measure'],
-  'test/pages/online/cases.ts': ['__cut', '__fingers', '__said', '__stop', '__was', '__wire'],
-  'test/pages/online/table.ts': ['__log', '__said', '__stop'],
-  'test/pages/online/relay.test.ts': ['__copied'],
-  'test/pages/online/stats.test.ts': ['__fall'],
-  'test/pages/walls.test.ts': ['C'],
   'test/support/warp.ts': ['__wait'],
 };
 
@@ -128,15 +121,6 @@ function closedDoors(from: 'src/' | '', areas: string[], opens?: string) {
   const restrictions: Restrictions = ['error', { patterns }];
   return { 'no-restricted-imports': restrictions };
 }
-
-// ---- still to be cleaned up ------------------------------------------------
-// The rules that older files break, each off for exactly those files. A file that has been cleaned up leaves its list, and nothing is ever
-// added: a new file keeps every rule. To see what is left of one, take it out and run npm run lint.
-const NOT_YET = {
-  'no-sequences': ['.claude/skills/run-skirmish/driver.js'],
-  'no-shadow': ['.claude/skills/run-skirmish/driver.js'],
-  'id-length': ['.claude/skills/run-skirmish/driver.js'],
-};
 
 export default defineConfig({
   jsPlugins: ['./tools/lint-rules.ts'],
@@ -259,6 +243,5 @@ export default defineConfig({
       files: [file],
       globals: globals(names, 'writable'),
     })),
-    ...Object.entries(NOT_YET).map(([rule, files]) => ({ files, rules: { [rule]: 'off' as const } })),
   ],
 });
