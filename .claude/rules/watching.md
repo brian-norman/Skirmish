@@ -7,7 +7,7 @@ paths:
 
 # Watching a war
 
-Two kinds of people watch: a **screen** that joined a room only to watch (a TV beside the players), and a **player who is out**. For both, the director moves the camera and two commentators talk. In `main.js`, `tv` is set for as long as that lasts, and `ME === EYE` only on a screen.
+Watching is for a **player who is out** and stays to see the rest. The code can also show a war on a **screen** without a seat (`Net.watch`), but nothing on the page leads there: only tests and `driver.js` use it. For both, the director moves the camera and two commentators talk. In `main.js`, `tv` is set for as long as that lasts, and `ME === EYE` only on a screen.
 
 ## The camera (`director.js`)
 
@@ -32,6 +32,6 @@ A screen stands where the players can see it. So troops in a forest that no riva
 
 ## On the page
 
-- A screen leaves nothing in the browser (no saved room, no statistics) and has nothing to answer, so no screen may ever wait there for a tap. The address (`#ABCD-tv`) brings it back after a reload.
+- A screen leaves nothing in the browser (no saved room, no statistics) and has nothing to answer, so no screen may ever wait there for a tap.
 - It is read from across the room: on big displays the whole of `.hud` is drawn larger.
 - `cb.start` must do for a screen whatever draws from the war's dice for the players (`AI.meet`), or it falls out of step.

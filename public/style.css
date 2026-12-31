@@ -98,7 +98,6 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 @media(max-width:640px){.booth{min-height:64px}.booth .face{width:52px;height:52px;border-width:3px}.booth p{margin-left:10px;padding:7px 14px 6px;font-size:16px;line-height:1.25}}
 @media(min-width:1500px){[data-show=screen] .hud{zoom:1.5}[data-show=screen] .veil>div{zoom:1.4}}
 #watch.go{order:-1}
-.only{display:grid;gap:0}.only .back{justify-self:start}
 @media(prefers-reduced-motion:no-preference){.booth p.on{animation:speak .3s cubic-bezier(.2,1.5,.4,1)}@keyframes speak{from{transform:translateX(-14px) scale(.94);opacity:0}}}
 
 /* full-screen moments */

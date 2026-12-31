@@ -79,7 +79,7 @@ function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c
 const seed = () => Math.floor(Math.random() * 1e9);
 function reset() { unwatch(); $('endNote').textContent = ''; more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = view.names = null; lesson = coach = null; $('finger').hidden = true; $('lessonSkip').classList.remove('next'); $('paused').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
 function toMenu() {
-  if (!demo) { Stats.away(war, s, 'menu'); save(); } if (net) { net = null; Net.close(); } if (s && /-tv$/i.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); ME = 0;
+  if (!demo) { Stats.away(war, s, 'menu'); save(); } if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
   s = Sim.create({ players: 4, seed: seed(), human: false, colors: palette(prefs.color, 4) });
   for (let i = 0; i < 30 * 40; i++) { Sim.step(s, STEP); AI.step(s, STEP, 'hard'); s.ev.length = 0; }
@@ -380,7 +380,7 @@ $('cpCast').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 $('cpGo').onclick = () => { const o = under(); if (o?.s.mission.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
 
 // ---- friends: host a room, share its code, or type one in --------------------------------
-const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', wait: 'No room has that code right now. Check it, or wait here: you join as soon as the host is back.', started: 'That war has already started. You can still watch it.', quiet: 'Nothing to watch in that room yet. This screen joins as soon as there is.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
+const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', wait: 'No room has that code right now. Check it, or wait here: you join as soon as the host is back.', started: 'That war has already started.', quiet: 'Nothing to watch in that room yet. This screen joins as soon as there is.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
   server: 'The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today\'s free limit.',
   moved: 'You are in this room in another tab.', taken: 'Somebody else has that room now. Host a new one.', drift: 'This device kept falling out of step with the others.', version: 'That room is running another version of the game. Reload this page, and ask the host to do the same.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
 const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
@@ -396,7 +396,7 @@ function room(say) {
   if ($('friends').hidden) return; const live = Net.status === 'ready', inside = Net.phase === 'lobby', v = Net.view;
   if (say !== undefined) $('frSay').textContent = say;
   if (!live && !inside) $('frSay').textContent = Net.status === 'none' ? WHY.nowhere : Net.status === 'down' ? WHY.server : 'Connecting…'; else if ($('frSay').textContent === 'Connecting…') { $('frSay').textContent = invite || doing; invite = ''; }
-  $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = !live || !!doing; $('frGo').disabled = $('frWatch').disabled = !live || !!doing && !waiting; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
+  $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = !live || !!doing; $('frGo').disabled = !live || !!doing && !waiting; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
   if (!inside || !v) return frameDemo();
   $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
   const fair = Net.fair(v); $('frStart').disabled = !fair;
@@ -424,8 +424,6 @@ $('frName').oninput = () => { prefs.name = $('frName').value; store.set(PREF, pr
 $('frHost').onclick = () => tryRoom(() => Net.create(who()), 'Opening a room…');
 $('frCode').oninput = () => { $('frCode').value = $('frCode').value.toUpperCase().replace(/[^A-Z]/g, ''); };
 $('frJoin').onsubmit = e => { e.preventDefault(); const c = $('frCode').value; if (c.length !== 4) return room('Codes are four letters.'); $('frCode').blur(); const back = [hosted(), away()].find(t => t?.code === c); if (back) return rejoin(back); tryRoom(() => Net.join(c, who()), 'Looking for the room…'); };
-const look = c => { history.replaceState(null, '', `#${c}-tv`); tryRoom(() => Net.watch(c), 'Looking for the room…'); }; // the address remembers it, so that a TV that loads the page again goes on watching
-$('frWatch').onclick = () => { const c = $('frCode').value; if (c.length !== 4) { room('Type the code of the room to watch it.'); return $('frCode').focus(); } look(c); };
 let copied = 0;
 $('frCopy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(link()); } catch { ok = false; } $('frCopy').textContent = ok ? 'Copied' : 'Select it'; clearTimeout(copied); copied = setTimeout(() => { copied = 0; room(); }, 1500); };
 $('frStart').onclick = () => Net.start();
@@ -827,7 +825,7 @@ $('awayMenu').onclick = toMenu; $('unpause').onclick = () => { $('paused').hidde
 document.addEventListener('visibilitychange', () => { if (!document.hidden || demo) return; Stats.away(war, s, 'hidden'); save(); if (speed && !net && !frozen()) hold(); });
 
 function invited() { // someone opened a friend's link
-  const [, c, tv] = location.hash.toUpperCase().match(/^#([A-HJ-NP-Z]{4})(-TV)?$/) || []; if (!c || !demo || Net.phase !== 'idle') return; if (tv) { friends(); $('frCode').value = c; return look(c); }
+  const [, c] = location.hash.toUpperCase().match(/^#([A-HJ-NP-Z]{4})$/) || []; if (!c || !demo || Net.phase !== 'idle') return;
   friends(); invite = `You are invited to room ${c}. Add your name and join.`; $('frCode').value = c; room(Net.status === 'ready' ? invite : undefined); }
 sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange', invited);
 prev = performance.now() / 1000; requestAnimationFrame(frame);
