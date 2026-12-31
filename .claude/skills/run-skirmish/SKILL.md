@@ -41,7 +41,7 @@ Flags: `--phone` (iPhone 13, touch), `--dark`, `--calm` (reduced motion), `--roo
 
 | Command | What it does |
 | --- | --- |
-| `play [rivals] [easy\|normal\|hard] [seed]` | Starts a war from the menu. With a seed the map is the same every time |
+| `play [rivals] [easy\|normal\|hard] [seed]` | Starts a war from the menu. With a seed the map is the same every time, and it also works in the middle of a war |
 | `mission [crates\|posts\|tea\|hill\|stones\|honey\|parcels\|king\|bridge\|siege\|pantry\|tower\|orchard\|mail\|parade\|medal\|crowning\|hammer\|masterpiece\|friday] [level] [seed]` | Starts a campaign mission directly, locked or not |
 | `hold SPOT [seconds]` | Press and hold to gather troops; prints how many |
 | `tap SPOT` | Sends the selected troops, or picks up a bunch if none are selected |
@@ -81,7 +81,7 @@ END
 
 ### Rules only, no browser
 
-Changes to `sim.ts` and `ai.ts` can be tried straight in Node:
+Changes to the simulation and the computer can be tried straight in Node:
 
 ```bash
 node --input-type=module -e "
@@ -98,7 +98,7 @@ console.log('day', s.day + 1, 'troops', s.players.map(p => Sim.troopCount(s, p.i
 
 ## Test
 
-The `verify` skill runs the tests a change needs. After editing `sim.ts` or `ai.ts`, always run the quick check that the simulation still repeats exactly:
+The `verify` skill runs the tests a change needs. After editing `src/sim/` or `src/ai/`, always run the quick check that the simulation still repeats exactly:
 
 ```bash
 npx vitest run exact
@@ -110,7 +110,7 @@ npx vitest run exact
 - **Your seat does nothing unless you play it.** After a few hundred skipped seconds you have usually lost and the end screen covers everything. To see a late war, use `easy`, skip less, or build something first.
 - **On touch, a dragged piece floats 56 px above the finger** so it can be seen. `build` allows for that; a hand-written `drag` from the tray has to add it.
 - **`skip` is refused online**, because stepping one browser alone puts it out of step with the others.
-- **`main.ts` keeps its variables private.** Only `__game`, and the modules that `debug.ts` lists, such as `Sim` and `Net`, can be reached from `eval`.
+- **What the page's modules keep is private.** Only `__game`, and the modules that `src/debug.ts` lists, such as `Sim` and `Net`, can be reached from `eval`.
 - **A solo war stops while a morning choice or a popup is open.** If time seems stuck, take a screenshot.
 
 ## Troubleshooting

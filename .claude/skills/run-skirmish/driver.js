@@ -112,6 +112,7 @@ const DO = {
         [rivals, level, seed],
       );
     } else {
+      if (!(await P().isVisible('#soloBtn'))) throw new Error('the menu is not open. Give a seed as well');
       await P().evaluate(
         ([n, l]) => {
           const f = document.querySelector('#menu');
@@ -125,15 +126,12 @@ const DO = {
       await P().click('#play');
       await P().waitForFunction(() => !__game.opening); /* the look at the whole map */
     }
-    DO.level = level;
-    /* main.ts keeps its own private */ await P().waitForSelector('#hud', { state: 'visible' });
+    DO.level = level; // the page keeps its own private
+    await P().waitForSelector('#hud', { state: 'visible' });
     await nap(300);
   },
   async mission([id = 'hill', level = 'normal', seed = '1']) {
-    await P().evaluate(
-      ([id, l, n]) => __game.begin(Campaign.build(id, { seed: +n, level: l }), l),
-      [id, level, seed],
-    );
+    await P().evaluate(([id, l, n]) => __game.begin(Campaign.build(id, { seed: +n }), l), [id, level, seed]);
     DO.level = level;
     await P().waitForSelector('#hud', { state: 'visible' });
     await nap(300);
@@ -253,7 +251,7 @@ const DO = {
               s.ev.length = 0;
               Sim.step(s, 1 / 30);
               AI.step(s, 1 / 30, level);
-              if (s.mission) Campaign.step(s, 1 / 30, level);
+              if (s.mission) Campaign.step(s, 1 / 30);
               if (s.players[__game.me].offer) Sim.choose(s, __game.me, 0);
             }
             return s.over !== null;
