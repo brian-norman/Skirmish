@@ -1,5 +1,5 @@
 'use strict';
-// Where to look, for somebody who watches a war: a screen that joined a room to watch, or a player who is out.
+// Where to look, for a player who is out and watches the rest of the war.
 // To be there before something happens it looks ahead. The scout is a copy of the war that runs a few seconds in front, a bit in every
 // frame, with nobody giving new orders: troops on the march arrive, dials fill and bombs land as they will unless somebody steps in.
 // From what the scout met, what just happened and who is marching where come scenes, places worth a look, and the camera goes to the best.
@@ -25,29 +25,21 @@ function scout(D, s, o) {
   if (D.left <= 0 || c.over !== null) { D.ahead = D.trip; D.trip = null; D.back = o.now; }
 }
 
-// ---- who may not be shown ----------------------------------------------------------
-// Troops in a forest that no rival can see. On a screen in the room they stay hidden, or a glance at it would give an ambush away.
-function lurkers(s) {
-  const out = new Set(); for (const t of s.troops) { if (t.land !== Sim.WOOD) continue; const R = RULES.wood.spot;
-    if (!s.troops.some(u => { const x = u.x - t.x, y = u.y - t.y; return x < R && x > -R && y < R && y > -R && x * x + y * y < R * R && !ally(s, u.o, t.o); }) && !s.structs.some(b => b.o >= 0 && !ally(s, b.o, t.o) && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius + 40)) out.add(t.id); }
-  return out;
-}
-
 // ---- scenes ----------------------------------------------------------------------
 // What an event is worth. Small ones add up slowly, so that a great melee does not outshine the fall of a player; big ones count in full.
 const SMALL = { duel: 0.6, die: 1.2, hit: 0.1, break: 1.5, turn: 1.5, build: 0.4 };
 const big = e => e.k === 'out' ? 150 : e.k === 'over' ? 170 : e.k === 'boom' ? 28 : e.k === 'aim' ? 14 : e.k === 'haul' ? 9 : e.k === 'drop' ? e.kind === 'siege' ? 14 : 4 : e.k === 'open' ? { siege: 34, wagon: 18 }[e.kind] || 11 : e.k === 'take' ? e.b === 'base' ? 55 : e.was < 0 ? 5 : 15 : e.k === 'stand' ? 14 : 0;
 const sides = e => e.k === 'duel' ? [e.a[0], e.b[0]] : e.k === 'out' ? [e.by, e.who] : e.k === 'take' ? [e.o, e.was] : [e.o, e.from ?? -1];
 const homes = (s, o) => s.structs.reduce((n, b) => n + (b.k === 'base' && b.o === o), 0);
-function scenes(D, s, lurk) {
+function scenes(D, s) {
   const cells = new Map(), put = (x, y, small, large, who, r = 0) => { if (!Number.isFinite(x)) return; const k = Math.floor(x / CELL) * 1000 + Math.floor(y / CELL); let c = cells.get(k); if (!c) cells.set(k, c = { i: Math.floor(x / CELL), j: Math.floor(y / CELL), small: 0, large: 0, w: 0, x: 0, y: 0, r: 0, who: new Map() });
     const w = small + large; c.small += small; c.large += large; c.w += w; c.x += x * w; c.y += y * w; c.r = Math.max(c.r, r); for (const o of who) if (o >= 0) c.who.set(o, (c.who.get(o) || 0) + w); };
   const add = (e, k) => put(e.x, e.y, (SMALL[e.k] || 0) * k, big(e) * k, sides(e));
   for (const e of D.past) add(e, Math.exp(-(s.t - e.at) / (big(e) > 25 ? 2.4 : 1.4)));
-  for (const e of D.ahead) { const h = e.at - s.t; if (h < 0) continue; if (h > 1 && e.k === 'duel' && (lurk.has(e.a[3]) || lurk.has(e.b[3]))) continue; add(e, h < 4 ? 1 : 1 - (h - 4) / (AHEAD - 4) * 0.6); }
+  for (const e of D.ahead) { const h = e.at - s.t; if (h < 0) continue; add(e, h < 4 ? 1 : 1 - (h - 4) / (AHEAD - 4) * 0.6); }
   for (const b of s.structs) if (b.capBy >= 0) put(b.x, b.y, 0, b.k === 'base' && b.o >= 0 ? (18 + 30 * b.cap) * (homes(s, b.o) === 1 ? 1.8 : 1) : (b.o < 0 ? 2 : 6) * b.cap, [b.capBy, b.o], RULES[b.k].attackRadius);
   for (const d of s.drops) if (s.t >= d.at - 3) put(d.x, d.y, d.mixed ? 8 : 1, (d.capBy >= 0 ? 6 * d.cap : 2) * (d.k === 'siege' ? 3 : 1), [d.capBy], 70);
-  for (const m of marches(s, lurk)) { const k = 1 / (1 + m.eta / 7); put(m.x, m.y, m.n * 1.1 * k, 0, [m.a, m.b], Math.min(330, m.far * 0.6 + 60)); }
+  for (const m of marches(s)) { const k = 1 / (1 + m.eta / 7); put(m.x, m.y, m.n * 1.1 * k, 0, [m.a, m.b], Math.min(330, m.far * 0.6 + 60)); }
   // From the best square outwards: what lies around it belongs to the same scene
   const score = c => 8 * Math.sqrt(c.small) + c.large, all = [...cells.values()].sort((a, b) => score(b) - score(a)), used = new Set(), out = [];
   for (const c of all) { if (used.has(c) || out.length >= 8) continue; const S = { small: 0, large: 0, w: 0, x: 0, y: 0, r: 0, who: new Map() }, near = all.filter(q => !used.has(q) && Math.abs(q.i - c.i) < 3 && Math.abs(q.j - c.j) < 3 && (q === c || score(q) > score(c) * 0.06));
@@ -58,8 +50,8 @@ function scenes(D, s, lurk) {
   return out.sort((a, b) => b.score - a.score);
 }
 // Armies on their way to somebody else's ground: who, how many, to whom, and in how many seconds
-function marches(s, lurk) {
-  const bands = new Map(); for (const t of s.troops) { if (!t.moving || lurk.has(t.id)) continue; const k = t.o * 1e6 + Math.floor(t.tx / 170) * 1000 + Math.floor(t.ty / 170); let b = bands.get(k); if (!b) bands.set(k, b = { a: t.o, n: 0, x: 0, y: 0, tx: 0, ty: 0 }); b.n++; b.x += t.x; b.y += t.y; b.tx += t.tx; b.ty += t.ty; }
+function marches(s) {
+  const bands = new Map(); for (const t of s.troops) { if (!t.moving) continue; const k = t.o * 1e6 + Math.floor(t.tx / 170) * 1000 + Math.floor(t.ty / 170); let b = bands.get(k); if (!b) bands.set(k, b = { a: t.o, n: 0, x: 0, y: 0, tx: 0, ty: 0 }); b.n++; b.x += t.x; b.y += t.y; b.tx += t.tx; b.ty += t.ty; }
   const out = []; for (const m of bands.values()) { if (m.n < 8) continue; for (const k of ['x', 'y', 'tx', 'ty']) m[k] /= m.n; const far = hyp(m.tx - m.x, m.ty - m.y), eta = far / RULES.troop.speed; if (eta > 16) continue;
     let near = null, d = 190; for (const b of s.structs) { const q = hyp(b.x - m.tx, b.y - m.ty) - (b.k === 'base' ? 60 : 0); if (b.o >= 0 && !ally(s, b.o, m.a) && q < d) { d = q; near = b; } } if (!near) continue;
     out.push({ ...m, b: near.o, at: near, far, eta, x: m.x + (near.x - m.x) * 0.55, y: m.y + (near.y - m.y) * 0.55 }); }
@@ -67,7 +59,7 @@ function marches(s, lurk) {
 }
 
 // ---- the camera --------------------------------------------------------------------
-// o: { W, H, top, foot: pixels that the page covers above and below, now: seconds, level, calm, secret, ms: how long it may think in a frame }
+// o: { W, H, top, foot: pixels that the page covers above and below, now: seconds, level, calm, ms: how long it may think in a frame }
 const room = o => ({ w: o.W, h: Math.max(120, o.H - (o.top || 0) - (o.foot || 0)) });
 const whole = (s, o) => { const { w, h } = room(o); return Math.min(w / (s.w + 60), h / (s.h + 60)); };
 // Never closer than this, so that there is always some country round a fight, nor further than the whole map
@@ -79,7 +71,7 @@ const calmShot = (D, s, o) => { // nothing much happens: the whole map, and in b
   const p = alive[(D.turn / 2) % alive.length], b = s.structs.find(b => b.k === 'base' && b.o === p.id); return b ? { kind: 'home', x: b.x, y: b.y, r: 260, score: 0, who: [p.id] } : { kind: 'all', x: s.w / 2, y: s.h / 2, r: Math.max(s.w, s.h), score: 0, who: [] }; };
 function cut(D, S, o, cam) { const same = D.shot && hyp(S.x - D.shot.x, S.y - D.shot.y) < 60; D.shot = { ...S, since: o.now, seen: same ? D.shot.seen : o.now }; if (!same) { D.cuts++; D.fly = { from: { ...cam }, at: 0 }; } }
 function decide(D, s, o, cam) {
-  const all = scenes(D, s, D.lurk), S = D.shot, held = S ? o.now - S.since : 99, best = all[0]; D.scenes = all;
+  const all = scenes(D, s), S = D.shot, held = S ? o.now - S.since : 99, best = all[0]; D.scenes = all;
   if (D.wide > o.now) { if (S?.kind !== 'all') cut(D, { kind: 'all', x: s.w / 2, y: s.h / 2, r: Math.max(s.w, s.h), score: 0, who: [] }, o, cam); return; }
   const now = S && S.kind === 'act' && all.filter(q => hyp(q.x - S.x, q.y - S.y) < Math.max(190, S.r)).sort((a, b) => b.score - a.score)[0];
   if (now) Object.assign(S, { tx: now.x, ty: now.y, tr: now.r, who: now.who, score: now.score, large: now.large }); else if (S?.kind === 'act') S.score *= 0.6;
@@ -92,7 +84,7 @@ function direct(D, s, cam, o) {
   if (D.s !== s) Object.assign(D, make(), { s, wide: o.now + (s.t < 5 ? 4.5 : 0) }); // another war, or another copy of it
   for (const e of s.ev) if (e.x !== undefined && (SMALL[e.k] || big(e))) D.past.push({ ...e, at: s.t }); if (D.past.length) D.past = D.past.filter(e => s.t - e.at < 7).slice(-900);
   scout(D, s, o); listen(D, s, o);
-  if (o.now >= D.next) { D.next = o.now + THINK; D.lurk = o.secret ? lurkers(s) : NONE; decide(D, s, o, cam); notice(D, s, o); }
+  if (o.now >= D.next) { D.next = o.now + THINK; decide(D, s, o, cam); notice(D, s, o); }
   const S = D.shot; if (!S || o.hold) { D.held = true; return; } if (D.held) { D.held = false; D.fly = { from: { ...cam }, at: 0 }; }
   if (S.tx !== undefined) { const k = o.calm ? 0 : 1 - Math.exp(-o.dt * 1.1); S.x += (S.tx - S.x) * k; S.y += (S.ty - S.y) * k; S.r += (S.tr - S.r) * k * 0.6;
     if (o.calm && hyp(S.tx - S.x, S.ty - S.y) * cam.z > Math.min(o.W, o.H) * 0.3) { S.x = S.tx; S.y = S.ty; S.r = S.tr; } }
@@ -105,7 +97,7 @@ function direct(D, s, cam, o) {
 
 // ---- for the commentators ------------------------------------------------------------
 // A beat: { k: what happens, a: who does it, b: to whom, n: how many, p: how much it matters, from 0 to 10 }
-const NONE = new Set(), beat = (D, k, p, more) => { if (D.beats.length < 40) D.beats.push({ k, p, ...more }); };
+const beat = (D, k, p, more) => { if (D.beats.length < 40) D.beats.push({ k, p, ...more }); };
 const inSight = (D, o, x, y) => D.view && Math.abs(x - D.view.x) * D.view.z < o.W / 2 && Math.abs(y - D.view.y) * D.view.z < o.H / 2;
 const once = (D, key, every, now) => { if (now - (D.said.get(key) ?? -1e9) < every) return false; D.said.set(key, now); return true; };
 function listen(D, s, o) {
@@ -132,10 +124,10 @@ function notice(D, s, o) { // what is about to happen where the camera is
   if (fall) { const [a, b] = sides(fall), last = fall.k === 'out'; if (a >= 0 && once(D, (last ? 'last' : 'gate') + b, 25, o.now)) return beat(D, last ? 'last' : 'gate', last ? 9 : 7, { a, b }); }
   const held = s.structs.find(b => b.k === 'base' && b.o >= 0 && b.capBy >= 0 && inSight(D, o, b.x, b.y)); if (held && once(D, 'gate' + held.o, 25, o.now)) return beat(D, 'gate', 6, { a: held.capBy, b: held.o });
   if (S?.kind !== 'act') return;
-  const m = marches(s, D.lurk).find(m => m.n >= 14 && m.eta > 2 && inSight(D, o, m.x, m.y)); if (m && once(D, 'march' + m.a, 22, o.now)) return beat(D, 'march', 4, { a: m.a, b: m.b, n: m.n });
+  const m = marches(s).find(m => m.n >= 14 && m.eta > 2 && inSight(D, o, m.x, m.y)); if (m && once(D, 'march' + m.a, 22, o.now)) return beat(D, 'march', 4, { a: m.a, b: m.b, n: m.n });
   const fights = D.past.filter(e => e.k === 'duel' && s.t - e.at < 1.6 && inSight(D, o, e.x, e.y)); if (fights.length > 14 && S.who.length > 1 && once(D, 'clash' + [S.who[0], S.who[1]].sort(), 24, o.now)) beat(D, 'clash', 4, { a: S.who[0], b: S.who[1] });
 }
-const make = () => ({ s: null, copy: null, trip: null, left: 0, back: -9, ahead: [], past: [], scenes: [], shot: null, fly: null, next: 0, wide: 0, held: false, lurk: NONE, beats: [], said: new Map(), dial: new Map(), hour: 0, cuts: 0, turn: 0, view: null });
-const Director = { create: make, direct: (D, s, cam, o) => { D.view = cam; direct(D, s, cam, o); D.view = cam; }, lurkers, marches, AHEAD };
+const make = () => ({ s: null, copy: null, trip: null, left: 0, back: -9, ahead: [], past: [], scenes: [], shot: null, fly: null, next: 0, wide: 0, held: false, beats: [], said: new Map(), dial: new Map(), hour: 0, cuts: 0, turn: 0, view: null });
+const Director = { create: make, direct: (D, s, cam, o) => { D.view = cam; direct(D, s, cam, o); D.view = cam; }, marches, AHEAD };
 if (typeof module !== 'undefined') module.exports = Director; else root.Director = Director;
 })(typeof self !== 'undefined' ? self : globalThis);

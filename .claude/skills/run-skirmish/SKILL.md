@@ -76,7 +76,7 @@ state
 END
 ```
 
-`join` uses the code from `host`; `join ABCD` types another one. `watch` comes in as a screen without a seat, which no button in the game does, before `start` or after it.
+`join` uses the code from `host`; `join ABCD` types another one.
 
 ### Rules only, no browser
 

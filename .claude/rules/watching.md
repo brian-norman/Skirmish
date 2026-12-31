@@ -7,7 +7,7 @@ paths:
 
 # Watching a war
 
-Watching is for a **player who is out** and stays to see the rest. The code can also show a war on a **screen** without a seat (`Net.watch`), but nothing on the page leads there: only tests and `driver.js` use it. For both, the director moves the camera and two commentators talk. In `main.js`, `tv` is set for as long as that lasts, and `ME === EYE` only on a screen.
+Only a player who is out watches, and only the war they were in: a room has no other way in to watch. The director moves the camera and two commentators talk. In `main.js`, `tv` is set for as long as that lasts. They see everything, troops in forests too.
 
 ## The camera (`director.js`)
 
@@ -18,10 +18,6 @@ Watching is for a **player who is out** and stays to see the rest. The code can 
 - It leaves some country round every fight, holds a shot for a while (`LEAST`) and tires of it later (`BORED`). With reduced motion it cuts instead of flying.
 - Whoever moves the map gets it for some seconds (`FREE`), and a button gives it back sooner.
 
-## Secrets
-
-A screen stands where the players can see it. So troops in a forest that no rival can see are not drawn there (`lurkers`, `view.lurk`), nor does the camera or a commentator give them away. A player who is out sees everything, on a device of their own.
-
 ## The commentators (`booth.js`)
 
 - They are the campaign's characters, and must sound like it: read their `lore` and lines in `campaign.js` before writing any. They comment on players, whose names and pronouns are anybody's, so use names and never "he" or "she".
@@ -29,9 +25,3 @@ A screen stands where the players can see it. So troops in a forest that no riva
 - Some ten words at most. People look at the map, and read on the side.
 - When several things happen at once, only the one that matters most is said, and what is no longer news is dropped.
 - While somebody watches, the usual news lines stay away (`headlines` has the few exceptions), so that not everything is said twice.
-
-## On the page
-
-- A screen leaves nothing in the browser (no saved room, no statistics) and has nothing to answer, so no screen may ever wait there for a tap.
-- It is read from across the room: on big displays the whole of `.hud` is drawn larger.
-- `cb.start` must do for a screen whatever draws from the war's dice for the players (`AI.meet`), or it falls out of step.
