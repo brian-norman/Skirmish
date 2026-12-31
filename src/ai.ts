@@ -1,21 +1,38 @@
-// @ts-nocheck
 // Rival players. They only use the same commands a person has.
+import type {
+  Brain,
+  CrateView,
+  Knowledge,
+  Level,
+  LevelName,
+  Mind,
+  MindName,
+  Place,
+  Temper,
+  TemperName,
+} from './ai/types.ts';
 import * as Sim from './sim.ts';
+import type {
+  AttackPlan,
+  Circle,
+  Drop,
+  Piece,
+  Player,
+  PlayerId,
+  Point,
+  State,
+  Struct,
+  Troop,
+  TroopId,
+} from './sim/types.ts';
+
+export type * from './ai/types.ts';
 
 const { RULES, ally, rnd, sin, cos, atan2 } = Sim;
-const hyp = (x, y) => Math.sqrt(x * x + y * y);
+const hyp = (x: number, y: number) => Math.sqrt(x * x + y * y);
 const TAU = Math.PI * 2;
 
-// lurk: how often it slips a squad into a forest.
-// think: seconds between decisions. nerve: how much of an edge it wants before attacking.
-// keep: how many stay at every outpost while there are three sides or more. fort: builds around its castles.
-// wing: this share of a big attack goes round and comes in from the side. flee: breaks off an attack when outnumbered this many times. fronts: how many attacks
-// it may start at a time. mass: how full its houses must be before it marches on a rival, with three sides or more. grudge: how much more it fancies whoever last took something from it. tally: counts who is
-// on the way, not only who has arrived: its own people running to a building in trouble, and rivals making for a crate. Without it, thinking often means sending too many
-// again and again. It also goes for a siege crate only with enough to take it: when everyone feeds in whoever they have, nobody ever opens it and the war never ends.
-// posts: builds no more barracks once it has this many, so that whoever swallows a neighbour does not also outgrow everyone left.
-// alarm: how many it sends for each attacker. reach: how far it goes for a crate. temper: is somebody, see TEMPERS.
-// mission: laid over the level in the campaign and the first war, whose characters have their own ways. real: the same for missions in which everyone plays by their temper.
+// What each setting means is in ai/types.ts: `LevelSettings`, `Mind` and `Temper`.
 const PLAIN = {
   wing: 0,
   flee: 0,
@@ -27,7 +44,8 @@ const PLAIN = {
   temper: false,
 };
 const FOES = { think: 2.6, nerve: 1.5, guard: 7, firstRaid: 0.6, share: 0.75, posts: undefined }; // the campaign sets its difficulty with `push`, against rivals this sharp
-const LEVELS = {
+// How the computer plays at each level. One object that everyone shares, and that the instruments change in place.
+const LEVELS: Record<LevelName, Level> & Record<string, Level> = {
   easy: {
     think: 6,
     nerve: 3,
@@ -87,9 +105,9 @@ const LEVELS = {
     mission: { ...PLAIN, keep: 0, fort: false },
   },
 };
-// Campaign characters, foes and friends, have a mind of their own: these are laid over the level. stay: never sets out by itself, campaign.ts
-// decides when it marches. shy: gives up anything but its base. want: what it fancies more of in the morning.
-const MINDS = {
+// Campaign characters, foes and friends, have a mind of their own: these are laid over the level. One object that everyone shares, and that the
+// instruments and the tests add minds to.
+const MINDS: Record<MindName, Mind> & Record<string, Mind | undefined> = {
   mason: { guard: 10, stay: true, posts: 2, loot: 0, lurk: 0, want: { wall: 1.4, castle: 0.8 } },
   magpie: {
     guard: 6,
@@ -115,12 +133,9 @@ const MINDS = {
   // The rival in the first war (coach.ts), who only comes when sent
   novice: { guard: 14, stay: true, posts: 2, loot: 0.3, lurk: 0, want: { castle: -0.6 } },
 };
-// Who the rivals in an ordinary war are. Everyone at a table is somebody else, so no two wars have the same cast. `is` and `way` are what the player reads about
-// them, and test/cast.js checks that each really plays that way and wins its share. A number multiplies what the level says (guard frees six at most, or a warlord would run wild among easy rivals); `want` is added to it, and so is
-// `from`, days before the first raid; `early` multiplies those. likes: what they would rather attack. sly: how much a guard puts them off. mass: how full their houses must be before they march
-// on a rival. shy: only defends its base. raids: how many small squads it has out at a time after badly guarded outposts. near: how far from a rival's base its camp is. haul, rob: how keen it is on a wagon nobody has, and on somebody else's. saves: pieces that `lay` places, not the usual builder. lay(s, p, L, mine) builds, act(s, p, L, k) gives orders before the usual attacks, first(s, p, L, k)
-// before the crates and guards too; k is made in command.
-const TEMPERS = {
+// Who the rivals in an ordinary war are. Everyone at a table is somebody else, so no two wars have the same cast. test/wars/cast.test.ts checks that
+// each really plays the way it says, and wins its share.
+const TEMPERS: Record<TemperName, Temper> & Record<string, Temper | undefined> = {
   raider: {
     is: 'a raider',
     way: 'Steals land with small squads, several at once, and never stays to defend it',
@@ -205,8 +220,8 @@ const TEMPERS = {
     first: loot,
   },
 };
-const nearestTo = (list, x, y) => {
-  let m = null;
+const nearestTo = <T extends Place>(list: T[], x: number, y: number): T | null => {
+  let m: T | null = null;
   let d = 1e9;
   for (const b of list) {
     const q = hyp(b.x - x, b.y - y);
@@ -217,17 +232,17 @@ const nearestTo = (list, x, y) => {
   }
   return m;
 };
-const nearestRival = (s, p, x, y) =>
+const nearestRival = (s: State, p: Player, x: number, y: number) =>
   nearestTo(
     s.structs.filter((b) => b.k === 'base' && !ally(s, b.o, p.id)),
     x,
     y,
   );
 // The raider sends a squad to every rival outpost hardly anyone is watching, the nearest first, as many at a time as `raids` says
-function raid(s, p, L, k) {
+function raid(s: State, p: Player, L: Brain, k: Knowledge) {
   if (s.t < L.firstRaid * RULES.daySeconds) return;
-  const far = (b) => {
-    const m = nearestTo(k.mine, b.x, b.y);
+  const far = (b: Struct) => {
+    const m = nearestTo(k.mine, b.x, b.y)!; // whoever is in the war has a base
     return hyp(m.x - b.x, m.y - b.y);
   };
   const soft = k.others
@@ -237,7 +252,7 @@ function raid(s, p, L, k) {
     .sort((a, b) => a.d - b.d);
   let out = (p.plans || []).length;
   for (const { b, n } of soft) {
-    if (out++ >= L.raids) return;
+    if (out++ >= L.raids!) return; // asked only of those who have it
     const squad = Math.ceil(n * 1.3) + 4;
     if (k.free.length < squad) return;
     if (!s.troops.some((t) => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 60)) {
@@ -246,14 +261,14 @@ function raid(s, p, L, k) {
   }
 }
 // The warlord's barracks go up as close to the nearest rival base as is safe: not so close to a last rival, who has nobody else to watch
-function camp(s, p, L, mine) {
+function camp(s: State, p: Player, L: Brain, mine: Struct[]) {
   const home = mine.find((b) => b.k === 'base') || mine[0];
   const goal = nearestRival(s, p, home.x, home.y);
   if (!goal || !p.inv.barracks) return;
   const d = hyp(goal.x - home.x, goal.y - home.y);
   const at = Math.max(
     0.3,
-    1 - (L.near * (s.structs.filter((b) => b.k === 'base' && !ally(s, b.o, p.id)).length > 1 ? 1 : 1.5)) / d,
+    1 - (L.near! * (s.structs.filter((b) => b.k === 'base' && !ally(s, b.o, p.id)).length > 1 ? 1 : 1.5)) / d,
   );
   const x = home.x + (goal.x - home.x) * at;
   const y = home.y + (goal.y - home.y) * at;
@@ -264,7 +279,7 @@ function camp(s, p, L, mine) {
   }
 }
 // The warlord keeps half its army at the camp, and storms the base next to it with everyone once it has twice what that takes. Against a last rival waiting only helps the other
-function muster(s, p, L, k) {
+function muster(s: State, p: Player, L: Brain, k: Knowledge) {
   if (s.structs.filter((b) => b.k === 'base' && !ally(s, b.o, p.id)).length < 2) return;
   const home = k.mine.find((b) => b.k === 'base') || k.mine[0];
   const goal = nearestRival(s, p, home.x, home.y);
@@ -277,7 +292,7 @@ function muster(s, p, L, k) {
     );
   if (!at || hyp(at.x - goal.x, at.y - goal.y) > 560) return;
   const n = k.free.length;
-  const away = (t) => hyp(t.x - at.x, t.y - at.y) > 130;
+  const away = (t: Troop) => hyp(t.x - at.x, t.y - at.y) > 130;
   if (n >= k.need(goal) * 2) {
     march(s, p, L, goal, k.closest(goal.x, goal.y, n));
     return;
@@ -293,7 +308,7 @@ function muster(s, p, L, k) {
   );
 }
 // The warden puts a ring of walls round each outpost, those nearest a rival first
-function ring(s, p, L, mine) {
+function ring(s: State, p: Player, L: Brain, mine: Struct[]) {
   const n = 10;
   const r = 58;
   if (p.inv.wall < 6) return;
@@ -304,7 +319,7 @@ function ring(s, p, L, mine) {
         (w) => w.o === p.id && Math.abs(hyp((w.x1 + w.x2) / 2 - b.x, (w.y1 + w.y2) / 2 - b.y) - r) < 14,
       ).length < 7,
   );
-  let b = null;
+  let b: Struct | null = null;
   let d = 1e9;
   for (const c of open) {
     const f = nearestRival(s, p, c.x, c.y);
@@ -325,10 +340,10 @@ function ring(s, p, L, mine) {
   }
 }
 // The prowler goes from forest to forest: whoever passes one is ambushed, and it sets out from under the trees once there are enough for something near
-function prowl(s, p, L, k) {
+function prowl(s: State, p: Player, L: Brain, k: Knowledge) {
   if (!s.woods.length) return;
   const men = s.troops.filter((t) => t.o === p.id && !t.moving && t.land === Sim.WOOD);
-  let best = null;
+  let best: Point | null = null;
   let near = 1e9;
   for (const [x, y, r] of s.woods) {
     const hid = men.filter((t) => hyp(t.x - x, t.y - y) < r + 30);
@@ -366,7 +381,7 @@ function prowl(s, p, L, k) {
     for (const b of k.others) {
       const q = hyp(b.x - x, b.y - y);
       if (q > 330 || b.o < 0) continue;
-      const m = nearestTo(k.mine, x, y);
+      const m = nearestTo(k.mine, x, y)!; // its base at least
       const d = q + hyp(m.x - x, m.y - y) * 0.6;
       if (d < near) {
         near = d;
@@ -379,12 +394,12 @@ function prowl(s, p, L, k) {
   }
 }
 // The engineer's castles go up between its foremost building without one and the nearest rival base
-function advance(s, p, L, mine) {
+function advance(s: State, p: Player, L: Brain, mine: Struct[]) {
   const forts = mine.filter((b) => b.k === 'castle');
   const bare = mine.filter((b) => !forts.some((c) => hyp(b.x - c.x, b.y - c.y) < RULES.castle.aura));
   if (!p.inv.castle) return;
-  let b = null;
-  let goal = null;
+  let b: Struct = null!; // set together with `goal`, which is looked at first
+  let goal: Struct | null = null;
   let d = 1e9;
   for (const c of bare.length ? bare : mine) {
     const f = nearestRival(s, p, c.x, c.y);
@@ -419,11 +434,11 @@ function advance(s, p, L, mine) {
 }
 // The looter sets out as soon as a crate is announced, before it looks after anything but a building under attack. Whoever is marching past turns round for it too,
 // but for those on their way home, to another crate, or busy taking a building
-function loot(s, p, L, k) {
+function loot(s: State, p: Player, L: Brain, k: CrateView) {
   if (!s.drops.length) return;
   const mine = s.structs.filter((b) => b.o === p.id);
   const taking = s.structs.filter((b) => b.capBy === p.id);
-  const bound = (t, l, r) => l.some((b) => hyp(t.tx - b.x, t.ty - b.y) < r);
+  const bound = (t: Troop, l: Place[], r: number) => l.some((b) => hyp(t.tx - b.x, t.ty - b.y) < r);
   let out = s.troops.filter(
     (t) =>
       t.o === p.id &&
@@ -440,7 +455,7 @@ function loot(s, p, L, k) {
     const siege = d.k === 'siege';
     const there = s.troops.filter((t) => t.o === p.id && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length;
     const n = Math.max(siege && !there ? k.free.length >> 1 : 0, Math.ceil(k.rush(d, 200) * 1.4) + 9 - there);
-    const far = (t) => hyp(t.x - d.x, t.y - d.y);
+    const far = (t: Troop) => hyp(t.x - d.x, t.y - d.y);
     const men = [...k.free, ...out.filter((t) => far(t) < 700)];
     if (n <= 0 || men.length < (siege || L.tally ? n : Math.min(n, 9))) continue;
     const go = new Set(
@@ -460,14 +475,14 @@ function loot(s, p, L, k) {
   }
 }
 // Deal a temper to a computer that has none (nor a mind, but for a whole level as a mind, as the lab has), one nobody else has if there is any left.
-function cast(s, p) {
-  if ((p.mind && !MINDS[p.mind]?.temper) || Object.hasOwn(TEMPERS, p.temper)) return;
+function cast(s: State, p: Player) {
+  if ((p.mind && !MINDS[p.mind]?.temper) || Object.hasOwn(TEMPERS, p.temper!)) return; // no temper is not in there either
   const all = Object.keys(TEMPERS);
   const left = all.filter((k) => !s.players.some((q) => q.temper === k));
   const from = left.length ? left : all;
   p.temper = from[Math.floor(rnd(s) * from.length)];
 }
-function tempered(V, T) {
+function tempered(V: Brain, T: Temper): Brain {
   const L = {
     ...V,
     likes: T.likes,
@@ -484,35 +499,39 @@ function tempered(V, T) {
     rob: T.rob,
     want: { ...V.want },
   };
-  for (const k of ['nerve', 'share', 'fronts', 'lurk', 'loot']) {
+  for (const k of ['nerve', 'share', 'fronts', 'lurk', 'loot'] as const) {
     if (T[k] !== undefined) L[k] = (V[k] || 0) * T[k];
   }
   if (T.guard) L.guard = Math.max(V.guard - 6, Math.round(V.guard * T.guard));
   L.firstRaid = V.firstRaid * (T.early ?? 1) + (T.from || 0);
   L.share = Math.min(0.95, L.share);
-  for (const k in T.want) L.want[k] = (L.want[k] || 0) + T.want[k];
+  for (const k in T.want) L.want[k as Piece] = (L.want[k as Piece] || 0) + T.want[k as Piece]!; // the keys of a `Taste` are pieces
   return L;
 }
 
-// Deal everyone theirs before the first step, for a page that wants to introduce them. step would do the same.
-const meet = (s) => {
+/** Deal everyone theirs before the first step, for a page that wants to introduce them. step would do the same. */
+const meet = (s: State): void => {
   for (const p of s.players) if (p.ai && p.alive) cast(s, p);
 };
 
 // How sharp a campaign foe is: 1 thinks like normal, 1.3 like hard, 0.7 like easy, and anything between
-function honed(L, k) {
+function honed(L: Brain, k: number): Brain {
   const { easy, hard } = LEVELS;
   const normal = { ...LEVELS.normal, ...LEVELS.normal.mission };
   const w = Math.max(-1, Math.min(1, (k - 1) / 0.3));
   const to = w < 0 ? easy : { ...hard, ...hard.mission };
   const o = { ...L };
-  for (const n of ['think', 'aim', 'crowd']) o[n] = normal[n] + (to[n] - normal[n]) * Math.abs(w);
+  for (const n of ['think', 'aim', 'crowd'] as const) o[n] = normal[n] + (to[n] - normal[n]) * Math.abs(w);
   return o;
 }
-function step(s, dt, level = 'normal') {
+/**
+ * Lets every computer in the war decide and give its orders, if it is time for it. Call it after each `Sim.step`, with the same `dt`. `level` is a
+ * key of `LEVELS`.
+ */
+function step(s: State, dt: number, level: string = 'normal'): void {
   if (s.over !== null) return;
   const quiet = Sim.tale(s) || s.coach || s.scripted;
-  const V = quiet
+  const V: Brain = quiet
     ? { ...LEVELS[level], ...LEVELS[level].mission }
     : s.mission
       ? { ...LEVELS[level], ...LEVELS[level].real }
@@ -523,8 +542,8 @@ function step(s, dt, level = 'normal') {
       if (V.temper) cast(s, p);
       const due = (c[p.id] -= dt) <= 0;
       if (!due && !p.offer) continue;
-      const own = p.mind ? { ...honed(V, p.sharp || 1), ...(!s.mission?.real && MINDS[p.mind]) } : V; // in a `real` mission everyone plays by their temper
-      const L = V.temper && Object.hasOwn(TEMPERS, p.temper) ? tempered(own, TEMPERS[p.temper]) : own;
+      const own: Brain = p.mind ? { ...honed(V, p.sharp || 1), ...(!s.mission?.real && MINDS[p.mind]) } : V; // in a `real` mission everyone plays by their temper
+      const L = V.temper && Object.hasOwn(TEMPERS, p.temper!) ? tempered(own, TEMPERS[p.temper!]!) : own;
       if (p.offer) pick(s, p, L);
       if (due) {
         c[p.id] = L.think * (0.8 + rnd(s) * 0.4);
@@ -535,21 +554,21 @@ function step(s, dt, level = 'normal') {
     }
   }
 }
-function pick(s, p, L) {
-  const have = (k) => s.structs.filter((b) => b.o === p.id && b.k === k).length;
+function pick(s: State, p: Player, L: Brain) {
+  const have = (k: Piece) => s.structs.filter((b) => b.o === p.id && b.k === k).length;
   const want = {
     barracks: 3 - have('barracks') * 0.35,
     castle: 1.9 - have('castle') * 0.8,
     wall: 1,
     strike: 1.7,
   };
-  for (const k in L.want) want[k] += L.want[k];
-  const [a, b] = p.offer;
+  for (const k in L.want) want[k as Piece] += L.want[k as Piece]!; // the keys of a `Taste` are pieces
+  const [a, b] = p.offer!; // `step` has seen it
   Sim.choose(s, p.id, want[a] + rnd(s) >= want[b] + rnd(s) ? 0 : 1);
 }
 // The circle of forest or hill closest to any of these buildings. The list runs in seat order, so never just take the first.
-function nearest(list, from, d) {
-  let m = null;
+function nearest(list: Circle[], from: Place[], d: number): Circle | null {
+  let m: Circle | null = null;
   for (const c of list) {
     for (const b of from) {
       const q = hyp(b.x - c[0], b.y - c[1]);
@@ -561,19 +580,20 @@ function nearest(list, from, d) {
   }
   return m;
 }
-function build(s, p, L) {
+function build(s: State, p: Player, L: Brain) {
   const mine = s.structs.filter((b) => b.o === p.id);
   if (!mine.length) return;
   if (L.lay) L.lay(s, p, L, mine);
-  const kept = (L.saves || []).map((k) => [k, p.inv[k]]);
+  const kept = (L.saves || []).map((k): [Piece, number] => [k, p.inv[k]]);
   for (const [k] of kept) p.inv[k] = 0;
   usual(s, p, L, mine);
   for (const [k, n] of kept) p.inv[k] = n;
 }
-function usual(s, p, L, mine) {
+function usual(s: State, p: Player, L: Brain, mine: Struct[]) {
   if (L.fort) fort(s, p, mine);
-  for (const k of ['barracks', 'castle']) {
-    if (k === 'castle' || !(mine.filter((b) => b.k === k).length >= L.posts)) {
+  for (const k of ['barracks', 'castle'] as const) {
+    // Without `posts` there is no limit: no number is as many as undefined
+    if (k === 'castle' || !(mine.filter((b) => b.k === k).length >= L.posts!)) {
       for (let i = 0; i < 14 && p.inv[k] > 0; i++) {
         const c = mine[Math.floor(rnd(s) * mine.length)];
         const a = rnd(s) * TAU;
@@ -608,15 +628,15 @@ function usual(s, p, L, mine) {
   }
 }
 // Build like someone who knows what an extra die is worth: barracks within reach of a castle, castles where they cover the most, and all of it away from rivals.
-function fort(s, p, mine) {
+function fort(s: State, p: Player, mine: Struct[]) {
   const reach = RULES.castle.aura - 25;
   const theirs = s.structs.filter((b) => b.o >= 0 && !ally(s, b.o, p.id));
-  const near = (a, x, y) => hyp(a.x - x, a.y - y) < reach;
-  for (const k of ['castle', 'barracks']) {
+  const near = (a: Place, x: number, y: number) => hyp(a.x - x, a.y - y) < reach;
+  for (const k of ['castle', 'barracks'] as const) {
     while (p.inv[k] > 0) {
       const forts = mine.filter((b) => b.k === 'castle');
       const bare = mine.filter((b) => b.k !== 'castle' && !forts.some((f) => near(f, b.x, b.y)));
-      let best = null;
+      let best: Point | null = null;
       let score = -1;
       for (let i = 0; i < 40; i++) {
         const c = mine[Math.floor(rnd(s) * mine.length)];
@@ -642,16 +662,16 @@ function fort(s, p, mine) {
   }
 }
 // A wagon: go for one nobody has, see ours home when rivals are about, and head off a rival's where it will be by the time we get there.
-function wagon(s, p, L, d, { free, rush, closest, foe }) {
+function wagon(s: State, p: Player, L: Brain, d: Drop, { free, rush, closest, foe }: CrateView) {
   const held = d.capBy >= 0 && s.t >= d.at;
   const ours = held && ally(s, d.capBy, p.id);
   if (rnd(s) > L.loot * (ours ? 1 : held ? (L.rob ?? 1) : (L.haul ?? 1)) || !free.length) return;
-  const far = (q) => {
+  const far = (q: Place) => {
     let m = 1e9;
     for (const t of free) m = Math.min(m, hyp(t.x - q.x, t.y - q.y));
     return m;
   };
-  let q = d;
+  let q: Place = d;
   if (held) for (let i = 0; i < 3; i++) q = Sim.whither(d, far(q) / RULES.troop.speed);
   if (far(q) > (L.reach || 900)) return;
   const there = s.troops.filter(
@@ -665,9 +685,9 @@ function wagon(s, p, L, d, { free, rush, closest, foe }) {
   }
 }
 // Aim an airstrike at the thickest crowd of rivals that is clear of our own troops.
-function strike(s, p, L) {
+function strike(s: State, p: Player, L: Brain) {
   const R = RULES.strike.r;
-  let best = null;
+  let best: Troop | null = null;
   let most = L.crowd - 1;
   const foes = s.troops.filter((t) => !ally(s, t.o, p.id) && !t.moving && !Sim.hidden(s, t, p.id));
   for (let i = 0; i < foes.length; i += 4) {
@@ -684,10 +704,10 @@ function strike(s, p, L) {
 // ---- attacks ----------------------------------------------------------------
 // An attack under way is plain data in p.plans: { to: the building, ids: who goes, wing: who goes round the side and has yet to turn in, at: where they turn, by }.
 // Troops face whoever they fight, so a blow from the side is worth an extra die.
-function march(s, p, L, b, ids) {
+function march(s: State, p: Player, L: Brain, b: Struct, ids: TroopId[]) {
   Sim.order(s, p.id, ids, b.x, b.y);
   if ((!L.wing && !L.flee) || b.o < 0) return;
-  const q = { to: b.id, ids, wing: [], at: null, by: 0 };
+  const q: AttackPlan = { to: b.id, ids, wing: [], at: null, by: 0 };
   (p.plans ||= []).push(q);
   if (!L.wing || ids.length < 14) return;
   const own = new Set(ids);
@@ -722,19 +742,20 @@ function march(s, p, L, b, ids) {
     return;
   }
 }
-function follow(s, p, L, mine, foes) {
-  const men = new Map();
+function follow(s: State, p: Player, L: Brain, mine: Struct[], foes: Knowledge['foes']) {
+  const men = new Map<TroopId, Troop>();
   for (const t of s.troops) if (t.o === p.id) men.set(t.id, t);
-  p.plans = p.plans.filter((q) => {
+  // Called only with plans under way
+  p.plans = p.plans!.filter((q) => {
     const b = s.structs.find((b) => b.id === q.to);
     q.ids = q.ids.filter((i) => men.has(i));
-    const us = q.ids.map((i) => men.get(i));
+    const us = q.ids.map((i) => men.get(i)!);
     if (!b || us.length < 3 || ally(s, b.o, p.id)) return false; // won, or as good as wiped out
     q.wing = q.wing.filter((i) => men.has(i));
     if (q.wing.length) {
       const at = q.wing.filter((i) => {
-        const t = men.get(i);
-        return !t.moving || hyp(t.x - q.at[0], t.y - q.at[1]) < 70;
+        const t = men.get(i)!;
+        return !t.moving || hyp(t.x - q.at![0], t.y - q.at![1]) < 70; // a wing has a place to turn in
       });
       if (at.length * 2 >= q.wing.length || s.t > q.by) {
         Sim.order(s, p.id, q.wing, b.x, b.y);
@@ -757,14 +778,15 @@ function follow(s, p, L, mine, foes) {
   });
   return new Set(p.plans.flatMap((q) => q.wing));
 }
-function command(s, p, L) {
+function command(s: State, p: Player, L: Brain) {
   const seen = s.troops.filter((t) => !Sim.hidden(s, t, p.id));
-  const near = (x, y, r, f) => seen.filter((t) => f(t) && hyp(t.x - x, t.y - y) < r);
-  const foe = (t) => !ally(s, t.o, p.id);
+  const near = (x: number, y: number, r: number, f: (t: Troop) => boolean) =>
+    seen.filter((t) => f(t) && hyp(t.x - x, t.y - y) < r);
+  const foe = (t: { o: PlayerId }) => !ally(s, t.o, p.id);
   const mine = s.structs.filter((b) => b.o === p.id);
   const others = s.structs.filter(foe);
   const theirs = seen.filter(foe);
-  const foes = (x, y, r) => {
+  const foes = (x: number, y: number, r: number) => {
     let n = 0;
     const q = r * r;
     for (let i = 0; i < theirs.length; i++) {
@@ -776,7 +798,7 @@ function command(s, p, L) {
     return n;
   };
   const siege = Sim.sieging(s, p.id); // a day in which walls hardly matter is a day to go for a base
-  const steep = (b) =>
+  const steep = (b: Struct) =>
     (s.structs.some(
       (c) =>
         c.k === 'castle' && c.o >= 0 && ally(s, c.o, b.o) && hyp(c.x - b.x, c.y - b.y) < RULES.castle.aura,
@@ -803,12 +825,12 @@ function command(s, p, L) {
       !s.drops.some((d) => hyp(d.x - t.x, d.y - t.y) < Sim.ringOf(d)),
   );
   if (rnd(s) < 0.9) free = free.filter((t) => t.land !== Sim.WOOD); // whoever lies in wait stays there a while
-  const closest = (x, y, n) => {
+  const closest = (x: number, y: number, n: number) => {
     free.sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y));
     return free.splice(0, n).map((t) => t.id);
   };
 
-  const bound = (t, x, y, r) => t.moving && hyp(t.tx - x, t.ty - y) < r; // on the way there
+  const bound = (t: Troop, x: number, y: number, r: number) => t.moving && hyp(t.tx - x, t.ty - y) < r; // on the way there
   for (const b of mine) {
     if (L.shy && b.k !== 'base') continue;
     const n = foes(b.x, b.y, 190);
@@ -837,7 +859,7 @@ function command(s, p, L) {
       }
     }
   }
-  const rush = (d, r) => {
+  const rush = (d: Drop, r: number) => {
     let n = 0;
     for (const t of theirs) if (hyp(t.x - d.x, t.y - d.y) < r || (L.tally && bound(t, d.x, d.y, 90))) n++;
     return n;
@@ -886,7 +908,7 @@ function command(s, p, L) {
   if (L.keep && rivals.some((q) => !ally(s, q.id, rivals[0].id))) {
     for (const b of mine) {
       if (b.k !== 'base') {
-        const at = (t) => hyp(t.tx - b.x, t.ty - b.y) < 90;
+        const at = (t: Troop) => hyp(t.tx - b.x, t.ty - b.y) < 90;
         let spare = s.troops.filter((t) => t.o === p.id && at(t)).length - L.keep;
         if (spare < 0) Sim.order(s, p.id, closest(b.x, b.y, -spare), b.x, b.y);
         free = free.filter((t) => !at(t) || spare-- > 0);
@@ -896,7 +918,7 @@ function command(s, p, L) {
   if (free.length < 4) return;
   if (!behind) crates();
   if (L.stay || free.length < 4) return;
-  const k = {
+  const k: Knowledge = {
     mine,
     others,
     foe,
@@ -934,7 +956,7 @@ function command(s, p, L) {
         : -9;
   const crowded = rivals.some((q) => !ally(s, q.id, rivals[0].id)) ? Sim.housing(s, p.id) * (L.mass || 0) : 0; // in a duel waiting only helps the other
   for (let k = 0; k < L.fronts && free.length >= 4; k++) {
-    let best = null;
+    let best: { b: Struct; n: number } | null = null; // what to attack, and with how many
     let score = 0;
     const going = s.troops.filter((t) => t.o === p.id && t.moving);
     for (const b of others) {
