@@ -310,7 +310,7 @@ function watch(s, me, noise) {
 function survey(s, me, cam, W, H) {
   const h = hourOf(s), alive = s.players.reduce((n, p) => n + p.alive, 0), p = s.players[me];
   mood.night = Math.max(0, Math.min(1, h < 12 ? 1 - h / 1.5 : (h - Sim.RULES.evening) / 1.5)); mood.air = me === null ? 0.5 : 1;
-  mood.set = p?.stand && p.alive ? 'stand' : s.mission ? (Campaign.tune(s) in SETS ? Campaign.tune(s) : 'war') : me !== null && s.players.length > 2 && alive === 2 && p.alive ? 'last' : 'war';
+  mood.set = p?.stand && p.alive ? 'stand' : s.mission ? (Campaign.tune(s) in SETS ? Campaign.tune(s) : 'war') : me !== null && s.players.length > 2 && alive === 2 && (!p || p.alive) ? 'last' : 'war';
   mood.march = mood.water = mood.wood = 0; if (!cam || me === null) return;
   const rx = W / 2 / cam.z, ry = H / 2 / cam.z, zoom = Math.min(1, cam.z), reach = Math.min(rx, ry); let feet = 0;
   for (const t of s.troops) if (t.moving && Math.abs(t.x - cam.x) < rx && Math.abs(t.y - cam.y) < ry) feet++;

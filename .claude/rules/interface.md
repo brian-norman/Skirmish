@@ -18,6 +18,7 @@ paths:
 | `advise`, `relearn`, `note`, `NOTES` | [learning](learning.md) |
 | `under`, `preview`, `prefs.form` | [campaign](campaign.md) |
 | `saveRoom`, `Net.drive` | [online](online.md) |
+| `watch`, `attend`, `direct`, `curtain`, `ME === EYE` | [watching](watching.md) |
 
 ## Playing
 

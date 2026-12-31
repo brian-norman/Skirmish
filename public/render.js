@@ -36,7 +36,7 @@ function absorb(s, view) {
     else if (e.k === 'turn') fx.push({ ...e, t: now, d: 0.7 });
     else if (e.k === 'out') fx.push({ ...e, o: e.by, t: now, d: 1.5 });
     // Weight: how hard the ground shakes, less when it is somebody else's trouble off screen.
-    if (view.me === null || view.calm || e.x === undefined) continue;
+    if (view.me === null && !view.eye || view.calm || e.x === undefined) continue;
     const seen = Math.abs(e.x - view.cam.x) < view.W / 2 / view.cam.z + 80 && Math.abs(e.y - view.cam.y) < view.H / 2 / view.cam.z + 80, mine = e.o === view.me || e.was === view.me;
     const hit = e.k === 'out' ? 16 : e.k === 'boom' ? 11 : e.k === 'take' && e.b === 'base' ? 12 : e.k === 'take' && mine ? 4 : e.k === 'break' ? 2 : 0;
     if (hit) quake = Math.min(18, Math.max(quake, hit * (seen ? 1 : 0.25)));
@@ -106,7 +106,7 @@ function crate(g, d, x, y, P, up) { // up: 1 high in the air, 0 on the ground
   g.fillStyle = d.k === 'siege' ? GOLD : P.paper; g.strokeStyle = P.ink; g.lineWidth = 4.5; g.beginPath(); g.roundRect(x - 15, y - 15, 30, 30, 5); g.fill(); g.stroke(); prize(g, d.k, x, y, 9, d.k === 'siege' ? '#1d1d1b' : P.ink);
 }
 const PRIZE = { wagon: 'Wagon home', siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
-const color = (s, o, P) => o < 0 ? P.none : LINES[s.players[o].color].c;
+const color = (s, o, P) => o === null || o < 0 ? P.none : LINES[s.players[o].color].c;
 
 function building(g, k, x, y, fill, P, scale = 1) {
   const { body, gap, line } = INKED[k], n = PIECES[k].size || 1; scale *= n; // bigger, with ink as thick as everyone's
@@ -402,10 +402,10 @@ function draw(g, s, view) {
   }
 
   // Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
-  // Rivals in a forest are left out until one of ours is close. Someone watching, or already beaten, sees everything.
+  // Rivals in a forest are left out until one of ours is close. Someone already beaten sees everything, and a screen that only watches all but an ambush (lurk).
   const spy = view.me !== null && s.over === null && s.players[view.me].alive, L = view.lerp, sides = s.players.map(() => []), troops = [];
   for (const t of s.troops) {
-    let x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L; if (!on(x, y, 30)) { age(t, now); continue; } if (spy && Sim.hidden(s, t, view.me)) continue;
+    let x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L; if (!on(x, y, 30)) { age(t, now); continue; } if (spy && Sim.hidden(s, t, view.me) || view.lurk?.has(t.id)) continue;
     const l = lunge.size && lunge.get(t.id); if (l) { const u = (now - l[0]) / 0.26, push = u < 0.35 ? 6 * u / 0.35 : 6 * (1 - u) / 0.65; x += push * l[1]; y += push * l[2]; }
     let r = 1; if (!view.calm) { const a = age(t, now), h = now - (hops.get(t) ?? -9); r = (a < 0.28 ? Math.max(0.05, back(a / 0.28)) : 1) * (h > 0 && h < 0.24 ? 1 + 0.38 * Math.sin(h / 0.24 * Math.PI) : 1); }
     const q = { t, x, y, r }; troops.push(q); sides[t.o].push(q);
