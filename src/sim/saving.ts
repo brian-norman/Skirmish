@@ -4,9 +4,10 @@ import { NOBODY, RULES } from './rules.ts';
 import type { SavedState, State } from './types.ts';
 import { SHAPES } from './world/countries.ts';
 
-// A short fingerprint of a state, to notice if two players ever drift apart.
+/** The pieces by the number that `mark` counts them as. */
 const PIECE_ORDER = ['barracks', 'castle', 'wall', 'strike'];
 
+/** A short fingerprint of a state, to notice if two players ever drift apart. */
 export function mark(s: State): number {
   let h = s.rng ^ s.n;
   const f = (v: number) => {
@@ -46,7 +47,10 @@ export function mark(s: State): number {
   return h >>> 0;
 }
 
-// Wars saved before drops, forests and hills, or lakes and coasts, existed, or while there were still boats
+/**
+ * Brings a saved war up to date, in place, and returns it: one saved before drops, forests and hills, or lakes and coasts, existed, or while
+ * there were still boats.
+ */
 export function fit(s: SavedState): State {
   s.coast ||= [];
   s.lakes ||= [];
@@ -70,6 +74,7 @@ export function fit(s: SavedState): State {
   return removeRetired(s as State); // everything that can be missing from a `SavedState` is there now
 }
 
+/** Takes out of a saved war what the game no longer has: kinds of building, shapes of country, and boats, whose passengers go ashore. */
 function removeRetired(s: State) {
   s.structs = s.structs.filter((b) => RULES[b.k]);
   if (s.place && !SHAPES[s.place[0]]) s.place[0] = 'mere';

@@ -1,8 +1,10 @@
-// What hills, forests and lakes look like: each a few circles, not yet at any place.
+// What hills, forests and lakes look like: circles round [0, 0], drawn anew at every try and not yet at any place on the map.
+// Whoever finds no room for a big one in half the tries gets a small one.
 import { rnd } from '../chance.ts';
 import { cos, sin, TAU } from '../exact-math.ts';
 import type { Circle, Growth, HillForm, State, WoodForm } from '../types.ts';
 
+/** Puts a form on the map: its middle at (x, y), turned by the angle whose cosine is `c` and whose sine is `q`. */
 export const placeForm = (form: Circle[], x: number, y: number, c: number, q: number) =>
   form.map(([u, v, r]): Circle => [
     Math.round(x + u * c - v * q),
@@ -10,26 +12,32 @@ export const placeForm = (form: Circle[], x: number, y: number, c: number, q: nu
     Math.round(r),
   ]);
 
-// What grows: circles round [0, 0], drawn anew at every try. Whoever finds no room for a big one in half the tries gets a small one.
+/**
+ * A chain of `n` circles, bent into an arc. step: how far apart they are, in radii. bend: the angle from one to the next.
+ * size: the share of `r` that each gets.
+ */
 const chainOf = (n: number, r: number, step: number, bend: number, size: (i: number) => number = () => 1) =>
   Array.from({ length: n }, (_, i): Circle => {
     const u = i - (n - 1) / 2;
     const a = u * bend;
     const d = bend ? (step * r) / bend : 0;
     return bend ? [sin(a) * d, (1 - cos(a)) * d, r * size(i)] : [u * step * r, 0, r * size(i)];
-  }); // a chain of circles, bent into an arc
+  });
 
+/** The same form, facing any way. */
 const turnedAtRandom = (s: State, form: Circle[]) => {
   const a = rnd(s) * TAU;
   return placeForm(form, 0, 0, cos(a), sin(a));
 };
 
+/** Draws one of the names in `odds`, which add up to 1. */
 const drawForm = <K extends string>(s: State, odds: Record<K, number>): K => {
   let q = rnd(s);
   for (const k in odds) if ((q -= odds[k]) < 0) return k;
   return (Object.keys(odds) as K[])[0]; // as `odds` has no other keys
 };
 
+/** The forms a hill can have, about `r` in size. */
 const HILLS: Record<HillForm, (s: State, r: number) => Circle[]> = {
   // the steps of a chain lie close enough together for its top to be one long ridge
   pair: (s, r) => [
@@ -45,6 +53,7 @@ const HILLS: Record<HillForm, (s: State, r: number) => Circle[]> = {
   },
 };
 
+/** The forms a forest can have, about `r` in size. */
 const WOODS: Record<WoodForm, (s: State, r: number) => Circle[]> = {
   clump: (s, r) => {
     const out: Circle[] = [[0, 0, r]];
@@ -68,6 +77,7 @@ const WOODS: Record<WoodForm, (s: State, r: number) => Circle[]> = {
   },
 };
 
+/** Hills of about `r0` and up, all of one form: `form`, or one drawn at the first try. */
 export const hillGrowth = (r0: number, form?: HillForm): Growth => {
   let k: HillForm | null = null;
   return (s, tries) => {
@@ -76,6 +86,7 @@ export const hillGrowth = (r0: number, form?: HillForm): Growth => {
   };
 };
 
+/** Forests, all of one form: `form`, or one drawn at the first try. `big` ones are bigger, and more often great. */
 export const woodGrowth = (big?: boolean, form?: WoodForm): Growth => {
   let k: WoodForm | null = null;
   return (s, tries) => {
@@ -84,8 +95,11 @@ export const woodGrowth = (big?: boolean, form?: WoodForm): Growth => {
   };
 };
 
+/** Room for a lake: a radius of about `r0` at first, and less with every try. */
 export const lakeGrowth = (s: State, r0: number): Growth => {
   let r = r0;
   return (s) => [[0, 0, (r = Math.max(82, r * 0.96)) + rnd(s) * 24]];
 };
+
+/** Room for a small lake. */
 export const pondGrowth: Growth = (s) => [[0, 0, 50 + rnd(s) * 22]];

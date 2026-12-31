@@ -4,12 +4,18 @@ import { WOOD } from './ground/hills-and-woods.ts';
 import { RULES } from './rules.ts';
 import type { State, Troop, TroopGrid } from './types.ts';
 
+/** The side of the squares in which troops are found, in map units. */
 export const TROOP_SQUARE = 40;
+
+/** The side of the smaller squares in which troops find who is in their way, in map units. */
 export const CLOSE_SQUARE = 20;
 
-// Troops by square. Each square is a chain: head[k] is its first troop, as a place in s.troops, next[q] the one after q. x and y are where
-// they stand now, cell the square they stood in when it was filled, sides which teams a square holds, so most can be passed over.
-// Only squares in use are cleared, so a big empty map costs nothing. close, link: the same in squares half as wide.
+/**
+ * Sorts all troops into squares anew, and returns the grid.
+ * Each square is a chain: head[k] is its first troop, as a place in s.troops, next[q] the one after q. x and y are where
+ * they stand now, cell the square they stood in when it was filled, sides which teams a square holds, so most can be passed over.
+ * Only squares in use are cleared, so a big empty map costs nothing. close, link: the same in squares half as wide, for `fillCloseSquares`.
+ */
 export function fillTroopGrid(s: State): TroopGrid {
   const c = cacheOf(s);
   const T = s.troops;
@@ -60,6 +66,7 @@ export function fillTroopGrid(s: State): TroopGrid {
   return g;
 }
 
+/** Sorts the troops of a grid just filled into its smaller squares too. */
 export function fillCloseSquares(g: TroopGrid) {
   const { x, y, close, link, spot, closeRows, closeCols, n } = g;
   for (let q = 0; q < g.m; q++) close[spot[q]] = -1;
@@ -73,6 +80,10 @@ export function fillCloseSquares(g: TroopGrid) {
   }
 }
 
+/**
+ * The nearest rival within R of a troop that it can see, or null. A rival in a forest is only seen from close by.
+ * The grid must have been filled since troops were last added or taken away.
+ */
 export function nearestRival(s: State, t: Troop, R: number) {
   const { head, next, sides, cols, rows, x, y } = cacheOf(s).troops!; // `step` fills it first
   const T = s.troops;

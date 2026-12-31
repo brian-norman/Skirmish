@@ -5,7 +5,7 @@ import { inside, segDist } from '../geometry.ts';
 import { RULES } from '../rules.ts';
 import type { Outline, Shape, State } from '../types.ts';
 
-// A lake with a wobbly shore, at most 1 + 2 * wild times r across.
+/** The outline of a lake with a wobbly shore, at most 1 + 2 * wild times r across. */
 export function lakeOutline(s: State, x: number, y: number, r: number, wild: number) {
   const a = rnd(s) * TAU;
   const b = rnd(s) * TAU;
@@ -25,8 +25,10 @@ export function lakeOutline(s: State, x: number, y: number, r: number, wild: num
   return out;
 }
 
-// The coast: something between a circle and a rectangle, with a wobble, and bays biting in halfway between bases.
-// Only for a shape with a `coast`.
+/**
+ * Gives the map a coast: something between a circle and a rectangle, with a wobble, and bays biting in halfway between bases.
+ * Only for a shape with a `coast`.
+ */
 export function makeCoast(s: State, a0: number, F: Shape) {
   const n = s.players.length;
   const N = 120;

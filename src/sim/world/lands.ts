@@ -2,9 +2,9 @@
 import { rnd } from '../chance.ts';
 import { lengthOf, TAU } from '../exact-math.ts';
 import type { Land, LandName, Point, State } from '../types.ts';
-import { landStrip, noiseField, cutField, islandField, joinFields, pointTowards } from './fields.ts';
+import { cutField, islandField, joinFields, landStrip, noiseField, pointTowards } from './fields.ts';
 
-// Each gives the field, and where the grey castles and posts go. posts: one for each gap between two bases, or the usual place. group: which region a seat belongs to.
+/** Each gives the field, and where the grey castles and posts go. posts: one for each gap between two bases, or the usual place. group: which region a seat belongs to. */
 export const LANDS: Record<LandName, (s: State, a0: number) => Land> = {
   // Two to four of them, each with a castle at its heart, and a land bridge with a post on it between neighbours. Teams of the same size get one each.
   // They also meet in the middle, or there would be no place as far from everyone for the siege crate.

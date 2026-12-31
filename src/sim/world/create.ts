@@ -11,13 +11,14 @@ import type { Circle, ClimateName, CreateOptions, Land, Point, State } from '../
 import { blank } from './blank.ts';
 import { CLIMATES, SHAPES } from './countries.ts';
 import { pointTowards } from './fields.ts';
-import { placeForm, hillGrowth, lakeGrowth, pondGrowth, woodGrowth } from './forms.ts';
+import { hillGrowth, lakeGrowth, placeForm, pondGrowth, woodGrowth } from './forms.ts';
 import { growForEveryone, growInRegion } from './growth.ts';
 import { LANDS } from './lands.ts';
 import { mould } from './mould.ts';
-import { makeCoast, lakeOutline } from './shores.ts';
-import { makeBridges, makeRiver, makeMoat } from './waterways.ts';
+import { lakeOutline, makeCoast } from './shores.ts';
+import { makeBridges, makeMoat, makeRiver } from './waterways.ts';
 
+/** Draws a shape or a climate: one of the names in a table, each as often as its `odds` say, 1 if they are missing. */
 function drawByOdds<K extends string>(s: State, table: Record<K, { odds?: number }>): K {
   const ks = Object.keys(table) as K[]; // the tables have no other keys
   let q = rnd(s) * ks.reduce((n, k) => n + (table[k].odds || 1), 0);
@@ -25,6 +26,7 @@ function drawByOdds<K extends string>(s: State, table: Record<K, { odds?: number
   return ks[0];
 }
 
+/** Puts up a grey building as near to (x, y) as it can stand, within `reach`, and well apart from the others. None if there is no room. */
 function addNeutralNear(s: State, k: 'barracks' | 'castle', x: number, y: number, reach: number) {
   for (let i = 0; i < 90; i++) {
     const a = rnd(s) * TAU;
@@ -41,7 +43,7 @@ function addNeutralNear(s: State, k: 'barracks' | 'castle', x: number, y: number
   }
 }
 
-// teams: a number for each player, or null for everyone against everyone. Teammates get bases next to each other.
+/** Makes a new war. teams: a number for each player, or null for everyone against everyone. Teammates get bases next to each other. */
 export function create({
   players = 4,
   seed = 1,

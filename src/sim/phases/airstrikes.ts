@@ -9,6 +9,7 @@ import { RULES } from '../rules.ts';
 import type { State } from '../types.ts';
 import { keepRubble } from '../walls.ts';
 
+/** Lets every airstrike land that is due: troops in its ring roll for their lives, and walls take the blow. */
 export function landAirstrikes(s: State) {
   const R = RULES.strike;
   let hit = false;

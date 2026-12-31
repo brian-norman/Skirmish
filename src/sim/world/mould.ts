@@ -5,7 +5,10 @@ import { RULES } from '../rules.ts';
 import type { Field, Outline, Point, State } from '../types.ts';
 import { joinFields } from './fields.ts';
 
-// The biggest land there is becomes the coast, and the water inside it lakes. Every base gets room to walk round its gate.
+/**
+ * Turns a field into the shores of a map. The biggest land there is becomes the coast, and the water inside it lakes. Every base gets room to walk
+ * round its gate.
+ */
 export function mould(s: State, field: Field) {
   const q = 24;
   const n = Math.ceil(s.w / q) + 1;

@@ -2,7 +2,7 @@
 import { rnd } from '../chance.ts';
 import { emit } from '../events.ts';
 import { lengthOf } from '../exact-math.ts';
-import { segDist, inAnyCircle } from '../geometry.ts';
+import { inAnyCircle, segDist } from '../geometry.ts';
 import { deep, shoreDist, shoresOf } from '../ground/deep-water.ts';
 import { riverDist } from '../ground/river.ts';
 import { quickest } from '../ground/ways.ts';
@@ -10,9 +10,10 @@ import { teamOf } from '../players.ts';
 import { NOBODY, RULES } from '../rules.ts';
 import type { PlayerId, Point, State, Struct } from '../types.ts';
 
-// Do walls break fast for this player just now? In the oldest saves `siege` can be missing: comparing with undefined is false, as it should be.
+/** Do walls break fast for this player just now? In the oldest saves `siege` can be missing: comparing with undefined is false, as it should be. */
 export const sieging = (s: State, o: PlayerId): boolean => o >= 0 && s.players[o].siege! > s.t;
 
+/** Announces the next siege crate of the endgame when it is due, and sets when the one after it comes. */
 export function scheduleSiegeCrate(s: State) {
   const F = RULES.final;
   const D = RULES.daySeconds;
@@ -38,8 +39,10 @@ export function scheduleSiegeCrate(s: State) {
   s.siegeAt = Math.ceil((s.siegeAt + D / 2) / D) * D; // the first dawn that is at least half a day later
 }
 
-// Open ground that every side reaches in about the same time, as near the middle as can be.
-// A river between them may be the only fair place, and it is shallow. Walls are only in the way if there is a choice.
+/**
+ * Open ground that every side reaches in about the same time, as near the middle as can be.
+ * A river between them may be the only fair place, and it is shallow. Walls are only in the way if there is a choice.
+ */
 function fairSpot(s: State): Point | null {
   const F = RULES.final;
   const homes = [...new Set(s.players.filter((p) => p.alive).map((p) => p.team))].map((t) =>

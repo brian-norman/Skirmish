@@ -7,8 +7,9 @@
 //   rules.ts            the numbers it is balanced by
 //   exact-math.ts, chance.ts, geometry.ts    sums that come out alike in every browser
 //   events.ts, players.ts    telling what happened, and who is on whose side
-//   cache.ts, troop-grid.ts, wall-grid.ts    what is worked out once and kept beside the state, to find things quickly
+//   cache.ts            what is worked out once about a state, and kept beside it
 //   ground/             the lie of the land: forests and hills, the river, deep water and the ways round it
+//   troop-grid.ts, wall-grid.ts    finding quickly which troops and walls are near
 //   things.ts, placement.ts, walls.ts    putting things on the map, where they may go, and how walls wear and are mended
 //   world/              making a new country
 //   phases/             what happens in a step, one file for each part of it

@@ -6,6 +6,7 @@ import { riverDist } from '../ground/river.ts';
 import { RULES } from '../rules.ts';
 import type { Point, State } from '../types.ts';
 
+/** Lets a river run across the map, between bases and past the middle. None when it keeps coming too near to one. */
 export function makeRiver(s: State, a0: number) {
   const n = s.players.length;
   const gapA = a0 + Math.PI / n;
@@ -49,7 +50,7 @@ export function makeRiver(s: State, a0: number) {
   s.river = [];
 }
 
-// A river that runs all the way round the middle of the map
+/** Lets a river run all the way round the middle of the map. */
 export function makeMoat(s: State) {
   const N = 44;
   const p = rnd(s) * TAU;
@@ -63,9 +64,11 @@ export function makeMoat(s: State) {
   s.river = out;
 }
 
-// Bridges sit evenly along the part of the river that is on the map, clear of buildings.
+/**
+ * Puts bridges evenly along the part of the river that is on the map, clear of buildings. `ring`: round a moat, one facing every base instead,
+ * the first at this angle.
+ */
 export function makeBridges(s: State, ring: number | null = null) {
-  // ring: round a moat, one facing every base instead
   const v = s.river;
   const on: number[] = [];
   for (let i = 1; i < v.length - 1; i++) {

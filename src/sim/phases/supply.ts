@@ -2,7 +2,7 @@
 import { rnd } from '../chance.ts';
 import { emit } from '../events.ts';
 import { lengthOf } from '../exact-math.ts';
-import { segDist, inAnyCircle } from '../geometry.ts';
+import { inAnyCircle, segDist } from '../geometry.ts';
 import { deep, shoreDist, shoresOf } from '../ground/deep-water.ts';
 import { riverDist } from '../ground/river.ts';
 import { ally, strength } from '../players.ts';
@@ -11,8 +11,13 @@ import type { CrateKind, Drop, Player, PlayerId, Point, State } from '../types.t
 import { openCrate, ringOf } from './crates.ts';
 import { haul } from './wagons.ts';
 
+/** The crates that come round in turn, in every war. */
 const CRATE_KINDS: CrateKind[] = ['reinforce', 'strike', 'rush', 'turncoat'];
 
+/**
+ * Drops the next crate or wagon when it is due, and sees who has each one on the ground to themselves: they open the crate, or walk the wagon home.
+ * What nobody wants goes away after a while.
+ */
 export function runSupply(s: State, dt: number) {
   const R = RULES.supply;
   const live = s.players.filter((p) => p.alive);
@@ -99,7 +104,7 @@ export function runSupply(s: State, dt: number) {
   s.drops = s.drops.filter((d) => !d.gone);
 }
 
-// Somewhere two players can reach about equally well, leaning away from whoever is winning.
+/** Somewhere two players can reach about equally well, leaning away from whoever is winning. */
 function dropSpot(s: State, live: Player[]): Point | null {
   const power = live.map((p) => strength(s, p.id));
   const top = live[power.indexOf(Math.max(...power))].id;

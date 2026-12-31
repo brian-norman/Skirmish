@@ -6,8 +6,10 @@ import { NOBODY, RULES } from '../rules.ts';
 import { addTroop } from '../things.ts';
 import type { Drop, PlayerId, State } from '../types.ts';
 
-export const ringOf = (d: Pick<Drop, 'k'>): number => (d.k === 'siege' ? RULES.final.r : RULES.supply.r); // how near you must be to open a crate
+/** How near you must be to open a crate, in map units. */
+export const ringOf = (d: Pick<Drop, 'k'>): number => (d.k === 'siege' ? RULES.final.r : RULES.supply.r);
 
+/** Gives a player what is in a crate, or what a wagon brings home. The caller takes it off the map. */
 export function openCrate(s: State, d: Drop, o: PlayerId) {
   const R = RULES.supply;
   const p = s.players[o];

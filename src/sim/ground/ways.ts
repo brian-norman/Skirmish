@@ -2,15 +2,21 @@
 import { lengthOf } from '../exact-math.ts';
 import { RULES } from '../rules.ts';
 import type { State, Turn, Walker, Way, Waypoint, Ways } from '../types.ts';
-import { seaChartOf, deep, dryWay, shoreDist, shoresOf } from './deep-water.ts';
+import { deep, dryWay, seaChartOf, shoreDist, shoresOf } from './deep-water.ts';
 import { riverCrossings } from './river.ts';
 
-// Everywhere a detour can turn: both ends of each bridge, and points along the shores where the land bends round the water.
-// `far` is the quickest time between any two, `via` the first turn to take. Time is in units of dry walking.
+/** How much longer it takes to wade the river than to cross as much dry land, in units of dry walking. */
 const wadingDelay = (s: State) => RULES.river.width * (1 / (s.wade || RULES.troop.wade) - 1);
+
+/** How long the straight way from (a, b) to (c, d) takes, in units of dry walking. 1e9 when deep water is in the way. */
 const straightCost = (s: State, a: number, b: number, c: number, d: number) =>
   dryWay(s, a, b, c, d) ? lengthOf(c - a, d - b) + riverCrossings(s, a, b, c, d) * wadingDelay(s) : 1e9;
 
+/**
+ * Everywhere a detour can turn: both ends of each bridge, and points along the shores where the land bends round the water.
+ * `far` is the quickest time between any two, `via` the first turn to take. Time is in units of dry walking.
+ * Worked out once, and again when the shores, the river, the bridges or the speed of wading change.
+ */
 function waysOf(s: State): Ways {
   const g = seaChartOf(s);
   const W = g.ways;
@@ -74,7 +80,7 @@ function waysOf(s: State): Ways {
   return (g.ways = { key, river: s.river, bridges: s.bridges, P, far, via });
 }
 
-// The quickest way between two places, by bridges and round lakes. a and b are its first and last turns, or -1 when straight is best.
+/** The quickest way between two places, by bridges and round lakes. a and b are its first and last turns, or -1 when straight is best. */
 export function quickest(s: State, x1: number, y1: number, x2: number, y2: number): Way {
   let cost = straightCost(s, x1, y1, x2, y2);
   let a = -1;
@@ -103,7 +109,10 @@ export function quickest(s: State, x1: number, y1: number, x2: number, y2: numbe
   return { cost, a, b };
 }
 
-// Go round when the straight way is under deep water, or when a bridge is quicker than wading.
+/**
+ * Sets the turns that a troop or wagon takes to where it is going. It goes round when the straight way is under deep water, or when a bridge is
+ * quicker than wading. Otherwise its turns stay as they are.
+ */
 export function setRoute(s: State, t: Walker) {
   if (!s.bridges.length && !s.lakes.length && !s.coast.length) return;
   if (riverCrossings(s, t.x, t.y, t.tx, t.ty) % 2 === 0 && dryWay(s, t.x, t.y, t.tx, t.ty)) return;
@@ -111,6 +120,7 @@ export function setRoute(s: State, t: Walker) {
   if (q.a >= 0) t.wp = turnsBetween(s, t, q.a, q.b);
 }
 
+/** The turns from place `a` to place `b` in `waysOf`, for this troop: three lanes side by side, so that a crowd does not walk in single file. */
 function turnsBetween(s: State, t: Walker, a: number, b: number) {
   const { P, via } = waysOf(s);
   const lane = ((t.id % 3) - 1) * 13;

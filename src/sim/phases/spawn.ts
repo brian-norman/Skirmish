@@ -7,9 +7,11 @@ import { HOUR, RULES } from '../rules.ts';
 import { addTroop } from '../things.ts';
 import type { BuildingRules, State } from '../types.ts';
 
+/** How many troops each player has, and how many they have room for. Filled anew by every `spawn`. */
 const TROOPS_BY_PLAYER = new Int32Array(32);
-const ROOM_BY_PLAYER = new Int32Array(32); // by player, filled anew each time
+const ROOM_BY_PLAYER = new Int32Array(32);
 
+/** Trains troops in every building for `dt` seconds, unless its owner is out of room or rivals are taking it. */
 export function spawn(s: State, dt: number) {
   const n = s.players.length;
   const T = s.troops;

@@ -8,7 +8,7 @@ import { RULES } from '../rules.ts';
 import type { Circle, Growth, State } from '../types.ts';
 import { placeForm } from './forms.ts';
 
-// Is there room for a forest, hill or lake here? Lakes keep far enough from everything to leave a way round.
+/** Is there room for a forest, hill or lake of radius `r` here? Lakes keep far enough from everything to leave a way round. */
 function hasRoom(s: State, u: number, v: number, r: number, lake: boolean, hill: boolean) {
   const pad = lake ? 74 : 18;
   return (
@@ -30,8 +30,10 @@ function hasRoom(s: State, u: number, v: number, r: number, lake: boolean, hill:
   );
 }
 
-// One forest, hill or lake for each player, all in the same place as seen from their base, so no seat is favoured.
-// Water may be in the way of some: take the layout that fits most of them.
+/**
+ * One forest, hill or lake for each player, all in the same place as seen from their base, so no seat is favoured.
+ * Water may be in the way of some: take the layout that fits most of them. Returns the circles, and leaves the map as it is.
+ */
 export function growForEveryone(s: State, a0: number, kind: 'wood' | 'hill' | 'lake', shape: Growth) {
   const n = s.players.length;
   const cx = s.w / 2;
@@ -66,7 +68,10 @@ export function growForEveryone(s: State, a0: number, kind: 'wood' | 'hill' | 'l
   return best.flat();
 }
 
-// Something for one region: between two bases, halfway enough to belong to neither, or on somebody's own continent.
+/**
+ * Something for one region: between two bases, halfway enough to belong to neither, or on somebody's own continent. Returns its circles, none when
+ * there is no room, and leaves the map as it is.
+ */
 export function growInRegion(s: State, a0: number, i: number, kind: 'wood' | 'hill' | 'lake', shape: Growth) {
   const n = s.players.length;
   for (let tries = 0; tries < 40; tries++) {

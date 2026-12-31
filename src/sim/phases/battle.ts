@@ -14,21 +14,31 @@ import { keepRubble } from '../walls.ts';
 import { sieging } from './siege.ts';
 import { wallBarringWagon } from './wagons.ts';
 
-// Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.ts): `drill` shortens the run-up of a charge, `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
-// Both `!` are for the oldest saves, where these can be missing: comparing with undefined is false, as it should be.
+/**
+ * Has this troop run far enough for its next blow to be a charge? `drill`, a trick from the campaign (`trait` and GIFTS in campaign.ts), shortens
+ * the run-up. Both `!` are for the oldest saves, where these can be missing: comparing with undefined is false, as it should be.
+ */
 export const charging = (s: State, t: Troop): boolean =>
   t.run! >=
   RULES.charge.run *
     (s.players[t.o].drill ? 0.6 : 1) *
     (s.players[t.o].rush! > s.t ? RULES.supply.rushRun : 1);
+
+/** Is a castle of this troop's side near enough to earn it an extra die? */
 const nearCastle = (s: State, t: Troop) =>
   s.structs.some(
     (b) => b.k === 'castle' && ally(s, b.o, t.o) && lengthOf(b.x - t.x, b.y - t.y) < RULES.castle.aura,
   );
+
+/** Is this troop near the only base of a player who is making a last stand? That earns an extra die. */
 const makingLastStand = (s: State, t: Troop) =>
   !!s.players[t.o].stand &&
   s.structs.some((b) => b.k === 'base' && b.o === t.o && lengthOf(b.x - t.x, b.y - t.y) < RULES.stand.aura);
 
+/**
+ * One round of dice. Rivals in contact fight in pairs, and the others hit the wall that stops them, or one next to them. The dead and the broken
+ * walls are gone afterwards.
+ */
 export function battle(s: State) {
   const seen = new Set<number>();
   const wg = wallGridOf(s);

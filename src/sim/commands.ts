@@ -9,7 +9,7 @@ import { RULES } from './rules.ts';
 import { addStruct, addWall } from './things.ts';
 import type { Bomb, OrderResult, Piece, PlayerId, Segment, State, Struct, TroopId, Wall } from './types.ts';
 
-// Puts a building or an airstrike from somebody's tray on the map. Returns it, or null when they may not.
+/** Puts a building or an airstrike from somebody's tray on the map. Returns it, or null when they may not. */
 export function place(s: State, pid: PlayerId, k: 'barracks' | 'castle', x: number, y: number): Struct | null;
 export function place(s: State, pid: PlayerId, k: Piece, x: number, y: number): Struct | Bomb | null;
 export function place(s: State, pid: PlayerId, k: Piece, x: number, y: number): Struct | Bomb | null {
@@ -27,7 +27,7 @@ export function place(s: State, pid: PlayerId, k: Piece, x: number, y: number): 
   return b;
 }
 
-// The same for a piece of wall
+/** Puts a piece of wall from somebody's tray on the map. Returns it, or null when they may not. */
 export function placeWall(s: State, pid: PlayerId, seg: Segment): Wall | null {
   const p = s.players[pid];
   if (!p.alive || p.inv.wall < 1 || wallBlockedAt(s, pid, seg)) return null;
@@ -35,8 +35,10 @@ export function placeWall(s: State, pid: PlayerId, seg: Segment): Wall | null {
   return addWall(s, pid, seg.x1, seg.y1, seg.x2, seg.y2);
 }
 
-// Send troops somewhere. They fan out in a tidy disc around the spot, or a ring around a building.
-// Ids of somebody else's troops, or of nobody, are passed over.
+/**
+ * Send troops somewhere. They fan out in a tidy disc around the spot, or a ring around a building.
+ * Ids of somebody else's troops, or of nobody, are passed over.
+ */
 export function order(s: State, pid: PlayerId, ids: Iterable<TroopId>, x: number, y: number): OrderResult {
   const set: Set<TroopId> = ids instanceof Set ? ids : new Set(ids);
   const b = structAt(s, x, y);
@@ -64,7 +66,7 @@ export function order(s: State, pid: PlayerId, ids: Iterable<TroopId>, x: number
   return { x, y, n: list.length };
 }
 
-// Takes the first (0) or the second (1) of what somebody is offered this morning
+/** Takes the first (0) or the second (1) of what somebody is offered this morning. */
 export function choose(s: State, pid: PlayerId, i: 0 | 1): undefined {
   const p = s.players[pid];
   if (!p.offer) return;
@@ -73,11 +75,14 @@ export function choose(s: State, pid: PlayerId, i: 0 | 1): undefined {
   p.offer = null;
 }
 
-// One door for every command, from a finger or from the network. Trust nothing that comes in.
+/** Is each of these an ordinary number, small enough to be a place on a map? */
 const areNumbers = (...v: unknown[]) =>
   v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5);
 
-// What passes the checks is a `Command`. Returns something true when it did something, but for the morning's choice.
+/**
+ * One door for every command, from a finger or from the network. Trust nothing that comes in: what passes the checks is a `Command`.
+ * Returns something true when it did something, but for the morning's choice.
+ */
 export function apply(
   s: State,
   pid: PlayerId,
@@ -120,7 +125,7 @@ export function apply(
   return null;
 }
 
-// Troop ids as base-36 gaps: a few hundred fit in one small message.
+/** Troop ids as base-36 gaps: a few hundred fit in one small message. */
 export const pack = (ids: Iterable<TroopId>): string => {
   let p = 0;
   return [...ids]
@@ -133,6 +138,7 @@ export const pack = (ids: Iterable<TroopId>): string => {
     .join('.');
 };
 
+/** The troop ids in a message made by `pack`. Whatever makes no sense in it gives ids that nobody has, or none. */
 export const unpack = (t: unknown): TroopId[] => {
   let p = 0;
   return typeof t === 'string'

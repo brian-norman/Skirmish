@@ -3,11 +3,17 @@ import { cos, sin } from '../exact-math.ts';
 import { CLOSE_SQUARE, TROOP_SQUARE } from '../troop-grid.ts';
 import type { Troop, TroopGrid } from '../types.ts';
 
-// Which way the neighbours of the troop at place `me` push, into PUSH. False when there are none. The order of a sum decides its last digit, and
-// every browser and every older version must agree on it: by square, column by column, then as in s.troops.
+/** Whoever stands within arm's reach, as places in s.troops. Filled anew for every troop. */
 const NEIGHBOURS = new Int32Array(4096);
-export const PUSH = new Float64Array(2); // NEAR: whoever stands within arm's reach
 
+/** The answer of `jostle`: how hard the neighbours push to the right, and down. */
+export const PUSH = new Float64Array(2);
+
+/**
+ * Which way the neighbours of the troop at place `me` push, into PUSH. False when there are none. The order of a sum decides its last digit, and
+ * every browser and every older version must agree on it: by square, column by column, then as in s.troops.
+ * `jumped`: somebody has moved further than the small squares allow for, so look wider.
+ */
 export function jostle(g: TroopGrid, me: number, t: Troop, jumped: boolean) {
   const { x: X, y: Y, cell, reach } = g;
   const x = X[me];

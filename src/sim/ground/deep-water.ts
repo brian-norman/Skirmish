@@ -1,14 +1,15 @@
 // The sea and the lakes, where nobody can go: what is under water, how far the shore is, and whether a walk stays dry.
+// s.coast is the outline of the land, empty when the land fills the map. s.lakes is a list of outlines. All are [x, y] corners.
+// What follows from them (which ground is dry, the ways round) is worked out once and kept outside the state.
 import { cacheOf, GROUND_SQUARE } from '../cache.ts';
 import { cos, sin, TAU } from '../exact-math.ts';
 import { inside, segDist, sideOfLine } from '../geometry.ts';
 import type { Outline, Point, SeaChart, ShoreLine, State } from '../types.ts';
 
-// s.coast is the outline of the land, empty when the land fills the map. s.lakes is a list of outlines. All are [x, y] corners.
-// What follows from them (which ground is dry, the ways round) is worked out once and kept outside the state.
+/** All shores: of the land, unless it fills the map, and of the lakes. */
 export const shoresOf = (s: State) => (s.coast.length ? [s.coast, ...s.lakes] : s.lakes);
 
-// How far it is to the nearest shore, from land or water. 1e9 when there is none
+/** How far it is to the nearest shore, from land or water. 1e9 when there is none. */
 export function shoreDist(s: State, x: number, y: number): number {
   let m = 1e9;
   for (const v of shoresOf(s)) {
@@ -19,6 +20,7 @@ export function shoreDist(s: State, x: number, y: number): number {
   return m;
 }
 
+/** What is remembered about deep water: which squares are dry, and the ways round. Made again when the shores have been replaced. */
 export function seaChartOf(s: State): SeaChart {
   const c = cacheOf(s);
   let g = c.chart;
@@ -36,10 +38,12 @@ export function seaChartOf(s: State): SeaChart {
   }
   return g;
 }
+
+/** The same as `deep`, by going round every shore. */
 const deepByOutline = (s: State, x: number, y: number) =>
   (s.coast.length > 0 && !inside(s.coast, x, y)) || s.lakes.some((l) => inside(l, x, y));
 
-// Is this in a lake or the sea, where nobody can go?
+/** Is this in a lake or the sea, where nobody can go? Nearly always answered by the square it is in. */
 export function deep(s: State, x: number, y: number): boolean {
   if (!s.coast.length && !s.lakes.length) return false;
   const g = seaChartOf(s);
@@ -56,7 +60,7 @@ export function deep(s: State, x: number, y: number): boolean {
   return v === 3 ? deepByOutline(s, x, y) : v === 2;
 }
 
-// Is there dry land all along a straight line?
+/** Is there dry land all along a straight line? */
 export function dryWay(s: State, x1: number, y1: number, x2: number, y2: number): boolean {
   if (!s.coast.length && !s.lakes.length) return true;
   const g = seaChartOf(s);
@@ -99,7 +103,7 @@ export function dryWay(s: State, x1: number, y1: number, x2: number, y2: number)
   return true;
 }
 
-// A shore as one run of numbers, four to a stretch, and the box round it
+/** A shore as one run of numbers, four to a stretch, and the box round it. */
 function shoreLineOf(v: Outline): ShoreLine {
   const o = new Float64Array(v.length * 4);
   const xs = v.map((p) => p[0]);
@@ -108,7 +112,7 @@ function shoreLineOf(v: Outline): ShoreLine {
   return { v: o, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
 }
 
-// The nearest dry ground, for anything that would otherwise end up in deep water.
+/** The nearest dry ground, for anything that would otherwise end up in deep water. */
 export function ashore(s: State, x: number, y: number): Point {
   if (!deep(s, x, y)) return [x, y];
   for (let r = 8; r < s.w + s.h; r += 8) {

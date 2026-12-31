@@ -1,12 +1,16 @@
-// Lengths and angles that come out alike to the last bit in every browser, unlike the ones built into Math.
+// Lengths and angles. Online, every player runs this same simulation, so it must give identical results in every browser.
+// + - * / and sqrt are exact everywhere; the built-in sin, cos, atan2 and ** are not, so use these.
 
+/** How long the way (x, y) is. */
 export const lengthOf = (x: number, y: number) => Math.sqrt(x * x + y * y);
+
+/** A full turn, in radians. */
 export const TAU = Math.PI * 2;
 
-// Online, every player runs this same simulation, so it must give identical results in every browser.
-// + - * / and sqrt are exact everywhere; the built-in sin, cos, atan2 and ** are not, so use these.
+/** A quarter of a turn, in radians. */
 const QUARTER_TURN = Math.PI / 2;
 
+/** The sine of an angle within an eighth of a turn of 0. */
 const sinNearZero = (r: number) => {
   const q = r * r;
   return (
@@ -14,20 +18,24 @@ const sinNearZero = (r: number) => {
   );
 };
 
+/** The cosine of an angle within an eighth of a turn of 0. */
 const cosNearZero = (r: number) => {
   const q = r * r;
   return 1 - (q / 2) * (1 - (q / 12) * (1 - (q / 30) * (1 - (q / 56) * (1 - (q / 90) * (1 - q / 132)))));
 };
 
+/** The sine of an angle in radians. */
 export function sin(x: number): number {
   const k = Math.round(x / QUARTER_TURN);
   const r = x - k * QUARTER_TURN;
   const m = ((k % 4) + 4) % 4;
   return m === 0 ? sinNearZero(r) : m === 1 ? cosNearZero(r) : m === 2 ? -sinNearZero(r) : -cosNearZero(r);
 }
+
+/** The cosine of an angle in radians. */
 export const cos = (x: number): number => sin(x + QUARTER_TURN);
 
-// The angle of the way (x, y)
+/** The angle of the way (x, y), in radians. */
 export function atan2(y: number, x: number): number {
   const ax = Math.abs(x);
   const ay = Math.abs(y);
@@ -41,7 +49,10 @@ export function atan2(y: number, x: number): number {
   return y < 0 ? -a : a;
 }
 
-// Which way something lies, to within half a degree and without a root: good enough for the way troops face, which is worked out for everyone on the move.
+/**
+ * The angle of the way (x, y), to within half a degree and without a root: good enough for the way troops face, which is worked out for
+ * everyone on the move.
+ */
 export function roughAngle(y: number, x: number) {
   const ax = Math.abs(x);
   const ay = Math.abs(y);

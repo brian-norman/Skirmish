@@ -1,9 +1,10 @@
 // The numbers the game is balanced by, a few names for them, and which wars have rules of their own.
 import type { CastleRules, State } from './types.ts';
 
-/** The numbers the game is balanced by. One object that everyone shares, and that tests change in place. */
+/** What `RULES` looks like. */
 export type Rules = typeof RULES;
 
+/** The numbers the game is balanced by. One object that everyone shares, and that tests change in place. */
 export const RULES = {
   daySeconds: 45, // one lap of the clock at normal speed
   evening: 16, // from this hour to the new day it is night: a picture (render.ts), and bedtime for the Beekeeper (campaign.ts)
@@ -94,13 +95,22 @@ export const RULES = {
   // Each contour is a step up: an extra die against anyone on a lower one. Climbing goes at `up` of the usual speed and coming
   // down at `down`, in full when heading straight for or from the top, not at all along the slope or on the level top.
   hill: { on: true, rings: [1, 0.7, 0.4], up: 0.65, down: 1.35 },
-  // Lakes and the sea are too deep to enter: troops walk round. The rest of the country is chosen in `survey`.
+  // Lakes and the sea are too deep to enter: troops walk round. The rest of the country is chosen in `create`.
   water: { lakes: true, coast: true, margin: 26 }, // margin: how far from the shore a detour keeps
   neutrals: true, // unowned posts in the middle of the map
 };
-export const HOUR = RULES.daySeconds / 24;
-export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-export const NOBODY = -1; // instead of a player's id, when it is no player's
 
-// A mission of the campaign with rules of its own: no endgame, no wagons among the crates, no wear on walls. A `real` one is played by the rules of any other war.
+/** Seconds in an hour of the war, at normal speed. Worked out once, so a changed `RULES.daySeconds` does not change it. */
+export const HOUR = RULES.daySeconds / 24;
+
+/** What the days are called. A war begins on the first. */
+export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/** Instead of a player's id, when it is no player's. */
+export const NOBODY = -1;
+
+/**
+ * Is this a mission of the campaign with rules of its own: no endgame, no wagons among the crates, no wear on walls? A `real` one is played by
+ * the rules of any other war.
+ */
 export const tale = (s: State): boolean => !!s.mission && !s.mission.real;

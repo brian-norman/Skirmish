@@ -4,9 +4,10 @@ import { segDist, sideOfLine } from '../geometry.ts';
 import { RULES } from '../rules.ts';
 import type { RiverGrid, State } from '../types.ts';
 
-export const RIVER_SQUARE = 16; // squares for the sea and the lie of the land, and for the river
+/** The side of the squares that remember where the river is, in map units. */
+export const RIVER_SQUARE = 16;
 
-// How far it is to the middle of the river, 1e9 without one
+/** How far it is to the middle of the river, 1e9 without one. */
 export function riverDist(s: State, x: number, y: number): number {
   let m = 1e9;
   for (let i = 1; i < s.river.length; i++) {
@@ -17,6 +18,7 @@ export function riverDist(s: State, x: number, y: number): number {
   return m;
 }
 
+/** Is this on a bridge? */
 export function onBridge(s: State, x: number, y: number): boolean {
   const B = RULES.bridge;
   for (const [bx, by, ux, uy] of s.bridges) {
@@ -27,7 +29,7 @@ export function onBridge(s: State, x: number, y: number): boolean {
   return false;
 }
 
-// Whether a square is all river, all dry or both is worked out once, outside the state, like `deep`. A new river must be a new list.
+/** Whether a square is all river, all dry or both is worked out once, outside the state, like `deep`. A new river must be a new list. */
 export function riverGridOf(s: State): RiverGrid {
   const c = cacheOf(s);
   const half = RULES.river.width / 2;
@@ -40,6 +42,7 @@ export function riverGridOf(s: State): RiverGrid {
   return g;
 }
 
+/** Is this between the banks of the river, bridge or not? There must be a river. */
 function inRiver(s: State, x: number, y: number) {
   const g = riverGridOf(s);
   const half = g.half;
@@ -55,12 +58,12 @@ function inRiver(s: State, x: number, y: number) {
   return v === 3 ? riverDist(s, x, y) < half : v === 2;
 }
 
-// Does whoever stands here have to wade?
+/** Does whoever stands here have to wade? */
 export const inWater = (s: State, x: number, y: number): boolean =>
   s.river.length > 0 && inRiver(s, x, y) && !onBridge(s, x, y);
 
+/** How often a straight walk crosses the river. */
 export function riverCrossings(s: State, x1: number, y1: number, x2: number, y2: number) {
-  // how often a straight walk crosses the river
   let n = 0;
   const v = s.river;
   for (let i = 1; i < v.length; i++) {

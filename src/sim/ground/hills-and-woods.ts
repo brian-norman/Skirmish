@@ -6,10 +6,10 @@ import { ally } from '../players.ts';
 import { RULES } from '../rules.ts';
 import type { Circle, GroundGrid, PlayerId, State, Troop } from '../types.ts';
 
-// Forests and hills are made of circles, [x, y, r]. A bridge is [x, y, ux, uy]: its middle, and the way across.
+/** What a troop stands on when it is in a forest, in `Troop.land`. */
 export const WOOD = 1;
 
-// How many steps up a hill a place is
+/** How many steps up a hill a place is, 0 on the flat. `hills`: the only ones that can matter, if that is known. */
 export const height = (s: State, x: number, y: number, hills = s.hills): number => {
   let n = 0;
   const K = RULES.hill.rings;
@@ -20,8 +20,12 @@ export const height = (s: State, x: number, y: number, hills = s.hills): number 
     for (let i = K.length - 1; i >= n; i--) if (d < c[2] * K[i] * c[2] * K[i]) n = i + 1;
   }
   return n;
-}; // 0 on the flat
+};
 
+/**
+ * Which squares a forest (1) or a hill (2) reaches into, so that troops on plain ground need not ask every circle. Made again when there are other
+ * forests or hills: new ones must be a new list, or added to it.
+ */
 export function groundGridOf(s: State): GroundGrid {
   const c = cacheOf(s);
   let g = c.ground;
@@ -64,7 +68,7 @@ export function groundGridOf(s: State): GroundGrid {
   return g;
 }
 
-// How steeply a step in the direction (ux, uy) climbs: 1 straight up a hill, -1 straight down, 0 along it, on the flat or on the level top.
+/** How steeply a step in the direction (ux, uy) climbs: 1 straight up a hill, -1 straight down, 0 along it, on the flat or on the level top. */
 export function steepness(s: State, x: number, y: number, ux: number, uy: number, hills = s.hills) {
   const top = 1 - RULES.hill.rings[RULES.hill.rings.length - 1];
   let best = 0;
@@ -84,7 +88,7 @@ export function steepness(s: State, x: number, y: number, ux: number, uy: number
   return m && best < top ? ((m[0] - x) * ux + (m[1] - y) * uy) / md : 0;
 }
 
-// Can this player not see that troop? Only forests hide anyone.
+/** Can this player not see that troop? Only forests hide anyone. */
 export function hidden(s: State, t: Troop, pid: PlayerId): boolean {
   if (t.land !== WOOD || ally(s, t.o, pid)) return false;
   const R = RULES.wood.spot; // teammates share what they see

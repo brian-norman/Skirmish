@@ -5,7 +5,7 @@ import { ally, strength } from '../players.ts';
 import { NOBODY } from '../rules.ts';
 import type { PlayerId, State, Struct } from '../types.ts';
 
-// Losing your last base ends you: outposts go grey for anyone to take, walls fall, troops scatter.
+/** Losing your last base ends you: outposts go grey for anyone to take, walls fall, troops scatter. */
 export function knockOut(s: State, who: PlayerId, by: PlayerId, at: Struct) {
   const p = s.players[who];
   p.alive = p.stand = false;
@@ -43,7 +43,7 @@ export function knockOut(s: State, who: PlayerId, by: PlayerId, at: Struct) {
   }
 }
 
-// Giving up is only for the endgame. In a team the others fight on, and what was theirs goes grey.
+/** Giving up is only for the endgame. In a team the others fight on, and what was theirs goes grey. */
 export function concede(s: State, pid: PlayerId) {
   const p = s.players[pid];
   const b = s.structs.find((q) => q.k === 'base' && q.o === pid);

@@ -1,19 +1,22 @@
 // Everyone's steps: what they stand on, whom they see, where that makes them go, and what stops them.
-import { cacheOf, NO_ITEMS, GROUND_SQUARE } from '../cache.ts';
-import { roughAngle, lengthOf, TAU } from '../exact-math.ts';
-import { nearestPointOn, inAnyCircle } from '../geometry.ts';
-import { ashore, seaChartOf, deep, dryWay } from '../ground/deep-water.ts';
-import { steepness, height, groundGridOf, WOOD } from '../ground/hills-and-woods.ts';
-import { riverGridOf, inWater, RIVER_SQUARE } from '../ground/river.ts';
+import { cacheOf, GROUND_SQUARE, NO_ITEMS } from '../cache.ts';
+import { lengthOf, roughAngle, TAU } from '../exact-math.ts';
+import { inAnyCircle, nearestPointOn } from '../geometry.ts';
+import { ashore, deep, dryWay, seaChartOf } from '../ground/deep-water.ts';
+import { groundGridOf, height, steepness, WOOD } from '../ground/hills-and-woods.ts';
+import { inWater, RIVER_SQUARE, riverGridOf } from '../ground/river.ts';
 import { setRoute } from '../ground/ways.ts';
 import { RULES } from '../rules.ts';
 import { fillCloseSquares, nearestRival } from '../troop-grid.ts';
 import type { Circle, RiverGrid, SeaChart, State } from '../types.ts';
-import { wallGridOf, WALL_SQUARE } from '../wall-grid.ts';
+import { WALL_SQUARE, wallGridOf } from '../wall-grid.ts';
 import { jostle, PUSH } from './crowding.ts';
 import { findGap, wallInWay } from './walls-in-the-way.ts';
 
-export const STEPS_BETWEEN_LOOKS = 3; // steps between two thoughts of those who have nothing to do, and between two looks at the takeovers
+/** Steps between two thoughts of those who have nothing to do, and between two looks at the takeovers. */
+export const STEPS_BETWEEN_LOOKS = 3;
+
+/** Which ways to try, in turn, for whoever would step into deep water: how much of the step to keep, and how much of it to turn sideways. */
 const SHORE_SLIDES = [
   [0.7, 0.7],
   [0.7, -0.7],
@@ -21,13 +24,16 @@ const SHORE_SLIDES = [
   [0, -1],
 ];
 
-// Which squares a forest (1) or a hill (2) reaches into, so that troops on plain ground need not ask every circle, and which circles, for those who
-// are not on plain ground. New ones must be a new list, or added to it. Afterwards AT is the square asked about, or -1 off the map.
+/** The square that `circlesReaching` is asked about, -1 off the map. `move` sets it for each troop. */
 let squareAsked = -1;
 
+/**
+ * Which of the forests or hills in `list` reach into the square `squareAsked`, for those who are not on plain ground. All of them off the map.
+ * Worked out once for each square. `far`: how far a circle reaches, as a share of its radius.
+ */
 const circlesReaching = (s: State, list: Circle[], name: 'inWoods' | 'onHills', far: number) => {
   if (squareAsked < 0) return list;
-  const g = cacheOf(s).ground!; // whoever sets AT has called `lay`
+  const g = cacheOf(s).ground!; // whoever sets `squareAsked` has called `groundGridOf`
   const a = g[name][squareAsked];
   if (a) return a;
   const x = (Math.floor(squareAsked / g.rows) + 0.5) * GROUND_SQUARE;
@@ -37,12 +43,17 @@ const circlesReaching = (s: State, list: Circle[], name: 'inWoods' | 'onHills', 
   ));
 };
 
+/** Is this in a square that has been looked at, with no water in it? */
 const surelyDry = (g: RiverGrid | SeaChart, size: number, x: number, y: number) => {
   const i = Math.floor(x / size);
   const j = Math.floor(y / size);
   return i >= 0 && j >= 0 && i < g.cols && j < g.rows && g.cells[i * g.rows + j] === 1;
-}; // surely: a square that has been looked at, with no water in it
+};
 
+/**
+ * Moves everyone by `dt` seconds: takes in the ground they stand on and the nearest rival, turns and walks them, keeps them apart, and stops them
+ * at deep water and rival walls. Whoever has nothing to do is only looked at now and then.
+ */
 export function move(s: State, dt: number) {
   const T = RULES.troop;
   const g = cacheOf(s).troops!; // `step` has just filled it
@@ -59,7 +70,7 @@ export function move(s: State, dt: number) {
   const water = s.coast.length || s.lakes.length ? seaChartOf(s) : null;
   const fence = wallGridOf(s);
   // How far apart two can have been when the squares were filled and still be within 12 now: nobody goes further in a step than this.
-  // Whatever makes troops faster belongs in here, or now and then one is overlooked, too rarely for test/same.js to notice.
+  // Whatever makes troops faster belongs in here, or now and then one is overlooked, too rarely for tools/lab/same.js to notice.
   g.reach =
     12.1 +
     (T.speed *

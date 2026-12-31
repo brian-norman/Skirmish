@@ -11,10 +11,12 @@ import { wallGridOf } from '../wall-grid.ts';
 import { ringOf } from './crates.ts';
 import { wallBarringWagon } from './wagons.ts';
 
-// Idle troops look after their own, and their teammates': whoever stands closest goes to meet rivals who are at a building,
-// a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
-// pull down rival walls within reach. Rivals wading across are met on the bank, where an extra die still counts:
-// nobody goes in after them unless they have stopped there. Orders always come first.
+/**
+ * Idle troops look after their own, and their teammates': whoever stands closest goes to meet rivals who are at a building,
+ * a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
+ * pull down rival walls within reach. Rivals wading across are met on the bank, where an extra die still counts:
+ * nobody goes in after them unless they have stopped there. Orders always come first.
+ */
 export function rally(s: State) {
   const T = RULES.troop;
   const all = s.troops;
@@ -95,12 +97,13 @@ export function rally(s: State) {
     }
   }
 }
-let wallEnds = new Float64Array(1024);
-let idlePlaces = new Float64Array(1024); // one end of every rival wall, and where the idle are and belong: as plain numbers, which are quicker to go through
 
-// Send the idle troops nearest to each rival in `foes`, `helpers` at most
+/** One end of every rival wall, and where the idle are and belong: as plain numbers, which are quicker to go through. Made bigger when needed. */
+let wallEnds = new Float64Array(1024);
+let idlePlaces = new Float64Array(1024);
+
+/** Sends the idle troops nearest to each rival in `foes`, `helpers` at most, in the order of `foes`: of two as near the first goes. */
 function sendHelp(s: State, spare: Troop[], foes: Troop[]) {
-  // in this order, so that of two as near the first goes
   const T = RULES.troop;
   const H = T.help * T.help;
   const n = spare.length;
@@ -143,7 +146,7 @@ function sendHelp(s: State, spare: Troop[], foes: Troop[]) {
   }
 }
 
-// The wall nearest to where somebody stands, as long as it is near their post. 0 when there is none
+/** The wall nearest to where somebody stands, as long as it is near their post. 0 when there is none. `rally` has filled `wallEnds` from `walls`. */
 function wallToRaze(s: State, t: Troop, walls: Wall[]): WallId {
   const T = RULES.troop;
   const W = wallEnds;

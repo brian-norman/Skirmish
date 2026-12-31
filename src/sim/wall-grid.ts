@@ -3,8 +3,10 @@ import { cacheOf, NO_ITEMS } from './cache.ts';
 import { RULES } from './rules.ts';
 import type { State, WallGrid } from './types.ts';
 
+/** The side of the squares in which walls are found, in map units. */
 export const WALL_SQUARE = 60;
 
+/** Which walls are near each square, and each wall by its id. Made again when the walls have changed. */
 export function wallGridOf(s: State): WallGrid {
   const c = cacheOf(s);
   if (c.walls && c.list === s.walls) return c.walls; // a list swapped for another counts as changed
@@ -33,6 +35,7 @@ export function wallGridOf(s: State): WallGrid {
   return g;
 }
 
+/** The walls that may touch this place, and a few more. All of them for a place off the map. */
 export function wallsNear(s: State, x: number, y: number) {
   const g = wallGridOf(s);
   const i = Math.floor(x / WALL_SQUARE);

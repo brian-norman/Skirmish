@@ -2,7 +2,7 @@
 import { NOBODY, RULES } from '../rules.ts';
 import type { BlankOptions, State } from '../types.ts';
 
-// An empty map with players and nothing else. create() fills it by chance, campaign.ts by hand.
+/** An empty map with players and nothing else. create() fills it by chance, campaign.ts by hand. */
 export function blank({ players: n, w, h, seed = 1, colors = null, human = true }: BlankOptions): State {
   const s: State = {
     v: 1,

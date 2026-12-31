@@ -9,6 +9,10 @@ import { fillTroopGrid, TROOP_SQUARE } from '../troop-grid.ts';
 import type { State } from '../types.ts';
 import { knockOut } from './knock-out.ts';
 
+/**
+ * Moves on the takeover of every building with rivals near it, by `dt` seconds. A building that is taken changes hands at once, with a prize when
+ * its owner wore the crown, and whoever loses their last base is out.
+ */
 export function capture(s: State, dt: number) {
   let g = cacheOf(s).troops!; // filled before the troops moved, or after the last fight, and kept up with since
   for (const b of s.structs) {

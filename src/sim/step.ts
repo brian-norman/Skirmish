@@ -13,7 +13,7 @@ import { RULES } from './rules.ts';
 import { fillTroopGrid } from './troop-grid.ts';
 import type { State } from './types.ts';
 
-// Moves the war on by `dt` seconds, which is 1/30 wherever it has to come out alike. Does nothing once it is over.
+/** Moves the war on by `dt` seconds, which is 1/30 wherever it has to come out alike. Does nothing once it is over. */
 export function step(s: State, dt: number): void {
   if (s.over !== null) return;
   s.t += dt;

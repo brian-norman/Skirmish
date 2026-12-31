@@ -5,6 +5,10 @@ import { NOBODY, RULES, tale } from '../rules.ts';
 import type { PlayerId, State } from '../types.ts';
 import { sieging } from './siege.ts';
 
+/**
+ * Compares how strong everyone is, and gives and takes what follows from it: the crown, last stands, and the spur of whoever is behind in a duel.
+ * It also begins the endgame when that is due, and ends siege powers that have run out.
+ */
 export function judgeFortunes(s: State) {
   if (s.scripted) return; // the tutorial hands these out itself
   const might = s.players.map((p) => (p.alive ? strength(s, p.id) : 0));

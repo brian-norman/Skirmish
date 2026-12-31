@@ -1,21 +1,25 @@
-// The pieces that a land built of parts is put together from.
+// The pieces that a land built of parts is put together from. A field says how far inside the land a spot is, below 0 in the sea.
+// It is put together from round and long pieces of land (`landStrip`) with `joinFields`, and the sea is cut out of it with `cutField`.
+// `mould` finds the shore: where the field is 0.
 import { rnd } from '../chance.ts';
 import { cos, lengthOf, sin } from '../exact-math.ts';
 import { segDist } from '../geometry.ts';
 import type { Field, Point, State } from '../types.ts';
 
-// A field says how far inside the land a spot is, below 0 in the sea. It is put together from round and long pieces of land (`bar`, a circle when both
-// ends are the same) with `join`, which rounds off the corner where two meet, and the sea is cut out of it with `cut`. mould() finds the shore: where the field is 0.
+/** The field of a round or long piece of land: `r` round the line between two points, a circle when both are the same. */
 export const landStrip = (x: number, y: number, [ax, ay]: Point, [bx, by]: Point, r: number) =>
   r - segDist(x, y, ax, ay, bx, by);
 
+/** The field of two pieces of land together. It rounds off the corner where they meet. `k`: how widely, in map units. */
 export const joinFields = (a: number, b: number, k = 60) => {
   const h = Math.max(0, k - Math.abs(a - b));
   return Math.max(a, b) + (h * h) / (4 * k);
 };
+
+/** What is left of land `a` where it is also in `b`, with the corner rounded off in the same way. */
 export const cutField = (a: number, b: number, k = 60) => -joinFields(-a, -b, k);
 
-// Smooth chance, from -1 to 1, with bumps about `cell` across
+/** Smooth chance, from -1 to 1, with bumps about `cell` across. */
 export function noiseField(s: State, cell: number): Field {
   const n = Math.ceil(s.w / cell) + 2;
   const m = Math.ceil(s.h / cell) + 2;
@@ -33,10 +37,13 @@ export function noiseField(s: State, cell: number): Field {
     );
   };
 }
+
+/** The place at angle `a` from the middle of the map, `far` of the way to the edge. Asked for a map first, as many are wanted. */
 export const pointTowards =
   (s: State) =>
   (a: number, far: number): Point => [s.w / 2 + (cos(a) * far * s.w) / 2, s.h / 2 + (sin(a) * far * s.h) / 2];
 
+/** The field of an island that nearly fills the map: round when `square` is 0, with fuller corners towards 1. */
 export function islandField(s: State, x: number, y: number, square: number) {
   const u = (x - s.w / 2) / (s.w / 2 - 20);
   const v = (y - s.h / 2) / (s.h / 2 - 20);

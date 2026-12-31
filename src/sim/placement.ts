@@ -1,13 +1,13 @@
 // What may go where: why a building or a wall is refused at a place, and what stands there already.
 import { lengthOf } from './exact-math.ts';
-import { segDist, segmentGap, shortened, inAnyCircle } from './geometry.ts';
+import { inAnyCircle, segDist, segmentGap, shortened } from './geometry.ts';
 import { deep, shoreDist, shoresOf } from './ground/deep-water.ts';
 import { riverDist } from './ground/river.ts';
 import { ally } from './players.ts';
 import { RULES } from './rules.ts';
 import type { Obstacle, PlayerId, Segment, State, Struct, StructKind } from './types.ts';
 
-// Why a building cannot go here, or '' when it can.
+/** Why a building cannot go here, or '' when it can. */
 export function blockedAt(s: State, pid: PlayerId, k: StructKind | 'strike', x: number, y: number): Obstacle {
   const r = RULES[k].r;
   if (k === 'strike') return offMap(s, x, y) ? 'Off the map' : '';
@@ -27,9 +27,8 @@ export function blockedAt(s: State, pid: PlayerId, k: StructKind | 'strike', x: 
   return '';
 }
 
-// The same for a piece of wall
+/** Why a piece of wall cannot go here, or '' when it can. `also`: walls about to be laid before this one. */
 export function wallBlockedAt(s: State, pid: PlayerId, seg: Segment, also: Segment[] = []): Obstacle {
-  // `also`: walls about to be laid before this one
   const mx = (seg.x1 + seg.x2) / 2;
   const my = (seg.y1 + seg.y2) / 2;
   if (
@@ -65,9 +64,11 @@ export function wallBlockedAt(s: State, pid: PlayerId, seg: Segment, also: Segme
   }
   return '';
 }
+
+/** Is this beyond the edge of the map? */
 export const offMap = (s: State, x: number, y: number): boolean => x < 0 || y < 0 || x > s.w || y > s.h;
 
-// The building at a place, or within `pad` of it
+/** The building at a place, or within `pad` of it. */
 export function structAt(s: State, x: number, y: number, pad = 12): Struct | undefined {
   return s.structs.find((b) => lengthOf(b.x - x, b.y - y) < RULES[b.k].r + pad);
 }

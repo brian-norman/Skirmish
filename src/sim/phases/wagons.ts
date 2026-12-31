@@ -11,7 +11,10 @@ import type { Drop, PlayerId, Point, State, Troop, Walker, Wall } from '../types
 import { wallGridOf, wallsNear } from '../wall-grid.ts';
 import { openCrate, ringOf } from './crates.ts';
 
-// A wagon goes home with whoever has it to themselves, and those standing by it walk along. d.wp is its way, as a troop's.
+/**
+ * Moves a wagon by `dt` seconds. It goes home with whoever has it to themselves, and those standing by it walk along. `hauls`, a trick of the
+ * campaign (`trait` and GIFTS in campaign.ts), walks it home twice as fast. d.wp is its way, as a troop's.
+ */
 export function haul(s: State, d: Drop, who: PlayerId, dt: number) {
   const W = RULES.wagon;
   d.bar = 0;
@@ -61,7 +64,7 @@ export function haul(s: State, d: Drop, who: PlayerId, dt: number) {
   if (bar) {
     d.bar = bar.id;
     return;
-  } // see `barred`
+  } // see `wallBarringWagon`
   d.x += u;
   d.y += v;
   if (d.wp && l < 6) {
@@ -83,7 +86,7 @@ export function haul(s: State, d: Drop, who: PlayerId, dt: number) {
   }
 }
 
-// Where a wagon on its way will be in so many seconds
+/** Where a wagon on its way will be in so many seconds. */
 export function whither(d: Drop, secs: number): { x: number; y: number } {
   if (d.k !== 'wagon' || d.capBy < 0 || !d.to || d.bar) return d;
   let x = d.x;
@@ -99,7 +102,7 @@ export function whither(d: Drop, secs: number): { x: number; y: number } {
   return { x, y };
 }
 
-// The wall in the way of the wagon this troop is walking home, if there is one
+/** The wall in the way of the wagon this troop is walking home, if there is one. */
 export const wallBarringWagon = (s: State, t: Troop) => {
   if (t.moving) return null;
   const d = s.drops.find(

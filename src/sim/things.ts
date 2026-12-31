@@ -6,14 +6,14 @@ import { ashore } from './ground/deep-water.ts';
 import { NOBODY, RULES } from './rules.ts';
 import type { PlayerId, State, Struct, StructKind, Troop, Wall } from './types.ts';
 
-// Puts up a building, whatever is in the way
+/** Puts up a building, whatever is in the way. */
 export function addStruct(s: State, k: StructKind, o: PlayerId, x: number, y: number): Struct {
   const b: Struct = { id: s.next++, k, o, x, y, spawn: 0, capBy: NOBODY, cap: 0 };
   s.structs.push(b);
   return b;
 }
 
-// Puts up a piece of wall, whatever is in the way
+/** Puts up a piece of wall, whatever is in the way. */
 export function addWall(s: State, o: PlayerId, x1: number, y1: number, x2: number, y2: number): Wall {
   const w: Wall = { id: s.next++, o, x1, y1, x2, y2, hp: RULES.wall.hp };
   s.walls.push(w);
@@ -21,7 +21,7 @@ export function addWall(s: State, o: PlayerId, x1: number, y1: number, x2: numbe
   return w;
 }
 
-// Puts a troop on the map, on the nearest dry ground, with that place as its post
+/** Puts a troop on the map, on the nearest dry ground, with that place as its post. */
 export function addTroop(s: State, o: PlayerId, x: number, y: number): Troop {
   [x, y] = ashore(s, x, y);
   const t: Troop = {
