@@ -141,7 +141,6 @@ const NOT_YET = {
   'max-lines': ['src/main.ts', 'src/music.ts', 'src/net.ts', 'src/render.ts'],
   'max-lines-per-function': [
     'src/campaign/missions/masterpiece.ts',
-    'src/campaign/scripts/flock.ts',
     'src/main.ts',
     'src/music.ts',
     'src/render.ts',
@@ -253,7 +252,6 @@ const NOT_YET = {
     'src/campaign/notes.ts',
     'src/campaign/play.ts',
     'src/campaign/scripts/crates.ts',
-    'src/campaign/scripts/flock.ts',
     'src/campaign/scripts/heist.ts',
     'src/campaign/scripts/marches.ts',
     'src/campaign/scripts/mason.ts',
