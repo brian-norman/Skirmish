@@ -137,9 +137,6 @@ const NOT_YET = {
     'test/unit/pace.test.ts',
     'test/unit/practice-map.test.ts',
     'test/unit/teams.test.ts',
-    'worker/relay.ts',
-    'worker/stats.ts',
-    'worker/war.ts',
   ],
   'max-lines': [
     'src/ai.ts',
@@ -358,9 +355,6 @@ const NOT_YET = {
     'tools/lab/speed.js',
     'tools/lab/strategies.js',
     'tools/lab/tune.js',
-    'worker/relay.ts',
-    'worker/stats.ts',
-    'worker/war.ts',
   ],
 };
 

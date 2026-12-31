@@ -121,12 +121,12 @@ test('the past is forgotten when it gets long', () => {
   }
   expect
     .soft(
-      w.size <= KEEP &&
+      w.logLength <= KEEP &&
         w.low > 0 &&
         w.log[0][0] > w.low &&
         !w.fits(w.eras[0][0], w.low - 1) &&
         w.fits(w.eras[0][0], w.low),
-      `the past is forgotten when it gets long (${(w.size / 1e6).toFixed(1)} MB kept)`,
+      `the past is forgotten when it gets long (${(w.logLength / 1e6).toFixed(1)} MB kept)`,
     )
     .toBeTruthy();
 });
