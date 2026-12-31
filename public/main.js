@@ -18,7 +18,7 @@ const KIT = {
 };
 // A trick for the whole war, chosen on the first morning (RULES.perk). `about` must read as well for a rival as for you
 const PERKS = {
-  drill: { name: 'Drill', about: 'Charges after a much shorter run‑up' },
+  drill: { name: 'Drill', about: 'Rolls an extra die after a much shorter run‑up' },
   quick: { name: 'Quick hands', about: 'Opens crates in half the time' },
   mends: { name: 'Masons', about: 'Broken walls are rebuilt each morning, until the endgame' },
   hauls: { name: 'Fast wagons', about: 'Wagons roll home twice as fast', icon: 'wagon' },
