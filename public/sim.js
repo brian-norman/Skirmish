@@ -47,7 +47,7 @@ const RULES = {
   base:     { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
   castle:   { r: 23, captureHours: 6, attackRadius: 74, aura: 150 },
-  wall:     { length: 40, hp: 80, thick: 9, wear: 27 },   // hp = Z, one point per attacker per tick. Loses `wear` at dawn, unless it rings a base
+  wall:     { length: 40, hp: 80, thick: 9 },   // hp = Z, one point per attacker per tick. Stands until it is broken, or the endgame wears it down
   mend:     { clear: 24 },   // a player who `mends` gets broken walls back at dawn, except where a rival stands this close
   gate:     { radius: 132, segments: 20 },
   // Slow to wade (troop.wade), and whoever is in it never rolls an extra die.
@@ -92,7 +92,7 @@ function rnd(s) {
 // Teams. Everyone has one, their own number unless the war is played in teams, and nobody (-1) is a team of its own.
 const team = (s, o) => o < 0 ? NOBODY : s.players[o].team, ally = (s, a, b) => team(s, a) === team(s, b); // ally: the same player, or a teammate
 const d6 = s => 1 + Math.floor(rnd(s) * 6);
-// A mission of the campaign with rules of its own: no endgame, no wagons among the crates, no wear on walls. A `real` one is played by the rules of any other war.
+// A mission of the campaign with rules of its own: no endgame, no wagons among the crates. A `real` one is played by the rules of any other war.
 const tale = s => !!s.mission && !s.mission.real;
 function segDist(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy;
@@ -686,7 +686,7 @@ function deal(s) {
 }
 function morning(s) {
   const pair = s.morrow || deal(s); s.morrow = deal(s); // nothing was announced before the first dawn, or in an older save
-  if (!tale(s) || s.final !== null) crumble(s);
+  if (s.final !== null) crumble(s);
   for (const p of s.players) if (p.alive) {
     if (s.final === null) p.inv.wall += RULES.dailyWalls;
     p.offer = [...pair];
@@ -695,10 +695,9 @@ function morning(s) {
   }
   emit(s, 'day', { day: s.day });
 }
-// Walls out in the open last a few days. Those round a base of your side stand, until the endgame, when nothing stays walled in for long.
-const rings = (s, w) => s.structs.some(b => b.k === 'base' && b.o >= 0 && ally(s, b.o, w.o) && hyp((w.x1 + w.x2) / 2 - b.x, (w.y1 + w.y2) / 2 - b.y) < RULES.gate.radius + 12);
+// In the endgame nothing stays walled in for long.
 function crumble(s) {
-  for (const w of s.walls) if ((w.hp -= s.final !== null ? RULES.final.wear : rings(s, w) ? 0 : RULES.wall.wear) <= 0) { fell(s, w); emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
+  for (const w of s.walls) if ((w.hp -= RULES.final.wear) <= 0) { fell(s, w); emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
   s.walls = s.walls.filter(w => w.hp > 0); cache(s).walls = null;
 }
 // Whoever mends keeps the plan of every wall they lose, and has it back at dawn. Standing in the gap prevents it.
@@ -1116,7 +1115,7 @@ function disembark(s) {
   return s;
 }
 
-const Sim = { tale, inside, whither, ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, charging, mendGate, sieging, ringOf, rings, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
+const Sim = { tale, inside, whither, ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, charging, mendGate, sieging, ringOf, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);

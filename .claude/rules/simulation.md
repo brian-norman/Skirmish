@@ -36,7 +36,7 @@ What each rule does is in the comments in `RULES`, and as players read it, in `p
 
 - Wagons (`haul`) are drops that move. To send troops to meet one, read where it will be from `Sim.whither`, never from `d.x`.
 - Being taken stops a building training (`spawn`). It rewards small raids and keeps the middle of a war moving.
-- Walls wear at dawn (`crumble`), but never in the campaign's scripted missions. In the endgame all of them do, even around a base.
+- Walls stand until they are broken. Only in the endgame do they wear at dawn (`crumble`), all of them, even around a base.
 
 ## Teams
 
