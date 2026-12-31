@@ -4,12 +4,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import cp from 'node:child_process';
 import { chromium } from '@playwright/test';
 import { builtGame, serve } from '../../test/support/serve.ts';
-import { build } from '../build.js';
 import * as Sim from '../../src/sim.ts';
 import * as AI from '../../src/ai.ts';
+import { builtAt } from './versions.js';
 
 const ref = process.argv[2];
 const H = 1 / 30;
@@ -66,18 +65,6 @@ function scene([json, move, hour, N]) {
     ),
   );
 }
-// The game at another commit, ready to be served. One from when it was plain scripts in public/ needs no build.
-async function gameAt(ref) {
-  const from = path.join(tmp, 'then');
-  const to = path.join(tmp, 'dist');
-  fs.mkdirSync(from);
-  cp.execSync(`git archive ${JSON.stringify(ref)} | tar -x -C ${JSON.stringify(from)}`, {
-    cwd: path.join(import.meta.dirname, '../..'),
-  });
-  if (!fs.existsSync(path.join(from, 'src'))) return path.join(from, 'public');
-  await build({ root: from, to });
-  return to;
-}
 async function time(dir) {
   const game = await serve(dir);
   const browser = await chromium.launch();
@@ -116,7 +103,7 @@ async function time(dir) {
   const now = await time(await builtGame());
   let was = null;
   if (ref) {
-    was = await time(await gameAt(ref));
+    was = await time(await builtAt(ref, tmp));
   }
   console.log(
     `milliseconds a frame, in the middle and at worst, with ${wars.map((w) => JSON.parse(w).troops.length).join(' and ')} troops${ref ? `, and before (${ref})` : ''}`,

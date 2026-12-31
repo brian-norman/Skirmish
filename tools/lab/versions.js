@@ -86,6 +86,24 @@ export function mainFile(folder, name) {
 // One of the game's modules from such a folder. Every folder has a copy of its own, with its own RULES.
 export const load = (folder, name) => require(mainFile(folder, name));
 
+// The whole game at a commit, built into a new folder under `temporary` and ready to be served. A folder in place of a commit is taken as a
+// copy of the repository, to try something out in. One from when the game was plain scripts in public/ needs no build.
+export async function builtAt(ref, temporary) {
+  let from = path.resolve(ref);
+  if (!fs.existsSync(path.join(from, 'index.html'))) {
+    from = path.join(temporary, 'then');
+    fs.mkdirSync(from);
+    const archive = path.join(temporary, 'then.tar');
+    git('archive', '-o', archive, ref);
+    cp.execFileSync('tar', ['-xf', archive, '-C', from]);
+  }
+  if (!fs.existsSync(path.join(from, 'src'))) return path.join(from, 'public');
+  const { build } = await import('../build.js'); // Vite takes a moment to load, and the other scripts do not need it
+  const to = path.join(temporary, 'dist');
+  await build({ root: from, to });
+  return to;
+}
+
 // A script of somebody's own, which may be of either kind.
 export function loadScript(file) {
   const script = require(path.resolve(file));
