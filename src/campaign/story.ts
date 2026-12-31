@@ -25,8 +25,7 @@ import { towerMission } from './missions/tower.ts';
 import type { CharacterId, Mission, MissionId } from './state.ts';
 import type { Acquaintance, AnyMission, MissionDefinition, Wins } from './types.ts';
 
-// star: whose face stands for it on the line, if not the foe's. from: who asks. how: the one or two rules it turns on. tip: how to play it better, shown after a loss. won: who speaks at the end, and in what mood. Keep all of it short: people come to play.
-// piece: the place or thing it is about, as a picture beside the task and the goal. look: which piece a building or crate wears, if not its own. site: a tower going up.
+/** Every mission, in the order of the story. `MissionDefinition` says what each field is. Keep all that is said in them short: people come to play. */
 export const MISSIONS: AnyMission[] = [
   cratesMission,
   postsMission,
@@ -61,10 +60,11 @@ const CHAPTERS: Partial<Record<MissionId, string>> = {
 
 /** The chapter that a mission belongs to. */
 export const chapter = (id: string): string =>
-  MISSIONS.slice(0, index(id) + 1).reduce((c, m) => CHAPTERS[m.id] || c, '');
+  MISSIONS.slice(0, index(id) + 1).reduce((name, mission) => CHAPTERS[mission.id] || name, '');
 
 /** The mission with this id. None, if a save names one that is no more. */
-export const find = (id: string): MissionDefinition | undefined => MISSIONS.find((m) => m.id === id);
+export const find = (id: string): MissionDefinition | undefined =>
+  MISSIONS.find((mission) => mission.id === id);
 
 /** Whether this war is a mission. For the compiler: looking at `s.mission` by itself does not make a `State` a `MissionWar`. */
 export const isMissionWar = <War extends SeenWar>(s: War): s is War & { mission: Mission } => !!s.mission;
@@ -73,12 +73,12 @@ export const isMissionWar = <War extends SeenWar>(s: War): s is War & { mission:
 export const of = (s: Pick<MissionWar, 'mission'>): MissionDefinition => find(s.mission.id)!;
 
 /** The place of a mission in the story, from 0. */
-export const index = (id: string): number => MISSIONS.findIndex((m) => m.id === id);
+export const index = (id: string): number => MISSIONS.findIndex((mission) => mission.id === id);
 
 /** Whether a mission can be played: it is won, or the one before it is. */
 export const open = (id: string, done: Wins): boolean => {
-  const i = index(id);
-  return !!done[id] || i === 0 || !!done[MISSIONS[i - 1].id];
+  const place = index(id);
+  return !!done[id] || place === 0 || !!done[MISSIONS[place - 1].id];
 };
 
 /** The mission after this one, if there is one. */
@@ -86,14 +86,16 @@ export const next = (id: string): MissionDefinition | undefined => MISSIONS[inde
 
 /** Who the player has come across, in order, with what is said of them now and where they stand. */
 export function people(done: Wins): Acquaintance[] {
-  const all: CharacterId[] = [];
-  for (const m of MISSIONS) {
-    if (open(m.id, done)) {
-      for (const c of [m.from, m.foe, ...(m.pals || m.rivals || [])]) if (!all.includes(c)) all.push(c);
-    }
-  }
-  return all.map((id) => {
-    const [, side, text] = CAST[id].lore.filter(([m]) => !m || done[m]).pop()!;
+  const known = MISSIONS.filter((mission) => open(mission.id, done)).flatMap(castOf);
+  return [...new Set(known)].map((id) => {
+    const [, side, text] = CAST[id].lore.filter(([after]) => !after || done[after]).pop()!; // the first is said from the start
     return { id, side, text, ...CAST[id] };
   });
 }
+
+/** Everybody in a mission but the player, whoever asks for it first. */
+const castOf = (mission: AnyMission): CharacterId[] => [
+  mission.from,
+  mission.foe,
+  ...(mission.pals || mission.rivals || []),
+];
