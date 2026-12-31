@@ -1,18 +1,18 @@
 // The quickest ways, over bridges and round deep water, and setting a troop or a wagon on one.
-import { hyp } from '../exact-math.ts';
+import { lengthOf } from '../exact-math.ts';
 import { RULES } from '../rules.ts';
 import type { State, Turn, Walker, Way, Waypoint, Ways } from '../types.ts';
-import { chart, deep, dryWay, shoreDist, shores } from './deep-water.ts';
-import { fords } from './river.ts';
+import { seaChartOf, deep, dryWay, shoreDist, shoresOf } from './deep-water.ts';
+import { riverCrossings } from './river.ts';
 
 // Everywhere a detour can turn: both ends of each bridge, and points along the shores where the land bends round the water.
 // `far` is the quickest time between any two, `via` the first turn to take. Time is in units of dry walking.
-const slog = (s: State) => RULES.river.width * (1 / (s.wade || RULES.troop.wade) - 1);
-const leg = (s: State, a: number, b: number, c: number, d: number) =>
-  dryWay(s, a, b, c, d) ? hyp(c - a, d - b) + fords(s, a, b, c, d) * slog(s) : 1e9;
+const wadingDelay = (s: State) => RULES.river.width * (1 / (s.wade || RULES.troop.wade) - 1);
+const straightCost = (s: State, a: number, b: number, c: number, d: number) =>
+  dryWay(s, a, b, c, d) ? lengthOf(c - a, d - b) + riverCrossings(s, a, b, c, d) * wadingDelay(s) : 1e9;
 
-function ways(s: State): Ways {
-  const g = chart(s);
+function waysOf(s: State): Ways {
+  const g = seaChartOf(s);
   const W = g.ways;
   const key = s.bridges.length + (s.wade || 0);
   if (W && W.key === key && W.river === s.river && W.bridges === s.bridges) return W;
@@ -22,14 +22,14 @@ function ways(s: State): Ways {
   for (const [x, y, ux, uy] of s.bridges) {
     P.push([x + ux * h, y + uy * h, -uy, ux, 16], [x - ux * h, y - uy * h, -uy, ux, 16]);
   }
-  for (const v of shores(s)) {
+  for (const v of shoresOf(s)) {
     let px = 1e9;
     let py = 1e9;
     for (let i = 0; i < v.length; i++) {
       const a = v[(i + v.length - 1) % v.length];
       const b = v[i];
       const c = v[(i + 1) % v.length];
-      const l = hyp(c[0] - a[0], c[1] - a[1]) || 1;
+      const l = lengthOf(c[0] - a[0], c[1] - a[1]) || 1;
       let nx = -(c[1] - a[1]) / l;
       let ny = (c[0] - a[0]) / l;
       if (deep(s, b[0] + nx * 6, b[1] + ny * 6)) {
@@ -40,7 +40,7 @@ function ways(s: State): Ways {
       const x = b[0] + nx * m;
       const y = b[1] + ny * m;
       if (
-        hyp(x - px, y - py) < 58 ||
+        lengthOf(x - px, y - py) < 58 ||
         x < 12 ||
         y < 12 ||
         x > s.w - 12 ||
@@ -56,7 +56,7 @@ function ways(s: State): Ways {
   const n = P.length;
   const B = s.bridges.length * 2;
   const far = P.map((a, i) =>
-    P.map((b, j) => (i === j ? 0 : i < B && j === (i ^ 1) ? 2 * h : leg(s, a[0], a[1], b[0], b[1]))),
+    P.map((b, j) => (i === j ? 0 : i < B && j === (i ^ 1) ? 2 * h : straightCost(s, a[0], a[1], b[0], b[1]))),
   );
   const via = P.map(() => P.map((_, j) => j));
   for (let k = 0; k < n; k++) {
@@ -76,20 +76,20 @@ function ways(s: State): Ways {
 
 // The quickest way between two places, by bridges and round lakes. a and b are its first and last turns, or -1 when straight is best.
 export function quickest(s: State, x1: number, y1: number, x2: number, y2: number): Way {
-  let cost = leg(s, x1, y1, x2, y2);
+  let cost = straightCost(s, x1, y1, x2, y2);
   let a = -1;
   let b = -1;
-  const { P, far } = ways(s);
+  const { P, far } = waysOf(s);
   const ends: [last: number, cost: number][] = [];
   P.forEach((p, i) => {
-    if (hyp(p[0] - x2, p[1] - y2) >= cost) return;
-    const c = leg(s, p[0], p[1], x2, y2);
+    if (lengthOf(p[0] - x2, p[1] - y2) >= cost) return;
+    const c = straightCost(s, p[0], p[1], x2, y2);
     if (c < cost) ends.push([i, c]);
   });
   P.forEach((p, i) => {
-    const c = hyp(p[0] - x1, p[1] - y1);
+    const c = lengthOf(p[0] - x1, p[1] - y1);
     if (c >= cost || !ends.length) return;
-    const q = leg(s, x1, y1, p[0], p[1]);
+    const q = straightCost(s, x1, y1, p[0], p[1]);
     if (q >= cost) return;
     for (const [j, e] of ends) {
       const all = q + far[i][j] + e;
@@ -104,15 +104,15 @@ export function quickest(s: State, x1: number, y1: number, x2: number, y2: numbe
 }
 
 // Go round when the straight way is under deep water, or when a bridge is quicker than wading.
-export function route(s: State, t: Walker) {
+export function setRoute(s: State, t: Walker) {
   if (!s.bridges.length && !s.lakes.length && !s.coast.length) return;
-  if (fords(s, t.x, t.y, t.tx, t.ty) % 2 === 0 && dryWay(s, t.x, t.y, t.tx, t.ty)) return;
+  if (riverCrossings(s, t.x, t.y, t.tx, t.ty) % 2 === 0 && dryWay(s, t.x, t.y, t.tx, t.ty)) return;
   const q = quickest(s, t.x, t.y, t.tx, t.ty);
-  if (q.a >= 0) t.wp = turns(s, t, q.a, q.b);
+  if (q.a >= 0) t.wp = turnsBetween(s, t, q.a, q.b);
 }
 
-function turns(s: State, t: Walker, a: number, b: number) {
-  const { P, via } = ways(s);
+function turnsBetween(s: State, t: Walker, a: number, b: number) {
+  const { P, via } = waysOf(s);
   const lane = ((t.id % 3) - 1) * 13;
   const out: Waypoint[] = [];
   if (a < 0) return out;

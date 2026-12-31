@@ -1,8 +1,8 @@
 // The lands built of parts: the continents, the archipelago and the broken coast.
 import { rnd } from '../chance.ts';
-import { hyp, TAU } from '../exact-math.ts';
+import { lengthOf, TAU } from '../exact-math.ts';
 import type { Land, LandName, Point, State } from '../types.ts';
-import { bar, bumps, cut, island, join, spot } from './fields.ts';
+import { landStrip, noiseField, cutField, islandField, joinFields, pointTowards } from './fields.ts';
 
 // Each gives the field, and where the grey castles and posts go. posts: one for each gap between two bases, or the usual place. group: which region a seat belongs to.
 export const LANDS: Record<LandName, (s: State, a0: number) => Land> = {
@@ -17,10 +17,10 @@ export const LANDS: Record<LandName, (s: State, a0: number) => Land> = {
       while (g < k - 1 && i >= first(g + 1)) g++;
       return g;
     };
-    const at = spot(s);
+    const at = pointTowards(s);
     const mid: Point = [s.w / 2, s.h / 2];
-    const A = bumps(s, 230);
-    const B = bumps(s, 95);
+    const A = noiseField(s, 230);
+    const B = noiseField(s, 95);
     const wide = 92 + rnd(s) * 26;
     const open = Math.min(0.42, 1.5 / n);
     const land: [from: Point, to: Point, r: number][] = [[mid, mid, 150]];
@@ -34,8 +34,8 @@ export const LANDS: Record<LandName, (s: State, a0: number) => Land> = {
       const p = at(a, 0.53 + rnd(s) * 0.07);
       const dx = end[0] - mid[0];
       const dy = end[1] - mid[1];
-      const l = hyp(dx, dy);
-      const far = hyp(p[0] - mid[0], p[1] - mid[1]);
+      const l = lengthOf(dx, dy);
+      const far = lengthOf(p[0] - mid[0], p[1] - mid[1]);
       const half = (wide + far * open + 80) / l;
       const u = -dy * half;
       const v = dx * half;
@@ -54,12 +54,12 @@ export const LANDS: Record<LandName, (s: State, a0: number) => Land> = {
         const z = 46 * A(x, y) + 20 * B(x, y);
         const dx = x - mid[0];
         const dy = y - mid[1];
-        let f = island(s, x, y, 0.55) - 24 + z;
+        let f = islandField(s, x, y, 0.55) - 24 + z;
         for (const [u, v] of sounds) {
           const l = dx * u + dy * v;
-          f = cut(f, (l > 0 ? Math.abs(dx * v - dy * u) - l * open : hyp(dx, dy)) - wide + z);
+          f = cutField(f, (l > 0 ? Math.abs(dx * v - dy * u) - l * open : lengthOf(dx, dy)) - wide + z);
         }
-        for (const [p, q, r] of land) f = join(f, bar(x, y, p, q, r + z * 0.3), 80);
+        for (const [p, q, r] of land) f = joinFields(f, landStrip(x, y, p, q, r + z * 0.3), 80);
         return f;
       },
     };
@@ -67,14 +67,16 @@ export const LANDS: Record<LandName, (s: State, a0: number) => Land> = {
   // An island for everyone, a small one between each two neighbours with a post on it, and one in the middle with the castle, all joined by strips of land.
   isles(s, a0) {
     const n = s.players.length;
-    const at = spot(s);
+    const at = pointTowards(s);
     const mid: Point = [s.w / 2, s.h / 2];
-    const A = bumps(s, 150);
-    const B = bumps(s, 70);
+    const A = noiseField(s, 150);
+    const B = noiseField(s, 70);
     const B0 = s.structs.map((b): Point => [b.x, b.y]);
     const seats = Array.from({ length: n }, (_, i) => {
       const p = at(a0 + (i * TAU) / n, 0.7);
-      return B0.reduce((a, b) => (hyp(b[0] - p[0], b[1] - p[1]) < hyp(a[0] - p[0], a[1] - p[1]) ? b : a));
+      return B0.reduce((a, b) =>
+        lengthOf(b[0] - p[0], b[1] - p[1]) < lengthOf(a[0] - p[0], a[1] - p[1]) ? b : a,
+      );
     });
     const land: [from: Point, to: Point, r: number][] = [[mid, mid, 170 + n * 8]];
     const posts: Point[] = [];
@@ -90,7 +92,9 @@ export const LANDS: Record<LandName, (s: State, a0: number) => Land> = {
       field(x, y) {
         let f = -1e9;
         const z = 20 * A(x, y) + 8 * B(x, y);
-        for (const [p, q, r] of land) f = join(f, bar(x, y, p, q, r > 100 ? r + z : r + z * 0.4), 50);
+        for (const [p, q, r] of land) {
+          f = joinFields(f, landStrip(x, y, p, q, r > 100 ? r + z : r + z * 0.4), 50);
+        }
         return f;
       },
     };
@@ -98,15 +102,15 @@ export const LANDS: Record<LandName, (s: State, a0: number) => Land> = {
   // Inlets and lakes wherever chance puts them
   ragged(s) {
     const mid: Point = [s.w / 2, s.h / 2];
-    const A = bumps(s, 330);
-    const B = bumps(s, 150);
-    const C = bumps(s, 75);
+    const A = noiseField(s, 330);
+    const B = noiseField(s, 150);
+    const C = noiseField(s, 75);
     const low = 40 + rnd(s) * 40;
     return {
       field(x, y) {
         let f =
-          Math.min(170, island(s, x, y, 0.55)) * 0.9 - low + 150 * A(x, y) + 75 * B(x, y) + 22 * C(x, y);
-        for (const b of s.structs) f = join(f, bar(x, y, [b.x, b.y], mid, 92));
+          Math.min(170, islandField(s, x, y, 0.55)) * 0.9 - low + 150 * A(x, y) + 75 * B(x, y) + 22 * C(x, y);
+        for (const b of s.structs) f = joinFields(f, landStrip(x, y, [b.x, b.y], mid, 92));
         return f;
       },
     };

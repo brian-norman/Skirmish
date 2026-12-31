@@ -3,15 +3,15 @@ import type { Cache, State } from './types.ts';
 
 // Lookup tables live outside the state so the state stays plain JSON.
 const caches = new WeakMap<State, Cache>();
-let last: State | null = null;
-let lastCache: Cache | null = null; // asked for all the time, and nearly always for the same state
+let latestState: State | null = null;
+let latestCache: Cache | null = null; // asked for all the time, and nearly always for the same state
 
-export const cache = (s: State): Cache => {
-  if (s === last) return lastCache!; // the two are set together
+export const cacheOf = (s: State): Cache => {
+  if (s === latestState) return latestCache!; // the two are set together
   let c = caches.get(s);
   if (!c) caches.set(s, (c = { walls: null, troops: null }));
-  last = s;
-  return (lastCache = c);
+  latestState = s;
+  return (latestCache = c);
 };
-export const NONE: never[] = [];
-export const SC = 32;
+export const NO_ITEMS: never[] = [];
+export const GROUND_SQUARE = 32;

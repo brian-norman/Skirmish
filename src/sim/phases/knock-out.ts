@@ -1,5 +1,5 @@
 // Leaving the war, beaten or by giving up, and winning it when nobody else is left.
-import { cache } from '../cache.ts';
+import { cacheOf } from '../cache.ts';
 import { emit } from '../events.ts';
 import { ally, strength } from '../players.ts';
 import { NOBODY } from '../rules.ts';
@@ -33,7 +33,7 @@ export function knockOut(s: State, who: PlayerId, by: PlayerId, at: Struct) {
   for (const t of s.troops) if (t.o === who) emit(s, 'die', { x: t.x, y: t.y, o: who });
   s.troops = s.troops.filter((t) => t.o !== who);
   s.walls = s.walls.filter((w) => w.o !== who);
-  cache(s).walls = null;
+  cacheOf(s).walls = null;
   emit(s, 'out', { who, by, x: at.x, y: at.y, gave: !!p.gave });
   // One player, or one team, is left. s.over names one of the winners: ask ally() who else won.
   const left = s.players.filter((q) => q.alive);

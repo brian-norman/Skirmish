@@ -1,31 +1,31 @@
 // A new war: chooses a country, seats the players round it and fills it in, all by chance.
 import { rnd } from '../chance.ts';
-import { cos, hyp, sin, TAU } from '../exact-math.ts';
-import { deep, shoreDist, shores } from '../ground/deep-water.ts';
+import { cos, lengthOf, sin, TAU } from '../exact-math.ts';
+import { deep, shoreDist, shoresOf } from '../ground/deep-water.ts';
 import { quickest } from '../ground/ways.ts';
 import { blockedAt } from '../placement.ts';
-import { team } from '../players.ts';
+import { teamOf } from '../players.ts';
 import { NOBODY, RULES } from '../rules.ts';
 import { addStruct, addTroop, addWall } from '../things.ts';
 import type { Circle, ClimateName, CreateOptions, Land, Point, State } from '../types.ts';
 import { blank } from './blank.ts';
 import { CLIMATES, SHAPES } from './countries.ts';
-import { spot } from './fields.ts';
-import { ground, hill, lake, pond, wood } from './forms.ts';
-import { grow, patch } from './growth.ts';
+import { pointTowards } from './fields.ts';
+import { placeForm, hillGrowth, lakeGrowth, pondGrowth, woodGrowth } from './forms.ts';
+import { growForEveryone, growInRegion } from './growth.ts';
 import { LANDS } from './lands.ts';
 import { mould } from './mould.ts';
-import { makeCoast, pool } from './shores.ts';
-import { makeBridges, makeRiver, moat } from './waterways.ts';
+import { makeCoast, lakeOutline } from './shores.ts';
+import { makeBridges, makeRiver, makeMoat } from './waterways.ts';
 
-function draw<K extends string>(s: State, table: Record<K, { odds?: number }>): K {
+function drawByOdds<K extends string>(s: State, table: Record<K, { odds?: number }>): K {
   const ks = Object.keys(table) as K[]; // the tables have no other keys
   let q = rnd(s) * ks.reduce((n, k) => n + (table[k].odds || 1), 0);
   for (const k of ks) if ((q -= table[k].odds || 1) < 0) return k;
   return ks[0];
 }
 
-function scatter(s: State, k: 'barracks' | 'castle', x: number, y: number, reach: number) {
+function addNeutralNear(s: State, k: 'barracks' | 'castle', x: number, y: number, reach: number) {
   for (let i = 0; i < 90; i++) {
     const a = rnd(s) * TAU;
     const r = (reach * i) / 90;
@@ -33,8 +33,8 @@ function scatter(s: State, k: 'barracks' | 'castle', x: number, y: number, reach
     const py = y + sin(a) * r;
     if (
       !blockedAt(s, NOBODY, k, px, py) &&
-      (!shores(s).length || shoreDist(s, px, py) > 62) &&
-      s.structs.every((b) => hyp(b.x - px, b.y - py) > 165)
+      (!shoresOf(s).length || shoreDist(s, px, py) > 62) &&
+      s.structs.every((b) => lengthOf(b.x - px, b.y - py) > 165)
     ) {
       return addStruct(s, k, NOBODY, px, py);
     }
@@ -60,13 +60,13 @@ export function create({
   }
   const seat = s.players
     .map((p) => p.id)
-    .sort((a, b) => team(s, a) - team(s, b) || a - b)
+    .sort((a, b) => teamOf(s, a) - teamOf(s, b) || a - b)
     .reduce<number[]>((at, id, i) => {
       at[id] = i;
       return at;
     }, []); // where on the ring each player sits
-  let form = draw(s, SHAPES);
-  let air: ClimateName | 'mixed' = draw(s, CLIMATES);
+  let form = drawByOdds(s, SHAPES);
+  let air: ClimateName | 'mixed' = drawByOdds(s, CLIMATES);
   const luck = rnd(s);
   if (shape) form = shape;
   let mixed = luck < (form === 'continents' ? 0.85 : n > 4 ? 0.75 : n > 3 ? 0.4 : 0);
@@ -99,7 +99,7 @@ export function create({
   for (let k = 0; k < 6; k++) {
     const a = rnd(s) * TAU;
     const at = Array.from({ length: n }, (_, i) => home(a, i));
-    const apart = (p: Point, q: Point) => hyp(p[0] - q[0], p[1] - q[1]);
+    const apart = (p: Point, q: Point) => lengthOf(p[0] - q[0], p[1] - q[1]);
     const press = at.map((p) => at.reduce((t, q) => (p === q ? t : t + 1 / (apart(p, q) * apart(p, q))), 0));
     const e = n < 3 ? apart(...(at as [Point, Point])) / w : Math.min(...press) / Math.max(...press); // how much rivals bear down on each seat
     if (e > even) {
@@ -114,7 +114,7 @@ export function create({
   else if (F.coast) makeCoast(s, a0, F);
   if (F.mere) {
     const k = 0.8 + rnd(s) * 0.25;
-    s.lakes.push(pool(s, cx, cy, Math.min(w * 0.17, h * 0.24) * k, 0.05));
+    s.lakes.push(lakeOutline(s, cx, cy, Math.min(w * 0.17, h * 0.24) * k, 0.05));
   }
   for (const b of [...s.structs]) {
     const { x, y, o: i } = b;
@@ -136,7 +136,7 @@ export function create({
     }
   }
   const A = CLIMATES[mixed ? 'meadow' : (air as ClimateName)]; // `mixed` is set whenever `air` is that
-  if (F.heart === 'moat') moat(s);
+  if (F.heart === 'moat') makeMoat(s);
   else if (RULES.river.on && rnd(s) < A.river && !F.land && !F.dry) makeRiver(s, a0);
   if (RULES.neutrals) {
     if (F.mere) {
@@ -151,29 +151,29 @@ export function create({
         ) {
           r += 0.01;
         }
-        scatter(s, 'castle', cx + cos(a) * w * r, cy + sin(a) * h * r, 200);
+        addNeutralNear(s, 'castle', cx + cos(a) * w * r, cy + sin(a) * h * r, 200);
       }
     } else if (parts.castles) {
       for (const a of parts.castles) {
         let r = 0.3;
         let p: Point; // inland from the middle, as far as a castle needs
-        do p = spot(s)(a, (r += 0.01));
+        do p = pointTowards(s)(a, (r += 0.01));
         while (
           r < 0.7 &&
           (deep(s, ...p) ||
             shoreDist(s, ...p) < 105 ||
-            s.structs.some((b) => b.k === 'castle' && hyp(b.x - p[0], b.y - p[1]) < 330))
+            s.structs.some((b) => b.k === 'castle' && lengthOf(b.x - p[0], b.y - p[1]) < 330))
         );
-        scatter(s, 'castle', ...p, 200);
+        addNeutralNear(s, 'castle', ...p, 200);
       }
-    } else scatter(s, 'castle', cx, cy, 260);
+    } else addNeutralNear(s, 'castle', cx, cy, 260);
     for (let i = 0; i < n; i++) {
       if (parts.posts?.[i]) {
-        scatter(s, 'barracks', ...parts.posts[i], 260);
+        addNeutralNear(s, 'barracks', ...parts.posts[i], 260);
         continue;
       }
       const a = a0 + ((i + 0.5) * TAU) / n;
-      scatter(s, 'barracks', cx + cos(a) * w * 0.26, cy + sin(a) * h * 0.26, 260);
+      addNeutralNear(s, 'barracks', cx + cos(a) * w * 0.26, cy + sin(a) * h * 0.26, 260);
     }
   }
   if (F.heart === 'peak' && RULES.hill.on) {
@@ -182,7 +182,7 @@ export function create({
     s.hills.push([Math.round(cx), Math.round(cy), r]);
     for (let i = 0; i < 3; i++) {
       s.hills.push(
-        ...ground(
+        ...placeForm(
           [[r * 0.78, 0, r * (0.5 + rnd(s) * 0.12)]],
           cx,
           cy,
@@ -208,10 +208,10 @@ export function create({
       }
     }
   } // a clearing in the middle, for the castle
-  const flood = (c: Circle) => s.lakes.push(pool(s, c[0], c[1], c[2] / 1.12, 0.06)); // [x, y, r] is the room a lake may take up
+  const flood = (c: Circle) => s.lakes.push(lakeOutline(s, c[0], c[1], c[2] / 1.12, 0.06)); // [x, y, r] is the room a lake may take up
   if (RULES.water.lakes) {
     for (let k = A.lakes - (A.ponds && n > 5 ? 1 : 0); k > 0; k--) {
-      grow(s, a0, 'lake', A.ponds ? pond : lake(s, 150)).forEach(flood);
+      growForEveryone(s, a0, 'lake', A.ponds ? pondGrowth : lakeGrowth(s, 150)).forEach(flood);
     }
   }
   // Regions, on a mixed map: one between each two bases, of two to four kinds in turn. On the continents, one to each.
@@ -232,22 +232,22 @@ export function create({
     });
   const off = parts.group ? 0 : 0.5;
   if (RULES.water.lakes) {
-    each('lakes', 1, (i) => patch(s, a0, i + off, 'lake', lake(s, 230)).forEach(flood));
-    each('fens', 4, (i) => patch(s, a0, i + off, 'lake', pond).forEach(flood));
+    each('lakes', 1, (i) => growInRegion(s, a0, i + off, 'lake', lakeGrowth(s, 230)).forEach(flood));
+    each('fens', 4, (i) => growInRegion(s, a0, i + off, 'lake', pondGrowth).forEach(flood));
   }
   if (RULES.bridge.on && s.river.length) makeBridges(s, F.heart === 'moat' ? a0 : null);
   if (RULES.hill.on) {
-    each('highland', 3, (i) => s.hills.push(...patch(s, a0, i + off, 'hill', hill(84))));
-    each('ranges', 2, (i) => s.hills.push(...patch(s, a0, i + off, 'hill', hill(72, 'range'))));
+    each('highland', 3, (i) => s.hills.push(...growInRegion(s, a0, i + off, 'hill', hillGrowth(84))));
+    each('ranges', 2, (i) => s.hills.push(...growInRegion(s, a0, i + off, 'hill', hillGrowth(72, 'range'))));
     for (let k = 1 + A.hills - (n > 5 && A.hills > 0 ? 1 : 0); k > 0; k--) {
-      s.hills.push(...grow(s, a0, 'hill', hill(A.hills ? 82 : 74, A.form)));
+      s.hills.push(...growForEveryone(s, a0, 'hill', hillGrowth(A.hills ? 82 : 74, A.form)));
     }
   }
   if (RULES.wood.on) {
-    each('forest', 4, (i) => s.woods.push(...patch(s, a0, i + off, 'wood', wood(true))));
-    each('fens', 2, (i) => s.woods.push(...patch(s, a0, i + off, 'wood', wood(false, 'grove'))));
+    each('forest', 4, (i) => s.woods.push(...growInRegion(s, a0, i + off, 'wood', woodGrowth(true))));
+    each('fens', 2, (i) => s.woods.push(...growInRegion(s, a0, i + off, 'wood', woodGrowth(false, 'grove'))));
     for (let k = Math.max(1, (n < 3 ? 3 : n < 6 ? 2 : 1) + A.woods); k > 0; k--) {
-      s.woods.push(...grow(s, a0, 'wood', wood(A.big)));
+      s.woods.push(...growForEveryone(s, a0, 'wood', woodGrowth(A.big)));
     }
   }
   const B = s.structs.filter((b) => b.k === 'base');

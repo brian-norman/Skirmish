@@ -3,8 +3,8 @@ import { NOBODY, RULES } from './rules.ts';
 import type { PlayerId, State, TeamId } from './types.ts';
 
 // Teams. Everyone has one, their own number unless the war is played in teams, and nobody (-1) is a team of its own.
-export const team = (s: State, o: PlayerId): TeamId => (o < 0 ? NOBODY : s.players[o].team);
-export const ally = (s: State, a: PlayerId, b: PlayerId): boolean => team(s, a) === team(s, b); // ally: the same player, or a teammate
+export const teamOf = (s: State, o: PlayerId): TeamId => (o < 0 ? NOBODY : s.players[o].team);
+export const ally = (s: State, a: PlayerId, b: PlayerId): boolean => teamOf(s, a) === teamOf(s, b); // ally: the same player, or a teammate
 
 // How many troops somebody's buildings have room for
 export const housing = (s: State, pid: PlayerId): number =>

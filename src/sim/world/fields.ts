@@ -1,22 +1,22 @@
 // The pieces that a land built of parts is put together from.
 import { rnd } from '../chance.ts';
-import { cos, hyp, sin } from '../exact-math.ts';
+import { cos, lengthOf, sin } from '../exact-math.ts';
 import { segDist } from '../geometry.ts';
 import type { Field, Point, State } from '../types.ts';
 
 // A field says how far inside the land a spot is, below 0 in the sea. It is put together from round and long pieces of land (`bar`, a circle when both
 // ends are the same) with `join`, which rounds off the corner where two meet, and the sea is cut out of it with `cut`. mould() finds the shore: where the field is 0.
-export const bar = (x: number, y: number, [ax, ay]: Point, [bx, by]: Point, r: number) =>
+export const landStrip = (x: number, y: number, [ax, ay]: Point, [bx, by]: Point, r: number) =>
   r - segDist(x, y, ax, ay, bx, by);
 
-export const join = (a: number, b: number, k = 60) => {
+export const joinFields = (a: number, b: number, k = 60) => {
   const h = Math.max(0, k - Math.abs(a - b));
   return Math.max(a, b) + (h * h) / (4 * k);
 };
-export const cut = (a: number, b: number, k = 60) => -join(-a, -b, k);
+export const cutField = (a: number, b: number, k = 60) => -joinFields(-a, -b, k);
 
 // Smooth chance, from -1 to 1, with bumps about `cell` across
-export function bumps(s: State, cell: number): Field {
+export function noiseField(s: State, cell: number): Field {
   const n = Math.ceil(s.w / cell) + 2;
   const m = Math.ceil(s.h / cell) + 2;
   const v = Array.from({ length: n * m }, () => rnd(s) * 2 - 1);
@@ -33,14 +33,14 @@ export function bumps(s: State, cell: number): Field {
     );
   };
 }
-export const spot =
+export const pointTowards =
   (s: State) =>
   (a: number, far: number): Point => [s.w / 2 + (cos(a) * far * s.w) / 2, s.h / 2 + (sin(a) * far * s.h) / 2];
 
-export function island(s: State, x: number, y: number, square: number) {
+export function islandField(s: State, x: number, y: number, square: number) {
   const u = (x - s.w / 2) / (s.w / 2 - 20);
   const v = (y - s.h / 2) / (s.h / 2 - 20);
-  const round = hyp(u, v);
+  const round = lengthOf(u, v);
   const box = Math.sqrt(Math.sqrt(u * u * u * u + v * v * v * v));
   return ((1 - round + (round - box) * square) * s.h) / 2;
 }

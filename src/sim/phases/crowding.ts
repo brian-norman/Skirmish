@@ -1,11 +1,11 @@
 // Troops keeping out of each other's way.
 import { cos, sin } from '../exact-math.ts';
-import { FC, TC } from '../troop-grid.ts';
+import { CLOSE_SQUARE, TROOP_SQUARE } from '../troop-grid.ts';
 import type { Troop, TroopGrid } from '../types.ts';
 
 // Which way the neighbours of the troop at place `me` push, into PUSH. False when there are none. The order of a sum decides its last digit, and
 // every browser and every older version must agree on it: by square, column by column, then as in s.troops.
-const NEAR = new Int32Array(4096);
+const NEIGHBOURS = new Int32Array(4096);
 export const PUSH = new Float64Array(2); // NEAR: whoever stands within arm's reach
 
 export function jostle(g: TroopGrid, me: number, t: Troop, jumped: boolean) {
@@ -14,8 +14,8 @@ export function jostle(g: TroopGrid, me: number, t: Troop, jumped: boolean) {
   const y = Y[me];
   const first = jumped ? g.head : g.close;
   const next = jumped ? g.next : g.link;
-  const size = jumped ? TC : FC;
-  const wide = jumped ? TC : reach;
+  const size = jumped ? TROOP_SQUARE : CLOSE_SQUARE;
+  const wide = jumped ? TROOP_SQUARE : reach;
   const rows = jumped ? g.rows : g.closeRows;
   const cols = jumped ? g.cols : g.closeCols;
   let m = 0;
@@ -31,17 +31,17 @@ export function jostle(g: TroopGrid, me: number, t: Troop, jumped: boolean) {
         const dy = y - Y[q];
         if (dx * dx + dy * dy >= 144 || q === me || m >= 4096) continue;
         let k = m++;
-        while (k > 0 && (cell[NEAR[k - 1]] - cell[q] || NEAR[k - 1] - q) > 0) {
-          NEAR[k] = NEAR[k - 1];
+        while (k > 0 && (cell[NEIGHBOURS[k - 1]] - cell[q] || NEIGHBOURS[k - 1] - q) > 0) {
+          NEIGHBOURS[k] = NEIGHBOURS[k - 1];
           k--;
         }
-        NEAR[k] = q;
+        NEIGHBOURS[k] = q;
       }
     }
   }
   if (!m) return false;
   for (let k = 0; k < m; k++) {
-    const r = NEAR[k];
+    const r = NEIGHBOURS[k];
     const dx = x - X[r];
     const dy = y - Y[r];
     const q = dx * dx + dy * dy;

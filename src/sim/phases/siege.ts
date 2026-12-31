@@ -1,19 +1,19 @@
 // The siege crate of the endgame: when it comes, where it is fair to land it, and who has its power.
 import { rnd } from '../chance.ts';
 import { emit } from '../events.ts';
-import { hyp } from '../exact-math.ts';
-import { segDist, within } from '../geometry.ts';
-import { deep, shoreDist, shores } from '../ground/deep-water.ts';
+import { lengthOf } from '../exact-math.ts';
+import { segDist, inAnyCircle } from '../geometry.ts';
+import { deep, shoreDist, shoresOf } from '../ground/deep-water.ts';
 import { riverDist } from '../ground/river.ts';
 import { quickest } from '../ground/ways.ts';
-import { team } from '../players.ts';
+import { teamOf } from '../players.ts';
 import { NOBODY, RULES } from '../rules.ts';
 import type { PlayerId, Point, State, Struct } from '../types.ts';
 
 // Do walls break fast for this player just now? In the oldest saves `siege` can be missing: comparing with undefined is false, as it should be.
 export const sieging = (s: State, o: PlayerId): boolean => o >= 0 && s.players[o].siege! > s.t;
 
-export function sieges(s: State) {
+export function scheduleSiegeCrate(s: State) {
   const F = RULES.final;
   const D = RULES.daySeconds;
   if (s.final === null || s.scripted || s.t < s.siegeAt - F.fall) return;
@@ -43,15 +43,15 @@ export function sieges(s: State) {
 function fairSpot(s: State): Point | null {
   const F = RULES.final;
   const homes = [...new Set(s.players.filter((p) => p.alive).map((p) => p.team))].map((t) =>
-    s.structs.filter((b) => b.k === 'base' && b.o >= 0 && team(s, b.o) === t),
+    s.structs.filter((b) => b.k === 'base' && b.o >= 0 && teamOf(s, b.o) === t),
   );
   const edge = F.r + 20;
   const lead = (f: (b: Struct) => number) => Math.min(...homes[0].map(f)) - Math.min(...homes[1].map(f)); // how much further the first side has to go
   const wet = (x: number, y: number) =>
     s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + 30 ? 60 : 0;
   const lake = deep(s, s.w / 2, s.h / 2);
-  const middle = (x: number, y: number) => (lake ? 0 : 0.1 * hyp(x - s.w / 2, y - s.h / 2));
-  const tries = lake ? 640 : shores(s).length ? 480 : 160; // with water about, little ground is fair, so look harder
+  const middle = (x: number, y: number) => (lake ? 0 : 0.1 * lengthOf(x - s.w / 2, y - s.h / 2));
+  const tries = lake ? 640 : shoresOf(s).length ? 480 : 160; // with water about, little ground is fair, so look harder
   const apart = (f: (b: Struct) => number) => {
     const d = homes.map((h) => Math.min(...h.map(f)));
     return Math.max(...d) - Math.min(...d);
@@ -62,20 +62,20 @@ function fairSpot(s: State): Point | null {
       const x = Math.round(edge + rnd(s) * (s.w - 2 * edge));
       const y = Math.round(edge + rnd(s) * (s.h - 2 * edge));
       if (
-        within(s.woods, x, y, 30) ||
+        inAnyCircle(s.woods, x, y, 30) ||
         deep(s, x, y) ||
-        (shores(s).length && shoreDist(s, x, y) < (lake ? 45 : 70))
+        (shoresOf(s).length && shoreDist(s, x, y) < (lake ? 45 : 70))
       ) {
         continue;
       }
       if (
-        s.structs.some((b) => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + F.r : 80)) ||
-        s.drops.some((d) => hyp(d.x - x, d.y - y) < F.r + 80)
+        s.structs.some((b) => lengthOf(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + F.r : 80)) ||
+        s.drops.some((d) => lengthOf(d.x - x, d.y - y) < F.r + 80)
       ) {
         continue;
       }
       if (strict && s.walls.some((w) => segDist(x, y, w.x1, w.y1, w.x2, w.y2) < 45)) continue;
-      all.push([(homes.length > 2 ? apart : lead)((b) => hyp(b.x - x, b.y - y)), x, y]);
+      all.push([(homes.length > 2 ? apart : lead)((b) => lengthOf(b.x - x, b.y - y)), x, y]);
     }
     all.sort((a, b) => a[0] - b[0]);
     if (homes.length > 2) {

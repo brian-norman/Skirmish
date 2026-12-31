@@ -1,7 +1,7 @@
 // What may go where: why a building or a wall is refused at a place, and what stands there already.
-import { hyp } from './exact-math.ts';
-import { segDist, segSeg, shrink, within } from './geometry.ts';
-import { deep, shoreDist, shores } from './ground/deep-water.ts';
+import { lengthOf } from './exact-math.ts';
+import { segDist, segmentGap, shortened, inAnyCircle } from './geometry.ts';
+import { deep, shoreDist, shoresOf } from './ground/deep-water.ts';
 import { riverDist } from './ground/river.ts';
 import { ally } from './players.ts';
 import { RULES } from './rules.ts';
@@ -13,15 +13,17 @@ export function blockedAt(s: State, pid: PlayerId, k: StructKind | 'strike', x: 
   if (k === 'strike') return offMap(s, x, y) ? 'Off the map' : '';
   if (x < r + 16 || y < r + 16 || x > s.w - r - 16 || y > s.h - r - 16) return 'Off the map';
   if (s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + r + 4) return 'Water';
-  if (deep(s, x, y) || (shores(s).length && shoreDist(s, x, y) < r + 6)) return 'Water';
-  if (within(s.woods, x, y, r - 6)) return 'Trees are in the way';
+  if (deep(s, x, y) || (shoresOf(s).length && shoreDist(s, x, y) < r + 6)) return 'Water';
+  if (inAnyCircle(s.woods, x, y, r - 6)) return 'Trees are in the way';
   for (const b of s.structs) {
-    const d = hyp(b.x - x, b.y - y);
+    const d = lengthOf(b.x - x, b.y - y);
     if (d < RULES[b.k].r + r + 16) return 'Something is here';
     if (b.k === 'base' && !ally(s, b.o, pid) && d < RULES.gate.radius + r + 14) return 'Inside a rival gate';
   }
   for (const w of s.walls) if (segDist(x, y, w.x1, w.y1, w.x2, w.y2) < r + 9) return 'A wall is here';
-  for (const t of s.troops) if (!ally(s, t.o, pid) && hyp(t.x - x, t.y - y) < r + 4) return 'Troops are here';
+  for (const t of s.troops) {
+    if (!ally(s, t.o, pid) && lengthOf(t.x - x, t.y - y) < r + 4) return 'Troops are here';
+  }
   return '';
 }
 
@@ -50,10 +52,13 @@ export function wallBlockedAt(s: State, pid: PlayerId, seg: Segment, also: Segme
     if (d < RULES[b.k].r + 9) return 'Something is here';
     if (b.k === 'base' && !ally(s, b.o, pid) && d < RULES.gate.radius + 14) return 'Inside a rival gate';
   }
-  const mine = shrink(seg, 7);
+  const mine = shortened(seg, 7);
   for (const l of [s.walls, also]) {
     for (const w of l) {
-      if (hyp((w.x1 + w.x2) / 2 - mx, (w.y1 + w.y2) / 2 - my) < 60 && segSeg(mine, shrink(w, 7)) < 9) {
+      if (
+        lengthOf((w.x1 + w.x2) / 2 - mx, (w.y1 + w.y2) / 2 - my) < 60 &&
+        segmentGap(mine, shortened(w, 7)) < 9
+      ) {
         return 'A wall is here';
       }
     }
@@ -64,5 +69,5 @@ export const offMap = (s: State, x: number, y: number): boolean => x < 0 || y < 
 
 // The building at a place, or within `pad` of it
 export function structAt(s: State, x: number, y: number, pad = 12): Struct | undefined {
-  return s.structs.find((b) => hyp(b.x - x, b.y - y) < RULES[b.k].r + pad);
+  return s.structs.find((b) => lengthOf(b.x - x, b.y - y) < RULES[b.k].r + pad);
 }

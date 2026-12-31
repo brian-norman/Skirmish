@@ -1,16 +1,16 @@
 // One step of a war: the phases, in their order.
-import { bombs } from './phases/airstrikes.ts';
+import { landAirstrikes } from './phases/airstrikes.ts';
 import { battle } from './phases/battle.ts';
 import { capture } from './phases/capture.ts';
-import { fortunes } from './phases/fortunes.ts';
+import { judgeFortunes } from './phases/fortunes.ts';
 import { morning } from './phases/morning.ts';
-import { move, REST } from './phases/move.ts';
+import { move, STEPS_BETWEEN_LOOKS } from './phases/move.ts';
 import { rally } from './phases/rally.ts';
-import { sieges } from './phases/siege.ts';
+import { scheduleSiegeCrate } from './phases/siege.ts';
 import { spawn } from './phases/spawn.ts';
-import { supply } from './phases/supply.ts';
+import { runSupply } from './phases/supply.ts';
 import { RULES } from './rules.ts';
-import { gridTroops } from './troop-grid.ts';
+import { fillTroopGrid } from './troop-grid.ts';
 import type { State } from './types.ts';
 
 // Moves the war on by `dt` seconds, which is 1/30 wherever it has to come out alike. Does nothing once it is over.
@@ -24,21 +24,21 @@ export function step(s: State, dt: number): void {
     morning(s);
   }
   spawn(s, dt);
-  gridTroops(s);
+  fillTroopGrid(s);
   move(s, dt);
   s.battle += dt;
   if (s.battle >= RULES.battleTick) {
     s.battle -= RULES.battleTick;
-    gridTroops(s);
+    fillTroopGrid(s);
     battle(s);
-    gridTroops(s);
+    fillTroopGrid(s);
     rally(s);
   }
-  if (s.n % REST === 0) capture(s, dt * REST);
+  if (s.n % STEPS_BETWEEN_LOOKS === 0) capture(s, dt * STEPS_BETWEEN_LOOKS);
   if (s.over === null) {
-    sieges(s);
-    supply(s, dt);
-    bombs(s);
-    if (s.n % 30 === 0) fortunes(s);
+    scheduleSiegeCrate(s);
+    runSupply(s, dt);
+    landAirstrikes(s);
+    if (s.n % 30 === 0) judgeFortunes(s);
   }
 }

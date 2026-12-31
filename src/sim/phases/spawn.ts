@@ -7,14 +7,14 @@ import { HOUR, RULES } from '../rules.ts';
 import { addTroop } from '../things.ts';
 import type { BuildingRules, State } from '../types.ts';
 
-const COUNT = new Int32Array(32);
-const ROOM = new Int32Array(32); // by player, filled anew each time
+const TROOPS_BY_PLAYER = new Int32Array(32);
+const ROOM_BY_PLAYER = new Int32Array(32); // by player, filled anew each time
 
 export function spawn(s: State, dt: number) {
   const n = s.players.length;
   const T = s.troops;
-  const count = COUNT;
-  const room = ROOM;
+  const count = TROOPS_BY_PLAYER;
+  const room = ROOM_BY_PLAYER;
   for (let i = 0; i < n; i++) count[i] = room[i] = 0;
   for (let i = 0; i < T.length; i++) count[T[i].o]++;
   for (const b of s.structs) if (b.o >= 0) room[b.o] += RULES[b.k].houses || 0;

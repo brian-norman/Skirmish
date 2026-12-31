@@ -1,7 +1,7 @@
 // The river across a country or round its middle, and the bridges over it.
 import { rnd } from '../chance.ts';
-import { cos, hyp, sin, TAU } from '../exact-math.ts';
-import { deep, shoreDist, shores } from '../ground/deep-water.ts';
+import { cos, lengthOf, sin, TAU } from '../exact-math.ts';
+import { deep, shoreDist, shoresOf } from '../ground/deep-water.ts';
 import { riverDist } from '../ground/river.ts';
 import { RULES } from '../rules.ts';
 import type { Point, State } from '../types.ts';
@@ -50,7 +50,7 @@ export function makeRiver(s: State, a0: number) {
 }
 
 // A river that runs all the way round the middle of the map
-export function moat(s: State) {
+export function makeMoat(s: State) {
   const N = 44;
   const p = rnd(s) * TAU;
   const q = rnd(s) * TAU;
@@ -75,7 +75,7 @@ export function makeBridges(s: State, ring: number | null = null) {
       v[i][0] < s.w - 70 &&
       v[i][1] < s.h - 70 &&
       !deep(s, ...v[i]) &&
-      (!shores(s).length || shoreDist(s, ...v[i]) > 85)
+      (!shoresOf(s).length || shoreDist(s, ...v[i]) > 85)
     ) {
       on.push(i);
     }
@@ -87,16 +87,16 @@ export function makeBridges(s: State, ring: number | null = null) {
     const mid = (k + 0.5) / want + (k * 2 + 1 < want ? shift : k * 2 + 1 > want ? -shift : 0);
     const c = [s.w / 2 + cos(ring! + (k * TAU) / n) * s.w, s.h / 2 + sin(ring! + (k * TAU) / n) * s.h]; // only looked at with a ring
     const far = (i: number) =>
-      ring !== null ? hyp(v[i][0] - c[0], v[i][1] - c[1]) : Math.abs(on.indexOf(i) / on.length - mid);
+      ring !== null ? lengthOf(v[i][0] - c[0], v[i][1] - c[1]) : Math.abs(on.indexOf(i) / on.length - mid);
     const order = [...on].sort((a, b) => far(a) - far(b) || a - b);
     for (const i of order) {
       const [x, y] = v[i];
       const dx = v[i + 1][0] - v[i - 1][0];
       const dy = v[i + 1][1] - v[i - 1][1];
-      const l = hyp(dx, dy) || 1;
+      const l = lengthOf(dx, dy) || 1;
       if (
-        s.structs.some((b) => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + 70 : 100)) ||
-        s.bridges.some((b) => hyp(b[0] - x, b[1] - y) < (ring !== null ? 170 : 260))
+        s.structs.some((b) => lengthOf(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + 70 : 100)) ||
+        s.bridges.some((b) => lengthOf(b[0] - x, b[1] - y) < (ring !== null ? 170 : 260))
       ) {
         continue;
       }

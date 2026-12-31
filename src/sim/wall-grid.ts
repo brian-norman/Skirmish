@@ -1,32 +1,32 @@
 // Walls by the squares they reach into, to find quickly which are near.
-import { cache, NONE } from './cache.ts';
+import { cacheOf, NO_ITEMS } from './cache.ts';
 import { RULES } from './rules.ts';
 import type { State, WallGrid } from './types.ts';
 
-export const WC = 60;
+export const WALL_SQUARE = 60;
 
-export function wallGrid(s: State): WallGrid {
-  const c = cache(s);
+export function wallGridOf(s: State): WallGrid {
+  const c = cacheOf(s);
   if (c.walls && c.list === s.walls) return c.walls; // a list swapped for another counts as changed
   c.list = s.walls;
-  const cols = Math.ceil(s.w / WC);
-  const rows = Math.ceil(s.h / WC);
-  const g = (c.walls = { cols, rows, cells: Array(cols * rows).fill(NONE), byId: new Map() });
+  const cols = Math.ceil(s.w / WALL_SQUARE);
+  const rows = Math.ceil(s.h / WALL_SQUARE);
+  const g = (c.walls = { cols, rows, cells: Array(cols * rows).fill(NO_ITEMS), byId: new Map() });
   for (const w of s.walls) {
     g.byId.set(w.id, w);
     const p = RULES.wall.thick + 8;
     for (
-      let i = Math.max(0, Math.floor((Math.min(w.x1, w.x2) - p) / WC));
-      i <= Math.min(cols - 1, Math.floor((Math.max(w.x1, w.x2) + p) / WC));
+      let i = Math.max(0, Math.floor((Math.min(w.x1, w.x2) - p) / WALL_SQUARE));
+      i <= Math.min(cols - 1, Math.floor((Math.max(w.x1, w.x2) + p) / WALL_SQUARE));
       i++
     ) {
       for (
-        let j = Math.max(0, Math.floor((Math.min(w.y1, w.y2) - p) / WC));
-        j <= Math.min(rows - 1, Math.floor((Math.max(w.y1, w.y2) + p) / WC));
+        let j = Math.max(0, Math.floor((Math.min(w.y1, w.y2) - p) / WALL_SQUARE));
+        j <= Math.min(rows - 1, Math.floor((Math.max(w.y1, w.y2) + p) / WALL_SQUARE));
         j++
       ) {
         const k = i * rows + j;
-        g.cells[k] === NONE ? (g.cells[k] = [w]) : g.cells[k].push(w);
+        g.cells[k] === NO_ITEMS ? (g.cells[k] = [w]) : g.cells[k].push(w);
       }
     }
   }
@@ -34,8 +34,8 @@ export function wallGrid(s: State): WallGrid {
 }
 
 export function wallsNear(s: State, x: number, y: number) {
-  const g = wallGrid(s);
-  const i = Math.floor(x / WC);
-  const j = Math.floor(y / WC);
+  const g = wallGridOf(s);
+  const i = Math.floor(x / WALL_SQUARE);
+  const j = Math.floor(y / WALL_SQUARE);
   return i < 0 || j < 0 || i >= g.cols || j >= g.rows ? s.walls : g.cells[i * g.rows + j];
 }

@@ -1,12 +1,12 @@
 // Shores drawn as a line: a lake, and a coast with bays.
 import { rnd } from '../chance.ts';
-import { cos, hyp, sin, TAU } from '../exact-math.ts';
+import { cos, lengthOf, sin, TAU } from '../exact-math.ts';
 import { inside, segDist } from '../geometry.ts';
 import { RULES } from '../rules.ts';
 import type { Outline, Shape, State } from '../types.ts';
 
 // A lake with a wobbly shore, at most 1 + 2 * wild times r across.
-export function pool(s: State, x: number, y: number, r: number, wild: number) {
+export function lakeOutline(s: State, x: number, y: number, r: number, wild: number) {
   const a = rnd(s) * TAU;
   const b = rnd(s) * TAU;
   const long = 1 - rnd(s) * 0.22;
@@ -62,7 +62,7 @@ export function makeCoast(s: State, a0: number, F: Shape) {
     for (const b of bases) {
       const dx = x - b.x;
       const dy = y - b.y;
-      const l = hyp(dx, dy);
+      const l = lengthOf(dx, dy);
       const R = RULES.gate.radius + 62;
       if (l < R) {
         x = b.x + (dx / l) * R;
@@ -83,7 +83,7 @@ export function makeCoast(s: State, a0: number, F: Shape) {
         const d = segDist(b.x, b.y, ...p, ...q);
         if (d < RULES.gate.radius + 44) {
           for (const c of [p, q]) {
-            const l = hyp(c[0] - b.x, c[1] - b.y);
+            const l = lengthOf(c[0] - b.x, c[1] - b.y);
             for (const j of [0, 1]) {
               c[j] = Math.max(
                 10,

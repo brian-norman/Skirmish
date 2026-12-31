@@ -1,15 +1,15 @@
 // What idle troops do by themselves: help their neighbours, and pull down rival walls.
-import { hyp } from '../exact-math.ts';
+import { lengthOf } from '../exact-math.ts';
 import { segDist } from '../geometry.ts';
 import { dryWay } from '../ground/deep-water.ts';
 import { inWater } from '../ground/river.ts';
-import { ally, team } from '../players.ts';
+import { ally, teamOf } from '../players.ts';
 import { RULES } from '../rules.ts';
-import { nearestEnemy } from '../troop-grid.ts';
+import { nearestRival } from '../troop-grid.ts';
 import type { PlayerId, State, Troop, Wall, WallId } from '../types.ts';
-import { wallGrid } from '../wall-grid.ts';
+import { wallGridOf } from '../wall-grid.ts';
 import { ringOf } from './crates.ts';
-import { barred } from './wagons.ts';
+import { wallBarringWagon } from './wagons.ts';
 
 // Idle troops look after their own, and their teammates': whoever stands closest goes to meet rivals who are at a building,
 // a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
@@ -32,12 +32,12 @@ export function rally(s: State) {
     t.aid = null;
     if (!t.moving) idle[t.o].push(t);
   }
-  const byId = wallGrid(s).byId;
+  const byId = wallGridOf(s).byId;
   const posts: number[] = [];
   for (const b of s.structs) {
     if (b.o >= 0) {
       const r = RULES[b.k].attackRadius + 40;
-      posts.push(b.x, b.y, r * r, team(s, b.o));
+      posts.push(b.x, b.y, r * r, teamOf(s, b.o));
     }
   }
   for (let j = 0; j < all.length; j++) {
@@ -46,17 +46,17 @@ export function rally(s: State) {
     const ey = e.y;
     let upset = 0;
     const et = P[e.o].team;
-    const bar = barred(s, e);
+    const bar = wallBarringWagon(s, e);
     const w = (e.wall && byId.get(e.wall)) || (!e.moving && e.raze && byId.get(e.raze)) || bar;
     if (w && (e.wall || w === bar || segDist(ex, ey, w.x1, w.y1, w.x2, w.y2) < 17)) {
-      upset |= 1 << team(s, w.o);
+      upset |= 1 << teamOf(s, w.o);
     }
     for (let i = 0; i < posts.length; i += 4) {
       const u = posts[i] - ex;
       const v = posts[i + 1] - ey;
       if (u * u + v * v < posts[i + 2] && posts[i + 3] !== et) upset |= 1 << posts[i + 3];
     }
-    const n = nearestEnemy(s, e, T.contact * 1.5);
+    const n = nearestRival(s, e, T.contact * 1.5);
     if (n) upset |= 1 << P[n.o].team;
     if (upset) for (const p of P) if (upset & (1 << p.team)) foes[p.id].push(e);
   }
@@ -73,17 +73,17 @@ export function rally(s: State) {
       ? mine
       : mine.filter((t) => {
           for (let i = 0; i < at.length; i += 3) {
-            if (hyp(at[i] - t.x, at[i + 1] - t.y) < at[i + 2]) {
+            if (lengthOf(at[i] - t.x, at[i + 1] - t.y) < at[i + 2]) {
               t.raze = 0;
               return false;
             }
           }
           return true;
         });
-    if (F.length && free.length) help(s, free, F);
+    if (F.length && free.length) sendHelp(s, free, F);
     if (walls.length) {
-      let W = FLAT;
-      if (W.length < walls.length * 2) W = FLAT = new Float64Array(walls.length * 4);
+      let W = wallEnds;
+      if (W.length < walls.length * 2) W = wallEnds = new Float64Array(walls.length * 4);
       for (let i = 0; i < walls.length; i++) {
         W[i * 2] = walls[i].x1;
         W[i * 2 + 1] = walls[i].y1;
@@ -91,22 +91,22 @@ export function rally(s: State) {
     }
     for (const t of free) {
       if (t.aid) t.raze = 0;
-      else if (!(t.raze && byId.has(t.raze))) t.raze = walls.length ? razing(s, t, walls) : 0;
+      else if (!(t.raze && byId.has(t.raze))) t.raze = walls.length ? wallToRaze(s, t, walls) : 0;
     }
   }
 }
-let FLAT = new Float64Array(1024);
-let SPARE = new Float64Array(1024); // one end of every rival wall, and where the idle are and belong: as plain numbers, which are quicker to go through
+let wallEnds = new Float64Array(1024);
+let idlePlaces = new Float64Array(1024); // one end of every rival wall, and where the idle are and belong: as plain numbers, which are quicker to go through
 
 // Send the idle troops nearest to each rival in `foes`, `helpers` at most
-function help(s: State, spare: Troop[], foes: Troop[]) {
+function sendHelp(s: State, spare: Troop[], foes: Troop[]) {
   // in this order, so that of two as near the first goes
   const T = RULES.troop;
   const H = T.help * T.help;
   const n = spare.length;
   let left = n;
-  if (SPARE.length < n * 4) SPARE = new Float64Array(n * 8);
-  const S = SPARE;
+  if (idlePlaces.length < n * 4) idlePlaces = new Float64Array(n * 8);
+  const S = idlePlaces;
   for (let i = 0; i < n; i++) {
     const t = spare[i];
     const k = i * 4;
@@ -119,7 +119,7 @@ function help(s: State, spare: Troop[], foes: Troop[]) {
     if (!left) return;
     const ex = e.x;
     const ey = e.y;
-    const crossing = +(inWater(s, ex, ey) && (e.moving || hyp(e.tx - ex, e.ty - ey) > 14));
+    const crossing = +(inWater(s, ex, ey) && (e.moving || lengthOf(e.tx - ex, e.ty - ey) > 14));
     for (let k = 0; k < T.helpers; k++) {
       let best = -1;
       let bd = 1e18;
@@ -144,9 +144,9 @@ function help(s: State, spare: Troop[], foes: Troop[]) {
 }
 
 // The wall nearest to where somebody stands, as long as it is near their post. 0 when there is none
-function razing(s: State, t: Troop, walls: Wall[]): WallId {
+function wallToRaze(s: State, t: Troop, walls: Wall[]): WallId {
   const T = RULES.troop;
-  const W = FLAT;
+  const W = wallEnds;
   const tx = t.tx;
   const ty = t.ty;
   const far = T.raze + 45;

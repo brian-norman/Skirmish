@@ -1,6 +1,6 @@
 // What is in a crate, and how near one must be to open it.
 import { emit } from '../events.ts';
-import { cos, hyp, sin } from '../exact-math.ts';
+import { cos, lengthOf, sin } from '../exact-math.ts';
 import { ally, strength, troopCount } from '../players.ts';
 import { NOBODY, RULES } from '../rules.ts';
 import { addTroop } from '../things.ts';
@@ -48,7 +48,7 @@ export function openCrate(s: State, d: Drop, o: PlayerId) {
       .sort((a, b) => strength(s, b.id) - strength(s, a.id) || a.id - b.id)[0];
     const squad = s.troops
       .filter((t) => t.o === foe.id)
-      .sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y) || a.id - b.id);
+      .sort((a, b) => lengthOf(a.x - d.x, a.y - d.y) - lengthOf(b.x - d.x, b.y - d.y) || a.id - b.id);
     from = foe.id;
     for (const t of squad.slice(0, Math.min(R.turncoat, Math.ceil(squad.length / 2)))) {
       n++;

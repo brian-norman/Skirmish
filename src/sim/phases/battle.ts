@@ -1,18 +1,18 @@
 // A round of dice between rivals in contact, with what earns an extra die, and blows at walls.
-import { cache } from '../cache.ts';
-import { d6 } from '../chance.ts';
+import { cacheOf } from '../cache.ts';
+import { rollDie } from '../chance.ts';
 import { emit } from '../events.ts';
-import { cos, hyp, sin } from '../exact-math.ts';
+import { cos, lengthOf, sin } from '../exact-math.ts';
 import { segDist } from '../geometry.ts';
 import { inWater } from '../ground/river.ts';
 import { ally } from '../players.ts';
 import { RULES } from '../rules.ts';
-import { nearestEnemy } from '../troop-grid.ts';
+import { nearestRival } from '../troop-grid.ts';
 import type { State, Troop, Wall } from '../types.ts';
-import { wallGrid, wallsNear } from '../wall-grid.ts';
-import { fell } from '../walls.ts';
+import { wallGridOf, wallsNear } from '../wall-grid.ts';
+import { keepRubble } from '../walls.ts';
 import { sieging } from './siege.ts';
-import { barred } from './wagons.ts';
+import { wallBarringWagon } from './wagons.ts';
 
 // Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.ts): `drill` shortens the run-up of a charge, `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
 // Both `!` are for the oldest saves, where these can be missing: comparing with undefined is false, as it should be.
@@ -21,29 +21,29 @@ export const charging = (s: State, t: Troop): boolean =>
   RULES.charge.run *
     (s.players[t.o].drill ? 0.6 : 1) *
     (s.players[t.o].rush! > s.t ? RULES.supply.rushRun : 1);
-const inCastle = (s: State, t: Troop) =>
+const nearCastle = (s: State, t: Troop) =>
   s.structs.some(
-    (b) => b.k === 'castle' && ally(s, b.o, t.o) && hyp(b.x - t.x, b.y - t.y) < RULES.castle.aura,
+    (b) => b.k === 'castle' && ally(s, b.o, t.o) && lengthOf(b.x - t.x, b.y - t.y) < RULES.castle.aura,
   );
-const atBay = (s: State, t: Troop) =>
+const makingLastStand = (s: State, t: Troop) =>
   !!s.players[t.o].stand &&
-  s.structs.some((b) => b.k === 'base' && b.o === t.o && hyp(b.x - t.x, b.y - t.y) < RULES.stand.aura);
+  s.structs.some((b) => b.k === 'base' && b.o === t.o && lengthOf(b.x - t.x, b.y - t.y) < RULES.stand.aura);
 
 export function battle(s: State) {
   const seen = new Set<number>();
-  const wg = wallGrid(s);
+  const wg = wallGridOf(s);
   let broke = false;
   let died = false;
   for (const t of s.troops) {
     if (t.dead) continue;
-    const e = nearestEnemy(s, t, RULES.troop.contact);
+    const e = nearestRival(s, t, RULES.troop.contact);
     if (e) {
       const k = Math.min(t.id, e.id) * 1e7 + Math.max(t.id, e.id);
       if (seen.has(k)) continue;
       seen.add(k);
       // Risk dice: high roll wins. A castle, higher ground, a charge, a flank and a last stand each earn a second die, and the best one counts. In the water nothing does.
       // On a tie whoever has two or more of those wins, if the other has fewer; failing that, a flank; failing that, the side holding its ground, unless it is being charged; if both or neither are, nothing happens.
-      const d = hyp(e.x - t.x, e.y - t.y) || 1;
+      const d = lengthOf(e.x - t.x, e.y - t.y) || 1;
       const ux = (e.x - t.x) / d;
       const uy = (e.y - t.y) / d;
       const back = (v: Troop, side: number) => (cos(v.a) * ux + sin(v.a) * uy) * side < RULES.flank.side;
@@ -52,10 +52,12 @@ export function battle(s: State) {
       const ft = back(e, -1);
       const fe = back(t, 1);
       const why = (u: Troop, v: Troop, edge: number) =>
-        inWater(s, u.x, u.y) ? 0 : edge + +((u.high || 0) > (v.high || 0)) + +inCastle(s, u) + +atBay(s, u); // how many reasons for an extra die
+        inWater(s, u.x, u.y)
+          ? 0
+          : edge + +((u.high || 0) > (v.high || 0)) + +nearCastle(s, u) + +makingLastStand(s, u); // how many reasons for an extra die
       const roll = (n: number) => {
-        let r = d6(s);
-        for (; n > 0; n--) r = Math.max(r, d6(s));
+        let r = rollDie(s);
+        for (; n > 0; n--) r = Math.max(r, rollDie(s));
         return r;
       };
       const wt = why(t, e, +ct + +ft);
@@ -109,14 +111,14 @@ export function battle(s: State) {
       w =
         wallsNear(s, t.x, t.y).find(
           (v) => !ally(s, v.o, t.o) && segDist(t.x, t.y, v.x1, v.y1, v.x2, v.y2) < 17,
-        ) || barred(s, t);
+        ) || wallBarringWagon(s, t);
     }
     if (w && w.hp > 0 && (t.moving || (Math.floor(s.n / 15) + t.id) % RULES.troop.slack === 0)) {
       w.hp -= sieging(s, t.o) ? RULES.final.raze : 1;
       emit(s, 'hit', { x: t.x, y: t.y, o: w.o, id: w.id, by: t.id });
       if (w.hp <= 0) {
         broke = true;
-        fell(s, w);
+        keepRubble(s, w);
         emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o });
       }
     }
@@ -124,6 +126,6 @@ export function battle(s: State) {
   if (died) s.troops = s.troops.filter((t) => !t.dead);
   if (broke) {
     s.walls = s.walls.filter((w) => w.hp > 0);
-    cache(s).walls = null;
+    cacheOf(s).walls = null;
   }
 }

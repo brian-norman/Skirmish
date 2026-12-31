@@ -1,5 +1,5 @@
 // Putting new buildings, walls and troops on the map, without asking whether they may go there.
-import { cache } from './cache.ts';
+import { cacheOf } from './cache.ts';
 import { rnd } from './chance.ts';
 import { TAU } from './exact-math.ts';
 import { ashore } from './ground/deep-water.ts';
@@ -17,7 +17,7 @@ export function addStruct(s: State, k: StructKind, o: PlayerId, x: number, y: nu
 export function addWall(s: State, o: PlayerId, x1: number, y1: number, x2: number, y2: number): Wall {
   const w: Wall = { id: s.next++, o, x1, y1, x2, y2, hp: RULES.wall.hp };
   s.walls.push(w);
-  cache(s).walls = null;
+  cacheOf(s).walls = null;
   return w;
 }
 

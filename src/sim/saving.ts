@@ -5,7 +5,7 @@ import type { SavedState, State } from './types.ts';
 import { SHAPES } from './world/countries.ts';
 
 // A short fingerprint of a state, to notice if two players ever drift apart.
-const KINDS = ['barracks', 'castle', 'wall', 'strike'];
+const PIECE_ORDER = ['barracks', 'castle', 'wall', 'strike'];
 
 export function mark(s: State): number {
   let h = s.rng ^ s.n;
@@ -30,7 +30,7 @@ export function mark(s: State): number {
     for (const c of l) for (const v of c) f(v);
   }
   f(s.crown);
-  for (const k of s.morrow || []) f(KINDS.indexOf(k));
+  for (const k of s.morrow || []) f(PIECE_ORDER.indexOf(k));
   for (const p of s.players) {
     f(p.team);
     f(p.stand ? 1 : 0);
@@ -67,10 +67,10 @@ export function fit(s: SavedState): State {
     p.spur ??= 1;
     p.by ??= NOBODY;
   }
-  return disembark(s as State); // everything that can be missing from a `SavedState` is there now
+  return removeRetired(s as State); // everything that can be missing from a `SavedState` is there now
 }
 
-function disembark(s: State) {
+function removeRetired(s: State) {
   s.structs = s.structs.filter((b) => RULES[b.k]);
   if (s.place && !SHAPES[s.place[0]]) s.place[0] = 'mere';
   for (const t of s.troops) {

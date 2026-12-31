@@ -1,14 +1,14 @@
 // Wagons on their way home, and the walls that stop them.
 import { emit } from '../events.ts';
-import { hyp } from '../exact-math.ts';
+import { lengthOf } from '../exact-math.ts';
 import { segDist } from '../geometry.ts';
 import { deep } from '../ground/deep-water.ts';
 import { inWater } from '../ground/river.ts';
-import { quickest, route } from '../ground/ways.ts';
+import { quickest, setRoute } from '../ground/ways.ts';
 import { ally } from '../players.ts';
 import { NOBODY, RULES } from '../rules.ts';
 import type { Drop, PlayerId, Point, State, Troop, Walker, Wall } from '../types.ts';
-import { wallGrid, wallsNear } from '../wall-grid.ts';
+import { wallGridOf, wallsNear } from '../wall-grid.ts';
 import { openCrate, ringOf } from './crates.ts';
 
 // A wagon goes home with whoever has it to themselves, and those standing by it walk along. d.wp is its way, as a troop's.
@@ -47,10 +47,10 @@ export function haul(s: State, d: Drop, who: PlayerId, dt: number) {
     d.wp = null;
     d.tx = b.x;
     d.ty = b.y;
-    route(s, d as Walker); // it has all of that now
+    setRoute(s, d as Walker); // it has all of that now
   }
   const [x, y] = d.wp ? d.wp[0] : [b.x, b.y];
-  const l = hyp(x - d.x, y - d.y);
+  const l = lengthOf(x - d.x, y - d.y);
   const m = Math.min(l, W.speed * (d.v || 1) * dt * (inWater(s, d.x, d.y) ? RULES.troop.wade * 1.5 : 1));
   const u = ((x - d.x) / (l || 1)) * m;
   const v = ((y - d.y) / (l || 1)) * m;
@@ -68,7 +68,7 @@ export function haul(s: State, d: Drop, who: PlayerId, dt: number) {
     d.wp.length > 1 ? d.wp.shift() : (d.wp = null);
   }
   for (const t of s.troops) {
-    if (t.o === who && !t.moving && hyp(t.x - d.x, t.y - d.y) < ringOf(d)) {
+    if (t.o === who && !t.moving && lengthOf(t.x - d.x, t.y - d.y) < ringOf(d)) {
       t.tx += u;
       t.ty += v;
       if (deep(s, t.tx, t.ty)) {
@@ -77,7 +77,7 @@ export function haul(s: State, d: Drop, who: PlayerId, dt: number) {
       }
     }
   }
-  if (hyp(b.x - d.x, b.y - d.y) < RULES.gate.radius) {
+  if (lengthOf(b.x - d.x, b.y - d.y) < RULES.gate.radius) {
     d.gone = true;
     openCrate(s, d, who);
   }
@@ -90,7 +90,7 @@ export function whither(d: Drop, secs: number): { x: number; y: number } {
   let y = d.y;
   let left = secs * RULES.wagon.speed * (d.v || 1);
   for (const [u, v] of [...(d.wp || []), [d.tx, d.ty] as Point]) {
-    const l = hyp(u - x, v - y);
+    const l = lengthOf(u - x, v - y);
     if (l >= left) return { x: x + ((u - x) / (l || 1)) * left, y: y + ((v - y) / (l || 1)) * left };
     left -= l;
     x = u;
@@ -100,11 +100,11 @@ export function whither(d: Drop, secs: number): { x: number; y: number } {
 }
 
 // The wall in the way of the wagon this troop is walking home, if there is one
-export const barred = (s: State, t: Troop) => {
+export const wallBarringWagon = (s: State, t: Troop) => {
   if (t.moving) return null;
   const d = s.drops.find(
-    (d) => d.bar && d.capBy >= 0 && ally(s, d.capBy, t.o) && hyp(d.x - t.x, d.y - t.y) < ringOf(d),
+    (d) => d.bar && d.capBy >= 0 && ally(s, d.capBy, t.o) && lengthOf(d.x - t.x, d.y - t.y) < ringOf(d),
   );
-  const w = d && wallGrid(s).byId.get(d.bar!);
+  const w = d && wallGridOf(s).byId.get(d.bar!);
   return w && !ally(s, w.o, t.o) ? w : null;
 };

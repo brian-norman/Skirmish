@@ -1,7 +1,7 @@
 // Telling the page what has happened, for whoever draws it, plays its sounds or reports it.
 import type { EventKind, EventMap, GameEvent, State } from './types.ts';
 
-const BIG = new Set<EventKind>([
+const NEVER_DROPPED = new Set<EventKind>([
   'take',
   'out',
   'over',
@@ -17,5 +17,5 @@ const BIG = new Set<EventKind>([
 ]); // never dropped, however busy the moment
 
 export const emit = <K extends EventKind>(s: State, k: K, o: EventMap[K]) => {
-  if (s.ev.length < 400 || BIG.has(k)) s.ev.push({ k, ...o } as GameEvent); // as `o` is what belongs to `k`
+  if (s.ev.length < 400 || NEVER_DROPPED.has(k)) s.ev.push({ k, ...o } as GameEvent); // as `o` is what belongs to `k`
 };

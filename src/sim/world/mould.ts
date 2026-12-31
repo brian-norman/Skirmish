@@ -1,9 +1,9 @@
 // From a field to shores: traces where the land ends.
-import { hyp } from '../exact-math.ts';
+import { lengthOf } from '../exact-math.ts';
 import { inside } from '../geometry.ts';
 import { RULES } from '../rules.ts';
 import type { Field, Outline, Point, State } from '../types.ts';
-import { join } from './fields.ts';
+import { joinFields } from './fields.ts';
 
 // The biggest land there is becomes the coast, and the water inside it lakes. Every base gets room to walk round its gate.
 export function mould(s: State, field: Field) {
@@ -18,7 +18,7 @@ export function mould(s: State, field: Field) {
       const x = i * q;
       const y = j * q;
       let v = field(x, y);
-      for (const b of bases) v = join(v, R - hyp(x - b.x, y - b.y), 40);
+      for (const b of bases) v = joinFields(v, R - lengthOf(x - b.x, y - b.y), 40);
       f[i * m + j] = Math.min(v, Math.min(x, s.w - x, y, s.h - y) - 14) || 1e-6;
     }
   }
@@ -73,7 +73,9 @@ export function mould(s: State, field: Field) {
     }
     const out: Outline = [];
     for (const p of v) {
-      if (!out.length || hyp(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) >= 34) out.push(p);
+      if (!out.length || lengthOf(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) >= 34) {
+        out.push(p);
+      }
     }
     return out.map((p) => p.map(Math.round) as Point); // two numbers stay two
   };

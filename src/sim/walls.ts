@@ -1,7 +1,7 @@
 // How walls wear at dawn, and how those who can mend get them back.
-import { cache } from './cache.ts';
+import { cacheOf } from './cache.ts';
 import { emit } from './events.ts';
-import { cos, hyp, sin, TAU } from './exact-math.ts';
+import { cos, lengthOf, sin, TAU } from './exact-math.ts';
 import { segDist } from './geometry.ts';
 import { wallBlockedAt } from './placement.ts';
 import { ally } from './players.ts';
@@ -16,27 +16,27 @@ export const rings = (s: State, w: Wall): boolean =>
       b.k === 'base' &&
       b.o >= 0 &&
       ally(s, b.o, w.o) &&
-      hyp((w.x1 + w.x2) / 2 - b.x, (w.y1 + w.y2) / 2 - b.y) < RULES.gate.radius + 12,
+      lengthOf((w.x1 + w.x2) / 2 - b.x, (w.y1 + w.y2) / 2 - b.y) < RULES.gate.radius + 12,
   );
 
 export function crumble(s: State) {
   for (const w of s.walls) {
     if ((w.hp -= s.final !== null ? RULES.final.wear : rings(s, w) ? 0 : RULES.wall.wear) <= 0) {
-      fell(s, w);
+      keepRubble(s, w);
       emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o });
     }
   }
   s.walls = s.walls.filter((w) => w.hp > 0);
-  cache(s).walls = null;
+  cacheOf(s).walls = null;
 }
 
 // Whoever mends keeps the plan of every wall they lose, and has it back at dawn. Standing in the gap prevents it.
-export const fell = (s: State, w: Wall) => {
+export const keepRubble = (s: State, w: Wall) => {
   const p = s.players[w.o];
   if (p?.mends) (p.rubble ||= []).push([w.x1, w.y1, w.x2, w.y2]);
 };
 
-export function mend(s: State, p: Player) {
+export function mendWalls(s: State, p: Player) {
   let n = 0;
   for (const w of s.walls) if (w.o === p.id) w.hp = RULES.wall.hp;
   p.rubble = (p.rubble || []).filter(([x1, y1, x2, y2]) => {
@@ -67,7 +67,7 @@ export function mendGate(s: State, o: PlayerId): void {
       y2: b.y + sin(q) * G.radius,
     };
     const old = s.walls.find(
-      (v) => v.o === o && hyp((v.x1 + v.x2 - w.x1 - w.x2) / 2, (v.y1 + v.y2 - w.y1 - w.y2) / 2) < 6,
+      (v) => v.o === o && lengthOf((v.x1 + v.x2 - w.x1 - w.x2) / 2, (v.y1 + v.y2 - w.y1 - w.y2) / 2) < 6,
     );
     if (old) old.hp = RULES.wall.hp;
     else if (

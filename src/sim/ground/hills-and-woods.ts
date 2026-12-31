@@ -1,7 +1,7 @@
 // Forests and hills: where they are, how high and how steep a place is, and whom a forest hides.
-import { cache, SC } from '../cache.ts';
-import { hyp } from '../exact-math.ts';
-import { within } from '../geometry.ts';
+import { cacheOf, GROUND_SQUARE } from '../cache.ts';
+import { lengthOf } from '../exact-math.ts';
+import { inAnyCircle } from '../geometry.ts';
 import { ally } from '../players.ts';
 import { RULES } from '../rules.ts';
 import type { Circle, GroundGrid, PlayerId, State, Troop } from '../types.ts';
@@ -22,8 +22,8 @@ export const height = (s: State, x: number, y: number, hills = s.hills): number 
   return n;
 }; // 0 on the flat
 
-export function lay(s: State): GroundGrid {
-  const c = cache(s);
+export function groundGridOf(s: State): GroundGrid {
+  const c = cacheOf(s);
   let g = c.ground;
   if (
     !g ||
@@ -37,8 +37,8 @@ export function lay(s: State): GroundGrid {
       hills: s.hills,
       nw: s.woods.length,
       nh: s.hills.length,
-      cols: Math.ceil(s.w / SC),
-      rows: Math.ceil(s.h / SC),
+      cols: Math.ceil(s.w / GROUND_SQUARE),
+      rows: Math.ceil(s.h / GROUND_SQUARE),
       cells: null!, // made just below, as it needs the size
       inWoods: [],
       onHills: [],
@@ -48,8 +48,16 @@ export function lay(s: State): GroundGrid {
     for (let i = 0; i < g.cols; i++) {
       for (let j = 0; j < g.rows; j++) {
         g.cells[i * g.rows + j] =
-          (within(s.woods, (i + 0.5) * SC, (j + 0.5) * SC, SC) ? 1 : 0) +
-          (s.hills.some((h) => hyp(h[0] - (i + 0.5) * SC, h[1] - (j + 0.5) * SC) < h[2] * most + SC) ? 2 : 0);
+          (inAnyCircle(s.woods, (i + 0.5) * GROUND_SQUARE, (j + 0.5) * GROUND_SQUARE, GROUND_SQUARE)
+            ? 1
+            : 0) +
+          (s.hills.some(
+            (h) =>
+              lengthOf(h[0] - (i + 0.5) * GROUND_SQUARE, h[1] - (j + 0.5) * GROUND_SQUARE) <
+              h[2] * most + GROUND_SQUARE,
+          )
+            ? 2
+            : 0);
       }
     }
   }
@@ -57,7 +65,7 @@ export function lay(s: State): GroundGrid {
 }
 
 // How steeply a step in the direction (ux, uy) climbs: 1 straight up a hill, -1 straight down, 0 along it, on the flat or on the level top.
-export function climb(s: State, x: number, y: number, ux: number, uy: number, hills = s.hills) {
+export function steepness(s: State, x: number, y: number, ux: number, uy: number, hills = s.hills) {
   const top = 1 - RULES.hill.rings[RULES.hill.rings.length - 1];
   let best = 0;
   let m: Circle | null = null;
@@ -65,7 +73,7 @@ export function climb(s: State, x: number, y: number, ux: number, uy: number, hi
   for (const c of hills) {
     const dx = c[0] - x;
     const dy = c[1] - y;
-    const d = hyp(dx, dy);
+    const d = lengthOf(dx, dy);
     const h = 1 - d / c[2];
     if (h > best) {
       best = h;
@@ -88,6 +96,6 @@ export function hidden(s: State, t: Troop, pid: PlayerId): boolean {
     }
   }
   return !s.structs.some(
-    (b) => ally(s, b.o, pid) && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius + 40,
+    (b) => ally(s, b.o, pid) && lengthOf(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius + 40,
   );
 }

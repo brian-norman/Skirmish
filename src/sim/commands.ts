@@ -1,8 +1,8 @@
 // What players can do. The only way for a person, a computer or the network to change a war.
 import { emit } from './events.ts';
-import { cos, hyp, sin } from './exact-math.ts';
+import { cos, lengthOf, sin } from './exact-math.ts';
 import { ashore } from './ground/deep-water.ts';
-import { route } from './ground/ways.ts';
+import { setRoute } from './ground/ways.ts';
 import { concede } from './phases/knock-out.ts';
 import { blockedAt, offMap, structAt, wallBlockedAt } from './placement.ts';
 import { RULES } from './rules.ts';
@@ -47,7 +47,7 @@ export function order(s: State, pid: PlayerId, ids: Iterable<TroopId>, x: number
   const r0 = b ? RULES[b.k].r + 10 : 0;
   const list = s.troops
     .filter((t) => t.o === pid && set.has(t.id))
-    .sort((p, q) => hyp(p.x - x, p.y - y) - hyp(q.x - x, q.y - y));
+    .sort((p, q) => lengthOf(p.x - x, p.y - y) - lengthOf(q.x - x, q.y - y));
   list.forEach((t, i) => {
     const r = Math.sqrt(r0 * r0 + i * 58);
     const a = i * 2.39996;
@@ -59,7 +59,7 @@ export function order(s: State, pid: PlayerId, ids: Iterable<TroopId>, x: number
     t.best = 1e9;
     t.stuck = 0;
     t.wait = 0;
-    route(s, t);
+    setRoute(s, t);
   });
   return { x, y, n: list.length };
 }
@@ -74,7 +74,7 @@ export function choose(s: State, pid: PlayerId, i: 0 | 1): undefined {
 }
 
 // One door for every command, from a finger or from the network. Trust nothing that comes in.
-const num = (...v: unknown[]) =>
+const areNumbers = (...v: unknown[]) =>
   v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5);
 
 // What passes the checks is a `Command`. Returns something true when it did something, but for the morning's choice.
@@ -85,7 +85,7 @@ export function apply(
 ): OrderResult | Struct | Bomb | true | null | undefined {
   if (!Array.isArray(c) || !s.players[pid]) return null;
   const [k, ...v]: unknown[] = c; // below, `as number` is for what `num` has just looked at
-  if (k === 'go' && num(v[0], v[1]) && !offMap(s, v[0] as number, v[1] as number)) {
+  if (k === 'go' && areNumbers(v[0], v[1]) && !offMap(s, v[0] as number, v[1] as number)) {
     return order(
       s,
       pid,
@@ -94,7 +94,11 @@ export function apply(
       v[1] as number,
     );
   }
-  if (k === 'put' && (v[0] === 'barracks' || v[0] === 'castle' || v[0] === 'strike') && num(v[1], v[2])) {
+  if (
+    k === 'put' &&
+    (v[0] === 'barracks' || v[0] === 'castle' || v[0] === 'strike') &&
+    areNumbers(v[1], v[2])
+  ) {
     return place(s, pid, v[0], v[1] as number, v[2] as number);
   }
   if (k === 'wall' && Array.isArray(v[0])) {
@@ -102,9 +106,9 @@ export function apply(
       if (
         Array.isArray(w) &&
         w.length === 4 &&
-        num(...w) &&
-        hyp(w[2] - w[0], w[3] - w[1]) < RULES.wall.length * 1.1 &&
-        hyp(w[2] - w[0], w[3] - w[1]) > 8
+        areNumbers(...w) &&
+        lengthOf(w[2] - w[0], w[3] - w[1]) < RULES.wall.length * 1.1 &&
+        lengthOf(w[2] - w[0], w[3] - w[1]) > 8
       ) {
         placeWall(s, pid, { x1: w[0], y1: w[1], x2: w[2], y2: w[3] });
       }

@@ -1,9 +1,9 @@
 // Crates and wagons: when and where they come down, and who opens them.
 import { rnd } from '../chance.ts';
 import { emit } from '../events.ts';
-import { hyp } from '../exact-math.ts';
-import { segDist, within } from '../geometry.ts';
-import { deep, shoreDist, shores } from '../ground/deep-water.ts';
+import { lengthOf } from '../exact-math.ts';
+import { segDist, inAnyCircle } from '../geometry.ts';
+import { deep, shoreDist, shoresOf } from '../ground/deep-water.ts';
 import { riverDist } from '../ground/river.ts';
 import { ally, strength } from '../players.ts';
 import { NOBODY, RULES, tale } from '../rules.ts';
@@ -11,9 +11,9 @@ import type { CrateKind, Drop, Player, PlayerId, Point, State } from '../types.t
 import { openCrate, ringOf } from './crates.ts';
 import { haul } from './wagons.ts';
 
-const CRATES: CrateKind[] = ['reinforce', 'strike', 'rush', 'turncoat'];
+const CRATE_KINDS: CrateKind[] = ['reinforce', 'strike', 'rush', 'turncoat'];
 
-export function supply(s: State, dt: number) {
+export function runSupply(s: State, dt: number) {
   const R = RULES.supply;
   const live = s.players.filter((p) => p.alive);
   if (!R.on) return;
@@ -22,7 +22,7 @@ export function supply(s: State, dt: number) {
     if (spot) {
       // the four kinds come round in turn, shuffled
       if (!s.crates?.length) {
-        s.crates = [...CRATES];
+        s.crates = [...CRATE_KINDS];
         if (RULES.wagon.on && s.players.length >= RULES.wagon.from && !tale(s) && !s.coach) {
           s.crates.push('wagon');
         }
@@ -67,7 +67,7 @@ export function supply(s: State, dt: number) {
       const t = T[i];
       const u = t.x - dx;
       const v = t.y - dy;
-      if (!(u < ring && u > -ring && hyp(u, v) < ring)) continue;
+      if (!(u < ring && u > -ring && lengthOf(u, v) < ring)) continue;
       if (who < 0) who = t.o;
       else if (!ally(s, who, t.o)) {
         mixed = true;
@@ -112,25 +112,25 @@ function dropSpot(s: State, live: Player[]): Point | null {
     const luck = rnd(s) * 0.15;
     if (
       (s.river.length && riverDist(s, x, y) < RULES.river.width / 2 + 30) ||
-      within(s.woods, x, y, 30) ||
+      inAnyCircle(s.woods, x, y, 30) ||
       deep(s, x, y) ||
-      (shores(s).length && shoreDist(s, x, y) < 70)
+      (shoresOf(s).length && shoreDist(s, x, y) < 70)
     ) {
       continue;
     }
-    if (s.structs.some((b) => hyp(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + 80 : 105))) {
+    if (s.structs.some((b) => lengthOf(b.x - x, b.y - y) < (b.k === 'base' ? RULES.gate.radius + 80 : 105))) {
       continue;
     }
     if (
       s.walls.some((w) => segDist(x, y, w.x1, w.y1, w.x2, w.y2) < 45) ||
-      s.drops.some((d) => hyp(d.x - x, d.y - y) < 400)
+      s.drops.some((d) => lengthOf(d.x - x, d.y - y) < 400)
     ) {
       continue;
     }
     const near = live
       .map((p): [far: number, id: PlayerId] => [
         Math.min(
-          ...s.structs.filter((b) => b.o === p.id && b.k === 'base').map((b) => hyp(b.x - x, b.y - y)),
+          ...s.structs.filter((b) => b.o === p.id && b.k === 'base').map((b) => lengthOf(b.x - x, b.y - y)),
         ),
         p.id,
       ])
