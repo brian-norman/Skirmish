@@ -2,25 +2,27 @@
 import type { Card, LearnerView, SlipKind } from './types.ts';
 
 /**
- * What to say when something else happened than the learner meant. Nothing means carry on as before. The practice map uses it too, so `st` is a
- * card of either. `why`: what keeps a piece from standing there, for a `spot`.
+ * What to say when something else happened than the learner meant. Nothing means carry on as before. The practice map uses it too, so `card` is
+ * one of either. `why`: what keeps a piece from standing there, for a `spot`.
  */
 export function slip(
-  k: SlipKind,
-  e: Pick<LearnerView, 'sel' | 'touch'>,
-  st: Pick<Card, 'id' | 'tray' | 'all'>,
+  kind: SlipKind,
+  view: Pick<LearnerView, 'sel' | 'touch'>,
+  card: Pick<Card, 'id' | 'tray' | 'all'>,
   why?: string,
 ): string {
-  if (k === 'spot') {
-    return `${why}. ${st.tray === 'barracks' || st.tray === 'castle' ? 'Try the dotted ring.' : 'Try another place.'}`;
+  if (kind === 'spot') {
+    const hasRing = card.tray === 'barracks' || card.tray === 'castle';
+    return `${why}. ${hasRing ? 'Try the dotted ring.' : 'Try another place.'}`;
   }
-  if (k === 'off') return 'That is off the map. Tap somewhere on it.';
-  if (e.sel || !(st.all || st.id === 'gather')) return '';
-  if (k === 'free') return 'You let your troops go. Pick them up again, then click where they should go.';
-  if (k === 'tap') {
-    return `Nearly! ${e.touch ? 'Keep your finger down' : 'Keep the button down'} beside your troops. A circle grows and picks up everyone inside it.`;
+  if (kind === 'off') return 'That is off the map. Tap somewhere on it.';
+  // The others only matter to somebody who should pick up troops and has not.
+  if (view.sel || !(card.all || card.id === 'gather')) return '';
+  if (kind === 'free') return 'You let your troops go. Pick them up again, then click where they should go.';
+  if (kind === 'tap') {
+    return `Nearly! ${view.touch ? 'Keep your finger down' : 'Keep the button down'} beside your troops. A circle grows and picks up everyone inside it.`;
   }
-  if (k === 'drag' && st.id === 'gather') {
+  if (kind === 'drag' && card.id === 'gather') {
     return 'Dragging moves the map. To pick up troops, hold still beside them until the circle covers them.';
   }
   return '';

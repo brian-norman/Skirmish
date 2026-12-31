@@ -1,29 +1,56 @@
 // Who is who in the first war, and how to find things on its map.
-import type { CoachedWar, PlayerId, Point, State, Struct } from '../sim/types.ts';
+import type { CoachedWar, PlayerId, Point, State, Struct, Troop } from '../sim/types.ts';
 import type { LearnerView } from './types.ts';
 
-export const lengthOf = (x: number, y: number) => Math.sqrt(x * x + y * y);
+/** The learner. */
 export const ME = 0;
+/** The rival. */
 export const FOE = 1;
 
-export const boxAround = ([x, y]: Point, r: number): Point[] => [
-  [x - r, y - r],
-  [x + r, y + r],
-];
 /** Whatever stands somewhere. */
-type Place = { x: number; y: number };
-export const placeOf = (b: Place): Point => [b.x, b.y];
-// Theirs stands until the war is over and yours until you lose, so only `next` and `step` have to look whether it is there.
-export const baseOf = (s: State, o: PlayerId) => s.structs.find((b) => b.k === 'base' && b.o === o) as Struct;
-export const myTroops = (s: State) => s.troops.filter((t) => t.o === ME);
-export const rivalTroops = (s: State) => s.troops.filter((t) => t.o === FOE);
-export const areHeadingFor = (s: State, [x, y]: Point, r: number, n = 1) =>
-  myTroops(s).filter((t) => lengthOf(t.tx - x, t.ty - y) < r).length >= n;
-// It can change hands, but it always stands
-export const firstBarracks = (s: CoachedWar) =>
-  s.structs.find((b) => b.k === 'barracks' && b.x === s.coach.post[0] && b.y === s.coach.post[1])!;
+export interface Place {
+  x: number;
+  y: number;
+}
+
+/** How long the way (x, y) is. `Math.hypot` may differ between browsers, so it is worked out here. */
+export const lengthOf = (x: number, y: number) => Math.sqrt(x * x + y * y);
+/** How far apart two places are. */
 export const distance = (a: Place, b: Place) => lengthOf(a.x - b.x, a.y - b.y);
-export const nearestTo = <T extends Place>(list: T[], to: Place) =>
-  list.reduce<T | null>((m, b) => (!m || distance(b, to) < distance(m, to) ? b : m), null);
-export const selectAndTap = (e: LearnerView) => (e.sel ? 'Tap' : 'Select all your troops, then tap');
-export const nameOf = (b: Struct) => (b.k === 'base' ? 'base' : b.k);
+/** Whichever of these is nearest to a place, the first of them if several are, or null when there are none. */
+export const nearestTo = <Item extends Place>(list: Item[], place: Place) =>
+  list.reduce<Item | null>(
+    (nearest, item) => (!nearest || distance(item, place) < distance(nearest, place) ? item : nearest),
+    null,
+  );
+
+/** Where something stands, as a point. */
+export const pointOf = (place: Place): Point => [place.x, place.y];
+/** Two corners of the square round a place, for the camera to show it all. */
+export const boxAround = ([x, y]: Point, radius: number): Point[] => [
+  [x - radius, y - radius],
+  [x + radius, y + radius],
+];
+
+/** Somebody's base, if it still stands. */
+export const findBase = (s: State, owner: PlayerId): Struct | undefined =>
+  s.structs.find((struct) => struct.k === 'base' && struct.o === owner);
+/**
+ * Somebody's base. Theirs stands until the war is over and yours until you lose, so only `next` and `step` have to look whether it is there
+ * (`findBase`).
+ */
+export const baseOf = (s: State, owner: PlayerId): Struct => findBase(s, owner)!;
+/** The grey barracks that the basics are about. It can change hands, but it always stands. */
+export const firstBarracks = (s: CoachedWar): Struct =>
+  s.structs.find(
+    (struct) => struct.k === 'barracks' && struct.x === s.coach.post[0] && struct.y === s.coach.post[1],
+  )!;
+
+export const myTroops = (s: State): Troop[] => s.troops.filter((troop) => troop.o === ME);
+export const rivalTroops = (s: State): Troop[] => s.troops.filter((troop) => troop.o === FOE);
+/** Whether so many of the learner's troops, or one, are within `radius` of a place, or will be when they get where they are going. */
+export const areHeadingFor = (s: State, [x, y]: Point, radius: number, count = 1) =>
+  myTroops(s).filter((troop) => lengthOf(troop.tx - x, troop.ty - y) < radius).length >= count;
+
+/** What a card tells the learner to do before the name of a place. */
+export const selectAndTap = (view: LearnerView) => (view.sel ? 'Tap' : 'Select all your troops, then tap');

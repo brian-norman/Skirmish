@@ -1,65 +1,79 @@
 // The rival's part: they sleep while you learn, and come for a visit once a day after that.
 import * as Sim from '../sim.ts';
 import { RULES } from '../sim.ts';
-import { nearestTo, distance, FOE, rivalTroops, baseOf, ME, myTroops } from './finding.ts';
+import type { CoachedWar, CoachNotes, State } from '../sim/types.ts';
+import { distance, findBase, FOE, ME, myTroops, nearestTo, rivalTroops } from './finding.ts';
 import { learning } from './progress.ts';
-import type { State, Struct } from '../sim/types.ts';
 
-const DAY_SECONDS = RULES.daySeconds;
+const DAY = RULES.daySeconds;
+/** While you learn it gets no later than this share of the first day, well before the morning. */
+const LATEST_WHILE_LEARNING = 0.55;
+/** Seconds of war before the first crate. */
+const QUIET = 70;
 
-const FIRST_CRATE_AFTER = 70; // seconds of war before the first crate
-const FIRST_VISIT_DAY = 2;
-const VISIT_TIME = 0.4;
+// From this day (0 is the first) the rival comes once a day,
+const FIRST_VISIT = 2;
+// at this time of day, a share,
+const VISIT_AT = 0.4;
+// but not within so many seconds of waking up,
+const TIME_TO_WAKE_UP = 20;
+// with so many, and so many more each day.
 const FIRST_BAND = 5;
-const MORE_EACH_DAY = 3; // from this day (0 is the first) the rival comes once a day at this time, with so many, and so many more each day
+const MORE_EACH_DAY = 3;
+/** So many stay at home. */
+const STAY_AT_HOME = 6;
+/** With somebody of yours this near to their base, they have other things to do. */
+const AT_THEIR_DOOR = 260;
 
-/** The rival's part, after Sim.step. They sleep while you learn, and the clock stops well before the first morning. Then they wake up, and come for a visit. */
+/**
+ * The rival's part, after Sim.step. They sleep while you learn, and the clock stops well before the first morning. Then they wake up, and come
+ * for a visit.
+ */
 export function step(s: State): void {
-  const q = s.coach;
-  if (!q || s.over !== null) return;
+  if (!isCoached(s) || s.over !== null) return;
   if (learning(s)) {
-    s.t = Math.min(s.t, DAY_SECONDS * 0.55);
+    s.t = Math.min(s.t, DAY * LATEST_WHILE_LEARNING);
     return;
   }
-  if (!q.free) {
-    q.free = s.t || 0.01;
-    s.players[FOE].ai = true;
-    s.nextDrop = s.t + FIRST_CRATE_AFTER;
-  }
-  if (s.day === 1 && s.players[ME].offer && !q.card) {
-    q.card = true;
+  const notes = s.coach;
+  if (!notes.free) wakeUp(s, notes);
+  if (s.day === 1 && s.players[ME].offer && !notes.card) {
+    // Buildings, which the learner knows by now
+    notes.card = true;
     s.players[ME].offer = ['barracks', 'castle'];
   }
-  if (
-    s.day >= FIRST_VISIT_DAY &&
-    s.day > (q.visit || 0) &&
-    s.t > Math.max((s.day + VISIT_TIME) * DAY_SECONDS, q.free + 20)
-  ) {
-    const b: Struct | undefined = baseOf(s, FOE);
-    const to =
-      b &&
-      nearestTo(
-        s.structs.filter((x) => x.o === ME),
-        b,
-      );
-    if (!to) return;
-    if (myTroops(s).some((t) => distance(t, b) < 260)) {
-      q.visit = s.day;
-      return;
-    } // you are at their door
-    const idle = rivalTroops(s)
-      .filter((t) => !t.moving)
-      .sort((a, c) => distance(a, to) - distance(c, to) || a.id - c.id);
-    const n = Math.min(FIRST_BAND + MORE_EACH_DAY * (s.day - FIRST_VISIT_DAY), idle.length - 6); // somebody stays at home
-    if (n >= FIRST_BAND) {
-      q.visit = s.day;
-      Sim.order(
-        s,
-        FOE,
-        idle.slice(0, n).map((t) => t.id),
-        to.x,
-        to.y,
-      );
-    }
+  if (isVisitDue(s, notes)) visit(s, notes);
+}
+
+const isCoached = (s: State): s is CoachedWar => !!s.coach;
+
+function wakeUp(s: State, notes: CoachNotes) {
+  notes.free = s.t || 0.01; // never 0, which would wake them again
+  s.players[FOE].ai = true;
+  s.nextDrop = s.t + QUIET;
+}
+
+const isVisitDue = (s: State, notes: CoachNotes) =>
+  s.day >= FIRST_VISIT &&
+  s.day > (notes.visit || 0) &&
+  s.t > Math.max((s.day + VISIT_AT) * DAY, (notes.free || 0) + TIME_TO_WAKE_UP);
+
+/** Sends a band to your building nearest to their base, or puts it off until there are enough. */
+function visit(s: State, notes: CoachNotes) {
+  const base = findBase(s, FOE);
+  const own = s.structs.filter((struct) => struct.o === ME);
+  const goal = base && nearestTo(own, base);
+  if (!goal) return;
+  if (myTroops(s).some((troop) => distance(troop, base) < AT_THEIR_DOOR)) {
+    notes.visit = s.day; // not today
+    return;
   }
+  const idle = rivalTroops(s)
+    .filter((troop) => !troop.moving)
+    .sort((a, b) => distance(a, goal) - distance(b, goal) || a.id - b.id);
+  const count = Math.min(FIRST_BAND + MORE_EACH_DAY * (s.day - FIRST_VISIT), idle.length - STAY_AT_HOME);
+  if (count < FIRST_BAND) return;
+  notes.visit = s.day;
+  const band = idle.slice(0, count).map((troop) => troop.id);
+  Sim.order(s, FOE, band, goal.x, goal.y);
 }

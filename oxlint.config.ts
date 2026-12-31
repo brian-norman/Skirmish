@@ -152,7 +152,6 @@ const NOT_YET = {
   ],
   'no-nested-ternary': [
     'src/campaign.ts',
-    'src/coach/**',
     'src/faces.ts',
     'src/main.ts',
     'src/music.ts',
@@ -209,7 +208,6 @@ const NOT_YET = {
   'no-shadow': [
     '.claude/skills/run-skirmish/driver.js',
     'src/campaign.ts',
-    'src/coach/**',
     'src/faces.ts',
     'src/main.ts',
     'src/music.ts',
@@ -251,7 +249,6 @@ const NOT_YET = {
   'id-length': [
     '.claude/skills/run-skirmish/driver.js',
     'src/campaign.ts',
-    'src/coach/**',
     'src/faces.ts',
     'src/guide.ts',
     'src/main.ts',
