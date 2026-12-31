@@ -4,7 +4,6 @@
 import { expect, test, vi } from 'vitest';
 import { War } from '../../worker/war.ts';
 
-const OURS = '../../src/net.ts';
 const LINES = {
   // ms one way, how much that varies, how often a message is held up and for how long
   wifi: [20, 10, 0, 0],
@@ -31,7 +30,8 @@ function realAgain() {
 // Every ride gets a net.ts of its own, as if the page had just been opened. It starts its timers as it loads, so the browser has to be there by then.
 async function freshNet(file) {
   vi.resetModules();
-  return (await import(file)).Net;
+  // Ours by its name, so that vitest --changed knows that this test needs it.
+  return (await (file ? import(file) : import('../../src/net.ts'))).Net;
 }
 
 async function ride(line, secs, file) {
@@ -202,7 +202,7 @@ test.each([
   { line: 'poor', stops: 3, lag: 900 },
 ])('ten minutes on a $line line', async ({ line, stops, lag }) => {
   const measure = (file) => ride(line, 600, file).finally(realAgain);
-  const r = await measure(OURS);
+  const r = await measure();
   const text = describeRide(line, r);
   expect.soft(r.back, text).toBe(0);
   expect.soft(r.lost, `${text}: orders lost`).toBeLessThan(3);

@@ -24,7 +24,7 @@ Whatever passes or fails is a test, in `test/`. Whatever prints numbers for peop
     npx playwright test play                    # one file. -g "a part of a test's name"
     npx playwright test net -g 'teams|coop'     # some of the online cases
     npm run test:changed                        # what differs from origin/main, or from the commit named after --
-    npm run coverage                            # which lines of src/ the tests in Node reach. A map, not a mark
+    npm run coverage                            # which lines of src/ the tests in Node reach. A map, not a mark. Takes seven minutes
 
 - **Checks are soft:** `expect.soft` lets a test go on after one that fails, so a failure names everything that is wrong. The words with it are what should be true.
 - **When a page test fails,** its screenshots, the errors of the page and what online pages were doing are in `test-results/`, and `npx playwright show-report` shows them.

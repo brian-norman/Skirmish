@@ -4,8 +4,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     // Whole wars take their time, and more of it when the computer is busy. Nothing there waits for a clock, so a slow test is no wrong one.
-    testTimeout: 10 * 60e3,
-    hookTimeout: 10 * 60e3,
+    testTimeout: 30 * 60e3,
+    hookTimeout: 30 * 60e3,
     // A test that checks nothing says nothing.
     expect: { requireAssertions: true },
     projects: [

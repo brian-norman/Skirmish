@@ -1,6 +1,9 @@
 // @ts-nocheck
 // Does the lab (tools/lab) measure what it says, and does its catalog of strategies cover every rule of the game?
 import { expect, test } from 'vitest';
+// The lab loads the game by itself. These tell vitest --changed that a change to it needs this test.
+import '../../src/sim.ts';
+import '../../src/ai.ts';
 import { gameOf, lived, loaded, play, rulesOf, tables, wars } from '../../tools/lab/lab.js';
 import * as M from '../../tools/lab/metrics.js';
 import * as P from '../../tools/lab/strategies.js';
