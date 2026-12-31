@@ -181,7 +181,7 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops in here until they 
                 crate: 'A supply crate is falling. Keep troops inside its ring, and rivals out, until it opens',
                 crown: 'The crown marks the strongest player. Take one of their buildings and fresh troops join you',
                 behind: 'You are behind, so your buildings train a little faster until you catch up',
-                final: 'The endgame has begun. Takeovers are twice as fast, and even walls round a base crumble. You can concede from the menu under the clock',
+                final: 'The endgame has begun. Takeovers are twice as fast, and all walls crumble. You can concede from the menu under the clock',
                 siege: `Whoever holds the siege crate's ring gets ${RULES.final.troops} troops and a day of siege power: walls fall much faster`,
                 dice: 'Every fight is a roll of the dice, and the higher number lives. An extra die means the best of two rolls counts',
                 twice: 'A golden die: your troops had two reasons for an extra die, like a castle and a hill, so they win ties too',
@@ -462,7 +462,7 @@ function dawn() {
   const p = s.players[ME]; Music.accent('dawn'); tool = null; view.gather = view.ghost = null; press = null;
   $('dawnTitle').textContent = Sim.DAYS[s.day % 7]; const now = s.final !== null && s.final >= s.day * RULES.daySeconds; // it began with this very morning, after the walls were handed out
   const wait = Sim.tale(s) || !RULES.final.on ? -1 : now ? 0 : RULES.final.late - s.day; // the endgame comes on this day at the latest
-  $('gift').textContent = s.final !== null && !now ? 'The endgame: no free walls, and those standing crumble.' : wait === 0 || wait === 1 ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}` : `You receive ${RULES.dailyWalls} walls.${!Sim.tale(s) && s.walls.some(w => w.o === ME && !Sim.rings(s, w)) ? ' Walls away from a base lose a third of their strength.' : ''}`;
+  $('gift').textContent = s.final !== null && !now ? 'The endgame: no free walls, and those standing crumble.' : wait === 0 || wait === 1 ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}` : `You receive ${RULES.dailyWalls} walls.`;
   $('cards').innerHTML = p.offer.map((k, i) => `<button type="button" data-i="${i}"><span>${icon(k)}</span><b>${k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name}</b><small>${KIT[k].about}</small></button>`).join('');
   $('morrow').hidden = !s.morrow;
   if (s.morrow) $('morrow').innerHTML = 'Tomorrow' + s.morrow.map(k => `<span role="img" aria-label="${KIT[k].name}" title="${KIT[k].name}">${icon(k)}</span>`).join('');
