@@ -1,14 +1,17 @@
-// @ts-nocheck
 // A small practice map and twelve tactics to try on it, for whoever wants them: the first war (coach.ts) teaches how to play. Each step finishes when you have done it.
 import * as Sim from './sim.ts';
+import type { Circle, Drop, PlayerId, Point, ShowDuel, State, Struct, Troop, TroopId } from './sim/types.ts';
+import type { LessonView, Places, Step } from './tutorial/types.ts';
+
+export type * from './tutorial/types.ts';
 
 const ME = 0;
 const RED = 1;
 const { RULES } = Sim;
 const hyp = Math.hypot;
-let P; // where things are on this map
-function lay(portrait) {
-  // also needed on its own, to come back to a saved lesson
+let P: Places; // where things are on this map
+/** Decides where things are. `build` does it too, so this is only needed on its own to come back to a saved lesson. */
+function lay(portrait: boolean): void {
   P = portrait
     ? {
         w: 800,
@@ -63,8 +66,9 @@ function lay(portrait) {
         shore: [1235, 700],
       };
 }
-function build(portrait, colors) {
-  const s = JSON.parse(JSON.stringify(Sim.create({ players: 2, seed: 7, colors })));
+/** A new practice map. `colors`: one for the learner and one for the rival. */
+function build(portrait: boolean, colors: number[]): State {
+  const s: State = JSON.parse(JSON.stringify(Sim.create({ players: 2, seed: 7, colors })));
   lay(portrait);
   s.w = P.w;
   s.h = P.h;
@@ -72,7 +76,7 @@ function build(portrait, colors) {
   s.bridges = [P.bridge];
   s.coast = []; // ground is one forest, one hill, one bridge and one lake
   s.lakes = [
-    Array.from({ length: 18 }, (_, i) => {
+    Array.from({ length: 18 }, (_, i): Point => {
       const a = (i * Math.PI) / 9;
       const r = P.lake[2] * (1 + 0.06 * Math.cos(3 * a));
       return [Math.round(P.lake[0] + Math.cos(a) * r), Math.round(P.lake[1] + Math.sin(a) * r)];
@@ -82,13 +86,13 @@ function build(portrait, colors) {
     [0, -8, 50],
     [42, 14, 34],
     [-42, 14, 34],
-  ].map(([x, y, r]) => [P.wood[0] + x, P.wood[1] + y, r]);
+  ].map(([x, y, r]): Circle => [P.wood[0] + x, P.wood[1] + y, r]);
   s.hills = [[...P.hill, 78]];
   s.nextDrop = 1e9;
   s.scripted = true; // the only crate is the one in the lesson
   s.players[RED].ai = false;
   for (const o of [ME, RED]) {
-    const b = s.structs.find((b) => b.k === 'base' && b.o === o);
+    const b = s.structs.find((b) => b.k === 'base' && b.o === o)!;
     const [x, y] = o === ME ? P.me : P.foe;
     const dx = x - b.x;
     const dy = y - b.y;
@@ -112,7 +116,7 @@ function build(portrait, colors) {
     }
     if (o === RED) b.spawn = -1e6; // Red sits still and trains nobody
   }
-  const post = s.structs.find((b) => b.k === 'barracks');
+  const post = s.structs.find((b) => b.k === 'barracks')!; // a new war of two has one in the middle
   [post.x, post.y] = P.post;
   s.structs = s.structs.filter((b) => b.k === 'base' || b === post);
   let keep = 4;
@@ -127,21 +131,23 @@ function build(portrait, colors) {
   s.players[ME].inv.wall += RULES.dailyWalls;
   return s;
 }
-const camp = (s) => s.structs.find((b) => b.x === P.camp[0] && b.y === P.camp[1] - 34);
-const red = (s) => s.structs.find((b) => b.x === P.foe[0] && b.y === P.foe[1]);
-const near = ([x, y], r) => [
+// Its barracks, which the first step puts there
+const camp = (s: State): Struct => s.structs.find((b) => b.x === P.camp[0] && b.y === P.camp[1] - 34)!;
+const red = (s: State): Struct => s.structs.find((b) => b.x === P.foe[0] && b.y === P.foe[1])!;
+const near = ([x, y]: Point, r: number): Point[] => [
   [x - r, y - r],
   [x + r, y + r],
 ];
-const heading = (s, [x, y], r) => s.troops.some((t) => t.o === ME && hyp(t.tx - x, t.ty - y) < r);
+const heading = (s: State, [x, y]: Point, r: number) =>
+  s.troops.some((t) => t.o === ME && hyp(t.tx - x, t.ty - y) < r);
 // Put troops on the map: a rival squad, or enough of our own that nobody gets stuck.
-function squad(s, o, n, [x, y], face) {
-  const proto = s.troops.find((t) => t.o === ME);
-  const out = [];
+function squad(s: State, o: PlayerId, n: number, [x, y]: Point, face?: number): TroopId[] {
+  const proto = s.troops.find((t) => t.o === ME)!; // `care` sends more long before the last one falls
+  const out: TroopId[] = [];
   for (let i = 0; i < n; i++) {
     const X = x + Math.cos(i * 2.4) * Math.sqrt(i * 58);
     const Y = y + Math.sin(i * 2.4) * Math.sqrt(i * 58);
-    const t = {
+    const t: Troop = {
       ...proto,
       id: s.next++,
       o,
@@ -163,13 +169,14 @@ function squad(s, o, n, [x, y], face) {
   }
   return out;
 }
-const muster = (s, n, at = P.post) => {
+const muster = (s: State, n: number, at = P.post) => {
   const have = s.troops.filter((t) => t.o === ME && hyp(t.x - at[0], t.y - at[1]) < 240).length;
   if (have < n) squad(s, ME, n - have, [at[0], at[1] + 45]);
 };
-const mine = (s, [x, y], r) => s.troops.filter((t) => t.o === ME && hyp(t.x - x, t.y - y) < r).length;
-const crate = (s) => {
-  const d = {
+const mine = (s: State, [x, y]: Point, r: number) =>
+  s.troops.filter((t) => t.o === ME && hyp(t.x - x, t.y - y) < r).length;
+const crate = (s: State) => {
+  const d: Drop = {
     id: s.next++,
     k: 'strike',
     x: P.crate[0],
@@ -181,7 +188,7 @@ const crate = (s) => {
   s.drops = [d];
   s.ev.push({ k: 'drop', x: d.x, y: d.y, kind: d.k });
 };
-const bring = (s) => {
+const bring = (s: State) => {
   s.drops = [
     {
       id: s.next++,
@@ -195,13 +202,14 @@ const bring = (s) => {
   ];
   s.ev.push({ k: 'drop', x: P.over[0], y: P.over[1], kind: 'siege' });
 };
-const besiege = (s) => {
+const besiege = (s: State) => {
   s.players[ME].siege = s.t + RULES.final.days * RULES.daySeconds;
 };
 const pick = 'Select all your troops, then tap';
-const strays = (s) => s.troops.filter((t) => t.o === RED && hyp(t.tx - P.foe[0], t.ty - P.foe[1]) > 150);
-const reds = (s) => strays(s).length;
-const clear = (s) => {
+const strays = (s: State) =>
+  s.troops.filter((t) => t.o === RED && hyp(t.tx - P.foe[0], t.ty - P.foe[1]) > 150);
+const reds = (s: State) => strays(s).length;
+const clear = (s: State) => {
   const gone = new Set(strays(s));
   s.troops = s.troops.filter((t) => !gone.has(t));
 };
@@ -213,11 +221,11 @@ const MEET = 1.4;
 const WAIT = 8.2;
 const ROLL = 0.9;
 const SHOW = 9; // they have met, they roll, how long that takes, and how long the outcome stays: both waits leave time to read the card (toRead in main.ts)
-const face = (s, at, rounds, up) => {
+const face = (s: State, at: Point, rounds: ShowDuel['rounds'], up: number[]) => {
   s.duel = { x: at[0], y: at[1], rounds, up, n: 0, t: 0, last: 0, over: false };
 };
-const fight = (s, e) => {
-  const d = s.duel;
+const fight = (s: State, e: LessonView) => {
+  const d = s.duel!; // `face` started it
   const was = d.t;
   if (d.last && !e.paused) d.t += Math.min(0.1, e.now - d.last);
   d.last = e.now;
@@ -229,16 +237,14 @@ const fight = (s, e) => {
   }
   return was < WAIT && d.t >= WAIT ? 'roll' : false;
 };
-const atop = (s) => {
+const atop = (s: State) => {
   const up = s.troops.filter((t) => t.o === ME && hyp(t.tx - P.hill[0], t.ty - P.hill[1]) < 78);
   const n = up.filter((t) => !t.moving && t.high).length;
   return n >= 12 || (n >= 5 && up.every((t) => !t.moving));
 }; // settled on the hill, however many were sent
-const phase = (e) => (e.s.duel.t < WAIT + ROLL ? 'wait' : 'shown');
-// e: {s, sel, busy, touch, foe, wait, now, paused}. enter(s) sets the scene, tick(s, e) keeps it going ('roll': dice are thrown),
-// still: taps on the map do nothing, pace slows the war down, halt: it waits until the first card is read, and
-// skip(s) leaves the map as if the step had been done, so that any step can be passed over.
-const STEPS = [
+const phase = (e: LessonView) => (e.s.duel!.t < WAIT + ROLL ? 'wait' : 'shown');
+// What they are made of is in tutorial/types.ts: `Step`, and `LessonView` for `e`.
+const STEPS: Step[] = [
   {
     id: 'charge',
     say: (e) =>
@@ -361,10 +367,10 @@ const STEPS = [
     note: 'hill',
     say: (e) =>
       ({
-        wait: e.s.duel.n
+        wait: e.s.duel!.n
           ? `Now the other way round: ${e.foe} holds the top and you attack uphill.`
           : 'This is a hill, and each ring is a step up. You stand higher here, so you roll two dice.',
-        shown: e.s.duel.n
+        shown: e.s.duel!.n
           ? 'Their best die counts now. Avoid attacking uphill: go round, or wait for them to come down.'
           : 'Your best die counts. From higher ground you win more than twice as often as they do.',
       })[phase(e)],
@@ -381,7 +387,7 @@ const STEPS = [
     view: () => near(P.hill, 110),
     still: true,
     tick: fight,
-    done: (e) => e.s.duel.over,
+    done: (e) => e.s.duel!.over,
   },
   {
     id: 'hill',
@@ -462,7 +468,7 @@ const STEPS = [
     view: () => [...near(P.shore, 60), ...near(P.over, 110)],
     mark: (e) =>
       e.s.drops[0]?.capBy === ME || heading(e.s, P.over, 80) ? [] : [{ at: P.over, r: RULES.final.r }],
-    done: (e) => e.s.players[ME].siege > 0,
+    done: (e) => e.s.players[ME].siege! > 0,
     skip: (s) => {
       s.drops = [];
       besiege(s);
@@ -487,8 +493,8 @@ const STEPS = [
   }, // ends when the base falls
 ];
 
-// Keeps the lesson from coming to a dead end, whatever the learner does.
-function care(s, i) {
+/** Keeps the lesson from coming to a dead end, whatever the learner does. `i`: which of `STEPS` they are at. */
+function care(s: State, i: number): void {
   if (STEPS[i].id !== 'take') {
     const b = red(s);
     b.capBy = -1;
@@ -507,7 +513,7 @@ function care(s, i) {
     s.from = s.t;
   }
   const out = strays(s);
-  if (out.length && out.length < 4 && s.t - s.from > 30) {
+  if (out.length && out.length < 4 && s.t - s.from! > 30) {
     Sim.order(
       s,
       RED,
@@ -517,11 +523,11 @@ function care(s, i) {
     return;
   } // the last of a raid that drags on go home
   const idle = out.filter((t) => !t.moving && hyp(t.x - t.tx, t.y - t.ty) < 30);
-  if (idle.length && !(s.t < s.hunt)) {
-    // a raider with nothing to do comes looking for you
+  if (idle.length && !(s.t < s.hunt!)) {
+    // a raider with nothing to do comes looking for you, at once the first time, when `hunt` is not there yet
     s.hunt = s.t + 4;
     const r = idle[0];
-    let n = null;
+    let n: Troop | null = null;
     let d = 1e9;
     for (const t of s.troops) {
       if (t.o === ME && hyp(t.x - r.x, t.y - r.y) < d) {
