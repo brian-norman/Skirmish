@@ -1,133 +1,197 @@
-// The noises that come from a place on the map.
-import { each } from './chance.ts';
-import type { Desk } from './desk.ts';
-import type { Instruments } from './instruments.ts';
-import { frequencyOf } from './pitch.ts';
-import type { Tones } from './tones.ts';
-import type { NoiseMakers } from './types.ts';
+// The noises that come from a place on the map: how each is made. Which event makes which is in heard-events.ts, and how loud it is in hearing.ts.
+import { exit } from './desk.ts';
+import { SILENT } from './envelope.ts';
+import { addPart, freeAfter } from './graph.ts';
+import { kick } from './instruments/drums.ts';
+import { bell, mallet, wood } from './instruments/struck.ts';
+import { frequencyOf, OCTAVE } from './pitch.ts';
+import { glide, playNoise, playSwell, playTone } from './tones.ts';
+import type { NoiseMaker, NoiseMakers, Noises } from './types.ts';
 
-export function createNoises(
-  { random, addPart, sounding, exit, freeAfter }: Desk,
-  { playTone, playNoise, playSwell, glide }: Tones,
-  { mallet, kick, bell, wood }: Instruments,
-): NoiseMakers {
-  // Noises from the map: time, pan, loudness, how much room, and a detail
-  const NOISES: NoiseMakers = {
-    clash(t, p, v, w) {
-      v *= 1.7;
-      const f = 1500 + random() * 1500;
-      playTone('triangle', f, t, 0.001, 0.045 * v, 0.09 + random() * 0.12, exit(p, w, 0));
-      playTone('sine', f * 1.71, t, 0.001, 0.035 * v, 0.14, exit(p, w, 0));
-      playNoise(t, 0.09 * v, p, 3600 + random() * 1500, 0.03, w);
-    },
-    fallen(t, p, v, w) {
-      v *= 1.3;
-      glide(playTone('sine', 120, t, 0.004, 0.16 * v, 0.12, exit(p, w, 0)), 130, 62, t, 0.09);
-      playNoise(t + 0.03, 0.07 * v, p, 520, 0.07, w);
-    },
-    chip(t, p, v, w) {
-      v *= 1.8;
-      playNoise(t, 0.17 * v, p, 1100 + random() * 900, 0.035, w, 3);
-      playTone('sine', 380 + random() * 160, t, 0.001, 0.05 * v, 0.04, exit(p, w, 0));
-    },
-    crumble(t, p, v, w) {
-      glide(playTone('sine', 100, t, 0.004, 0.24 * v, 0.3, exit(p, w, 0)), 115, 45, t, 0.25);
-      playNoise(t, 0.2 * v, p, 420, 0.4, w);
-      for (let i = 0; i < 6; i++) {
-        playNoise(
-          t + 0.03 + i * 0.05 + random() * 0.03,
-          0.17 * v * (1 - i * 0.12),
-          p,
-          1700 - i * 190,
-          0.05,
-          w,
-          2.5,
-        );
-      }
-    },
-    recruit(t, p, v, w, k) {
-      const f = frequencyOf(sounding.note(2 + (k % 3)) + 12);
-      glide(playTone('sine', f, t, 0.004, 0.075 * v, 0.09, exit(p, w, 0)), f * 0.8, f, t, 0.05);
-    },
-    falling(t, p, v, w, d) {
-      const e = Math.max(0.3, d);
-      const o = exit(p, 0.35, 0);
-      const g = addPart('Gain', { gain: 0 }, o);
-      const x = addPart('Oscillator', { type: 'sine' }, g);
-      x.frequency.setValueAtTime(2100, t);
-      x.frequency.exponentialRampToValueAtTime(480, t + e);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.07 * v, t + e * 0.9);
-      g.gain.linearRampToValueAtTime(0, t + e);
-      x.start(t);
-      x.stop(t + e + 0.02);
-      freeAfter(x, g);
-      playSwell(t, 0.05 * v, e * 0.95, 0.05, p, 2600, 700, 0.3, 2);
-    },
-    boom(t, p, v, w) {
-      glide(playTone('sine', 120, t, 0.002, 0.62 * v, 0.75, exit(p, 0.4, 0)), 135, 32, t, 0.35);
-      kick(t, 0.4 * v);
-      playNoise(t, 0.5 * v, p, 260, 0.9, 0.5, 0.7);
-      playNoise(t, 0.28 * v, p, 1300, 0.28, 0.5, 0.6);
-      for (let i = 0; i < 9; i++) {
-        playNoise(
-          t + 0.22 + random() * 0.75,
-          0.07 * v * random(),
-          Math.max(-1, Math.min(1, p + random() * 0.8 - 0.4)),
-          700 + random() * 1800,
-          0.05,
-          0.4,
-          3,
-        );
-      }
-    }, // and bits come down
-    chute(t, p, v, w) {
-      v *= 2.2;
-      for (let i = 0; i < 9; i++) {
-        playNoise(t + i * 0.085, 0.05 * v * (1 - i * 0.07), p, 900 + (i % 2) * 350, 0.06, 0.4);
-      }
-      playSwell(t, 0.05 * v, 0.25, 0.7, p, 1500, 500, 0.4);
-    },
-    land(t, p, v, w) {
-      wood(t, 150, 0.3 * v, p, 0.3);
-      playNoise(t, 0.2 * v, p, 330, 0.12, 0.3);
-      wood(t + 0.11, 210, 0.13 * v, p, 0.3);
-      wood(t + 0.17, 180, 0.07 * v, p, 0.3);
-    },
-    crack(t, p, v, w) {
-      for (let i = 0; i < 4; i++) playNoise(t + i * 0.022, 0.14 * v, p, 900 + i * 500, 0.03, w, 4);
-      wood(t + 0.09, 240, 0.2 * v, p, 0.3);
-    },
-    creak(t, p, v, w) {
-      each([0, 0.16], (d, i) => {
-        glide(
-          playTone('triangle', 210, t + d, 0.02, 0.05 * v, 0.13, exit(p, 0.2, 0)),
-          190 + i * 50,
-          250 + i * 40,
-          t + d,
-          0.12,
-        );
-        wood(t + d + 0.1, 170 + i * 30, 0.07 * v, p, 0.2);
-      });
-    }, // a wagon wheel
-    turn(t, p, v, w) {
-      const o = playTone('triangle', 500, t, 0.02, 0.065 * v, 0.28, exit(p, 0.4, 0.2));
-      glide(o, 380, 820 + random() * 120, t, 0.22);
-    },
-    raised(t, p, v, w, k) {
-      const f = k === 'castle' ? 170 : 260;
-      for (let i = 0; i < 3; i++) wood(t + i * 0.11, f * (1 + i * 0.12), 0.15 * v, p, 0.3);
-    }, // a rival builds
-    alarm(t, p, v) {
-      each([0, 0.2, 0.4], (d, i) => bell(t + d, sounding.root + 24 + (i % 2 ? 0 : 7), 0.045 * v, p, 0.9));
-    }, // somebody is at one of your buildings
-    gaining(t, p, v, w, k) {
-      mallet(t, sounding.note(2 + k) + 12, 0.06 + 0.012 * k, p);
-    }, // and you at one of theirs: a step up for every bit of the dial
-    prying(t, p, v, w, k) {
-      wood(t, 260 + k * 45, 0.13, p, 0.25);
-      wood(t + 0.07, 300 + k * 45, 0.08, p, 0.25);
-    },
-  };
-  return NOISES;
-}
+/** A bomb is heard falling for at least so many seconds. */
+const SHORTEST_FALL = 0.3;
+
+/** Steel on steel, never twice the same. */
+const clash: NoiseMaker = (desk, t, { pan, loudness, room }) => {
+  const { random } = desk;
+  const volume = loudness * 1.7;
+  const frequency = 1500 + random() * 1500;
+  const ring = { frequency, attack: 0.001, peak: 0.045 * volume, decay: 0.09 + random() * 0.12 };
+  playTone(desk, t, { wave: 'triangle', ...ring, to: exit(desk, pan, room, 0) });
+  const over = { frequency: frequency * 1.71, attack: 0.001, peak: 0.035 * volume, decay: 0.14 };
+  playTone(desk, t, { wave: 'sine', ...over, to: exit(desk, pan, room, 0) });
+  playNoise(desk, t, { volume: 0.09 * volume, pan, frequency: 3600 + random() * 1500, decay: 0.03, room });
+};
+
+const fallen: NoiseMaker = (desk, t, { pan, loudness, room }) => {
+  const volume = loudness * 1.3;
+  const thud = { frequency: 120, attack: 0.004, peak: 0.16 * volume, decay: 0.12 };
+  glide(playTone(desk, t, { wave: 'sine', ...thud, to: exit(desk, pan, room, 0) }), t, 130, 62, 0.09);
+  playNoise(desk, t + 0.03, { volume: 0.07 * volume, pan, frequency: 520, decay: 0.07, room });
+};
+
+const chip: NoiseMaker = (desk, t, { pan, loudness, room }) => {
+  const { random } = desk;
+  const volume = loudness * 1.8;
+  const splinter = { frequency: 1100 + random() * 900, decay: 0.035, room, sharpness: 3 };
+  playNoise(desk, t, { volume: 0.17 * volume, pan, ...splinter });
+  const stone = { frequency: 380 + random() * 160, attack: 0.001, peak: 0.05 * volume, decay: 0.04 };
+  playTone(desk, t, { wave: 'sine', ...stone, to: exit(desk, pan, room, 0) });
+};
+
+/** The wall sinks, and six stones follow, each lower than the one before. */
+const crumble: NoiseMaker = (desk, t, { pan, loudness, room }) => {
+  const thud = { frequency: 100, attack: 0.004, peak: 0.24 * loudness, decay: 0.3 };
+  glide(playTone(desk, t, { wave: 'sine', ...thud, to: exit(desk, pan, room, 0) }), t, 115, 45, 0.25);
+  playNoise(desk, t, { volume: 0.2 * loudness, pan, frequency: 420, decay: 0.4, room });
+  for (let i = 0; i < 6; i++) {
+    playNoise(desk, t + 0.03 + i * 0.05 + desk.random() * 0.03, {
+      volume: 0.17 * loudness * (1 - i * 0.12),
+      pan,
+      frequency: 1700 - i * 190,
+      decay: 0.05,
+      room,
+      sharpness: 2.5,
+    });
+  }
+};
+
+/** Each building has a note of its own in the chord. */
+const recruit: NoiseMaker<Noises['recruit']> = (desk, t, { pan, loudness, room }, building) => {
+  const frequency = frequencyOf(desk.sounding.note(2 + (building % 3)) + OCTAVE);
+  const pip = { frequency, attack: 0.004, peak: 0.075 * loudness, decay: 0.09 };
+  const source = playTone(desk, t, { wave: 'sine', ...pip, to: exit(desk, pan, room, 0) });
+  glide(source, t, frequency * 0.8, frequency, 0.05);
+};
+
+/** A whistle that sinks and gets louder until it lands, and the air it pushes ahead of it. */
+const falling: NoiseMaker<Noises['falling']> = (desk, t, { pan, loudness }, seconds) => {
+  const { context } = desk;
+  const fall = Math.max(SHORTEST_FALL, seconds);
+  const level = addPart(context, 'Gain', { gain: 0 }, exit(desk, pan, 0.35, 0));
+  const source = addPart(context, 'Oscillator', { type: 'sine' }, level);
+  source.frequency.setValueAtTime(2100, t);
+  source.frequency.exponentialRampToValueAtTime(480, t + fall);
+  level.gain.setValueAtTime(SILENT, t);
+  level.gain.exponentialRampToValueAtTime(0.07 * loudness, t + fall * 0.9);
+  level.gain.linearRampToValueAtTime(0, t + fall);
+  source.start(t);
+  source.stop(t + fall + 0.02);
+  freeAfter(source, level);
+  const air = { attack: fall * 0.95, decay: 0.05, from: 2600, to: 700, sharpness: 2 };
+  playSwell(desk, t, { volume: 0.05 * loudness, pan, ...air });
+};
+
+/** The blast, and bits that come down. */
+const boom: NoiseMaker = (desk, t, { pan, loudness }) => {
+  const { random } = desk;
+  const blast = { frequency: 120, attack: 0.002, peak: 0.62 * loudness, decay: 0.75 };
+  glide(playTone(desk, t, { wave: 'sine', ...blast, to: exit(desk, pan, 0.4, 0) }), t, 135, 32, 0.35);
+  kick(desk, t, 0.4 * loudness);
+  const rumble = { frequency: 260, decay: 0.9, room: 0.5, sharpness: 0.7 };
+  playNoise(desk, t, { volume: 0.5 * loudness, pan, ...rumble });
+  const crash = { frequency: 1300, decay: 0.28, room: 0.5, sharpness: 0.6 };
+  playNoise(desk, t, { volume: 0.28 * loudness, pan, ...crash });
+  for (let i = 0; i < 9; i++) {
+    playNoise(desk, t + 0.22 + random() * 0.75, {
+      volume: 0.07 * loudness * random(),
+      pan: Math.max(-1, Math.min(1, pan + random() * 0.8 - 0.4)),
+      frequency: 700 + random() * 1800,
+      decay: 0.05,
+      room: 0.4,
+      sharpness: 3,
+    });
+  }
+};
+
+/** The cloth flaps, and catches the wind. */
+const chute: NoiseMaker = (desk, t, { pan, loudness }) => {
+  const volume = loudness * 2.2;
+  for (let i = 0; i < 9; i++) {
+    const flap = { frequency: 900 + (i % 2) * 350, decay: 0.06, room: 0.4 };
+    playNoise(desk, t + i * 0.085, { volume: 0.05 * volume * (1 - i * 0.07), pan, ...flap });
+  }
+  const wind = { attack: 0.25, decay: 0.7, from: 1500, to: 500, room: 0.4 };
+  playSwell(desk, t, { volume: 0.05 * volume, pan, ...wind });
+};
+
+/** A wooden crate touches down, and comes to rest. */
+const land: NoiseMaker = (desk, t, { pan, loudness }) => {
+  wood(desk, t, 150, 0.3 * loudness, pan, 0.3);
+  playNoise(desk, t, { volume: 0.2 * loudness, pan, frequency: 330, decay: 0.12, room: 0.3 });
+  wood(desk, t + 0.11, 210, 0.13 * loudness, pan, 0.3);
+  wood(desk, t + 0.17, 180, 0.07 * loudness, pan, 0.3);
+};
+
+/** The boards break one after the other. */
+const crack: NoiseMaker = (desk, t, { pan, loudness, room }) => {
+  for (let i = 0; i < 4; i++) {
+    const board = { frequency: 900 + i * 500, decay: 0.03, room, sharpness: 4 };
+    playNoise(desk, t + i * 0.022, { volume: 0.14 * loudness, pan, ...board });
+  }
+  wood(desk, t + 0.09, 240, 0.2 * loudness, pan, 0.3);
+};
+
+/** A wagon wheel, once round. */
+const creak: NoiseMaker = (desk, t, { pan, loudness }) => {
+  [0, 0.16].forEach((late, i) => {
+    const at = t + late;
+    const squeak = { frequency: 210, attack: 0.02, peak: 0.05 * loudness, decay: 0.13 };
+    const source = playTone(desk, at, { wave: 'triangle', ...squeak, to: exit(desk, pan, 0.2, 0) });
+    glide(source, at, 190 + i * 50, 250 + i * 40, 0.12);
+    wood(desk, at + 0.1, 170 + i * 30, 0.07 * loudness, pan, 0.2);
+  });
+};
+
+/** A question, as somebody makes up their mind. */
+const turn: NoiseMaker = (desk, t, { pan, loudness }) => {
+  const doubt = { frequency: 500, attack: 0.02, peak: 0.065 * loudness, decay: 0.28 };
+  const source = playTone(desk, t, { wave: 'triangle', ...doubt, to: exit(desk, pan, 0.4, 0.2) });
+  glide(source, t, 380, 820 + desk.random() * 120, 0.22);
+};
+
+/** A rival builds: three knocks, lower for a castle. */
+const raised: NoiseMaker<Noises['raised']> = (desk, t, { pan, loudness }, kind) => {
+  const frequency = kind === 'castle' ? 170 : 260;
+  for (let i = 0; i < 3; i++) {
+    wood(desk, t + i * 0.11, frequency * (1 + i * 0.12), 0.15 * loudness, pan, 0.3);
+  }
+};
+
+/** A bell that is rung in a hurry: somebody is at one of your buildings. */
+const alarm: NoiseMaker = (desk, t, { pan, loudness }) => {
+  [0, 0.2, 0.4].forEach((late, i) => {
+    const pitch = desk.sounding.root + 2 * OCTAVE + (i % 2 ? 0 : 7);
+    bell(desk, t + late, pitch, 0.045 * loudness, pan, 0.9);
+  });
+};
+
+/** And you at one of theirs: a step up for every bit of the dial. */
+const gaining: NoiseMaker<Noises['gaining']> = (desk, t, { pan }, parts) => {
+  mallet(desk, t, desk.sounding.note(2 + parts) + OCTAVE, 0.06 + 0.012 * parts, pan);
+};
+
+/** Two knocks on the lid of a crate, higher for every bit of the dial. */
+const prying: NoiseMaker<Noises['prying']> = (desk, t, { pan }, parts) => {
+  wood(desk, t, 260 + parts * 45, 0.13, pan, 0.25);
+  wood(desk, t + 0.07, 300 + parts * 45, 0.08, pan, 0.25);
+};
+
+export const NOISES: NoiseMakers = {
+  clash,
+  fallen,
+  chip,
+  crumble,
+  recruit,
+  falling,
+  boom,
+  chute,
+  land,
+  crack,
+  creak,
+  turn,
+  raised,
+  alarm,
+  gaining,
+  prying,
+};

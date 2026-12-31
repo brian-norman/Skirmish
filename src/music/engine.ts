@@ -1,57 +1,39 @@
 // All that makes sound on one audio context, put together.
+import { ACCENTS } from './accents.ts';
 import { createAir } from './air.ts';
-import { createAccents } from './answers.ts';
-import { createBand } from './band.ts';
+import { addAccent, createBand, playStep } from './band.ts';
 import { createDesk } from './desk.ts';
-import { createInstruments } from './instruments.ts';
-import { createNoises } from './noises.ts';
-import { createTones } from './tones.ts';
-import { createTouches } from './touches.ts';
-import type {
-  AccentName,
-  Accents,
-  Engine,
-  Hearing,
-  NoiseMaker,
-  NoiseName,
-  Noises,
-  Tap,
-  TouchName,
-  Touches,
-} from './types.ts';
+import { NOISES } from './noises.ts';
+import { TOUCHES } from './touches.ts';
+import type { Engine, Hearing, NoiseMaker, NoiseName, Noises, Tap, TouchName, Touches } from './types.ts';
+
+/** Sounds that are to be heard at once begin so many seconds from now, as nothing can begin in the past. */
+const TOUCH_DELAY = 0.002;
+const NOISE_DELAY = 0.004;
+/** From so far off the screen on a noise has more of the room in it, in halves of the screen. */
+const FAR_OFF = 0.3;
 
 /** The score and every sound, on an audio context: the page's own, or one that the tests render into. */
-export function createEngine(ctx: BaseAudioContext, seed = 1): Engine {
-  const desk = createDesk(ctx, seed);
-  const { sounding } = desk;
-  const tones = createTones(desk);
-  const instruments = createInstruments(desk, tones);
-  const ACCENTS = createAccents(desk, tones, instruments);
-  const playAir = createAir(desk, tones);
-  const { waiting, playStep } = createBand(desk, tones, instruments, ACCENTS, playAir);
-  const NOISES = createNoises(desk, tones, instruments);
-  const TOUCHES = createTouches(desk, tones, instruments);
+export function createEngine(context: BaseAudioContext, seed = 1): Engine {
+  const desk = createDesk(context, seed);
+  const band = createBand(desk, createAir(desk));
+  // The types see to it that a detail belongs to its name, so any recipe can be handed what comes with its name
   return {
-    step: playStep,
+    step: (step, t, mood) => playStep(band, step, t, mood),
     names: { accent: Object.keys(ACCENTS), touch: Object.keys(TOUCHES), fx: Object.keys(NOISES) },
     get song() {
-      return sounding.piece?.name;
+      return band.programme.piece?.name;
     },
-    touch: <Name extends TouchName>(name: Name, k: Touches[Name] | 0 = 0) =>
-      (TOUCHES[name] as Tap | undefined)?.(ctx.currentTime + 0.002, k),
-    accent: <Name extends AccentName>(a: Name, k?: Accents[Name]) => {
-      if (waiting.length < 4 && !waiting.some((x) => x[0] === a)) waiting.push([a, k]);
+    touch<Name extends TouchName>(name: Name, detail: Touches[Name] | 0 = 0) {
+      const tap = TOUCHES[name] as Tap<unknown> | undefined;
+      tap?.(desk, context.currentTime + TOUCH_DELAY, detail);
     },
-    fx: <Name extends NoiseName>(
-      name: Name,
-      { pan = 0, v = 1, far = 0, late = 0, k = 0 }: Hearing<Noises[Name] | 0> = {},
-    ) =>
-      (NOISES[name] as NoiseMaker | undefined)?.(
-        ctx.currentTime + 0.004 + late,
-        Math.max(-1, Math.min(1, pan)),
-        v,
-        far > 0.3 ? 0.6 : 0.2,
-        k,
-      ),
+    accent: (name, detail) => addAccent(band, name, detail),
+    fx<Name extends NoiseName>(name: Name, how: Hearing<Noises[Name] | 0> = {}) {
+      const { pan = 0, v: loudness = 1, far = 0, late = 0, k: detail = 0 } = how;
+      const makeNoise = NOISES[name] as NoiseMaker<unknown> | undefined;
+      const spot = { pan: Math.max(-1, Math.min(1, pan)), loudness, room: far > FAR_OFF ? 0.6 : 0.2 };
+      makeNoise?.(desk, context.currentTime + NOISE_DELAY + late, spot, detail);
+    },
   };
 }

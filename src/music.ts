@@ -7,18 +7,24 @@
 //   touch   the player's own hand, at once and dry
 //   air     wind, water, birds and crickets, which follow the camera and the clock
 //
-// This is all that the rest of the game sees of it. Where things are, in music/. Each file uses only what stands above it:
+// This is all that the rest of the game sees of it. Where things are, in music/. Each file uses only what stands above it, and none go round in a circle:
 //   types.ts            the names of all sounds, and what the rest works with
-//   pitch.ts, chance.ts keys and notes as numbers, and chance
+//   chance.ts, pitch.ts, samples.ts    chance, notes and noise as numbers
+//   graph.ts, envelope.ts    the parts of the audio graph, and how loud a sound is from beginning to end
 //   desk.ts             what every sound goes through on its way out
-//   tones.ts            what the instruments and noises are made of
-//   instruments.ts      the orchestra
-//   answers.ts, noises.ts, touches.ts, air.ts    the four ways to make a sound
-//   band.ts             which piece plays, and what everybody plays of it
+//   tones.ts            what instruments and noises are made of
+//   instruments/        the orchestra: held.ts, struck.ts and drums.ts
+//   accents.ts, noises.ts, touches.ts, air.ts    how each sound of the four kinds is made. The accents are in accents/
+//   band.ts             the score, step by step: which piece plays (band/programme.ts), and what everybody plays of it (melody.ts, march.ts)
 //   engine.ts           all of that together, on one audio context
-//   player.ts           the orchestra of this page
-//   hearing.ts, mood.ts, ear.ts    how loud a noise is from here, what the score goes by, what a listener remembers
-//   heard-events.ts, melee.ts, unannounced.ts, listening.ts    which sounds the war makes
+//   player.ts           the orchestra of this page: starting it, and keeping it ahead of the clock
+//   hearing.ts          how loud a noise is from here, and how soon it may be heard again
+//   mood.ts             what the score goes by, read from the war
+//   ear.ts              what a listener remembers of the war
+//   heard-events.ts, melee.ts, unannounced.ts    which sounds the war makes
+//   listening.ts        one frame of the war after the other
+//
+// In all of it `t` is a moment in seconds on the clock of the audio context, always a little ahead of now. Volumes are gains.
 import { createEngine } from './music/engine.ts';
 import { feed } from './music/listening.ts';
 import { counts, orchestra, playAccent, playTouch, setSound, wake } from './music/player.ts';
