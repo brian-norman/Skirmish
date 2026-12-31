@@ -5,29 +5,55 @@ import { RULES } from '../../sim.ts';
 import type { Lamp, Lights } from '../types.ts';
 import { TILE_SIZE } from './tile-size.ts';
 
+/** How much farther than it can shoot a building shines, in map units. */
+const LAMP_BEYOND_REACH = 50;
+/** How far a crate shines, in times its ring. */
+const CRATE_SHINE = 1.15;
+/** A wagon moves its light in steps of so many map units, or its tiles would be made again every frame. */
+const CRATE_LIGHT_STEP = 6;
+
+const toLightStep = (place: number) => Math.round(place / CRATE_LIGHT_STEP) * CRATE_LIGHT_STEP;
+
+/** One number for all of these lamps (an FNV hash, of eighths of a map unit). */
+function fingerprint(lamps: Lamp[]) {
+  let hash = 7;
+  for (const lamp of lamps) {
+    for (const value of lamp) hash = Math.imul(hash ^ Math.round(value * 8), 16777619);
+  }
+  return hash;
+}
+
+/** Every lamp and every castle's reach. */
+function lampsOf(s: SeenWar) {
+  const lamps: Lamp[] = [];
+  for (const struct of s.structs) {
+    const { x, y, k: kind, o: owner } = struct;
+    if (owner >= 0) lamps.push([x, y, RULES[kind].attackRadius + LAMP_BEYOND_REACH, 0]);
+    if (kind === 'castle') lamps.push([x, y, RULES.castle.aura, owner + 2]);
+  }
+  for (const drop of s.drops) {
+    if (s.t >= drop.at) {
+      lamps.push([toLightStep(drop.x), toLightStep(drop.y), Sim.ringOf(drop) * CRATE_SHINE, 0]);
+    }
+  }
+  return lamps;
+}
+
 /** Every lamp and every castle's reach, and a number (`seal`) that changes with them. `near`: the same number for what touches one tile. */
 export function lightsOf(s: SeenWar): Lights {
-  const all: Lamp[] = [];
-  for (const b of s.structs) {
-    if (b.o >= 0) all.push([b.x, b.y, RULES[b.k].attackRadius + 50, 0]);
-    if (b.k === 'castle') all.push([b.x, b.y, RULES.castle.aura, b.o + 2]);
-  }
-  for (const d of s.drops) {
-    if (s.t >= d.at) all.push([Math.round(d.x / 6) * 6, Math.round(d.y / 6) * 6, Sim.ringOf(d) * 1.15, 0]);
-  } // a wagon moves its light in small steps
-  const sum = (l: Lamp[]) => {
-    let h = 7;
-    for (const q of l) for (const v of q) h = Math.imul(h ^ Math.round(v * 8), 16777619);
-    return h;
-  };
+  const all = lampsOf(s);
   return {
     all,
-    seal: sum(all),
-    near(i, j, k) {
-      const t = TILE_SIZE / k;
-      return sum(
+    seal: fingerprint(all),
+    near(i, j, scale) {
+      const side = TILE_SIZE / scale;
+      return fingerprint(
         all.filter(
-          ([x, y, r]) => x + r > i * t && x - r < (i + 1) * t && y + r > j * t && y - r < (j + 1) * t,
+          ([x, y, radius]) =>
+            x + radius > i * side &&
+            x - radius < (i + 1) * side &&
+            y + radius > j * side &&
+            y - radius < (j + 1) * side,
         ),
       );
     },
