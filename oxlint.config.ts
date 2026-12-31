@@ -97,22 +97,26 @@ const globals = (names: string[], access: 'readonly' | 'writable') =>
 // ---- front doors -----------------------------------------------------------
 // An area of the game is one file and the folder of the same name behind it, and the file says what others may use: `src/sim.ts` is the front
 // door of `src/sim/`. So the folder can be rearranged without looking further than its door. Types are free, as they are gone when anything runs.
-// The tests of an area may look inside, and so may the area itself. `net` is not among them, because
-// relay-client.ts uses its clock.
+// The tests of an area may look inside, and so may the area itself.
 const AREAS = [
-  ...['sim', 'ai', 'campaign', 'coach', 'tutorial', 'render'],
+  ...['sim', 'ai', 'campaign', 'coach', 'tutorial', 'net', 'render'],
   ...['music', 'songs', 'faces', 'guide', 'stats'],
 ];
 /** Files behind a door that hold nothing but types, besides `types.ts`. */
 const ONLY_TYPES: Record<string, string[]> = { campaign: ['state'] };
-/** Files that may use one thing more, on purpose: these know nothing of the page, which render.ts does. */
-const SIDE_DOORS = [{ files: ['src/main/player-names.ts', 'src/main/hud-words.ts'], opens: 'palette' }];
+/** Files that may use something more, on purpose. */
+const SIDE_DOORS = [
+  // These know nothing of the page, which render.ts does.
+  { files: ['src/main/player-names.ts', 'src/main/hud-words.ts'], opens: ['palette'] },
+  // The line to the server, which net.ts itself is built on.
+  { files: ['src/relay-client.ts'], opens: ['clock', 'limits'] },
+];
 /** What `no-restricted-imports` is given: what must not be imported, as in .gitignore. */
 type Restrictions = [severity: 'error', what: { patterns: { group: string[]; message: string }[] }];
-/** Forbids what is behind the doors of these areas. `from`: how an import from there gets to them. `opens`: one more file that may be used. */
-function closedDoors(from: 'src/' | '', areas: string[], opens?: string) {
+/** Forbids what is behind the doors of these areas. `from`: how an import from there gets to them. `opens`: more files that may be used. */
+function closedDoors(from: 'src/' | '', areas: string[], opens: string[] = []) {
   const patterns = areas.map((area) => {
-    const free = ['types', ...(ONLY_TYPES[area] ?? []), ...(opens ? [opens] : [])];
+    const free = ['types', ...(ONLY_TYPES[area] ?? []), ...opens];
     return {
       group: [`**/${from}${area}/**`, ...free.map((name) => `!**/${from}${area}/${name}.ts`)],
       message: `This is behind the front door. Import it from src/${area}.ts, and add it there if it is missing.`,
