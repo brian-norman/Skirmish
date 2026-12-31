@@ -6,7 +6,7 @@ import { setRoute } from './ground/ways.ts';
 import { concede } from './phases/knock-out.ts';
 import { blockedAt, offMap, structAt, wallBlockedAt } from './placement.ts';
 import { RULES } from './rules.ts';
-import { addStruct, addWall } from './things.ts';
+import { addStruct, addWall, FURTHEST } from './things.ts';
 import type {
   Bomb,
   OrderResult,
@@ -19,9 +19,6 @@ import type {
   TroopId,
   Wall,
 } from './types.ts';
-
-/** `Troop.best` at the start of a stretch: further than any way, so that the first look at it finds it nearer. */
-const FURTHEST = 1e9;
 
 /** How near the edge of the map troops can be sent, in map units. */
 const EDGE = 8;

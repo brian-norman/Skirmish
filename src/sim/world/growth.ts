@@ -70,7 +70,7 @@ export function hasRoom(s: State, [x, y, radius]: Circle, kind: GrowthKind): boo
 }
 
 /** The place at `angle` from the middle of the map, `far` of the whole width and height away: 0.5 is at the edge. */
-const placeOnMap = (s: State, angle: number, far: number): Point => [
+export const placeOnMap = (s: State, angle: number, far: number): Point => [
   s.w / 2 + cos(angle) * s.w * far,
   s.h / 2 + sin(angle) * s.h * far,
 ];

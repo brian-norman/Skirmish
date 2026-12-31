@@ -6,8 +6,8 @@ import { ashore } from './ground/deep-water.ts';
 import { NOBODY, RULES } from './rules.ts';
 import type { PlayerId, State, Struct, StructKind, Troop, Wall } from './types.ts';
 
-/** `Troop.best` before it has walked anywhere: further than any way, so that the first look at it finds it nearer. */
-const FURTHEST = 1e9;
+/** `Troop.best` at the start of a stretch: further than any way, so that the first look at it finds it nearer. */
+export const FURTHEST = 1e9;
 
 /** Puts up a building, whatever is in the way. */
 export function addStruct(s: State, kind: StructKind, owner: PlayerId, x: number, y: number): Struct {
