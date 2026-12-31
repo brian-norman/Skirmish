@@ -8,12 +8,10 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  # What npm run check does, in three parts side by side.
+  static:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      # The logs and screenshots of every test, kept when one fails
-      VERIFY_OUT: /tmp/verify-output
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -24,12 +22,42 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm test
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
+
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The browsers belong to one version of Playwright, which the lock file names.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # Downloads what the cache does not have, and what the browsers need from the system, which is never in it.
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:pages
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
-          name: verify-output
-          path: ${{ env.VERIFY_OUT }}
+          name: page-tests
+          path: |
+            playwright-report/
+            test-results/
           if-no-files-found: ignore
