@@ -1,20 +1,16 @@
 // The rules on one page, to look something up: opened from the menu and from the menu under the clock during a war.
 // The first war and the practice map teach; this only reminds, so keep a line to what somebody would look up. Numbers come from RULES.
 import * as Render from './render.ts';
+import type { PieceName, Picture } from './render/types.ts';
 import * as Sim from './sim.ts';
-import type { DropKind, Piece, StructKind } from './sim/types.ts';
 
-/** A piece that has a card in the tray, or a base: `Render.icon` draws it. */
-type BuildingPicture = StructKind | Piece;
-/** What is in a crate, or a wagon: `Render.contents` draws it. */
-type CratePicture = DropKind;
 /** One thing to look up. */
 type Line = [
   name: string,
   /** What it does, in a sentence or two. */
   text: string,
-  /** The picture beside it, a building on the page of buildings and a crate on any other. */
-  picture?: BuildingPicture | CratePicture | null,
+  /** The picture beside it: on the page of buildings a piece, as in the tray, and on any other what a crate shows. */
+  picture?: PieceName | Picture | null,
   /** A class for style.css, for a line that not everyone needs. */
   cls?: string,
 ];
@@ -35,7 +31,7 @@ const times = (n: number) =>
   `${n} times`;
 const share = (k: number) => `${Math.round(k * 100)}%`;
 // A picture is a piece from the tray, or what a crate shows on the map. Each line is [name, what it does, picture], in a sentence or two. A rule that needs a third
-// is too hard to play by, so make the rule simpler instead. test/play.js fails when the page has more than WORDS.
+// is too hard to play by, so make the rule simpler instead. play.test.ts fails when the page has more than WORDS.
 const WORDS = 450;
 const PAGES: Page[] = [
   {
@@ -175,8 +171,8 @@ function fill(box: Element): void {
           const i = el('i');
           i.setAttribute('aria-hidden', 'true');
           // `Line` says which kind goes with which page
-          if (p.title === 'Buildings') i.innerHTML = Render.icon(pic as BuildingPicture);
-          else i.append(Render.contents(pic as CratePicture));
+          if (p.title === 'Buildings') i.innerHTML = Render.icon(pic as PieceName);
+          else i.append(Render.contents(pic as Picture));
           dt.prepend(i);
         }
         row.append(dt, dd);

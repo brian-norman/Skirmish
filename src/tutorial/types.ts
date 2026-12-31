@@ -1,5 +1,5 @@
 // The practice map (tutorial.ts): where things are on it, and its steps. Types only: nothing here runs.
-import type { LearnerView, Mark } from '../coach/types.ts';
+import type { LearnerView, Mark, NoteId } from '../coach/types.ts';
 import type { Bridge, Circle, Piece, Point, State } from '../sim/types.ts';
 
 /** Where everything is on the practice map. There is one set for a phone and one for a screen lying down. */
@@ -79,7 +79,7 @@ export interface Step {
   /** Leaves the map as if the step had been done, so that any step can be passed over. Missing when it changes nothing. */
   skip?: (s: State) => void;
   /** Points that the camera should show together. Missing keeps the view of the step before. */
-  view?: () => Point[];
+  view?: (s: State) => Point[];
   /** What to point at now. While there is anything, the war stands still until the learner acts. Missing means nothing. */
   mark?: (view: LessonView) => Mark[];
   /** The piece in the tray to point at. */
@@ -87,7 +87,7 @@ export interface Step {
   /** Points at the button Select all while nobody is selected. */
   all?: boolean;
   /** The lines in `NOTES` (main.ts) that it makes needless. */
-  note?: string | string[];
+  note?: NoteId | NoteId[];
   /** Taps on the map do nothing. */
   still?: boolean;
   /** How fast the war goes: times. */

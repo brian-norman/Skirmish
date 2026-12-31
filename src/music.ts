@@ -9,6 +9,7 @@
 import * as Campaign from './campaign.ts';
 import * as Sim from './sim.ts';
 import { SETS, SONGS } from './songs.ts';
+import type { SetName, Song, SongName } from './songs.ts';
 import type {
   AccentName,
   Accents,
@@ -31,7 +32,6 @@ import type {
   Overtone,
   Parts,
   Settings,
-  Song,
   Sounding,
   Tap,
   Taps,
@@ -39,13 +39,10 @@ import type {
   Touches,
 } from './music/types.ts';
 import type { SeenWar } from './seen.ts';
-import type { DropId, MissionWar, PlayerId, StructId } from './sim/types.ts';
+import type { DropId, PlayerId, StructId } from './sim/types.ts';
 
 export type * from './music/types.ts';
 
-// What songs.ts makes of its pieces while it loads, and the names of the sets they come in
-type Songbook = Record<string, Song>;
-type SetName = keyof typeof SETS;
 /** Where something was heard on the map. */
 type Spot = { x: number; y: number };
 
@@ -465,15 +462,15 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
   let from = 0; // the step at which it began
   let day = 0;
   let set: SetName | '' = '';
-  let bag: string[] = []; // the pieces of the set still to come, the next one last
+  let bag: SongName[] = []; // the pieces of the set still to come, the next one last
   let turnOf = 0; // where in its round of three this piece begins: twice with its tune, once without
   let notes = new Map<number, [pitch: number, steps: number]>(); // its tune, by step
   let voice: LeadName | null = null; // who plays it now, or null while it rests
   function choose(n: number, m: Mood) {
     const k = n - from;
     const bars = P ? k / P.len : 0;
-    const want = (m.set! in SETS ? m.set : 'war') as SetName; // a missing set is not in there either, nor is a missing song
-    const only = (SONGS as unknown as Songbook)[m.song!];
+    const want = m.set! in SETS ? m.set! : 'war'; // a missing set is not in there
+    const only: Song | undefined = SONGS[m.song!]; // nor is a missing song
     if (P && (m.calm || bars % 1)) return;
     if (only) {
       if (P === only) return;
@@ -498,9 +495,9 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
         const j = Math.floor(rnd() * (i + 1));
         [bag[i], bag[j]] = [bag[j], bag[i]];
       }
-      if ((SONGS as unknown as Songbook)[bag[bag.length - 1]] === P) bag.reverse();
+      if (SONGS[bag[bag.length - 1]] === P) bag.reverse();
     }
-    P = only || (SONGS as unknown as Songbook)[bag.pop()!];
+    P = only || SONGS[bag.pop()!];
     from = n;
     day = m.day;
     turnOf = Math.floor(rnd() * 2);
@@ -1469,13 +1466,12 @@ function survey(s: SeenWar, me: PlayerId | null, cam: Listening['cam'], W: numbe
   const p: SeenWar['players'][number] | undefined = s.players[me!]; // undefined for somebody who only watches
   mood.night = Math.max(0, Math.min(1, h < 12 ? 1 - h / 1.5 : (h - Sim.RULES.evening) / 1.5));
   mood.air = me === null ? 0.5 : 1;
-  // A war with a mission is a MissionWar, and `tune` names a set, or something that is not in SETS
   mood.set =
     p?.stand && p.alive
       ? 'stand'
-      : s.mission
-        ? (Campaign.tune(s as MissionWar) as string) in SETS
-          ? (Campaign.tune(s as MissionWar) as string)
+      : Campaign.isMissionWar(s)
+        ? Campaign.tune(s) in SETS
+          ? Campaign.tune(s)
           : 'war'
         : me !== null && s.players.length > 2 && alive === 2 && p!.alive
           ? 'last'

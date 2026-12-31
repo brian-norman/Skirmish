@@ -3,51 +3,13 @@
 // Pitches are numbers as MIDI has them: 62 is the D above middle C, and 12 more is an octave up. The music counts in steps, each a sixteenth.
 // Moments are seconds on the clock of the audio context, unless a field says otherwise.
 import type { SeenWar } from '../seen.ts';
+import type { SongName, SetName } from '../songs.ts';
 import type { DropId, DropKind, Piece, StructId, StructKind } from '../sim/types.ts';
 
 // ---- the pieces of music ------------------------------------------------------------
 
 /** Who can play a tune, a key of `LEAD` in music.ts. */
 export type LeadName = 'flute' | 'whistle' | 'glass' | 'pluck' | 'strings' | 'horn' | 'brass';
-/** A piece of music as songs.ts leaves it. Drums and bass are one bar written as text, a sign for each step, and '.' is a rest. */
-export interface Song {
-  /** Its key in `SONGS`. */
-  name: string;
-  /** Beats a minute. A beat is four steps. */
-  bpm: number;
-  /** Steps in a bar. */
-  len: number;
-  /** Bars for each chord. */
-  hold: number;
-  /** Chords of five notes, the bass first. */
-  chords: number[][];
-  /** Who plays the tune while it is quiet, and who when it warms up. */
-  lead: LeadName[];
-  /** Eight bars of tune: at which step, which pitch, and for how many steps. */
-  tune: [at: number, pitch: number, steps: number][];
-  /** The low brass, over two bars: at which step, which note of the chord, and for how many steps. */
-  call: [at: number, note: number, steps: number][];
-  /** 1 to 9 for how hard. */
-  snare: string;
-  hats?: string;
-  anvil?: string;
-  /** Three drums from low to high, a b c. Capitals are louder, here and below. */
-  toms?: string;
-  /** r is the root of the chord, f its fifth and o its octave. */
-  timp: string;
-  bass: string;
-  chug: string;
-  /** It is in a major key. */
-  major?: boolean;
-  /** A choir sings the chords once it gets loud. */
-  choir?: boolean;
-  /** Its chords are a little louder. */
-  dark?: boolean;
-  /** The strings drive on, however quiet the war is. */
-  urgent?: boolean;
-  /** Something ticks. */
-  clock?: boolean;
-}
 
 /** What the score is told about the war. Shares are from 0 to 1. */
 export interface Mood {
@@ -61,8 +23,8 @@ export interface Mood {
   calm?: boolean;
   /** What `heat` follows: it jumps with every clash. Only `feed` uses it. */
   pulse?: number;
-  /** Which pieces take turns, a key of `SETS`. The usual ones if it is none of them. */
-  set?: string;
+  /** Which pieces take turns. Missing means the usual ones. */
+  set?: SetName;
   /** How dark it is: a share. */
   night?: number;
   /** How loud the open air is: a share. Missing means 1. */
@@ -72,7 +34,7 @@ export interface Mood {
   water?: number;
   wood?: number;
   /** One piece to play and no other. Only for the tests. */
-  song?: string;
+  song?: SongName;
 }
 
 // ---- the sounds ------------------------------------------------------------------------

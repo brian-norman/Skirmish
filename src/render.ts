@@ -1,5 +1,6 @@
 // Draws a Sim state to a canvas. Reads the state, never changes it.
 import * as Campaign from './campaign.ts';
+import type { Site } from './campaign/types.ts';
 import * as Sim from './sim.ts';
 import * as Lesson from './tutorial.ts';
 import type {
@@ -21,14 +22,12 @@ import type {
   PlayerColour,
   Regions,
   Relief,
-  Rising,
   Scene,
   Shores,
   Sky,
   Terrace,
   Tiles,
   Trees,
-  Zone,
 } from './render/types.ts';
 import type { Seen, SeenEvent, SeenWar } from './seen.ts';
 import type {
@@ -36,7 +35,6 @@ import type {
   Circle,
   Drop,
   DropKind,
-  MissionWar,
   Outline,
   PlayerId,
   Point,
@@ -533,7 +531,7 @@ function building(
   g.restore();
 }
 // A tower going up inside its scaffolding. k: how much of it stands
-function site(g: CanvasRenderingContext2D, { at: [x, y], k }: Rising, fill: string, P: Palette) {
+function site(g: CanvasRenderingContext2D, { at: [x, y], k }: Site, fill: string, P: Palette) {
   const { size } = PIECES.tower as { size: number }; // it has one
   const top = 22 - 47 * k;
   g.save();
@@ -1683,7 +1681,7 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
   const C = (o: PlayerId) => color(s, o, P);
   // What it looks like. A crate that looks like any other keeps its own kind, which is not in PIECES. A mission's `look` names a piece, or nothing.
   const look = <Kind extends string>(b: (Seen<Struct> | Seen<Drop>) & { readonly k: Kind }) =>
-    ((s.mission && Campaign.look(s as MissionWar, b)) as PieceName | '' | false | undefined) || b.k;
+    (Campaign.isMissionWar(s) && Campaign.look(s, b)) || b.k;
   const far = Math.max(1, Math.min(1.8, 0.42 / z));
   const big = (k: PieceName) => (PIECES[k].size ? far : 1); // on a map seen from far off, the campaign's own places stand out
 
@@ -1791,7 +1789,7 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
   g.globalAlpha = 1;
 
   // A mission's ground to hold: the arc shows how far along whoever stands there is
-  const Z = s.mission?.zone as Zone | undefined; // the missions that have one keep it so
+  const Z = s.mission?.zone;
   if (Z) {
     const c = Z.who! >= 0 ? C(Z.who!) : P.ink;
     g.globalAlpha = 0.12;
@@ -1920,7 +1918,7 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     }
   }
   g.globalAlpha = 1;
-  const rising = s.mission && (Campaign.site(s as MissionWar) as Rising | false | undefined);
+  const rising = Campaign.isMissionWar(s) && Campaign.site(s);
   if (rising) site(g, rising, C(rising.o), P);
   for (const b of s.structs) {
     const old = age(b, now);

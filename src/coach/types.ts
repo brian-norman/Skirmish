@@ -1,12 +1,28 @@
 // The cards of the first war (coach.ts), and what they have in common with those of the practice map (tutorial.ts). Types only: nothing here runs.
+import type { LineMark, RingMark } from '../marks.ts';
 import type { CoachedWar, CoachNotes, Inventory, Piece, Point } from '../sim/types.ts';
 
 /** Something that a card points at on the map. */
-export type Mark =
-  /** A place: its middle, the radius of the ring round it, and a word to go with it. */
-  | { at: Point; r: number; tag?: string; line?: undefined }
-  /** A line to draw a wall along, by its two ends. */
-  | { line: [Point, Point]; at?: undefined };
+export type Mark = RingMark | LineMark;
+
+/** The lines that explain a thing the first time somebody meets it, by what they are about: the keys of `NOTES` in main.ts. */
+export type NoteId =
+  | 'wood'
+  | 'hill'
+  | 'river'
+  | 'lake'
+  | 'wagon'
+  | 'bar'
+  | 'crate'
+  | 'crown'
+  | 'behind'
+  | 'final'
+  | 'siege'
+  | 'dice'
+  | 'twice'
+  | 'walls'
+  | 'team'
+  | 'full';
 
 /** What the page knows of the learner, for either kind of card. */
 export interface LearnerView {
@@ -57,8 +73,8 @@ export interface Card {
   now?: boolean;
   /** The camera goes to what it points at by itself. */
   look?: boolean;
-  /** The line in `NOTES` (main.ts) that it makes needless. */
-  note?: string;
+  /** The line in `NOTES` that it makes needless. */
+  note?: NoteId;
 }
 
 export type BasicId = 'gather' | 'send' | 'hold' | 'build' | 'look';

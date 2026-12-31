@@ -22,6 +22,7 @@ import type {
   Wearer,
   Wins,
 } from './campaign/types.ts';
+import type { SeenWar } from './seen.ts';
 import * as Sim from './sim.ts';
 import type {
   Circle,
@@ -385,7 +386,7 @@ const GIFTS: Record<string, Tricks> = {
   medal: { drill: true },
 };
 // There is no difficulty to choose. `push` is how many the foe starts with and sends, how fast they train more and how sharp they are.
-// Each mission has its own, so that the story gets harder step by step (test/missions.js measures it), and `form`, how the player has been
+// Each mission has its own, so that the story gets harder step by step (tools/lab/missions.js measures it), and `form`, how the player has been
 // doing, moves it a little: every loss takes a step off the next try, every win puts half a step back or on top.
 const STEP = 0.08;
 const LOW = -3;
@@ -3267,8 +3268,10 @@ const chapter = (id: string): string =>
   MISSIONS.slice(0, index(id) + 1).reduce((c, m) => CHAPTERS[m.id] || c, '');
 /** The mission with this id. None, if a save names one that is no more. */
 const find = (id: string): MissionDefinition | undefined => MISSIONS.find((m) => m.id === id);
-/** The mission being played. main.ts opens no save whose mission is no more. */
-const of = (s: MissionWar): MissionDefinition => find(s.mission.id)!;
+/** Whether this war is a mission. For the compiler: looking at `s.mission` by itself does not make a `State` a `MissionWar`. */
+const isMissionWar = <War extends SeenWar>(s: War): s is War & { mission: Mission } => !!s.mission;
+/** The mission being played, or saved. main.ts opens no save whose mission is no more. */
+const of = (s: Pick<MissionWar, 'mission'>): MissionDefinition => find(s.mission.id)!;
 /** The place of a mission in the story, from 0. */
 const index = (id: string): number => MISSIONS.findIndex((m) => m.id === id);
 /** Whether a mission can be played: it is won, or the one before it is. */
@@ -3362,6 +3365,7 @@ export {
   build,
   step,
   find,
+  isMissionWar,
   of,
   open,
   next,

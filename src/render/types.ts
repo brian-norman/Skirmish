@@ -2,6 +2,8 @@
 //
 // Places and distances are in map units, as in sim/types.ts, unless a field says that it is about the screen. Those are in CSS pixels, from the top
 // left corner. Moments are seconds on the page's clock (`View.now`), and not on that of the war: what is only for show goes on while a war waits.
+import type { Costume } from '../campaign/types.ts';
+import type { Mark } from '../marks.ts';
 import type { Seen, SeenEvent } from '../seen.ts';
 import type {
   Circle,
@@ -16,6 +18,8 @@ import type {
   Troop,
   TroopId,
 } from '../sim/types.ts';
+
+export type { LineMark, Mark, RingMark, RoofMark } from '../marks.ts';
 
 // ---- what the page asks to be drawn ----------------------------------------------
 
@@ -142,36 +146,6 @@ export interface PlannedWall extends Segment {
   why?: Refusal;
 }
 
-/** Something to look at. */
-export type Mark = RingMark | RoofMark | LineMark;
-/** A ring that beats round a place. */
-export interface RingMark {
-  at: Point;
-  /** Its radius. */
-  r: number;
-  /** Words above it. */
-  tag?: string;
-  roof?: undefined;
-  line?: undefined;
-}
-/** The name of a building, written over its roof. */
-export interface RoofMark {
-  at: Point;
-  tag: string;
-  /** How high its roof is above its middle. */
-  roof: number;
-  r?: undefined;
-  line?: undefined;
-}
-/** A dotted line along which to build. */
-export interface LineMark {
-  line: [Point, Point];
-  at?: undefined;
-  r?: undefined;
-  tag?: undefined;
-  roof?: undefined;
-}
-
 // ---- colours -----------------------------------------------------------------------
 
 /** One of the colours players wear. `Player.color` is its place in `LINES`. */
@@ -230,23 +204,7 @@ export interface Palette {
 // ---- pieces ----------------------------------------------------------------------------
 
 /** Everything with a look of its own, a key of `PIECES`: what one can build or call, and the places and things of the campaign. */
-export type PieceName =
-  | Piece
-  | 'base'
-  | 'post'
-  | 'hive'
-  | 'quarry'
-  | 'tent'
-  | 'palace'
-  | 'tower'
-  | 'manor'
-  | 'gate'
-  | 'coach'
-  | 'crown'
-  | 'wagon'
-  | 'trolley'
-  | 'jar'
-  | 'cart';
+export type PieceName = Piece | 'base' | 'crown' | 'wagon' | Costume;
 /** How a piece looks: paths as SVG writes them, in map units round (0, 0). */
 export interface PieceLook {
   /** Filled in its owner's colour, with a thick line round it. */
@@ -279,27 +237,6 @@ export interface CrateLook {
   readonly box?: boolean;
   /** It has been made bigger already. */
   readonly grown?: boolean;
-}
-
-// ---- what only the campaign has ------------------------------------------------------------
-
-/** A mission's ground to hold, `mission.zone` (campaign.ts). */
-export interface Zone {
-  x: number;
-  y: number;
-  r: number;
-  /** Who stands there alone, or `NOBODY`. Missing before the first step. */
-  who?: PlayerId;
-  /** How far along they are: a share. Missing before the first step. */
-  k?: number;
-}
-/** A tower going up, as `Campaign.site` tells it. */
-export interface Rising {
-  at: Point;
-  /** Who builds it. */
-  o: PlayerId;
-  /** How much of it stands: a share. */
-  k: number;
 }
 
 // ---- movement that is only for show ----------------------------------------------------------

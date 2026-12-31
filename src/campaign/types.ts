@@ -1,5 +1,6 @@
 // What the campaign is made of: characters, what they say, and missions. Types only: nothing here runs.
 // What a mission keeps while it is played is part of the state of the war, so that is in state.ts.
+import type { RingMark, RoofMark } from '../marks.ts';
 import type { Circle, Drop, MissionWar, Player, PlayerId, Point, ScriptNotes, Struct } from '../sim/types.ts';
 import type { CharacterId, MissionId, Speech } from './state.ts';
 
@@ -55,15 +56,7 @@ export type Costume =
 /** What may wear a costume. Either a building, which is in nobody's hoard, or a crate or wagon, which has no owner. */
 export type Wearer = (Struct & { own?: undefined }) | (Drop & { o?: undefined });
 /** Something pointed out on the map: a ring round a place, or a name on its roof. */
-export interface Mark {
-  at: Point;
-  /** The radius of the ring. Missing for a name. */
-  r?: number;
-  /** The name. Missing for a ring. */
-  tag?: string;
-  /** How far above the middle of the place the name goes. */
-  roof?: number;
-}
+export type Mark = RingMark | RoofMark;
 /** A tower that is going up. */
 export interface Site {
   at: Point;
