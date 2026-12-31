@@ -3,16 +3,33 @@ import { Music } from '../music.ts';
 import * as Render from '../render.ts';
 import * as Sim from '../sim.ts';
 import { RULES } from '../sim.ts';
-import type { Troop } from '../sim/types.ts';
+import type { Struct, Troop } from '../sim/types.ts';
 import * as Lesson from '../tutorial.ts';
 import { mapX, mapY } from './camera.ts';
 import { giveCommand, roundToTenth } from './commands.ts';
 import { $ } from './elements.ts';
+import { SMALLEST_RING, bunchAround, grownRing, troopsNear } from './gather-ring.ts';
 import { buzz } from './haptics.ts';
 import { noteSlip } from './lesson-card.ts';
+import { refuse } from './refusal.ts';
 import { camera, hand, learning, session, view, viewport } from './state.ts';
 import { finishTip } from './tips.ts';
 import type { MapPress } from './types.ts';
+
+/** How long the hand feels it, in milliseconds. */
+const PICK_UP_BUZZ = 10;
+const SEND_BUZZ = 14;
+const TICK_BUZZ = 6;
+
+/** The places of `TIPS` that are done by this. */
+const TIP_GATHER = 0;
+const TIP_SEND = 1;
+
+/** How many troops it sounds like, whatever their number. */
+const SOUNDS_LIKE_ALL = 7;
+const SOUNDS_LIKE_A_BUNCH = 4;
+
+const ourTroops = () => session.state.troops.filter((troop) => troop.o === session.mySeat);
 
 /** Lets go of the troops that are picked up. */
 export const clearSelection = () => {
@@ -20,149 +37,140 @@ export const clearSelection = () => {
   view.sel = new Set();
 };
 
+/** Picks up these troops, all at once. */
+function pickUp(troops: Troop[], soundsLike: number) {
+  view.sel = new Set(troops.map((troop) => troop.id));
+  Render.hop(troops, view.now);
+  Music.touch('gather', soundsLike);
+  buzz(PICK_UP_BUZZ);
+  finishTip(TIP_GATHER);
+}
+
 /** Picks up everyone. */
 export const selectAll = () => {
   hand.tool = null;
-  const all = session.state.troops.filter((t) => t.o === session.mySeat);
-  view.sel = new Set(all.map((t) => t.id));
-  Render.hop(all, view.now);
-  Music.touch('gather', 7);
-  buzz(10);
-  finishTip(0);
+  pickUp(ourTroops(), SOUNDS_LIKE_ALL);
 };
 
-/** From when on a finger that stays where it is gathers troops, and is no longer a tap. */
-const HOLD_SECONDS = 0.17;
+/** The radius of the ring round where troops were sent, in map units: round the building, or large enough for all of them. */
+const goalRadius = (struct: Struct | undefined, count: number) =>
+  Math.max(16, struct ? RULES[struct.k].r + 14 : Math.sqrt(count * 58) + 10);
 
-/** Sends the troops that are picked up to where the finger came down. */
-export function sendTroops(p: MapPress) {
-  const x = roundToTenth(mapX(p.x));
-  const y = roundToTenth(mapY(p.y));
-  if (Sim.offMap(session.state, x, y)) {
-    noteSlip('off');
-    Music.touch('no');
-    buzz([10, 40, 10]);
-    return;
-  } // they stay selected, for another try
-  const b = Sim.structAt(session.state, x, y);
-  const dry = Sim.ashore(session.state, x, y);
-  const at = b || { x: dry[0], y: dry[1] };
-  const go = session.state.troops.filter((t) => view.sel.has(t.id));
-  const n = go.length || 1;
-  if (
-    !giveCommand(['go', x, y, n === Sim.troopCount(session.state, session.mySeat) ? '*' : Sim.pack(view.sel)])
-  ) {
-    return;
-  }
-  view.pings.push({ x: at.x, y: at.y, t: view.now });
+/** Shows on the map where troops were sent, and from where. */
+function markOrder(troops: Troop[], struct: Struct | undefined, x: number, y: number) {
+  const count = troops.length || 1;
+  view.pings.push({ x, y, t: view.now });
   view.trail = {
-    x0: go.reduce((q, t) => q + t.x, 0) / n,
-    y0: go.reduce((q, t) => q + t.y, 0) / n,
-    x: at.x,
-    y: at.y,
+    x0: troops.reduce((sum, troop) => sum + troop.x, 0) / count,
+    y0: troops.reduce((sum, troop) => sum + troop.y, 0) / count,
+    x,
+    y,
     t: view.now,
   };
-  view.goal = {
-    x: at.x,
-    y: at.y,
-    r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10),
-    t: view.now,
-    ids: view.sel,
-  };
-  view.sel = new Set(); // an order lets go of the troops, so the next tap starts afresh
-  Render.hop(go, view.now);
-  Music.touch('send', go.length);
-  buzz(14);
-  Music.accent('send', go.length);
-  finishTip(1);
+  view.goal = { x, y, r: goalRadius(struct, count), t: view.now, ids: view.sel };
 }
 
+/** Sends the troops that are picked up to where the finger came down. */
+export function sendTroops(press: MapPress) {
+  const x = roundToTenth(mapX(press.x));
+  const y = roundToTenth(mapY(press.y));
+  // They stay selected, for another try
+  if (Sim.offMap(session.state, x, y)) return refuse('off');
+
+  const struct = Sim.structAt(session.state, x, y);
+  const [dryX, dryY] = Sim.ashore(session.state, x, y);
+  const troops = session.state.troops.filter((troop) => view.sel.has(troop.id));
+  const isEveryone = (troops.length || 1) === Sim.troopCount(session.state, session.mySeat);
+  if (!giveCommand(['go', x, y, isEveryone ? '*' : Sim.pack(view.sel)])) return;
+
+  markOrder(troops, struct, struct ? struct.x : dryX, struct ? struct.y : dryY);
+  view.sel = new Set(); // an order lets go of the troops, so the next tap starts afresh
+  Render.hop(troops, view.now);
+  Music.touch('send', troops.length);
+  buzz(SEND_BUZZ);
+  Music.accent('send', troops.length);
+  finishTip(TIP_SEND);
+}
+
+/** How near to a troop a tap has to be, in pixels. */
+const TAP_REACH_PX = { finger: 26, mouse: 14 };
+
 /** Our troops under this finger, or near enough. */
-export const troopsUnderFinger = (p: MapPress) => {
-  const X = mapX(p.x);
-  const Y = mapY(p.y);
-  return session.state.troops.filter(
-    (t) => t.o === session.mySeat && Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / camera.z,
+export const troopsUnderFinger = (press: MapPress) =>
+  troopsNear(
+    ourTroops(),
+    mapX(press.x),
+    mapY(press.y),
+    (press.touch ? TAP_REACH_PX.finger : TAP_REACH_PX.mouse) / camera.z,
   );
-};
+
+/** Shakes Select all, for somebody who tapped where nobody is. */
+function pointAtSelectAll() {
+  if (!view.goal) noteSlip('tap');
+  Music.touch('no');
+  const button = $('allBtn');
+  button.classList.remove('wiggle');
+  void button.offsetWidth; // or the browser does not see that it was gone, and does not shake it again
+  button.classList.add('wiggle');
+}
 
 /** A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all. */
-export function pickUpTroops(p: MapPress) {
-  const mine = session.state.troops.filter((t) => t.o === session.mySeat);
-  const hit = troopsUnderFinger(p);
-  if (!hit.length) {
-    if (!mine.length) return;
-    if (!view.goal) noteSlip('tap');
-    Music.touch('no');
-    const b = $('allBtn');
-    b.classList.remove('wiggle');
-    void b.offsetWidth;
-    b.classList.add('wiggle');
-    return;
+export function pickUpTroops(press: MapPress) {
+  const ours = ourTroops();
+  const touched = troopsUnderFinger(press);
+  if (touched.length) pickUp(bunchAround(touched, ours), SOUNDS_LIKE_A_BUNCH);
+  else if (ours.length) pointAtSelectAll();
+}
+
+/** From when on a finger that stays where it is shows that it is felt, in seconds. */
+const TOUCH_SECONDS = 0.05;
+/** From when on it gathers troops, and is no longer a tap. */
+const HOLD_SECONDS = 0.17;
+/** The shortest time between two sounds of troops being caught, in seconds. */
+const TICK_SECONDS = 0.055;
+
+/** A finger that waits is shown, and turns into a ring once it has waited for long enough. */
+function watchWaitingFinger(press: MapPress) {
+  const waited = view.now - press.t;
+  if (waited > TOUCH_SECONDS) view.touch = { x: press.x, y: press.y, t: press.t };
+  const isStagedFight = learning.lesson && Lesson.STEPS[learning.lesson.i].still;
+  if (waited > HOLD_SECONDS && !isStagedFight) {
+    press.mode = 'gather';
+    press.r = SMALLEST_RING;
   }
-  const got = new Set(hit);
-  const todo = [...hit];
-  while (todo.length) {
-    const a = todo.pop()!;
-    for (const t of mine) {
-      if (!got.has(t) && Math.hypot(t.x - a.x, t.y - a.y) < 34) {
-        got.add(t);
-        todo.push(t);
-      }
-    }
-  }
-  view.sel = new Set([...got].map((t) => t.id));
-  Render.hop([...got], view.now);
-  Music.touch('gather', 4);
-  buzz(10);
-  finishTip(0);
+}
+
+/** Lets the player hear and feel troops being caught, a little higher each time. */
+function feelCatch(press: MapPress) {
+  if (view.now - (press.tick || 0) <= TICK_SECONDS) return;
+  press.tick = view.now;
+  press.count = (press.count ?? -1) + 1;
+  Music.touch('gather', press.count);
+  buzz(TICK_BUZZ);
+}
+
+/** Picks up our troops inside the ring, and no others. Those who were not in it before hop. */
+function catchTroops(press: MapPress, radius: number) {
+  const inside = troopsNear(ourTroops(), mapX(press.x), mapY(press.y), radius / camera.z);
+  view.sel = new Set(inside.map((troop) => troop.id));
+  const caughtBefore = (press.got ||= new Set());
+  const fresh = inside.filter((troop) => !caughtBefore.has(troop.id));
+  if (!fresh.length) return;
+  for (const troop of fresh) caughtBefore.add(troop.id);
+  Render.hop(fresh, view.now);
+  press.pop = view.now;
+  feelCatch(press);
 }
 
 /** While a finger is held down, a ring grows round it and picks up our troops inside. Called every frame. */
-export function growGatherRing(dt: number) {
-  if (!hand.press || hand.press.wall) return;
-  if (hand.press.mode === 'wait' && view.now - hand.press.t > 0.05) {
-    view.touch = { x: hand.press.x, y: hand.press.y, t: hand.press.t };
-  }
-  if (
-    hand.press.mode === 'wait' &&
-    view.now - hand.press.t > HOLD_SECONDS &&
-    !(learning.lesson && Lesson.STEPS[learning.lesson.i].still)
-  ) {
-    hand.press.mode = 'gather';
-    hand.press.r = 16;
-  }
-  if (hand.press.mode !== 'gather') return;
-  hand.press.r = Math.min(
-    Math.max(viewport.width, viewport.height) * 0.7,
-    hand.press.r! + (90 + hand.press.r! * 1.1) * dt,
-  ); // 16 since it became a ring
-  view.gather = { sx: hand.press.x, sy: hand.press.y, r: hand.press.r };
-  const X = mapX(hand.press.x);
-  const Y = mapY(hand.press.y);
-  const R = hand.press.r / camera.z;
-  const had = (hand.press.got ||= new Set());
-  const fresh: Troop[] = [];
-  view.sel = new Set();
-  for (const t of session.state.troops) {
-    if (t.o === session.mySeat && Math.hypot(t.x - X, t.y - Y) < R) {
-      view.sel.add(t.id);
-      if (!had.has(t.id)) {
-        had.add(t.id);
-        fresh.push(t);
-      }
-    }
-  }
-  if (fresh.length) {
-    Render.hop(fresh, view.now);
-    hand.press.pop = view.now;
-    if (view.now - (hand.press.tick || 0) > 0.055) {
-      hand.press.tick = view.now;
-      Music.touch('gather', (hand.press.count = (hand.press.count ?? -1) + 1));
-      buzz(6);
-    }
-  }
-  view.gather.t = hand.press.pop;
+export function growGatherRing(seconds: number) {
+  const { press } = hand;
+  if (!press || press.wall) return;
+  if (press.mode === 'wait') watchWaitingFinger(press);
+  if (press.mode !== 'gather') return;
+  press.r = grownRing(press.r ?? SMALLEST_RING, seconds, viewport);
+  catchTroops(press, press.r);
+  view.gather = { sx: press.x, sy: press.y, r: press.r, t: press.pop };
 }
 
 /** Connects the two buttons above the tray. */
