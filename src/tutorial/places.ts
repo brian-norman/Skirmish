@@ -1,14 +1,14 @@
 // Who is who on the practice map, and where things are on it.
 import type { Places } from './types.ts';
 
-const ME = 0;
-const RED = 1;
+export const ME = 0;
+export const RED = 1;
 
-const hyp = Math.hypot;
-let P: Places; // where things are on this map
+export const lengthOf = Math.hypot;
+export let places: Places; // where things are on this map
 /** Decides where things are. `build` does it too, so this is only needed on its own to come back to a saved lesson. */
-function lay(portrait: boolean): void {
-  P = portrait
+export function lay(portrait: boolean): void {
+  places = portrait
     ? {
         w: 800,
         h: 1240,
@@ -62,5 +62,3 @@ function lay(portrait: boolean): void {
         shore: [1235, 700],
       };
 }
-
-export { ME, RED, hyp, P, lay };
