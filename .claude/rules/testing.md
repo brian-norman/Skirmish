@@ -47,7 +47,7 @@ For a change that should leave the game as it is (faster, or easier to read), as
 | --- | --- |
 | Simulation, computer, campaign | `npx vitest run golden worlds`, then `node tools/lab/same.ts`, which compares more wars with another commit |
 | Drawing | `node tools/lab/pictures.ts origin/main` compares every pixel |
-| Music and sounds | `npx vitest run test/unit/music` writes down all that the browser is asked to play (`recording-context.ts`) |
+| Music and sounds | `npx vitest run test/unit/music` for which sounds a war makes for whom, `npx playwright test music` for how each piece and sound comes out |
 | Input, menus, online | The page tests |
 | No slower | `node tools/lab/speed.ts origin/main` for the simulation, `node tools/lab/frames.ts origin/main` for drawing |
 

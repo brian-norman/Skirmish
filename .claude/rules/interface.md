@@ -22,7 +22,7 @@ paths:
 
 `src/main.ts` only starts everything, in an order that its comment explains. Each file in `src/main/` looks after one thing on the page, and its first lines say which.
 
-- **What can be worked out without the page is worked out in files that load in Node** and have tests in `test/unit/main/`: the words (`*-words.ts`), `wall-plan.ts`, `camera-maths.ts`, `save-format.ts`, `menu-choices.ts` and others. The file that touches the page calls them, so put a new rule or sentence there, not in a click handler.
+- **What can be worked out without the page is worked out in files that load in Node:** the words (`*-words.ts`), `wall-plan.ts`, `camera-maths.ts`, `save-format.ts`, `menu-choices.ts` and others. Those with rules in them have tests in `test/unit/main/`. The file that touches the page calls them, so put a new rule or sentence there, not in a click handler.
 - What the page keeps in mind is in `src/main/state.ts`.
 
 `src/main/` also holds the page's side of other parts. Read their page before changing these:
