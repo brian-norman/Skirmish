@@ -3,7 +3,8 @@ import type { Mood } from '../campaign/state.ts';
 import { dot, PAPER, path } from './drawing.ts';
 import type { Side } from './drawing.ts';
 
-/** The nose of the twins, the Mason and the Beekeeper. */
+/** The skin of the twins, the Mason and the Beekeeper, and the outline of their nose. */
+export const TWINS_SKIN = '#b5764f';
 export const TWINS_NOSE = 'M-7 3Q-8 11 -13 17Q-12 26 0 25Q12 26 13 17Q8 11 7 3';
 
 /** Two lashes at the outer end of a lid that has come down by `lowered`. */

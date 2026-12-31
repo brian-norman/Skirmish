@@ -2,6 +2,13 @@
 
 /** All the way round, in radians. */
 export const TAU = Math.PI * 2;
+/** The four ways out from a middle, for a cross hair. */
+export const FOUR_WAYS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
 
 /** Straight up, where every dial begins, as a canvas counts angles. */
 export const TWELVE_O_CLOCK = -TAU / 4;
