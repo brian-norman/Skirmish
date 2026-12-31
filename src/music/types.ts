@@ -3,7 +3,7 @@
 // Pitches are numbers as MIDI has them: 62 is the D above middle C, and 12 more is an octave up. The music counts in steps, each a sixteenth.
 // Moments are seconds on the clock of the audio context, unless a field says otherwise.
 import type { SeenWar } from '../seen.ts';
-import type { SongName, SetName } from '../songs.ts';
+import type { SongName, SetName, Song } from '../songs.ts';
 import type { DropId, DropKind, Piece, StructId, StructKind } from '../sim/types.ts';
 
 // ---- the pieces of music ------------------------------------------------------------
@@ -227,13 +227,23 @@ export type Settings<Part> = {
 };
 /** Note `i` of the chord that sounds, from the bass up. From 5 on it goes on an octave higher. */
 export type ChordNote = (i: number) => number;
-/** The chord that sounds, for everything that answers it. */
+/** The chord that sounds, for everything that answers it, and the rest that the whole orchestra goes by. */
 export interface Sounding {
   /** When the last step began. */
   t: number;
   note: ChordNote;
   /** Its bass note. */
   root: number;
+  /** One sixteenth in seconds, set by the piece. */
+  beat: number;
+  /** How far everything is moved from D today, up or down. */
+  key: number;
+  /** The piece that plays. Null until the first step. */
+  piece: Song | null;
+  /** The step until which the sound stays bright. */
+  open: number;
+  /** The step until which the march makes way. */
+  solo: number;
 }
 /** One tone that a held note is made of: its frequency, its share, and how far it is out of tune, in cents. */
 export type Overtone = [type: OscillatorType, frequency: number, amount: number, detune?: number];
@@ -254,6 +264,18 @@ export interface Engine {
   accent<Name extends AccentName>(name: Name, detail?: Accents[Name]): void;
   /** Sounds at once, or `late`. */
   fx<Name extends NoiseName>(name: Name, how?: Hearing<Noises[Name]>): void;
+}
+
+/** The orchestra of this page. */
+export interface Player {
+  /** Null until the first tap or key. `eng` comes and goes with it. */
+  ctx: AudioContext | null;
+  eng: Engine | null;
+  /** The player wants sound. */
+  on: boolean;
+  /** The next step to play, and when it begins. */
+  n: number;
+  next: number;
 }
 
 // ---- listening to the war --------------------------------------------------------------------

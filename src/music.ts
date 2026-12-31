@@ -31,6 +31,7 @@ import type {
   Noises,
   Overtone,
   Parts,
+  Player,
   Settings,
   Sounding,
   Tap,
@@ -94,11 +95,21 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
     }
   }
   const room = node('Convolver', { buffer: ir }, node('Gain', { gain: 0.55 }, tone));
-  let beat = 0.15; // one sixteenth, set by the piece
+  // The chord that is sounding, for everything that answers it, and the rest that the whole orchestra goes by.
+  const now: Sounding = {
+    t: 0,
+    note: (i) => 62 + [0, 3, 7, 12, 15][i % 5],
+    root: 50,
+    beat: 0.15,
+    key: 0,
+    piece: null,
+    open: 0,
+    solo: 0,
+  };
   const back = node('Gain', { gain: 0.36 });
   const echo = node(
     'Delay',
-    { delayTime: beat * 3 },
+    { delayTime: now.beat * 3 },
     node('BiquadFilter', { type: 'lowpass', frequency: 2400 }, tone),
   );
   echo.connect(back);
@@ -221,7 +232,7 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
     osc('triangle', 190, t, 0.002, v * 0.6, 0.06, out(0.25, 0.12, 0));
   };
   const roll = (t: number, beats: number, v: number) => {
-    for (let i = 0; i < beats * 2; i++) snare(t + (i * beat) / 2, v * (0.25 + (0.75 * i) / (beats * 2)));
+    for (let i = 0; i < beats * 2; i++) snare(t + (i * now.beat) / 2, v * (0.25 + (0.75 * i) / (beats * 2)));
   };
   const brass = (t: number, m: number, v: number, d: number, pan = -0.25) => {
     const f = node('BiquadFilter', { type: 'lowpass', frequency: 300, Q: 0.7 }, out(pan, 0.5, 0));
@@ -444,7 +455,6 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
   // Phrases are written once, repeated, then rewritten: repetition is what makes it a tune. These murmur under the written tunes.
   let tune: (number | null)[] = []; // a note of the chord for each step of a bar, or a rest
   let high: (number | null)[] = []; // the same for the glass above it, over fewer steps, so that the two drift apart
-  let key = 0; // how far everything is moved from D today, up or down
   function write(size: number, L: number) {
     let at = 1 + Math.floor(rnd() * 3);
     const on = spread(Math.min(L - 2, 5 + Math.round(size * 4)), L);
@@ -458,7 +468,6 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
     high = h.map((x) => (x ? 2 + Math.floor(rnd() * 3) : null));
   }
   // Which piece, and since when. A piece makes way at the end of a phrase once a new day has come, or when the war changes character.
-  let P: Song | null = null; // null until the first step
   let from = 0; // the step at which it began
   let day = 0;
   let set: SetName | '' = '';
@@ -468,14 +477,14 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
   let voice: LeadName | null = null; // who plays it now, or null while it rests
   function choose(n: number, m: Mood) {
     const k = n - from;
-    const bars = P ? k / P.len : 0;
+    const bars = now.piece ? k / now.piece.len : 0;
     const want = m.set! in SETS ? m.set! : 'war'; // a missing set is not in there
     const only: Song | undefined = SONGS[m.song!]; // nor is a missing song
-    if (P && (m.calm || bars % 1)) return;
+    if (now.piece && (m.calm || bars % 1)) return;
     if (only) {
-      if (P === only) return;
+      if (now.piece === only) return;
     } else if (
-      P &&
+      now.piece &&
       want === set &&
       (bars % 2 || bars < 8 || (day === m.day ? bars < 40 : false) || SETS[want].length < 2)
     ) {
@@ -495,21 +504,18 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
         const j = Math.floor(rnd() * (i + 1));
         [bag[i], bag[j]] = [bag[j], bag[i]];
       }
-      if (SONGS[bag[bag.length - 1]] === P) bag.reverse();
+      if (SONGS[bag[bag.length - 1]] === now.piece) bag.reverse();
     }
-    P = only || SONGS[bag.pop()!];
+    now.piece = only || SONGS[bag.pop()!];
     from = n;
     day = m.day;
     turnOf = Math.floor(rnd() * 2);
-    beat = 15 / P.bpm;
-    echo.delayTime.setTargetAtTime(beat * 3, now.t, 0.2);
-    notes = new Map(P.tune.map(([at, p, d]): [number, [number, number]] => [at, [p, d]]));
+    now.beat = 15 / now.piece.bpm;
+    echo.delayTime.setTargetAtTime(now.beat * 3, now.t, 0.2);
+    notes = new Map(now.piece.tune.map(([at, p, d]): [number, [number, number]] => [at, [p, d]]));
     voice = null;
   }
   const accents: [name: AccentName, detail: unknown][] = []; // for the next step
-  let open = 0;
-  let solo = 0; // steps until which the sound stays bright, or the march makes way
-  const now: Sounding = { t: 0, note: (i) => 62 + [0, 3, 7, 12, 15][i % 5], root: 50 }; // the chord that is sounding, for everything that answers it
   const each = <Item>(list: readonly Item[], f: (item: Item, i: number) => void) => list.forEach(f);
   const any = <Item>(list: readonly Item[]) => list[Math.floor(rnd() * list.length)];
   const ANSWER: Answers = {
@@ -517,10 +523,10 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
     begin(t, n, note, root) {
       roll(t, 4, 0.05);
       each([0, 2, 3], (i, j) =>
-        brass(t + (4 + j * 2) * beat, note(i), 0.07, (j === 2 ? 8 : 1.6) * beat, -0.25 + j * 0.25),
+        brass(t + (4 + j * 2) * now.beat, note(i), 0.07, (j === 2 ? 8 : 1.6) * now.beat, -0.25 + j * 0.25),
       );
-      timp(t + 4 * beat, root, 0.26);
-      timp(t + 8 * beat, root, 0.32);
+      timp(t + 4 * now.beat, root, 0.26);
+      timp(t + 8 * now.beat, root, 0.32);
     },
     rise(t, n, note, root, k) {
       const f = any([
@@ -528,27 +534,27 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
         [2, 1, 2],
         [1, 2, 3],
       ]);
-      each(f, (i, j) => brass(t + j * beat, note(i) + 12, 0.07, (j === 2 ? 5 : 0.8) * beat));
-      timp(t + 2 * beat, root, 0.3);
+      each(f, (i, j) => brass(t + j * now.beat, note(i) + 12, 0.07, (j === 2 ? 5 : 0.8) * now.beat));
+      timp(t + 2 * now.beat, root, 0.3);
       each(
         any([
           [2, 4, 6, 8],
           [8, 6, 7, 4],
           [4, 5, 6, 9],
         ]),
-        (i, j) => glass(t + j * beat, note(i) + 12, 0.06, -0.3 + j * 0.2),
+        (i, j) => glass(t + j * now.beat, note(i) + 12, 0.06, -0.3 + j * 0.2),
       );
-      if (k === 'castle') for (let i = 0; i < 3; i++) anvil(t + (3 + i) * beat, 0.03, 0.25, 900);
+      if (k === 'castle') for (let i = 0; i < 3; i++) anvil(t + (3 + i) * now.beat, 0.03, 0.25, 900);
     },
     fall(t, n, note, root) {
-      open = n + 28;
+      now.open = n + 28;
       each([2, 1, 0], (i, j) => {
-        brass(t + j * beat * 3, note(i), 0.085, beat * (j === 2 ? 8 : 2.6), 0);
-        timp(t + j * beat * 3, root, 0.28);
+        brass(t + j * now.beat * 3, note(i), 0.085, now.beat * (j === 2 ? 8 : 2.6), 0);
+        timp(t + j * now.beat * 3, root, 0.28);
       });
     },
     dawn(t, n, note) {
-      open = n + 12;
+      now.open = n + 12;
       roll(t, 4, 0.05);
       each(
         any([
@@ -556,170 +562,184 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
           [0, 4, 2, 6, 9],
           [2, 4, 5, 7, 9],
         ]),
-        (i, j) => glass(t + j * beat, note(i) + 12, 0.08, -0.4 + j * 0.2),
+        (i, j) => glass(t + j * now.beat, note(i) + 12, 0.08, -0.4 + j * 0.2),
       );
-      flute(t + 5 * beat, note(4) + 12, 0.045, 3 * beat);
-      flute(t + 8 * beat, note(5) + 12, 0.045, 6 * beat);
+      flute(t + 5 * now.beat, note(4) + 12, 0.045, 3 * now.beat);
+      flute(t + 8 * now.beat, note(5) + 12, 0.045, 6 * now.beat);
     },
     dusk(t, n, note, root) {
       bell(t, root + 12, 0.05, 0.5, 3.5);
-      bell(t + 8 * beat, root + 12, 0.035, 0.5, 3.5);
+      bell(t + 8 * now.beat, root + 12, 0.035, 0.5, 3.5);
     }, // a bell from a village somewhere
     build(t, n, note, root, k) {
       mallet(t, note(0) + 12, 0.18, 0);
-      mallet(t + beat, note(3) + 12, 0.14, 0);
+      mallet(t + now.beat, note(3) + 12, 0.14, 0);
       if (k === 'castle') {
-        brass(t, root, 0.06, 5 * beat);
+        brass(t, root, 0.06, 5 * now.beat);
         timp(t, root, 0.25);
-      } else mallet(t + 2 * beat, note(4) + 12, 0.1, 0.25);
+      } else mallet(t + 2 * now.beat, note(4) + 12, 0.1, 0.25);
     },
     send(t, n, note, root, k) {
       mallet(t, note(4) + 24, 0.08, 0.1);
       if (k > 14) {
-        brass(t, note(1), 0.045, 1.5 * beat);
-        brass(t + 2 * beat, note(2), 0.05, 3 * beat);
+        brass(t, note(1), 0.045, 1.5 * now.beat);
+        brass(t + 2 * now.beat, note(2), 0.05, 3 * now.beat);
       }
       if (k > 45) {
         timp(t, root, 0.24);
-        timp(t + 2 * beat, root, 0.28);
+        timp(t + 2 * now.beat, root, 0.28);
       }
     }, // an army answers louder than a patrol
     drop(t, n, note) {
       roll(t, 3, 0.05);
-      each([4, 3, 2, 1], (i, j) => glass(t + j * 2 * beat, note(i) + 24, 0.05, -0.4 + j * 0.25));
+      each([4, 3, 2, 1], (i, j) => glass(t + j * 2 * now.beat, note(i) + 24, 0.05, -0.4 + j * 0.25));
     }, // floating down
     open(t, n, note, root, k) {
       timp(t, root, 0.26);
       if (k === 'strike') {
         each([0, 1, 2, 3], (j) =>
-          osc('triangle', hz(note(j % 2 ? 4 : 3) + 12), t + j * beat, 0.004, 0.07, 0.12, out(0.25, 0.3, 0.5)),
+          osc(
+            'triangle',
+            hz(note(j % 2 ? 4 : 3) + 12),
+            t + j * now.beat,
+            0.004,
+            0.07,
+            0.12,
+            out(0.25, 0.3, 0.5),
+          ),
         );
-        brass(t + 4 * beat, note(0), 0.07, 5 * beat);
+        brass(t + 4 * now.beat, note(0), 0.07, 5 * now.beat);
       } // a signal, tapped out
       else if (k === 'rush') {
-        for (let i = 0; i < 8; i++) chug(t + (i * beat) / 2, note(Math.floor(i / 2)) + 12, 0.08 + i * 0.006);
-        brass(t + 4 * beat, note(4), 0.07, 4 * beat);
+        for (let i = 0; i < 8; i++) {
+          chug(t + (i * now.beat) / 2, note(Math.floor(i / 2)) + 12, 0.08 + i * 0.006);
+        }
+        brass(t + 4 * now.beat, note(4), 0.07, 4 * now.beat);
         roll(t, 4, 0.07);
       } else if (k === 'siege') {
-        open = n + 24;
+        now.open = n + 24;
         each([0, 2, 4, 5], (i, j) =>
-          brass(t + j * beat, note(i) + 12, 0.075, (j === 3 ? 8 : 0.8) * beat, -0.25 + j * 0.15),
+          brass(t + j * now.beat, note(i) + 12, 0.075, (j === 3 ? 8 : 0.8) * now.beat, -0.25 + j * 0.15),
         );
         each([0, 1, 2, 4, 6], (j) => {
-          kick(t + j * beat, 0.4);
-          timp(t + j * beat, root, 0.32);
+          kick(t + j * now.beat, 0.4);
+          timp(t + j * now.beat, root, 0.32);
         });
-        each([0, 1, 2, 3], (i) => anvil(t + (4 + i) * beat, 0.035, 0, 900));
+        each([0, 1, 2, 3], (i) => anvil(t + (4 + i) * now.beat, 0.035, 0, 900));
       } // hammers
       else if (k === 'turncoat') {
         each([5, 4, 3, 2, 1, 0], (i, j) =>
-          pluck(t + j * beat, 62 + key + i + (j % 2 ? 6 : 0), 0.09, j % 2 ? 0.5 : -0.5),
+          pluck(t + j * now.beat, 62 + now.key + i + (j % 2 ? 6 : 0), 0.09, j % 2 ? 0.5 : -0.5),
         );
-        each([0, 2, 4], (i) => glass(t + 6 * beat, note(i) + 12, 0.05, 0));
+        each([0, 2, 4], (i) => glass(t + 6 * now.beat, note(i) + 12, 0.05, 0));
       } // something slips
       else {
-        each([0, 2, 4], (i, j) => brass(t + j * beat, note(i) + 12, 0.06, (j === 2 ? 4 : 0.8) * beat));
-        roll(t + 3 * beat, 4, 0.06);
+        each([0, 2, 4], (i, j) =>
+          brass(t + j * now.beat, note(i) + 12, 0.06, (j === 2 ? 4 : 0.8) * now.beat),
+        );
+        roll(t + 3 * now.beat, 4, 0.06);
       }
     },
     robbed(t, n, note, root, k) {
-      each([3, 2], (i, j) => pluck(t + j * 2 * beat, note(i), 0.07, 0.25));
-      if (k === 'turncoat') brass(t + 2 * beat, root + 1, 0.06, 4 * beat);
+      each([3, 2], (i, j) => pluck(t + j * 2 * now.beat, note(i), 0.07, 0.25));
+      if (k === 'turncoat') brass(t + 2 * now.beat, root + 1, 0.06, 4 * now.beat);
     }, // a rival got to a crate first
     final(t, n, note, root) {
-      open = n + 24;
+      now.open = n + 24;
       bell(t, root + 12, 0.07, 0, 4);
-      each([0, 2, 4, 6], (at, j) => timp(t + at * beat, root - (j % 2 ? 0 : 12), 0.26 + j * 0.04));
-      each([0, 1, 2], (i, j) => brass(t + 8 * beat, note(i), 0.07, 8 * beat, j * 0.25 - 0.25));
+      each([0, 2, 4, 6], (at, j) => timp(t + at * now.beat, root - (j % 2 ? 0 : 12), 0.26 + j * 0.04));
+      each([0, 1, 2], (i, j) => brass(t + 8 * now.beat, note(i), 0.07, 8 * now.beat, j * 0.25 - 0.25));
     }, // two are left
     call(t, n, note, root) {
       each([0, 0, 2, 4], (i, j) =>
-        brass(t + [0, 1, 2, 4][j] * beat, note(i), 0.075, (j === 3 ? 7 : 0.9) * beat, 0),
+        brass(t + [0, 1, 2, 4][j] * now.beat, note(i), 0.075, (j === 3 ? 7 : 0.9) * now.beat, 0),
       );
       roll(t, 4, 0.06);
-      timp(t + 4 * beat, root, 0.32);
+      timp(t + 4 * now.beat, root, 0.32);
     }, // both sides are called to the middle
     besieged(t, n, note, root) {
-      open = n + 20;
+      now.open = n + 20;
       each([2, 1, 0], (i, j) => {
-        brass(t + j * 2 * beat, note(i) - 12, 0.09, (j === 2 ? 8 : 1.8) * beat, 0.4);
-        timp(t + j * 2 * beat, root - 12, 0.34);
+        brass(t + j * 2 * now.beat, note(i) - 12, 0.09, (j === 2 ? 8 : 1.8) * now.beat, 0.4);
+        timp(t + j * 2 * now.beat, root - 12, 0.34);
       });
-      roll(t + 4 * beat, 6, 0.06);
+      roll(t + 4 * now.beat, 6, 0.06);
     }, // a rival got the big one
     spent(t, n, note) {
-      each([4, 3, 1, 0], (i, j) => mallet(t + j * beat, note(i) + 12, 0.14 - j * 0.02, 0.3 - j * 0.2));
+      each([4, 3, 1, 0], (i, j) => mallet(t + j * now.beat, note(i) + 12, 0.14 - j * 0.02, 0.3 - j * 0.2));
     },
     boom(t, n, note, root) {
       timp(t, root - 12, 0.4);
-      timp(t + 3 * beat, root - 12, 0.22);
+      timp(t + 3 * now.beat, root - 12, 0.22);
     }, // the blast itself is an fx
     prize(t, n, note) {
       for (let i = 0; i < 7; i++) {
-        glass(t + (i * beat) / 2, note(4 + (i % 5)) + 12 + (i > 4 ? 12 : 0), 0.035, any([-0.5, 0, 0.5]));
+        glass(t + (i * now.beat) / 2, note(4 + (i % 5)) + 12 + (i > 4 ? 12 : 0), 0.035, any([-0.5, 0, 0.5]));
       }
     },
     base(t, n, note, root) {
       each([0, 1, 2], (j) => {
-        timp(t + j * beat, j === 2 ? root - 12 : root, 0.2 + j * 0.11);
+        timp(t + j * now.beat, j === 2 ? root - 12 : root, 0.2 + j * 0.11);
       });
-      kick(t + 2 * beat, 0.42);
-      tick(t + 2 * beat, 0.1, 0.1, 5200, 0.9);
+      kick(t + 2 * now.beat, 0.42);
+      tick(t + 2 * now.beat, 0.1, 0.1, 5200, 0.9);
     }, // three drums and a cymbal
     out(t, n, note, root) {
-      open = n + 20;
+      now.open = n + 20;
       roll(t, 2, 0.08);
       each([0, 2, 5], (at, j) => {
-        kick(t + at * beat, 0.45);
-        timp(t + at * beat, root - (j === 2 ? 12 : 0), 0.4);
+        kick(t + at * now.beat, 0.45);
+        timp(t + at * now.beat, root - (j === 2 ? 12 : 0), 0.4);
       });
-      each([0, 1, 2], (i, j) => brass(t + 2 * beat, note(i), 0.08, 8 * beat, j * 0.25 - 0.25));
-      choir(t + 2 * beat, [note(2), note(3), note(4)], 0.05, 10 * beat);
-      tick(t + 2 * beat, 0.11, 0, 4800, 1.3);
+      each([0, 1, 2], (i, j) => brass(t + 2 * now.beat, note(i), 0.08, 8 * now.beat, j * 0.25 - 0.25));
+      choir(t + 2 * now.beat, [note(2), note(3), note(4)], 0.05, 10 * now.beat);
+      tick(t + 2 * now.beat, 0.11, 0, 4800, 1.3);
     },
     crown(t, n, note, root) {
       each([0, 2, 4, 5], (i, j) =>
-        brass(t + [0, 1.5, 2, 4][j] * beat, note(i) + 12, 0.055, (j === 3 ? 5 : 1) * beat, 0.25),
+        brass(t + [0, 1.5, 2, 4][j] * now.beat, note(i) + 12, 0.055, (j === 3 ? 5 : 1) * now.beat, 0.25),
       );
-      timp(t + 4 * beat, root, 0.28);
-      each([5, 7, 9], (i, j) => glass(t + (4 + j) * beat, note(i) + 12, 0.05, 0.25 * j));
+      timp(t + 4 * now.beat, root, 0.28);
+      each([5, 7, 9], (i, j) => glass(t + (4 + j) * now.beat, note(i) + 12, 0.05, 0.25 * j));
     },
     rival(t, n, note, root) {
-      each([2, 0], (i, j) => brass(t + j * 3 * beat, note(i), 0.06, (j ? 6 : 2.4) * beat, 0.5));
-      timp(t + 3 * beat, root, 0.24);
+      each([2, 0], (i, j) => brass(t + j * 3 * now.beat, note(i), 0.06, (j ? 6 : 2.4) * now.beat, 0.5));
+      timp(t + 3 * now.beat, root, 0.24);
     }, // somebody else wears it
     uncrown(t, n, note, root) {
-      each([7, 5, 4, 2], (i, j) => glass(t + j * beat, note(i) + 12, 0.05, 0.4 - j * 0.25));
-      brass(t + 4 * beat, note(0), 0.06, 5 * beat, 0);
+      each([7, 5, 4, 2], (i, j) => glass(t + j * now.beat, note(i) + 12, 0.05, 0.4 - j * 0.25));
+      brass(t + 4 * now.beat, note(0), 0.06, 5 * now.beat, 0);
     },
     stand(t, n, note, root) {
-      open = n + 24;
-      each([0, 1, 2, 3], (j) => timp(t + j * 2 * beat, root, 0.2 + j * 0.06));
+      now.open = n + 24;
+      each([0, 1, 2, 3], (j) => timp(t + j * 2 * now.beat, root, 0.2 + j * 0.06));
       roll(t, 8, 0.07);
-      each([0, 2], (i, j) => brass(t + 8 * beat, note(i), 0.085, 6 * beat, j * 0.5 - 0.25));
-      kick(t + 8 * beat, 0.4);
+      each([0, 2], (i, j) => brass(t + 8 * now.beat, note(i), 0.085, 6 * now.beat, j * 0.5 - 0.25));
+      kick(t + 8 * now.beat, 0.4);
     },
     held(t, n, note, root) {
       each([0, 2, 4], (i, j) => {
-        brass(t + j * 2 * beat, note(i), 0.065, (j === 2 ? 7 : 1.8) * beat, 0);
-        glass(t + (j * 2 + 1) * beat, note(i) + 24, 0.05, 0.25);
+        brass(t + j * 2 * now.beat, note(i), 0.065, (j === 2 ? 7 : 1.8) * now.beat, 0);
+        glass(t + (j * 2 + 1) * now.beat, note(i) + 24, 0.05, 0.25);
       });
-      timp(t + 4 * beat, root, 0.3);
+      timp(t + 4 * now.beat, root, 0.3);
     }, // the last stand is over, and they are still there
     muster(t, n, note, root) {
-      each([0, 1], (i, j) => brass(t + j * 4 * beat, root + i * 7, 0.055, (j ? 7 : 3.4) * beat, 0.75));
+      each([0, 1], (i, j) =>
+        brass(t + j * 4 * now.beat, root + i * 7, 0.055, (j ? 7 : 3.4) * now.beat, 0.75),
+      );
     }, // a horn far off: a rival is gathering
     march(t, n, note, root) {
       for (let i = 0; i < 4; i++) {
-        tom(t + i * 2 * beat, 0, 0.2 + i * 0.03);
-        snare(t + (i * 2 + 1) * beat, 0.03);
+        tom(t + i * 2 * now.beat, 0, 0.2 + i * 0.03);
+        snare(t + (i * 2 + 1) * now.beat, 0.03);
       }
-      brass(t + 8 * beat, root, 0.07, 4 * beat, 0.75);
+      brass(t + 8 * now.beat, root, 0.07, 4 * now.beat, 0.75);
     }, // and is on the way
     mend(t, n, note, root, k) {
       for (let i = 0; i < Math.min(9, 3 + k); i++) {
         anvil(
-          t + i * beat + (i % 3) * 0.02,
+          t + i * now.beat + (i % 3) * 0.02,
           0.035 - i * 0.002,
           i % 2 ? 0.5 : 0.25,
           1000 + (i % 3) * 170,
@@ -739,15 +759,15 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
       }
     }, // the Major booms, the Mason is gruff, the Magpie chirps
     learn(t, n, note) {
-      each([2, 4, 5], (i, j) => mallet(t + j * beat, note(i) + 12, 0.13, -0.25 + j * 0.25));
+      each([2, 4, 5], (i, j) => mallet(t + j * now.beat, note(i) + 12, 0.13, -0.25 + j * 0.25));
     },
     win(t, n) {
       // a fanfare, and at last a major chord
-      const d = 50 + key;
-      open = solo = n + 24;
+      const d = 50 + now.key;
+      now.open = now.solo = n + 24;
       duck.gain.setTargetAtTime(0, t, 0.03);
-      duck.gain.setTargetAtTime(1, t + 22 * beat, 0.6);
-      roll(t + 4 * beat, 8, 0.06);
+      duck.gain.setTargetAtTime(1, t + 22 * now.beat, 0.6);
+      roll(t + 4 * now.beat, 8, 0.06);
       each(
         [
           [0, 0, -5, 1.6],
@@ -756,20 +776,20 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
           [4, 12, 7, 14],
         ],
         ([at, hi, lo, long]) => {
-          brass(t + at * beat, d + hi, 0.09, long * beat, -0.25);
-          brass(t + at * beat, d + lo, 0.06, long * beat, 0.25);
-          timp(t + at * beat, d, 0.3);
+          brass(t + at * now.beat, d + hi, 0.09, long * now.beat, -0.25);
+          brass(t + at * now.beat, d + lo, 0.06, long * now.beat, 0.25);
+          timp(t + at * now.beat, d, 0.3);
         },
       );
-      choir(t + 4 * beat, [d + 12, d + 16, d + 19], 0.06, 16 * beat);
-      each([0, 4, 7, 12, 16], (i, j) => glass(t + (5 + j) * beat, d + 12 + i, 0.09, -0.4 + j * 0.2));
+      choir(t + 4 * now.beat, [d + 12, d + 16, d + 19], 0.06, 16 * now.beat);
+      each([0, 4, 7, 12, 16], (i, j) => glass(t + (5 + j) * now.beat, d + 12 + i, 0.09, -0.4 + j * 0.2));
     },
     lose(t, n) {
       // the theme once more, slowly, on one instrument
-      const d = 62 + key;
-      open = solo = n + 34;
+      const d = 62 + now.key;
+      now.open = now.solo = n + 34;
       duck.gain.setTargetAtTime(0, t, 0.05);
-      duck.gain.setTargetAtTime(1, t + 34 * beat, 0.8);
+      duck.gain.setTargetAtTime(1, t + 34 * now.beat, 0.8);
       bell(t, d - 12, 0.07, 0, 4);
       timp(t, d - 12, 0.3);
       each(
@@ -780,13 +800,13 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
           [16, 0, 14],
         ],
         ([at, i, long]) => {
-          strings(t + at * beat, d + i, 0.07, long * beat);
-          flute(t + at * beat, d + i + 12, 0.03, long * beat);
+          strings(t + at * now.beat, d + i, 0.07, long * now.beat);
+          flute(t + at * now.beat, d + i + 12, 0.03, long * now.beat);
         },
       );
-      choir(t + 16 * beat, [d - 12, d - 5, d + 3], 0.05, 14 * beat);
-      timp(t + 16 * beat, d - 12, 0.24);
-      bell(t + 24 * beat, d - 12, 0.05, 0, 4);
+      choir(t + 16 * now.beat, [d - 12, d - 5, d + 3], 0.05, 14 * now.beat);
+      timp(t + 16 * now.beat, d - 12, 0.24);
+      bell(t + 24 * now.beat, d - 12, 0.05, 0, 4);
     },
   };
   // The tune: soft voices while it is quiet, brass once it is loud
@@ -815,30 +835,30 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
     choose(n, m);
     const k = n - from;
     // `choose` has seen to it that there is a piece
-    const L = P!.len;
+    const L = now.piece!.len;
     const at = k % L;
     const bar = Math.floor(k / L);
-    const chord = P!.chords[Math.floor(bar / P!.hold) % P!.chords.length];
+    const chord = now.piece!.chords[Math.floor(bar / now.piece!.hold) % now.piece!.chords.length];
     const night = m.night || 0;
     const half = k % (L * 2);
     if (k % (L * 8) === 0) write(m.size, L);
-    if (half === 0) key = KEYS[m.day % 7];
-    const note: ChordNote = (i) => chord[i % 5] + 12 * Math.floor(i / 5) + key;
+    if (half === 0) now.key = KEYS[m.day % 7];
+    const note: ChordNote = (i) => chord[i % 5] + 12 * Math.floor(i / 5) + now.key;
     const lift = m.calm ? 0.45 : 1;
-    const root = chord[0] + key;
+    const root = chord[0] + now.key;
     now.note = note;
     now.root = root;
     const hot = m.calm ? 0 : m.heat;
     const force = m.calm ? 0 : Math.min(1, 0.2 + m.size * 0.45 + hot * 0.7) * (1 - 0.4 * night * (1 - hot)); // how much of the army is playing
-    if (at === 0 && bar % P!.hold === 0) {
-      const d = P!.hold * L * beat;
+    if (at === 0 && bar % now.piece!.hold === 0) {
+      const d = now.piece!.hold * L * now.beat;
       pad(
         t,
-        chord.slice(1).map((x) => x + key),
-        P!.dark ? 0.032 : 0.026,
+        chord.slice(1).map((x) => x + now.key),
+        now.piece!.dark ? 0.032 : 0.026,
         d,
       );
-      if (P!.choir && !m.calm && (force > 0.35 || night > 0.5)) {
+      if (now.piece!.choir && !m.calm && (force > 0.35 || night > 0.5)) {
         choir(t, [note(1), note(2), note(3)], 0.03 + 0.04 * force, d);
       }
     }
@@ -849,16 +869,16 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
           ? null
           : hot > 0.45
             ? 'brass'
-            : P!.lead[part === 1 && night < 0.5 && force > 0.3 ? 1 : 0];
+            : now.piece!.lead[part === 1 && night < 0.5 && force > 0.3 ? 1 : 0];
     } // every third time round the tune rests
-    if (n >= solo) {
+    if (n >= now.solo) {
       const sung = notes.get(k % (L * 8));
       if (voice && sung) {
         LEAD[voice](
           t,
-          sung[0] + key,
+          sung[0] + now.key,
           voice === 'brass' ? 0.05 + 0.03 * force : 0.05 + 0.02 * force,
-          sung[1] * beat * 0.92,
+          sung[1] * now.beat * 0.92,
         );
       }
       const under = lift * (voice ? 0.6 : 1);
@@ -872,39 +892,39 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
       }
       const h = high[n % high.length];
       if (h !== null && bar % 4 > 1) glass(t, note(h) + 12, 0.032 * under, 0.5 * Math.sin(n * 0.7));
-      const b = P!.bass[at];
+      const b = now.piece!.bass[at];
       if (b !== '.' && (!m.calm || b < 'a')) {
-        bass(t, deg(b, root) - 12, (b < 'a' ? 0.21 : 0.12) * (1 - 0.35 * hot), (b < 'a' ? 6 : 3) * beat);
+        bass(t, deg(b, root) - 12, (b < 'a' ? 0.21 : 0.12) * (1 - 0.35 * hot), (b < 'a' ? 6 : 3) * now.beat);
       }
       if (!m.calm) {
-        const d = P!.timp[at];
+        const d = now.piece!.timp[at];
         if (d !== '.') timp(t, deg(d, root), (0.1 + 0.12 * force) * loud(d) * 1.15); // left, right
         if (hot > 0.45 && at % 8 === 6) timp(t, root, 0.14 * hot);
-        const s = hit(P!.snare[at]) * (0.012 + 0.075 * force);
+        const s = hit(now.piece!.snare[at]) * (0.012 + 0.075 * force);
         if (s && (force > 0.35 || at % 4 === 0)) snare(t, s);
-        const c = P!.toms?.[at] || '.';
+        const c = now.piece!.toms?.[at] || '.';
         if (c !== '.') tom(t, 'abc'.indexOf(c.toLowerCase()), (0.07 + 0.16 * force) * loud(c));
-        if (P!.hats && force > 0.3) {
-          const e = hit(P!.hats[at]);
+        if (now.piece!.hats && force > 0.3) {
+          const e = hit(now.piece!.hats[at]);
           if (e) tick(t, e * (0.03 + 0.05 * force), 0.5, 8200, 0.045);
         }
-        if (P!.anvil) {
-          const e = hit(P!.anvil[at]);
+        if (now.piece!.anvil) {
+          const e = hit(now.piece!.anvil[at]);
           if (e) anvil(t, e * (0.02 + 0.025 * force), 0.5, 1240, 0.3);
         }
-        if (P!.clock && at % 2 === 0) wood(t, at % 4 ? 1500 : 1900, 0.035, -0.5);
+        if (now.piece!.clock && at % 2 === 0) wood(t, at % 4 ? 1500 : 1900, 0.035, -0.5);
         if (hot > 0.3 && bar % 4 === 3 && at === L - 8) roll(t, 8, 0.07 * hot); // into the next phrase
         if (force > 0.4 && (hot > 0.7 || (!voice && (hot > 0.3 || !(bar & 2))))) {
-          for (const [when, i, long] of P!.call) {
+          for (const [when, i, long] of now.piece!.call) {
             if (when === half) {
               const v = 0.045 + 0.055 * force;
-              brass(t, note(i) - (voice ? 12 : 0), v * (voice ? 0.7 : 1), long * beat * 0.85);
-              if (hot > 0.35 && !voice) brass(t, note(i) - 12, v * 0.9, long * beat * 0.85, 0.25);
+              brass(t, note(i) - (voice ? 12 : 0), v * (voice ? 0.7 : 1), long * now.beat * 0.85);
+              if (hot > 0.35 && !voice) brass(t, note(i) - 12, v * 0.9, long * now.beat * 0.85, 0.25);
             }
           }
         }
-        const drive = Math.max(hot, P!.urgent ? 0.5 : 0);
-        const g = P!.chug[at];
+        const drive = Math.max(hot, now.piece!.urgent ? 0.5 : 0);
+        const g = now.piece!.chug[at];
         if (drive > 0.15 && g !== '.') chug(t, deg(g, root), 0.08 * loud(g) * drive);
         if (hot > 0.3 && at % 4 === 0) kick(t, 0.2 * hot);
         if (m.march && at % 4 === 0) {
@@ -925,11 +945,11 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
     each(accents.splice(0), ([a, d]) => (ANSWER[a] as Answer | undefined)?.(t, n, note, root, d));
     if (n % 4 === 0) breathe(t, m, night);
     tone.frequency.setTargetAtTime(
-      m.calm && n >= open ? 750 : (5200 + m.heat * 6000) * (1 - 0.25 * night),
+      m.calm && n >= now.open ? 750 : (5200 + m.heat * 6000) * (1 - 0.25 * night),
       t,
       0.25,
     );
-    return beat;
+    return now.beat;
   }
 
   // The open air: wind always, water near a river, birds by day and crickets by night, all hushed by fighting
@@ -1101,7 +1121,7 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
     gather: (t, k) =>
       osc(
         'sine',
-        hz(62 + key + (P?.major ? SUNNY : SCALE)[k % 5] + 12 * Math.min(2, Math.floor(k / 5))),
+        hz(62 + now.key + (now.piece?.major ? SUNNY : SCALE)[k % 5] + 12 * Math.min(2, Math.floor(k / 5))),
         t,
         0.002,
         0.07,
@@ -1109,7 +1129,13 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
         out(0, 0.05, 0),
       ),
     release: (t) =>
-      glideTo(osc('sine', 400, t, 0.002, 0.06, 0.1, out(0, 0.05, 0)), hz(74 + key), hz(62 + key), t, 0.08),
+      glideTo(
+        osc('sine', 400, t, 0.002, 0.06, 0.1, out(0, 0.05, 0)),
+        hz(74 + now.key),
+        hz(62 + now.key),
+        t,
+        0.08,
+      ),
     send: (t, k) => {
       glideTo(osc('triangle', 300, t, 0.004, 0.13, 0.13, out(0, 0.1, 0)), 260, 620, t, 0.1);
       tick(t, 0.08, 0, 2200, 0.09);
@@ -1176,7 +1202,7 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
     step,
     names: { accent: Object.keys(ANSWER), touch: Object.keys(TOUCH), fx: Object.keys(FX) },
     get song() {
-      return P?.name;
+      return now.piece?.name;
     },
     touch: <Name extends TouchName>(name: Name, k: Touches[Name] | 0 = 0) =>
       (TOUCH[name] as Tap | undefined)?.(ctx.currentTime + 0.002, k),
@@ -1198,60 +1224,58 @@ function engine(ctx: BaseAudioContext, seed = 1): Engine {
 }
 
 // ---- live player ---------------------------------------------------------------
-let ctx: AudioContext | null = null; // null until the first tap or key. `eng` comes and goes with it
-let eng: Engine | null = null;
-let on = true; // the player wants sound
-let n = 0; // the next step to play, and when it begins
-let next = 0;
+const player: Player = { ctx: null, eng: null, on: true, n: 0, next: 0 };
 const mood: Mood = { size: 0, heat: 0, day: 0, calm: false };
 const counts: Record<string, number> = {};
-const playing = () => on && ctx?.state === 'running';
+const playing = () => player.on && player.ctx?.state === 'running';
 // Everything but the score goes through here. Counted, so tests can see what was heard.
 function play<Name extends AccentName>(how: 'accent', name: Name, k?: Accents[Name]): void;
 function play<Name extends TouchName>(how: 'touch', name: Name, k?: Touches[Name]): void;
 function play<Name extends NoiseName>(how: 'fx', name: Name, k: Hearing<Noises[Name]>): void;
 function play(how: 'accent' | 'touch' | 'fx', name: string, k?: unknown): void {
-  if (!eng || !on || (how !== 'accent' && !playing())) return;
+  if (!player.eng || !player.on || (how !== 'accent' && !playing())) return;
   counts[name] = (counts[name] || 0) + 1;
-  (eng as Record<typeof how, (name: string, k: unknown) => void>)[how](name, k); // the lines above have seen to it that they belong together
+  (player.eng as Record<typeof how, (name: string, k: unknown) => void>)[how](name, k); // the lines above have seen to it that they belong together
 }
 function pump() {
   if (!playing()) return; // so there is a context, and an engine
-  if (next < ctx!.currentTime) next = ctx!.currentTime + 0.06;
-  while (next < ctx!.currentTime + 0.16) next += eng!.step(n++, next, mood);
+  if (player.next < player.ctx!.currentTime) player.next = player.ctx!.currentTime + 0.06;
+  while (player.next < player.ctx!.currentTime + 0.16) {
+    player.next += player.eng!.step(player.n++, player.next, mood);
+  }
 }
 const live = () => {
   try {
-    ctx!.resume()?.catch?.(() => {});
+    player.ctx!.resume()?.catch?.(() => {});
   } catch {}
 };
 function wake(): void {
   // browsers only allow sound after a tap or key. TypeScript does not know audioSession, which only Safari has: elsewhere this throws, and is caught
-  if (!on || document.hidden) return;
+  if (!player.on || document.hidden) return;
   try {
     (navigator as Navigator & { audioSession: { type: string } }).audioSession.type = 'playback';
   } catch {} // without this an iPhone on silent plays nothing
-  if (!ctx) {
+  if (!player.ctx) {
     const A =
       globalThis.AudioContext ||
       (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!A) return;
     try {
-      ctx = new A();
-      eng = engine(ctx, (Math.random() * 1e9) | 0);
+      player.ctx = new A();
+      player.eng = engine(player.ctx, (Math.random() * 1e9) | 0);
       setInterval(pump, 40);
     } catch {
-      ctx = null;
+      player.ctx = null;
       return;
     }
   }
-  if (ctx.state !== 'running') live();
+  if (player.ctx.state !== 'running') live();
 }
 function set(v: boolean): void {
-  on = v;
-  if (on) wake();
+  player.on = v;
+  if (player.on) wake();
   else {
-    ctx?.suspend();
+    player.ctx?.suspend();
     try {
       (navigator as Navigator & { audioSession: { type: string } }).audioSession.type = 'auto';
     } catch {}
@@ -1328,7 +1352,7 @@ function feed(
       fights.push(e);
       continue;
     }
-    if (!eng || !war) continue;
+    if (!player.eng || !war) continue;
     if (e.k === 'die') fallen.push(e);
     else if (e.k === 'hit') hits.push(e);
     else if (e.k === 'break') noise('crumble', e.x, e.y);
@@ -1382,7 +1406,7 @@ function feed(
     }
   }
   // A melee is a few clashes from its nearest corners, spread over the half second between rolls
-  if (eng && war) {
+  if (player.eng && war) {
     for (const [list, name, most] of [
       [fights, 'clash', 4],
       [fallen, 'fallen', 2],
@@ -1400,8 +1424,8 @@ function feed(
       }
     }
   }
-  if (mine) for (let i = 0; i < Math.min(3, mine); i++) play('touch', 'dice', n + i);
-  if (eng && war && !calm) watch(s, me, noise);
+  if (mine) for (let i = 0; i < Math.min(3, mine); i++) play('touch', 'dice', player.n + i);
+  if (player.eng && war && !calm) watch(s, me, noise);
   if (ear!.now! >= ear!.next) {
     ear!.next = ear!.now! + 0.25;
     survey(s, me, cam, W, H);
@@ -1506,8 +1530,8 @@ function survey(s: SeenWar, me: PlayerId | null, cam: Listening['cam'], W: numbe
 }
 if (globalThis.document) {
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) ctx?.suspend();
-    else if (ctx) wake();
+    if (document.hidden) player.ctx?.suspend();
+    else if (player.ctx) wake();
   });
 } // never the first start: that needs a tap
 /** All sound of the game. It has one set of ears and one orchestra, whatever war is on. */
@@ -1526,10 +1550,10 @@ export const Music = {
   touch: <Name extends TouchName>(a: Name, k?: Touches[Name]) => play('touch', a, k),
   /** Whether sound is running, as the browser says it, or `none` before the first tap. */
   get state(): AudioContextState | 'none' {
-    return ctx ? ctx.state : 'none';
+    return player.ctx ? player.ctx.state : 'none';
   },
   /** Steps of music played so far. */
   get steps(): number {
-    return n;
+    return player.n;
   },
 };
