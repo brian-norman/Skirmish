@@ -1,7 +1,9 @@
 ---
 paths:
   - "src/coach.ts"
+  - "src/coach/**"
   - "src/tutorial.ts"
+  - "src/tutorial/**"
   - "test/pages/first.test.ts"
   - "test/pages/lesson.test.ts"
   - "test/unit/first-war.test.ts"
@@ -10,7 +12,7 @@ paths:
 
 # Learning to play
 
-The comments in `coach.ts` and `tutorial.ts` say how each works. In both, keep an instruction to three lines on a phone.
+The comments in `coach.ts` and `tutorial.ts` say how each works, and `src/coach/types.ts` and `src/tutorial/types.ts` what a card and a step can say. In both, keep an instruction to three lines on a phone.
 
 **Time to read:** an instruction goes as soon as it is followed, but a card with nothing to tap (no `mark`) stays until there was time to read it (`toRead` in `main.ts`), and holds back the next step or prompt. So give a line that explains no `mark`, and an instruction one. In the first war, a card with `next` or `still` waits for its button instead.
 

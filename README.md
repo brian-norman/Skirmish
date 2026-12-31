@@ -34,7 +34,11 @@ Every push to `main` goes live. To host a copy of your own, see [deploying](.cla
 | In `src/` | |
 | --- | --- |
 | `sim.ts` | The whole game as plain data. All balance numbers are in `RULES` at the top |
-| `sim/types.ts` | What everything in that data means, field by field, and the commands and events. Types only |
+| `sim/types.ts` | What everything in that data means, field by field, and the commands and events. Types only, as are those below |
+| `*/types.ts` | The same for the other parts, each in a folder named after its file |
+| `campaign/state.ts`, `protocol.ts` | What a mission keeps in the war; what pages and the server say to each other |
+| `seen.ts`, `marks.ts` | The war for those who only look at it; what is pointed out on the map |
+| `main/elements.ts` | Every element of the page that has an id |
 | `ai.ts` | The computer players |
 | `main.ts`, `render.ts` | Input, menus and saving; drawing |
 | `songs.ts`, `music.ts` | The music as data; playing it, and every other sound |
@@ -49,6 +53,7 @@ Every push to `main` goes live. To host a copy of your own, see [deploying](.cla
 | --- | --- |
 | `worker/relay.ts` | The server: serves the game and connects online players |
 | `worker/war.ts` | The clock of an online war |
+| `worker/types.ts` | What the server keeps. Types only |
 | `worker/stats.ts`, `worker/queries.sql` | Stores the reports, and questions to ask them |
 | `index.html` | The page |
 | `public/` | The logo, `icon.svg`. `favicon.ico` and `apple-touch-icon.png` are the copies that browsers and phones show |

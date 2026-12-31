@@ -1,9 +1,11 @@
 ---
 paths:
   - "src/main.ts"
+  - "src/main/**"
   - "src/guide.ts"
   - "index.html"
   - "src/style.css"
+  - "test/unit/elements.test.ts"
   - "test/pages/play.test.ts"
   - "test/pages/feel.test.ts"
 ---
@@ -18,6 +20,11 @@ paths:
 | `advise`, `relearn`, `note`, `NOTES` | [learning](learning.md) |
 | `under`, `preview`, `prefs.form` | [campaign](campaign.md) |
 | `saveRoom`, `Net.drive` | [online](online.md) |
+
+## Types
+
+- `src/main/types.ts` says what `main.ts` remembers, and what it keeps in the browser (`Saves`). Old browsers still hold those saves, so names there cannot change.
+- `$('id')` only takes ids from `ELEMENTS` (`src/main/elements.ts`) and knows what each element is. A new element with an id needs its line there, and `elements.test.ts` compares the list with `index.html`.
 
 ## Playing
 

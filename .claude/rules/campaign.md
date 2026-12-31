@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/campaign.ts"
+  - "src/campaign/**"
   - "src/faces.ts"
   - "test/pages/campaign.test.ts"
   - "test/wars/missions.test.ts"
@@ -10,6 +11,8 @@ paths:
 # The campaign
 
 Solo only: one line of missions (`MISSIONS`), each opened by the one before, in chapters (`CHAPTERS`). The comment above `CAST` tells the characters' history and the mystery behind the story.
+
+`src/campaign/types.ts` says what a character and a mission are made of, and `src/campaign/state.ts` what a mission keeps in the war (`s.mission`).
 
 ## The story
 
@@ -31,10 +34,11 @@ Solo only: one line of missions (`MISSIONS`), each opened by the one before, in 
 
 ## How a mission runs
 
+- The functions other modules call take a `MissionWar`. Ask `Campaign.isMissionWar(s)` first, as TypeScript does not learn it from `s.mission`.
 - It is saved in its own slot. `Campaign.step` runs after `AI.step`, scripts everyone but you, and ends the war by setting `s.over`.
 - Player 0 is you, 1 is the foe (`foe`), 2 and up are friends (`pals`) on your team, or `rivals` out for themselves. The Magpie changes sides during `siege`, and the Duchess and the Major at the end of `bridge`, so ask `ally`.
 - It is lost when your base falls, whoever else still stands.
-- **Progress must be plain data on `s.mission`,** because functions are looked up again by id after a load. What a script keeps for a friend goes in `own(s, o)`.
+- **Progress must be plain data on `s.mission`,** listed for each mission in `MissionNotes`, because functions are looked up again by id after a load. What a script keeps for a friend goes in `own(s, o)`.
 - Several steps can run before `s.ev` is emptied, so never count events. Keep counts in the state (`p.opened`).
 - A saved mission whose id no longer exists is ignored (`under` in `main.ts`), so give a mission a new id when its map or meaning changes.
 - The map behind a briefing is the mission's own (`preview` in `main.ts`), standing still.

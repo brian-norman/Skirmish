@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/ai.ts"
+  - "src/ai/**"
   - "tools/lab/brains.js"
   - "tools/lab/cast.js"
   - "test/wars/cast.test.ts"
@@ -9,7 +10,7 @@ paths:
 
 # The computer players
 
-The comments above `PLAIN`, `MINDS` and `TEMPERS` say what each setting does.
+`src/ai/types.ts` says what each setting of `LEVELS`, `MINDS` and `TEMPERS` does.
 
 ## Playing well
 

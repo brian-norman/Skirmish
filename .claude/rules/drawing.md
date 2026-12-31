@@ -1,11 +1,15 @@
 ---
 paths:
   - "src/render.ts"
+  - "src/render/**"
+  - "src/marks.ts"
 ---
 
 # Drawing
 
 Motion that is only for show is keyed by object or id.
+
+`src/render/types.ts` says what drawing is given: `View` is what `main.ts` tells it, and nothing here writes to it. What the coach, the practice map or a mission points at is a `Mark` (`src/marks.ts`). `src/seen.ts` has the war as those see it who only look.
 
 ## Ground
 
