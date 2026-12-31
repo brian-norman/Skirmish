@@ -11,6 +11,7 @@ const WORDS = 450, PAGES = [
     ['Move', 'Hold beside troops or tap a bunch to pick them up, then tap where to go. They fight and capture by themselves.'],
     ['Build', 'Drag a piece from the tray onto open ground. Draw walls as a line.'],
     ['Dawn', `A day lasts ${R.daySeconds} seconds. Each morning you get ${R.dailyWalls} walls and pick one of two cards.`],
+    ['Perk', 'In a single war, your first morning brings a lasting perk. Tap a colour to see theirs.'],
     ['Keys', 'WASD or arrows move the map. Q selects all, Esc lets go. Alone: space pauses, 0, 1 and 2 set the speed.', null, 'keys'],
   ] },
   { title: 'Buildings', lines: [
@@ -22,7 +23,8 @@ const WORDS = 450, PAGES = [
   ] },
   { title: 'Capturing', intro: `Stand beside a building until its dial is full: ${R.barracks.captureHours} hours, or ${R.base.captureHours} for a base. It trains nobody meanwhile. Drive everyone off to save it. Grey ones belong to nobody.` },
   { title: 'Fighting', intro: 'Two troops that meet each roll a die, and the lower one falls. A tie usually favours whoever stands still.', lines: [
-    ['Extra die', 'You roll two and keep the better in your castle\'s circle, from higher up a hill, after a long run-up, from behind, or in a last stand.'],
+    ['Extra die', 'You roll two and keep the better in your castle\'s circle, from higher up a hill, when you charge, from behind, or in a last stand.'],
+    ['Charge', 'Run on land for two seconds without stopping, then hit. A tail shows who is ready.'],
     ['Two reasons', 'Say, a castle on a hill. Never a third die, but you win ties against anyone with fewer reasons.'],
   ] },
   { title: 'Ground', lines: [
@@ -33,7 +35,7 @@ const WORDS = 450, PAGES = [
   { title: 'Crates', intro: `Keep troops in the ring, and rivals out, for ${S.open} seconds.`, lines: [
     ['Reinforcements', `${S.reinforce[0]} to ${S.reinforce[1]} troops, most if you are behind.`, 'reinforce'],
     ['Airstrike', 'One for your tray.', 'strike'],
-    ['Double time', `Your troops are ${share(S.rushSpeed - 1)} faster for ${S.rush} seconds, and need a shorter run-up to charge.`, 'rush'],
+    ['Double time', `Your troops are ${share(S.rushSpeed - 1)} faster for ${S.rush} seconds, and charge sooner.`, 'rush'],
     ['Turncoats', `Up to ${S.turncoat} troops of your strongest rival join you.`, 'turncoat'],
     ['Wagon', `Stand by it and it rolls to your base with ${R.wagon.troops} troops, unless rivals rob you. Their walls hold it up. For ${R.wagon.from} players or more.`, 'wagon'],
   ] },

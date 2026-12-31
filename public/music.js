@@ -213,6 +213,7 @@ function engine(ctx, seed = 1) {
     send: (t, k) => { glideTo(osc('triangle', 300, t, 0.004, 0.13, 0.13, out(0, 0.1, 0)), 260, 620, t, 0.1); tick(t, 0.08, 0, 2200, 0.09); for (let i = 0; i < Math.min(5, k / 8); i++) tick(t + 0.05 + i * 0.045, 0.1, (i % 3 - 1) * 0.25, 380 + i * 30, 0.06); }, // the more there are, the more feet
     place: (t, k) => { glideTo(osc('sine', 170, t, 0.002, 0.34, 0.14, out(0, 0.1, 0)), k === 'castle' ? 140 : 190, k === 'castle' ? 48 : 70, t, 0.08); tick(t, 0.16, 0, 1500, 0.05); if (k === 'castle') { tick(t + 0.09, 0.16, 0, 420, 0.22, 0.3); wood(t + 0.1, 130, 0.22, 0); } else if (k === 'barracks') for (let i = 0; i < 2; i++) wood(t + 0.1 + i * 0.1, 520 + i * 60, 0.14, 0.25); },
     bricks: (t, k) => { for (let i = 0; i < Math.min(8, k); i++) { tick(t + i * 0.055, 0.17, (i % 3 - 1) * 0.25, 1500 + (i % 3) * 260, 0.04, 0.15, 3); osc('sine', 170 + (i % 3) * 22, t + i * 0.055, 0.002, 0.14, 0.07, out(0, 0.1, 0)); } }, // one knock for each piece
+    perk: (t, k) => { tick(t, 0.12, 0, 1500, 0.09); each([0, 4, 7, 9], (i, j) => mallet(t + 0.05 + j * 0.075, now.note(i + (k || 0)) + 12, 0.12, j * 0.2 - 0.3)); glass(t + 0.38, now.note(7 + (k || 0)) + 24, 0.05, 0); },
     card: (t, k) => { tick(t, 0.1, 0, 1900, 0.07); each([0, 2, 4], (i, j) => mallet(t + 0.05 + j * 0.06, now.note(i + (k || 0)) + 12, 0.11, j * 0.25 - 0.25)); },
     button: t => tick(t, 0.13, 0, 2600, 0.03),
     no: t => { osc('triangle', 150, t, 0.003, 0.12, 0.09, out(0, 0, 0)); osc('triangle', 141, t + 0.09, 0.003, 0.1, 0.1, out(0, 0, 0)); },

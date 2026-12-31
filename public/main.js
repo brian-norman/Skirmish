@@ -16,6 +16,13 @@ const KIT = {
   wall:     { name: 'Walls', about: 'Your troops walk through. Rivals must break them' },
   strike:   { name: 'Airstrike', about: 'Hits half of everyone in the ring, yours too. Flattens walls' },
 };
+// A trick for the whole war, chosen on the first morning (RULES.perk). `about` must read as well for a rival as for you
+const PERKS = {
+  drill: { name: 'Drill', about: 'Rolls an extra die after a much shorter run‑up' },
+  quick: { name: 'Quick hands', about: 'Opens crates in half the time' },
+  mends: { name: 'Masons', about: 'Broken walls are rebuilt each morning, until the endgame' },
+  hauls: { name: 'Fast wagons', about: 'Wagons roll home twice as fast', icon: 'wagon' },
+};
 // A short buzz, on phones that have one. Never more than one at a time.
 let buzzed = 0; const buzz = p => { const t = performance.now(); if (demo || view.calm || t - buzzed < 45) return; buzzed = t; try { navigator.vibrate?.(p); } catch {} };
 const { icon } = Render;
@@ -147,7 +154,8 @@ function setSpeed(v) {
 const pace = v => { if (v !== speed) Music.touch(!v ? 'halt' : v > speed ? 'faster' : 'slower'); setSpeed(v); };
 const togglePause = () => { if (net) return; pace(speed ? 0 : before); };
 $('speed').onclick = e => { const b = e.target.closest('button'); if (b) pace(+b.dataset.v); };
-$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = intro = null; if (tv) tv.free = view.now; glide = { x: q.x, y: q.y, z: cam.z }; } const who = +b.dataset.p, way = s.players[who].alive && nature(who); if (way) news(`${called(who)} is ${way.is}. ${way.way}`, who); };
+$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = intro = null; if (tv) tv.free = view.now; glide = { x: q.x, y: q.y, z: cam.z }; } const who = +b.dataset.p, way = s.players[who].alive && nature(who); if (way) news(`${called(who)} is ${way.is}. ${way.way}`, who);
+  const perk = s.players[who].alive && PERKS[s.players[who].perk]; if (perk) news(`${who === ME ? 'Your' : called(who) + '\'s'} perk is ${perk.name}. ${perk.about}`, who); };
 const release = () => { if (view.sel.size) Music.touch('release'); view.sel = new Set(); };
 $('selChip').onclick = release;
 const selectAll = () => { tool = null; const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
@@ -499,18 +507,21 @@ for (const b of document.querySelectorAll('[data-sound]')) b.onclick = () => sou
 for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (prefs.sound) Music.wake(); }, true);
 
 // ---- morning and the end ------------------------------------------------------------
-function dawn() {
+function dawn(next = false) { // next: the perk has just been chosen, so now the cards
   rules(false);
-  const p = s.players[ME]; Music.accent('dawn'); tool = null; view.gather = view.ghost = null; press = null;
+  const p = s.players[ME]; if (!next) Music.accent('dawn'); tool = null; view.gather = view.ghost = null; press = null;
   $('dawnTitle').textContent = Sim.DAYS[s.day % 7]; const now = s.final !== null && s.final >= s.day * RULES.daySeconds; // it began with this very morning, after the walls were handed out
   const wait = Sim.tale(s) || !RULES.final.on ? -1 : now ? 0 : RULES.final.late - s.day; // the endgame comes on this day at the latest
   $('gift').textContent = s.final !== null && !now ? 'The endgame: no free walls, and those standing crumble.' : wait === 0 || wait === 1 ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}` : `You receive ${RULES.dailyWalls} walls.`;
-  $('cards').innerHTML = p.offer.map((k, i) => `<button type="button" data-i="${i}"><span>${icon(k)}</span><b>${k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name}</b><small>${KIT[k].about}</small></button>`).join('');
-  $('morrow').hidden = !s.morrow;
+  const card = (k, i, pic, name, about) => `<button type="button" data-i="${i}"><span>${icon(pic)}</span><b>${name}</b><small>${about}</small></button>`, perks = p.perks;
+  $('cards').classList.toggle('perks', !!perks); $('dawnAsk').textContent = perks ? 'First, choose a perk. It lasts for the whole war, and every rival chooses one too.' : 'Choose one more thing to build with.'; if (perks) $('gift').textContent = '';
+  $('cards').innerHTML = perks ? perks.map((k, i) => card(k, i, PERKS[k].icon || k, PERKS[k].name, PERKS[k].about)).join('') : p.offer.map((k, i) => card(k, i, k, k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name, KIT[k].about)).join('');
+  $('morrow').hidden = !s.morrow || !!perks;
   if (s.morrow) $('morrow').innerHTML = 'Tomorrow' + s.morrow.map(k => `<span role="img" aria-label="${KIT[k].name}" title="${KIT[k].name}">${icon(k)}</span>`).join('');
   $('cards').inert = false; $('dawnWait').textContent = ''; $('dawn').hidden = false; $('cards').firstChild.focus({ preventScroll: true });
 }
-$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; Music.touch('card', +b.dataset.i); const i = +b.dataset.i, two = s.players[ME].offer, took = () => Stats.pick(war, two[i], two[1 - i]); if (net) { if (act(['pick', i])) { $('cards').inert = true; took(); } return; }
+$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; if (s.players[ME].perks) { Music.touch('perk', +b.dataset.i); act(['perk', +b.dataset.i]); save(); return dawn(true); }
+  Music.touch('card', +b.dataset.i); const i = +b.dataset.i, two = s.players[ME].offer, took = () => Stats.pick(war, two[i], two[1 - i]); if (net) { if (act(['pick', i])) { $('cards').inert = true; took(); } return; }
   act(['pick', i]); took(); $('dawn').hidden = true; hud(true); save(); };
 const victory = () => s.over !== null && Sim.ally(s, s.over, ME);
 function finish(victory) {
@@ -543,7 +554,7 @@ function finish(victory) {
 const showPrefs = () => { for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k]; howLong(); };
 const fresh = first => { // someone who has only had the basics meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; showPrefs(); }
-  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); meetRivals(); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
+  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1), perks: prefs.wars > 2 /* one more thing to choose, so not for beginners */ }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); meetRivals(); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
 $('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut) rejoin(away()); else if (net && s.over !== null) rematch(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; if (!s.mission && !lesson) watch(); };
 
 // ---- menu ----------------------------------------------------------------------------
