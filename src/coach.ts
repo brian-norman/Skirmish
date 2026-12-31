@@ -1,11 +1,26 @@
-// @ts-nocheck
 // The first war: a real one, on a small hand-made map against one easy rival, with somebody looking over your shoulder. Five prompts
 // (BASICS) teach picking up, sending, taking and building while the rival sleeps. After that it is a war like any other, and a prompt
 // (CUES) comes up only when there is something to use it on, once each. Everything it remembers is in s.coach, as plain data, so that it is saved with the war.
+import type {
+  Basic,
+  Card,
+  CoachView,
+  Cue,
+  CueView,
+  FirstWarOptions,
+  LearnerView,
+  LineCue,
+  PlaceCue,
+  Screen,
+  SlipKind,
+} from './coach/types.ts';
 import * as Sim from './sim.ts';
+import type { Circle, CoachedWar, Piece, PlayerId, Point, State, Struct, Troop } from './sim/types.ts';
+
+export type * from './coach/types.ts';
 
 const { RULES, sin, cos } = Sim;
-const hyp = (x, y) => Math.sqrt(x * x + y * y);
+const hyp = (x: number, y: number) => Math.sqrt(x * x + y * y);
 const ME = 0;
 const FOE = 1;
 const DAY = RULES.daySeconds;
@@ -20,21 +35,27 @@ const VISIT = 0.4;
 const BAND = 5;
 const MORE = 3; // from this day (0 is the first) the rival comes once a day at this time, with so many, and so many more each day
 
-function build({ portrait = false, colors = [0, 1], seed = 1, again = false } = {}) {
+/** A new first war, on its own map. */
+function build({
+  portrait = false,
+  colors = [0, 1],
+  seed = 1,
+  again = false,
+}: FirstWarOptions = {}): CoachedWar {
   // again: they have played this one before, so go straight to the war
-  const on = (x, y) => (portrait ? [y, WIDE - x] : [x, y]);
+  const on = (x: number, y: number): Point => (portrait ? [y, WIDE - x] : [x, y]);
   const s = Sim.blank({ players: 2, w: portrait ? HIGH : WIDE, h: portrait ? WIDE : HIGH, seed, colors });
   const G = RULES.gate;
   const turn = (Math.PI * 2) / G.segments;
   const post = on(540, 700);
   const spot = on(250, 850);
-  const hill = (x, y) => [...on(x, y), 82];
-  const wood = (x, y) =>
+  const hill = (x: number, y: number): Circle => [...on(x, y), 82];
+  const wood = (x: number, y: number) =>
     [
       [0, 0, 52],
       [44, 12, 38],
       [-42, 14, 36],
-    ].map(([u, v, r]) => {
+    ].map(([u, v, r]): Circle => {
       const [X, Y] = on(x + u, y + v);
       return [X, Y, r];
     });
@@ -72,29 +93,33 @@ function build({ portrait = false, colors = [0, 1], seed = 1, again = false } = 
     from: 0,
     rest: 0,
   };
-  return s;
+  return s as CoachedWar; // it has its `coach` since just now
 }
 
-const near = ([x, y], r) => [
+const near = ([x, y]: Point, r: number): Point[] => [
   [x - r, y - r],
   [x + r, y + r],
 ];
-const at = (b) => [b.x, b.y];
-const home = (s, o) => s.structs.find((b) => b.k === 'base' && b.o === o);
-const mine = (s) => s.troops.filter((t) => t.o === ME);
-const foes = (s) => s.troops.filter((t) => t.o === FOE);
-const heading = (s, [x, y], r, n = 1) => mine(s).filter((t) => hyp(t.tx - x, t.ty - y) < r).length >= n;
-const post = (s) =>
-  s.structs.find((b) => b.k === 'barracks' && b.x === s.coach.post[0] && b.y === s.coach.post[1]);
-const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
-const closest = (list, to) => list.reduce((m, b) => (!m || dist(b, to) < dist(m, to) ? b : m), null);
-const pick = (e) => (e.sel ? 'Tap' : 'Select all your troops, then tap');
-const name = (b) => (b.k === 'base' ? 'base' : b.k);
+/** Whatever stands somewhere. */
+type Place = { x: number; y: number };
+const at = (b: Place): Point => [b.x, b.y];
+// Theirs stands until the war is over and yours until you lose, so only `next` and `step` have to look whether it is there.
+const home = (s: State, o: PlayerId) => s.structs.find((b) => b.k === 'base' && b.o === o) as Struct;
+const mine = (s: State) => s.troops.filter((t) => t.o === ME);
+const foes = (s: State) => s.troops.filter((t) => t.o === FOE);
+const heading = (s: State, [x, y]: Point, r: number, n = 1) =>
+  mine(s).filter((t) => hyp(t.tx - x, t.ty - y) < r).length >= n;
+// It can change hands, but it always stands
+const post = (s: CoachedWar) =>
+  s.structs.find((b) => b.k === 'barracks' && b.x === s.coach.post[0] && b.y === s.coach.post[1])!;
+const dist = (a: Place, b: Place) => hyp(a.x - b.x, a.y - b.y);
+const closest = <T extends Place>(list: T[], to: Place) =>
+  list.reduce<T | null>((m, b) => (!m || dist(b, to) < dist(m, to) ? b : m), null);
+const pick = (e: LearnerView) => (e.sel ? 'Tap' : 'Select all your troops, then tap');
+const name = (b: Struct) => (b.k === 'base' ? 'base' : b.k);
 
-// e: {s, sel, busy, looked, touch, foe, wait, unread}. unread: the card explains something, and there was no time to read it yet. view: what the camera should show. tray, all: which button to point at.
-// well: what to say once it is done. That card has a button of its own (next), and nothing goes on until it is pressed, so everybody reads at their own pace.
-// hand: what the finger on the screen shows (main.ts), where the marks and buttons do not tell: hold, or pan.
-const BASICS = [
+// What they are made of is in coach/types.ts: `Basic`, and `CoachView` for `e`.
+const BASICS: Basic[] = [
   {
     id: 'gather',
     say: (e) =>
@@ -152,16 +177,16 @@ const BASICS = [
 ];
 
 // A band of rivals on its way to something of yours, and still some way off
-const target = (s, t) => s.structs.find((b) => b.o === ME && hyp(t.tx - b.x, t.ty - b.y) < 110);
-const raiders = (s) =>
+const target = (s: State, t: Troop) => s.structs.find((b) => b.o === ME && hyp(t.tx - b.x, t.ty - b.y) < 110);
+const raiders = (s: State) =>
   foes(s).filter((t) => {
     const b = t.moving && target(s, t);
     return b && dist(t, b) > 190;
   });
 // Where a wall would stop them: a straight line across their way, in front of what they are after
-function across(s) {
+function across(s: State): [Point, Point] | null {
   const band = raiders(s);
-  const b = target(s, band[0]);
+  const b = target(s, band[0])!; // which made it one of the band
   const n = band.length;
   const dx = band.reduce((q, t) => q + t.x, 0) / n - b.x;
   const dy = band.reduce((q, t) => q + t.y, 0) / n - b.y;
@@ -172,7 +197,7 @@ function across(s) {
   for (let r = b.k === 'base' ? RULES.gate.radius + 40 : 90; r < d - 60; r += 15) {
     const x = b.x + u * r;
     const y = b.y + v * r;
-    const p = (k) => [x - v * k * L, y + u * k * L]; // k: pieces from the middle
+    const p = (k: number): Point => [x - v * k * L, y + u * k * L]; // k: pieces from the middle
     if (
       [-1.5, -0.5, 0.5].every(
         (k) => !Sim.wallBlockedAt(s, ME, { x1: p(k)[0], y1: p(k)[1], x2: p(k + 1)[0], y2: p(k + 1)[1] }),
@@ -184,11 +209,11 @@ function across(s) {
   return null;
 }
 // Open ground for a building, near what you have. A castle goes on the side the rival comes from.
-function ground(s, k) {
+function ground(s: State, k: 'barracks' | 'castle') {
   const foe = home(s, FOE);
   const own = s.structs.filter((b) => b.o === ME);
-  const b = k === 'castle' ? closest(own, foe) : home(s, ME);
-  let best = null;
+  const b = k === 'castle' ? closest(own, foe)! : home(s, ME);
+  let best: Point | null = null;
   let score = 1e9;
   for (let r = 50; r < 260; r += 15) {
     for (let i = 0; i < 16; i++) {
@@ -204,20 +229,20 @@ function ground(s, k) {
   }
   return best;
 }
-const attacked = (s) => s.structs.find((b) => b.o === ME && b.capBy === FOE);
-const falling = (s) => s.structs.find((b) => b.k === 'base' && b.o === FOE && b.capBy === ME);
-const crate = (s) => s.drops.find((d) => d.k !== 'siege');
-const grey = (s) =>
+const attacked = (s: State) => s.structs.find((b) => b.o === ME && b.capBy === FOE);
+const falling = (s: State) => s.structs.find((b) => b.k === 'base' && b.o === FOE && b.capBy === ME);
+const crate = (s: State) => s.drops.find((d) => d.k !== 'siege');
+const grey = (s: State) =>
   closest(
     s.structs.filter((b) => b.o < 0 && b.capBy < 0),
     home(s, ME),
   );
-const idle = (s) => mine(s).filter((t) => !t.moving).length;
-const siege = (s) => s.drops.find((d) => d.k === 'siege');
-const sieging = (s, o) => s.players[o].siege > s.t;
+const idle = (s: State) => mine(s).filter((t) => !t.moving).length;
+const siege = (s: State) => s.drops.find((d) => d.k === 'siege');
+const sieging = (s: State, o: PlayerId) => s.players[o].siege! > s.t;
 // Can everyone you have take their base? A few more than they have is not enough: you arrive in a long line, at a gate, their barracks go on training, and a castle or a
-// last stand gives them an extra die. Measured by first.js, which sends everybody once when told to. The endgame makes it easier, and siege power easier still.
-function strong(s) {
+// last stand gives them an extra die. Measured by first-war.test.ts, which sends everybody once when told to. The endgame makes it easier, and siege power easier still.
+function strong(s: State) {
   const b = home(s, FOE);
   const held =
     s.players[FOE].stand ||
@@ -226,7 +251,7 @@ function strong(s) {
   return mine(s).length >= foes(s).length * times * (held ? 1.4 : 1) + more;
 }
 // A building of theirs, away from their base, with few people about
-const weak = (s) => {
+const weak = (s: State) => {
   const b = home(s, FOE);
   const free = idle(s);
   return closest(
@@ -241,18 +266,16 @@ const weak = (s) => {
     home(s, ME),
   );
 };
-const summit = (s) =>
+const summit = (s: State) =>
   closest(
     s.hills.map((h) => ({ x: h[0], y: h[1] })),
     home(s, ME),
   );
-const has = (k) => (s) => s.players[ME].inv[k] > 0;
-const used = (k) => (e) => e.s.players[ME].inv[k] < e.s.coach.n[k];
+const has = (k: Piece) => (s: State) => s.players[ME].inv[k] > 0;
+const used = (k: Piece) => (e: CueView<unknown>) => e.s.players[ME].inv[k] < e.s.coach.n[k];
 
-// In order of importance. when: is there something to use it on? find: what to point at, kept in s.coach.at. now: too urgent to wait its turn.
-// again: it may come back, as the war goes on. most: seconds it stays when nothing comes of it. pace: slows the war down meanwhile. look: the camera goes there by itself. note: the line in NOTES (main.ts) it makes needless.
-// still: only explains, but the war stands still for it all the same, until it is waved away or an order is given.
-const CUES = [
+// In order of importance. What they are made of is in coach/types.ts: `Cue`, and `CueView` for `e`.
+const CUES: Cue[] = [
   {
     id: 'home',
     now: true,
@@ -260,7 +283,7 @@ const CUES = [
     all: true,
     pace: 0.6,
     when: (s) => attacked(s),
-    find: (s) => at(attacked(s)),
+    find: (s) => at(attacked(s)!),
     mark: (e) => [{ at: e.s.coach.at, r: 56 }],
     done: (e) => !attacked(e.s),
     say: (e) => {
@@ -285,7 +308,7 @@ const CUES = [
     most: 16,
     tray: 'wall',
     when: (s) => s.players[ME].inv.wall > 2 && raiders(s).length > 2 && across(s),
-    find: (s) => across(s),
+    find: (s) => across(s)!,
     mark: (e) => [{ line: e.s.coach.at }],
     done: (e) => (used('wall')(e) && !e.busy) || !raiders(e.s).length,
     say: (e) =>
@@ -317,7 +340,7 @@ const CUES = [
     all: true,
     most: 45,
     when: siege,
-    find: (s) => at(siege(s)),
+    find: (s) => at(siege(s)!),
     mark: (e) => (heading(e.s, e.s.coach.at, 80) ? [] : [{ at: e.s.coach.at, r: RULES.final.r }]),
     done: (e) => !siege(e.s),
     say: (e) =>
@@ -331,7 +354,7 @@ const CUES = [
     all: true,
     most: 40,
     when: (s) => crate(s),
-    find: (s) => at(crate(s)),
+    find: (s) => at(crate(s)!),
     mark: (e) => (heading(e.s, e.s.coach.at, 80) ? [] : [{ at: e.s.coach.at, r: RULES.supply.r }]),
     done: (e) => !e.s.drops.some((d) => d.x === e.s.coach.at[0] && d.y === e.s.coach.at[1]),
     say: (e) =>
@@ -345,7 +368,7 @@ const CUES = [
     tray: 'castle',
     most: 25,
     when: (s) => has('castle')(s) && ground(s, 'castle'),
-    find: (s) => ground(s, 'castle'),
+    find: (s) => ground(s, 'castle')!,
     mark: (e) => [{ at: e.s.coach.at, r: 34 }],
     done: used('castle'),
     say: () => 'Your troops roll an extra die near a castle. Drag it to where you expect a fight.',
@@ -356,7 +379,7 @@ const CUES = [
     tray: 'barracks',
     most: 25,
     when: (s) => has('barracks')(s) && ground(s, 'barracks'),
-    find: (s) => ground(s, 'barracks'),
+    find: (s) => ground(s, 'barracks')!,
     mark: (e) => [{ at: e.s.coach.at, r: 34 }],
     done: used('barracks'),
     say: () =>
@@ -398,8 +421,8 @@ const CUES = [
   {
     id: 'grey',
     all: true,
-    when: (s) => idle(s) > 9 && grey(s) && !heading(s, at(grey(s)), 95),
-    find: (s) => at(grey(s)),
+    when: (s) => idle(s) > 9 && grey(s) && !heading(s, at(grey(s)!), 95),
+    find: (s) => at(grey(s)!),
     mark: (e) => [{ at: e.s.coach.at, r: 44 }],
     done: (e) =>
       heading(e.s, e.s.coach.at, 95) ||
@@ -411,7 +434,7 @@ const CUES = [
     again: true,
     all: true,
     when: (s) => s.day > 0 && weak(s),
-    find: (s) => at(weak(s)),
+    find: (s) => at(weak(s)!),
     mark: (e) => [{ at: e.s.coach.at, r: 44 }],
     done: (e) =>
       heading(e.s, e.s.coach.at, 95, 5) ||
@@ -422,34 +445,35 @@ const CUES = [
     id: 'hill',
     note: 'hill',
     all: true,
-    when: (s) => s.day > 0 && idle(s) > 9 && summit(s) && !heading(s, at(summit(s)), 90),
-    find: (s) => at(summit(s)),
+    when: (s) => s.day > 0 && idle(s) > 9 && summit(s) && !heading(s, at(summit(s)!), 90),
+    find: (s) => at(summit(s)!),
     mark: (e) => [{ at: e.s.coach.at, r: 34 }],
     done: (e) => heading(e.s, e.s.coach.at, 90, 5),
     say: (e) =>
       `Whoever stands higher rolls an extra die, and climbing is slow. ${pick(e)} the top before ${e.foe} does.`,
   },
-];
+] satisfies (PlaceCue | LineCue)[];
 
-const learning = (s) => !!s.coach && s.coach.i < BASICS.length;
-const rest = (s) => {
+/** Whether the learner is still at the basics. No in any war without a coach. */
+const learning = (s: State): boolean => !!s.coach && s.coach.i < BASICS.length;
+const rest = (s: CoachedWar) => {
   s.coach.rest = s.t + REST;
 };
-const on = (s) => {
+const on = (s: CoachedWar) => {
   const q = s.coach;
   q.i++;
   q.well = false;
   if (!learning(s)) rest(s);
 }; // on to the next of the basics, or to the war
-const praise = (b) => ({
+const praise = (b: Basic): Card => ({
   id: b.id + 'Well',
   next: true,
-  say: b.well,
+  say: b.well!, // `next` has seen that there is one
   view: b.show,
   mark: b.show && b.mark,
 });
-// What to say now, if anything. Called every frame, and moves on when you have done it.
-function next(s, e) {
+/** What to say now, if anything. Called every frame, and moves on when you have done it. */
+function next(s: CoachedWar, e: CoachView): Card | null {
   const q = s.coach;
   if (learning(s)) {
     if (!q.well && !e.unread && BASICS[q.i].done(e)) {
@@ -462,11 +486,11 @@ function next(s, e) {
   if (!home(s, ME) || !home(s, FOE)) return null;
   const cue = CUES.find((c) => c.id === q.now);
   const end = () => {
-    q.told[q.now] = s.t;
+    q.told[q.now!] = s.t; // called only with a cue up
     q.now = null;
     rest(s);
   };
-  const fresh = (c) => q.told[c.id] === undefined || (c.again && s.t > q.told[c.id] + AGAIN);
+  const fresh = (c: Cue) => q.told[c.id] === undefined || (c.again && s.t > q.told[c.id] + AGAIN);
   if (cue && !e.unread && (cue.done(e) || s.t - q.from > (cue.most || 20))) {
     end();
     return null;
@@ -481,8 +505,8 @@ function next(s, e) {
   } // one that is cut short may come back
   return cue || null;
 }
-// The button on the card: read that, enough of the basics, or away with this prompt.
-function skip(s) {
+/** The button on the card: read that, enough of the basics, or away with this prompt. */
+function skip(s: CoachedWar): void {
   const q = s.coach;
   if (learning(s)) {
     if (!q.well) q.i = BASICS.length - 1;
@@ -493,18 +517,19 @@ function skip(s) {
     rest(s);
   }
 }
-// The screen fills up as things are needed: false is not there yet.
-function screen(s) {
+/** The screen fills up as things are needed. */
+function screen(s: CoachedWar): Screen {
   const q = s.coach;
   const i = learning(s) ? q.i : BASICS.length;
   const more = i === BASICS.length && (s.day > 0 || q.now === 'raid' || q.told.raid !== undefined);
   return { all: i > 0, barracks: i > 2, powers: i > 3, date: i > 4, castle: more, wall: more };
 }
-const pace = (s) =>
+/** How fast the war goes now: times. */
+const pace = (s: CoachedWar): number =>
   learning(s) ? 1 : Math.min(CALM[s.day] || 1, CUES.find((c) => c.id === s.coach.now)?.pace || 1);
 
-// The rival's part, after Sim.step. They sleep while you learn, and the clock stops well before the first morning. Then they wake up, and come for a visit.
-function step(s) {
+/** The rival's part, after Sim.step. They sleep while you learn, and the clock stops well before the first morning. Then they wake up, and come for a visit. */
+function step(s: State): void {
   const q = s.coach;
   if (!q || s.over !== null) return;
   if (learning(s)) {
@@ -521,7 +546,7 @@ function step(s) {
     s.players[ME].offer = ['barracks', 'castle'];
   }
   if (s.day >= FIRST && s.day > (q.visit || 0) && s.t > Math.max((s.day + VISIT) * DAY, q.free + 20)) {
-    const b = home(s, FOE);
+    const b: Struct | undefined = home(s, FOE);
     const to =
       b &&
       closest(
@@ -549,8 +574,16 @@ function step(s) {
     }
   }
 }
-// What to say when something else happened than the learner meant. Nothing means carry on as before. The practice map uses it too.
-function slip(k, e, st, why) {
+/**
+ * What to say when something else happened than the learner meant. Nothing means carry on as before. The practice map uses it too, so `st` is a
+ * card of either. `why`: what keeps a piece from standing there, for a `spot`.
+ */
+function slip(
+  k: SlipKind,
+  e: Pick<LearnerView, 'sel' | 'touch'>,
+  st: Pick<Card, 'id' | 'tray' | 'all'>,
+  why?: string,
+): string {
   if (k === 'spot') {
     return `${why}. ${st.tray === 'barracks' || st.tray === 'castle' ? 'Try the dotted ring.' : 'Try another place.'}`;
   }
