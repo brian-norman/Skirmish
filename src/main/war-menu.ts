@@ -4,31 +4,41 @@ import { giveCommand } from './commands.ts';
 import { $ } from './elements.ts';
 import { session } from './state.ts';
 
+/** The speed of a war that nobody has sped up or slowed down. */
+const USUAL_SPEED = 1;
+
 /** The speed to go back to after a pause. */
-let speedBeforePause = 1;
+let speedBeforePause = USUAL_SPEED;
 
 /** Sets how fast the war goes, and shows it on the buttons. 0 is a pause. */
-export function setSpeed(v: number) {
-  session.speed = v;
-  if (v) speedBeforePause = v;
-  for (const b of $('speed').children) {
-    const on = +b.dataset.v! === v;
-    b.setAttribute('aria-pressed', String(on));
-    if (on) {
-      $('pace').hidden = v === 1;
-      $('pace').innerHTML = b.firstElementChild!.outerHTML;
-      $('moreBtn').setAttribute(
-        'aria-label',
-        'Menu, speed and sound' + (v === 1 ? '' : `, now on ${b.textContent.trim().toLowerCase()}`),
-      );
-    } // folded away, a war standing still must say why
+export function setSpeed(speed: number) {
+  session.speed = speed;
+  if (speed) speedBeforePause = speed;
+  for (const button of $('speed').children) {
+    const isOn = Number(button.dataset.v) === speed;
+    button.setAttribute('aria-pressed', String(isOn));
+    if (isOn) showSpeedOutside(button, speed);
   }
 }
 
+/** Shows the speed on the button that unfolds the menu too: folded away, a war standing still must say why. */
+function showSpeedOutside(button: HTMLButtonElement, speed: number) {
+  const isUsual = speed === USUAL_SPEED;
+  const name = button.textContent.trim().toLowerCase();
+  $('pace').hidden = isUsual;
+  $('pace').innerHTML = button.firstElementChild?.outerHTML ?? '';
+  $('moreBtn').setAttribute('aria-label', `Menu, speed and sound${isUsual ? '' : `, now on ${name}`}`);
+}
+
 /** The same, when the player asks for it: with a sound. */
-export const changeSpeed = (v: number) => {
-  if (v !== session.speed) Music.touch(!v ? 'halt' : v > session.speed ? 'faster' : 'slower');
-  setSpeed(v);
+export const changeSpeed = (speed: number) => {
+  if (speed !== session.speed) Music.touch(soundOfChange(speed));
+  setSpeed(speed);
+};
+
+const soundOfChange = (speed: number) => {
+  if (!speed) return 'halt';
+  return speed > session.speed ? 'faster' : 'slower';
 };
 
 /** Goes on at the speed there was before the pause. */
@@ -40,37 +50,34 @@ export const togglePause = () => {
   changeSpeed(session.speed ? 0 : speedBeforePause);
 };
 
-/** Giving up takes two taps. on: the first has been made. */
-const toggleConcedeConfirmation = (on: boolean) => {
-  $('concede').classList.toggle('sure', on);
-  $('concede').textContent = on ? 'Tap again to concede' : 'Concede';
+/** Giving up takes two taps. isAsked: the first has been made. */
+const toggleConcedeConfirmation = (isAsked: boolean) => {
+  $('concede').classList.toggle('sure', isAsked);
+  $('concede').textContent = isAsked ? 'Tap again to concede' : 'Concede';
 };
 
 /** Unfolds the menu, or folds it away. */
-export const toggleWarMenu = (on: boolean) => {
+export const toggleWarMenu = (isOpen: boolean) => {
   toggleConcedeConfirmation(false);
-  $('more').hidden = !on;
-  $('moreBtn').setAttribute('aria-expanded', String(on));
+  $('more').hidden = !isOpen;
+  $('moreBtn').setAttribute('aria-expanded', String(isOpen));
 };
 
 /** Connects its buttons, and folds it away at any touch elsewhere. */
 export function wireWarMenu() {
-  // Here and below, `e.target as Element`: these events only come from elements.
-  $('speed').onclick = (e) => {
-    const b = (e.target as Element).closest('button');
-    if (b) changeSpeed(+b.dataset.v!);
+  // Here and below, `event.target as Element`: these events only come from elements.
+  $('speed').onclick = (event) => {
+    const button = (event.target as Element).closest('button');
+    if (button) changeSpeed(Number(button.dataset.v));
   };
-  $('moreBtn').onclick = () => toggleWarMenu($('more').hidden as boolean); // nothing here is hidden "until found", which DOM allows too
+  $('moreBtn').onclick = () => toggleWarMenu(!!$('more').hidden);
   // Giving up takes two taps, and is only offered in the endgame
   $('concede').onclick = () => {
     if (!$('concede').classList.contains('sure')) return toggleConcedeConfirmation(true);
     if (giveCommand(['yield'])) toggleWarMenu(false);
   };
-  addEventListener(
-    'pointerdown',
-    (e) => {
-      if (!$('more').hidden && !(e.target as Element).closest('#more,#moreBtn')) toggleWarMenu(false);
-    },
-    true,
-  ); // any touch elsewhere folds it away
+  const foldAwayFromOutside = (event: PointerEvent) => {
+    if (!$('more').hidden && !(event.target as Element).closest('#more,#moreBtn')) toggleWarMenu(false);
+  };
+  addEventListener('pointerdown', foldAwayFromOutside, true);
 }
