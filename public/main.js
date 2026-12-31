@@ -71,7 +71,7 @@ function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c
 const seed = () => Math.floor(Math.random() * 1e9);
 function reset() { $('endNote').textContent = ''; more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = view.names = null; lesson = coach = null; $('finger').hidden = true; $('lessonSkip').classList.remove('next'); $('paused').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
 function toMenu() {
-  if (!demo) save(); if (net) { net = null; Net.close(); } ME = 0;
+  if (!demo) { Stats.away(war, s, 'menu'); save(); } if (net) { net = null; Net.close(); } ME = 0;
   demo = true; view.me = null; speed = 1;
   s = Sim.create({ players: 4, seed: seed(), human: false, colors: palette(prefs.color, 4) });
   for (let i = 0; i < 30 * 40; i++) { Sim.step(s, STEP); AI.step(s, STEP, 'hard'); s.ev.length = 0; }
@@ -101,7 +101,7 @@ function begin(state, lv, sp = 1) {
 }
 const resume = o => { begin(o.s, o.level); war = o.war || null; }; // a war saved by an older version is not counted
 const packed = () => ({ s: { ...s, ev: [] }, level, war });
-function counted(mode, people = 1, id) { war = Stats.start({ mode, people, rivals: s.players.length - 1, level: people < s.players.length && !s.mission ? level : null, mission: s.mission?.id ?? null, ...id && { war: id } }); save(); } // saved at once, so a war resumed after a crash is still the same one
+function counted(mode, people = 1, id) { const old = !net && store.get(slot()); if (old) Stats.away(old.war, old.s, 'new'); war = Stats.start({ mode, people, rivals: s.players.length - 1, level: people < s.players.length && !s.mission ? level : null, mission: s.mission?.id ?? null, ...id && { war: id } }); save(); } // saved at once, so a war resumed after a crash is still the same one
 // An online war is kept too: the way back into the room, and the war itself in case nobody is left there.
 const away = () => { const o = store.get(RSAVE); return o?.go && o.code && Date.now() - o.saved < 6 * 36e5 ? o : null; };
 // And so is a room whose war has not begun, for its host.
@@ -517,7 +517,7 @@ $('resume').onclick = () => { const o = store.get(SAVE); if (o) resume(o); };
 
 // Every command goes through here: straight into the game, or out to the room first.
 const r1 = v => Math.round(v * 10) / 10;
-const act = cmd => { const l = lesson || coach, done = net ? Net.send(cmd) : Sim.apply(s, ME, cmd); if (l && done) l.waits = false; return done; };
+const act = cmd => { const l = lesson || coach, done = net ? Net.send(cmd) : Sim.apply(s, ME, cmd); if (l && done) l.waits = false; if (done && cmd[0] !== 'pick') Stats.act(war); return done; };
 // ---- building --------------------------------------------------------------------------
 let tool = null, press = null, carried = false; // carried: a piece is being dragged out of the tray
 function ghostAt(x, y, touch) { // fingers hide what is under them, so lift the piece above the touch
@@ -767,7 +767,7 @@ addEventListener('resize', resize);
 // Leaving the page pauses a solo war, and says so when you come back. The morning and end screens already wait.
 function hold() { press = null; ptrs.clear(); pinch = null; view.gather = view.ghost = null; keys.clear(); setSpeed(0); $('paused').hidden = false; $('unpause').focus({ preventScroll: true }); }
 $('awayMenu').onclick = toMenu; $('unpause').onclick = () => { $('paused').hidden = true; setSpeed(before); }; $('pausedMenu').onclick = toMenu;
-document.addEventListener('visibilitychange', () => { if (!document.hidden || demo) return; Stats.away(war, s); save(); if (speed && !net && !frozen()) hold(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden || demo) return; Stats.away(war, s, 'hidden'); save(); if (speed && !net && !frozen()) hold(); });
 
 function invited() { // someone opened a friend's link
   const c = location.hash.slice(1).toUpperCase(); if (!/^[A-HJ-NP-Z]{4}$/.test(c) || !demo || Net.phase !== 'idle') return;
