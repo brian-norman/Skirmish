@@ -36,7 +36,7 @@ import type { Command, State, TeamId } from './sim/types.ts';
 /** What online play uses of the modules in `parts`. Whatever a test puts in their place needs no more than this. */
 interface Parts {
   AI: {
-    step(s: State, dt: number, level: Level): void;
+    step: typeof AI.step;
     /** Only its keys are looked at. */
     LEVELS: object;
   };

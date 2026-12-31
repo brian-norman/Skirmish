@@ -10,6 +10,7 @@
 // These types say what is sent, which is not what may arrive: anybody can send anything. The server takes every field as `unknown`
 // (`Unchecked`) and looks before it uses one. It vouches to the pages for what it writes itself, but not for what it only passes on, and that has
 // types of its own here: `Opaque`, `HeardPresence` and `HeardCommand`, and `Unchecked` for the settings of a war.
+import type { LevelName } from './ai/types.ts';
 import type { Command, PlayerId, SavedState, TeamId } from './sim/types.ts';
 
 // ---- helpers -------------------------------------------------------------------
@@ -38,7 +39,7 @@ export type Seat = PlayerId;
 /** A turn of a war. The first is 1, and 0 is before it. There are ten a second, each three steps of the simulation. */
 export type Turn = number;
 /** How well the computers play, a key of `LEVELS` in ai.ts. */
-export type Level = 'easy' | 'normal' | 'hard';
+export type Level = LevelName;
 /** Who fights whom. free: everyone for themselves. sides: two teams, which people choose. coop: the people against the computers. */
 export type Mode = 'free' | 'sides' | 'coop';
 

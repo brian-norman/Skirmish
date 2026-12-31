@@ -1,20 +1,14 @@
 // Tells the server (worker/stats.ts) when a war starts and how it ends. Anonymous: a random number
 // stands for this browser, and nothing about the person is sent. A report that fails is forgotten.
+import type { Level, StatEnd, StatProgress, StatReport } from './protocol.ts';
 import type { Piece, PlayerId, Player, State } from './sim/types.ts';
 
-/** The kind of war. */
-type Mode = 'first' | 'solo' | 'campaign' | 'online' | 'teams';
-/** What is known of a war when it starts. */
-export interface WarFacts {
+/** What is known of a war when it starts. `StatReport` says what each is. */
+export interface WarFacts extends Pick<StatReport, 'mode' | 'people' | 'rivals'> {
   /** A random number for the war. Online everyone in it shares one, and otherwise it is made here. */
   war?: string;
-  mode: Mode;
-  /** How many people play. */
-  people: number;
-  /** How many rivals there are, computers and people. */
-  rivals: number;
   /** The difficulty, or null where nobody chose one. */
-  level: string | null;
+  level: Level | null;
   /** The mission of the campaign, or null in any other war. */
   mission: string | null;
 }
@@ -52,36 +46,11 @@ export interface War extends WarFacts {
   /** The end has been reported. */
   done?: boolean;
 }
-/** How a war ended for this person. */
-export interface Ending {
-  won: boolean;
-  days: number;
-  /** Duels won. */
-  kills: number;
-  /** Buildings taken. */
-  taken: number;
-  /** They conceded. */
-  gave: boolean;
-}
-/** How a war has gone so far, as it is sent. `Tally` says what each is. */
-interface Progress extends Pick<Tally, 'seconds' | 'played' | 'quiet' | 'foes' | 'picks' | 'tempers'> {
-  /** The kind of map, "shape,climate", or null on one made by hand. */
-  map: string | null;
-  beat: string | null;
-  two: string | null;
-  /** The dawns, separated by semicolons. */
-  story: string;
-}
 /**
  * Everything that is ever sent about a war, but for two things that `send` adds: the random number of this browser and the kind of device.
  * Players are promised that there is nothing else ("What is kept" in .claude/rules/stats.md): never a name or the code of a room.
  */
-interface Report extends WarFacts {
-  war: string;
-  so?: Progress;
-  /** Missing until the war is over. */
-  end?: Ending;
-}
+type Report = Omit<StatReport, 'player' | 'device'>;
 /** Whom an event is about, in those that say so: whose it is now, whose it was, and from whom somebody came. */
 interface Concerned {
   o: PlayerId;
@@ -119,25 +88,25 @@ function send(o: Report) {
   try {
     fetch('/stat', {
       method: 'POST',
-      body: JSON.stringify({ ...o, player: player(), device: device() }),
+      body: JSON.stringify({ ...o, player: player(), device: device() } satisfies StatReport),
       keepalive: true,
     }).catch(() => {});
   } catch {}
 }
-const LULL = 15; // seconds without anything happening to someone before it counts as dead air, as in test/lab.js
+const LULL = 15; // seconds without anything happening to someone before it counts as dead air, as in tools/lab/metrics.js
 const foes = (s: State, me: PlayerId) =>
   new Set(s.players.filter((p) => p.alive && p.team !== s.players[me].team).map((p) => p.team)).size; // rival sides still standing
 const others = (s: State, me: PlayerId) => s.players.map((p) => p.id).filter((i) => i !== me); // in the order of the story
 const kind = (p: Player) => p.temper || p.mind || 'person'; // who a rival is: a temper, a campaign character, or somebody at another screen
-function sofar(war: War, s: State): Progress | undefined {
+function sofar(war: War, s: State): StatProgress | undefined {
   const m = war.seen;
   if (!m) return;
   const lull = s.t - m.last;
   return {
-    seconds: m.seconds,
+    seconds: m.seconds!, // `watch` puts this and `foes` there as soon as it makes the tally
     played: Math.round(m.played),
     quiet: Math.round(m.quiet + (lull >= LULL ? lull : 0)),
-    foes: m.foes,
+    foes: m.foes!,
     map: s.place ? s.place.join() : null,
     picks: m.picks,
     tempers: m.tempers,
@@ -147,7 +116,7 @@ function sofar(war: War, s: State): Progress | undefined {
   };
 }
 export const Stats = {
-  // Called every frame of a war. Keeps count, in the war itself, of what test/metrics.js needs to judge real wars as it does simulated ones.
+  // Called every frame of a war. Keeps count, in the war itself, of what tools/lab/metrics.js needs to judge real wars as it does simulated ones.
   // played: real seconds spent on it, dt being 0 while it is paused.
   watch(war: War | null, s: State, me: PlayerId, dt: number): void {
     if (!war || war.done) return;
@@ -223,7 +192,7 @@ export const Stats = {
     return war;
   },
   // Once a war is over for this person.
-  end(war: War | null, end: Ending, s?: State): void {
+  end(war: War | null, end: StatEnd, s?: State): void {
     if (!war || war.done) return;
     war.done = true;
     const { done, seen, ...what } = war;

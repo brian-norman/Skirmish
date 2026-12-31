@@ -4,6 +4,7 @@
 // war a temper (`Temper`). `step` in ai.ts lays them together into one `Brain` each time a player thinks, and everything below it reads only that.
 //
 // Units are those of sim/types.ts: map units, seconds of war, and shares from 0 to 1. A day is `RULES.daySeconds`.
+import type { CharacterId } from '../campaign/state.ts';
 import type {
   Drop,
   Inventory,
@@ -19,7 +20,7 @@ import type {
 /** The levels a player can choose. The level of a war is any key of `LEVELS`, which the instruments may add to. */
 export type LevelName = 'easy' | 'normal' | 'hard';
 /** Who has a mind of their own: the characters of the campaign, and the rival of the first war (coach.ts). */
-export type MindName = 'mason' | 'magpie' | 'bees' | 'major' | 'duchess' | 'post' | 'novice';
+export type MindName = CharacterId | 'novice';
 /** The ways a rival in an ordinary war can play. */
 export type TemperName = 'raider' | 'warlord' | 'builder' | 'warden' | 'prowler' | 'engineer' | 'looter';
 
