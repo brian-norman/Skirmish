@@ -1,4 +1,3 @@
-// @ts-nocheck
 // A score that plays itself, and every sound in the game. No recordings: each note is synthesised, on one shared beat.
 // The pieces are in songs.ts. How much of the army plays follows the war: a lone flute and distant drums while it is
 // quiet, then low brass, and full snare, timpani and driving strings as the fighting builds. A new day brings a new key and
@@ -10,10 +9,50 @@
 import * as Campaign from './campaign.ts';
 import * as Sim from './sim.ts';
 import { SETS, SONGS } from './songs.ts';
+import type {
+  AccentName,
+  Accents,
+  Answer,
+  Answers,
+  ChordNote,
+  Ear,
+  Engine,
+  Hearing,
+  Lead,
+  LeadName,
+  Listening,
+  MakeNoise,
+  Mood,
+  NoiseMaker,
+  NoiseMakers,
+  NoiseName,
+  NoiseNotes,
+  Noises,
+  Overtone,
+  Parts,
+  Settings,
+  Song,
+  Sounding,
+  Tap,
+  Taps,
+  TouchName,
+  Touches,
+} from './music/types.ts';
+import type { SeenWar } from './seen.ts';
+import type { DropId, MissionWar, PlayerId, StructId } from './sim/types.ts';
+
+export type * from './music/types.ts';
+
+// What songs.ts makes of its pieces while it loads, and the names of the sets they come in
+type Songbook = Record<string, Song>;
+type SetName = keyof typeof SETS;
+/** Where something was heard on the map. */
+type Spot = { x: number; y: number };
 
 const KEYS = [0, 5, -2, 3, -4, 1, -5]; // one per weekday
-const hz = (m) => 440 * 2 ** ((m - 69) / 12);
-function dice(seed) {
+const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+// Random numbers from 0 to just under 1, the same ones for the same seed
+function dice(seed: number): () => number {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -21,15 +60,18 @@ function dice(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const spread = (hits, len) => Array.from({ length: len }, (_, i) => (i * hits) % len < hits); // evenly spaced hits
+const spread = (hits: number, len: number) => Array.from({ length: len }, (_, i) => (i * hits) % len < hits); // evenly spaced hits
 
-function engine(ctx, seed = 1) {
+/** The score and every sound, on an audio context: the page's own, or one that the tests render into. */
+function engine(ctx: BaseAudioContext, seed = 1): Engine {
   const rnd = dice(seed);
-  const node = (k, set, to) => {
-    const n = ctx['create' + k]();
-    for (const p in set) n[p] instanceof AudioParam ? (n[p].value = set[p]) : (n[p] = set[p]);
+  // Makes a part, sets it up and connects it to the next one. By name, so to the compiler it is anything at all until it is handed over: `Parts` says
+  // what each `create…` makes, and `Settings` gives a number wherever the part has an AudioParam.
+  const node = <Kind extends keyof Parts>(k: Kind, set: Settings<Parts[Kind]>, to?: AudioNode) => {
+    const n = (ctx as unknown as Record<string, () => AudioNode & Record<string, unknown>>)['create' + k]();
+    for (const p in set) n[p] instanceof AudioParam ? (n[p].value = set[p] as number) : (n[p] = set[p]);
     if (to) n.connect(to);
-    return n;
+    return n as unknown as Parts[Kind];
   };
   const curve = Float32Array.from({ length: 1025 }, (_, i) => {
     const x = (i / 512 - 1) * 2;
@@ -84,23 +126,34 @@ function engine(ctx, seed = 1) {
       }
     }
   } // loops without a seam
-  const lanes = new Map(); // shared exits (dry, room, echo) at five stereo positions, so notes stay cheap
-  function out(pan, wet, ech) {
+  const lanes = new Map<string, StereoPannerNode>(); // shared exits (dry, room, echo) at five stereo positions, so notes stay cheap
+  function out(pan: number, wet: number, ech: number): StereoPannerNode {
     pan = Math.round(pan * 4) / 4;
     const k = pan + '|' + wet + '|' + ech;
-    if (lanes.has(k)) return lanes.get(k);
+    if (lanes.has(k)) return lanes.get(k)!;
     const p = node('StereoPanner', { pan }, tone);
     if (wet) p.connect(node('Gain', { gain: wet }, room));
     if (ech) p.connect(node('Gain', { gain: ech }, echo));
     lanes.set(k, p);
     return p;
   }
-  const free = (src, ...rest) => {
+  // In all that follows: t when it begins, m its pitch and f its frequency, v how loud, a the seconds it takes to get there, d the seconds it lasts.
+  // free: takes parts away once the sound is over
+  const free = (src: AudioScheduledSourceNode, ...rest: AudioNode[]) => {
     src.onended = () => {
       for (const n of [src, ...rest]) n.disconnect();
     };
   };
-  function osc(type, f, t, a, peak, d, to, det = 0) {
+  function osc(
+    type: OscillatorType,
+    f: number,
+    t: number,
+    a: number,
+    peak: number,
+    d: number,
+    to: AudioNode,
+    det = 0,
+  ): OscillatorNode {
     const g = node('Gain', { gain: 0 }, to);
     const o = node('Oscillator', { type, frequency: f, detune: det }, g);
     g.gain.setValueAtTime(0.0001, t);
@@ -111,20 +164,20 @@ function engine(ctx, seed = 1) {
     free(o, g);
     return o;
   }
-  const mallet = (t, m, v, pan) => {
+  const mallet = (t: number, m: number, v: number, pan: number) => {
     const o = out(pan, 0.35, 0.3);
     const f = hz(m);
     osc('sine', f, t, 0.004, v, 0.55, o);
     osc('sine', f * 3.93, t, 0.002, v * 0.22, 0.09, o);
     osc('triangle', f, t, 0.004, v * 0.18, 0.2, o);
   };
-  const glass = (t, m, v, pan) => {
+  const glass = (t: number, m: number, v: number, pan: number) => {
     const o = out(pan, 0.8, 0.35);
     const f = hz(m);
     osc('sine', f, t, 0.012, v, 1.5, o);
     osc('sine', f * 2.005, t, 0.01, v * 0.25, 0.7, o);
   };
-  const bass = (t, m, v, d) => {
+  const bass = (t: number, m: number, v: number, d: number) => {
     const o = out(0, 0.05, 0);
     const f = hz(m);
     osc('sine', f, t, 0.012, v, d, o);
@@ -132,7 +185,7 @@ function engine(ctx, seed = 1) {
   };
   const duck = node('Gain', { gain: 1 }, out(0, 0.6, 0));
   const soft = node('BiquadFilter', { type: 'lowpass', frequency: 900, Q: 0.4 }, duck);
-  const pad = (t, notes, v, d) => {
+  const pad = (t: number, notes: number[], v: number, d: number) => {
     const f = soft;
     notes.forEach((m, i) =>
       [-6, 6].forEach((det) => {
@@ -152,12 +205,12 @@ function engine(ctx, seed = 1) {
       }),
     );
   };
-  const kick = (t, v) => {
+  const kick = (t: number, v: number) => {
     const o = osc('sine', 110, t, 0.003, v, 0.24, out(0, 0.05, 0));
     o.frequency.setValueAtTime(110, t);
     o.frequency.exponentialRampToValueAtTime(43, t + 0.1);
   };
-  const timp = (t, m, v) => {
+  const timp = (t: number, m: number, v: number) => {
     while (m > 47) m -= 12;
     const f = hz(m);
     const o = osc('sine', f, t, 0.004, v, 0.75, out(-0.25, 0.5, 0));
@@ -165,15 +218,15 @@ function engine(ctx, seed = 1) {
     o.frequency.exponentialRampToValueAtTime(f, t + 0.06);
     tick(t, v * 0.12, -0.25, 420, 0.06);
   };
-  const snare = (t, v) => {
+  const snare = (t: number, v: number) => {
     tick(t, v * 3.2, 0.25, 3000, 0.12);
     tick(t, v * 1.2, 0.25, 6500, 0.07);
     osc('triangle', 190, t, 0.002, v * 0.6, 0.06, out(0.25, 0.12, 0));
   };
-  const roll = (t, beats, v) => {
+  const roll = (t: number, beats: number, v: number) => {
     for (let i = 0; i < beats * 2; i++) snare(t + (i * beat) / 2, v * (0.25 + (0.75 * i) / (beats * 2)));
   };
-  const brass = (t, m, v, d, pan = -0.25) => {
+  const brass = (t: number, m: number, v: number, d: number, pan = -0.25) => {
     const f = node('BiquadFilter', { type: 'lowpass', frequency: 300, Q: 0.7 }, out(pan, 0.5, 0));
     const g = node('Gain', { gain: 0 }, f);
     const end = t + d + 0.18;
@@ -194,8 +247,8 @@ function engine(ctx, seed = 1) {
     free(o[0], o[1], g, f);
   };
   const bow = node('BiquadFilter', { type: 'lowpass', frequency: 1900, Q: 0.5 }, out(0.25, 0.3, 0));
-  const chug = (t, m, v) => osc('sawtooth', hz(m), t, 0.008, v, 0.13, bow, 5);
-  const tick = (t, v, pan, f = 7000, d = 0.05, wet = 0.12, Q = 1.1) => {
+  const chug = (t: number, m: number, v: number) => osc('sawtooth', hz(m), t, 0.008, v, 0.13, bow, 5);
+  const tick = (t: number, v: number, pan: number, f = 7000, d = 0.05, wet = 0.12, Q = 1.1) => {
     const g = node('Gain', { gain: 0 }, out(pan, wet, 0));
     const q = node('BiquadFilter', { type: 'bandpass', frequency: f, Q }, g);
     const n = node('BufferSource', { buffer: hiss }, q);
@@ -206,7 +259,17 @@ function engine(ctx, seed = 1) {
     free(n, q, g);
     return q;
   };
-  const swell = (t, v, a, d, pan, f0, f1, wet = 0.3, Q = 1) => {
+  const swell = (
+    t: number,
+    v: number,
+    a: number,
+    d: number,
+    pan: number,
+    f0: number,
+    f1: number,
+    wet = 0.3,
+    Q = 1,
+  ) => {
     const g = node('Gain', { gain: 0 }, out(pan, wet, 0));
     const q = node('BiquadFilter', { type: 'bandpass', frequency: f0, Q }, g);
     const n = node('BufferSource', { buffer: hiss, loop: true }, q); // noise that comes and goes
@@ -220,18 +283,26 @@ function engine(ctx, seed = 1) {
     free(n, q, g);
     return g;
   };
-  const glideTo = (o, f0, f1, t, d) => {
+  const glideTo = (o: OscillatorNode, f0: number, f1: number, t: number, d: number) => {
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(f1, t + d);
     return o;
   };
   // Instruments that hold a note, with a wobble that comes in late
-  const sing = (t, v, d, a, to, parts, wob) => {
+  const sing = (
+    t: number,
+    v: number,
+    d: number,
+    a: number,
+    to: AudioNode,
+    parts: Overtone[],
+    wob: number,
+  ) => {
     const g = node('Gain', { gain: 0 }, to);
     const end = t + d + 0.14;
     const w = node('Gain', { gain: 0 });
     const l = node('Oscillator', { frequency: 5.1 + rnd() * 0.5 }, w);
-    const all = [g, w];
+    const all: AudioNode[] = [g, w];
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(v, t + a);
     g.gain.setValueAtTime(v, Math.max(t + a, t + d));
@@ -250,7 +321,7 @@ function engine(ctx, seed = 1) {
     l.stop(end + a);
     free(l, ...all);
   };
-  const flute = (t, m, v, d, pan = 0.25) => {
+  const flute = (t: number, m: number, v: number, d: number, pan = 0.25) => {
     const f = hz(m);
     sing(
       t,
@@ -266,7 +337,7 @@ function engine(ctx, seed = 1) {
     );
     swell(t, v * 0.5, 0.03, 0.12, pan, f * 2, f * 2, 0.3, 3);
   };
-  const whistle = (t, m, v, d, pan = -0.25) => {
+  const whistle = (t: number, m: number, v: number, d: number, pan = -0.25) => {
     const f = hz(m);
     sing(
       t,
@@ -283,7 +354,7 @@ function engine(ctx, seed = 1) {
     tick(t, v * 0.8, pan, f * 1.5, 0.05, 0.3, 4);
   };
   const sawn = node('BiquadFilter', { type: 'lowpass', frequency: 1700, Q: 0.4 }, out(0.25, 0.5, 0.2));
-  const strings = (t, m, v, d) => {
+  const strings = (t: number, m: number, v: number, d: number) => {
     const f = hz(m);
     sing(
       t,
@@ -298,7 +369,7 @@ function engine(ctx, seed = 1) {
       8,
     );
   };
-  const pluck = (t, m, v, pan = 0) => {
+  const pluck = (t: number, m: number, v: number, pan = 0) => {
     const f = hz(m);
     const g = node('Gain', { gain: 0 }, out(pan, 0.35, 0.3));
     const q = node('BiquadFilter', { type: 'lowpass', frequency: f * 6, Q: 1 }, g);
@@ -324,7 +395,7 @@ function engine(ctx, seed = 1) {
   ); // a far-off choir, singing 'ah'
   const voices = node('Gain', { gain: 1 });
   for (const f of ah) voices.connect(f);
-  const choir = (t, notes, v, d) => {
+  const choir = (t: number, notes: number[], v: number, d: number) => {
     for (const m of notes) {
       sing(
         t,
@@ -340,7 +411,7 @@ function engine(ctx, seed = 1) {
       );
     }
   };
-  const bell = (t, m, v, pan, d = 2.4) => {
+  const bell = (t: number, m: number, v: number, pan: number, d = 2.4) => {
     const o = out(pan, 0.6, 0);
     const f = hz(m);
     for (const [r, a, l] of [
@@ -355,29 +426,29 @@ function engine(ctx, seed = 1) {
     }
     tick(t, v * 0.5, pan, 2600, 0.03);
   };
-  const tom = (t, k, v) => {
+  const tom = (t: number, k: number, v: number) => {
     const f = [82, 110, 147][k];
     glideTo(osc('sine', f, t, 0.003, v, 0.32, out(k * 0.35 - 0.35, 0.3, 0)), f * 1.5, f, t, 0.07);
     tick(t, v * 0.25, k * 0.35 - 0.35, 700, 0.04);
   };
-  const anvil = (t, v, pan, f = 1150, d = 0.35, wet = 0.45) => {
+  const anvil = (t: number, v: number, pan: number, f = 1150, d = 0.35, wet = 0.45) => {
     const o = out(pan, wet, 0);
     osc('sine', f, t, 0.001, v, d, o);
     osc('sine', f * 2.63, t, 0.001, v * 0.55, d * 0.6, o);
     osc('sine', f * 4.17, t, 0.001, v * 0.25, d * 0.3, o);
     tick(t, v * 0.8, pan, 5200, 0.02);
   };
-  const wood = (t, f, v, pan, wet = 0.2) => {
+  const wood = (t: number, f: number, v: number, pan: number, wet = 0.2) => {
     osc('sine', f, t, 0.001, v, 0.07, out(pan, wet, 0));
     osc('sine', f * 2.4, t, 0.001, v * 0.35, 0.03, out(pan, wet, 0));
     tick(t, v * 0.3, pan, f * 3, 0.02);
   };
 
   // Phrases are written once, repeated, then rewritten: repetition is what makes it a tune. These murmur under the written tunes.
-  let tune = [];
-  let high = [];
-  let key = 0;
-  function write(size, L) {
+  let tune: (number | null)[] = []; // a note of the chord for each step of a bar, or a rest
+  let high: (number | null)[] = []; // the same for the glass above it, over fewer steps, so that the two drift apart
+  let key = 0; // how far everything is moved from D today, up or down
+  function write(size: number, L: number) {
     let at = 1 + Math.floor(rnd() * 3);
     const on = spread(Math.min(L - 2, 5 + Math.round(size * 4)), L);
     const turn = Math.floor(rnd() * 4);
@@ -390,19 +461,19 @@ function engine(ctx, seed = 1) {
     high = h.map((x) => (x ? 2 + Math.floor(rnd() * 3) : null));
   }
   // Which piece, and since when. A piece makes way at the end of a phrase once a new day has come, or when the war changes character.
-  let P = null;
-  let from = 0;
+  let P: Song | null = null; // null until the first step
+  let from = 0; // the step at which it began
   let day = 0;
-  let set = '';
-  let bag = [];
-  let turnOf = 0;
-  let notes = new Map();
-  let voice = null;
-  function choose(n, m) {
+  let set: SetName | '' = '';
+  let bag: string[] = []; // the pieces of the set still to come, the next one last
+  let turnOf = 0; // where in its round of three this piece begins: twice with its tune, once without
+  let notes = new Map<number, [pitch: number, steps: number]>(); // its tune, by step
+  let voice: LeadName | null = null; // who plays it now, or null while it rests
+  function choose(n: number, m: Mood) {
     const k = n - from;
     const bars = P ? k / P.len : 0;
-    const want = m.set in SETS ? m.set : 'war';
-    const only = SONGS[m.song];
+    const want = (m.set! in SETS ? m.set : 'war') as SetName; // a missing set is not in there either, nor is a missing song
+    const only = (SONGS as unknown as Songbook)[m.song!];
     if (P && (m.calm || bars % 1)) return;
     if (only) {
       if (P === only) return;
@@ -427,24 +498,24 @@ function engine(ctx, seed = 1) {
         const j = Math.floor(rnd() * (i + 1));
         [bag[i], bag[j]] = [bag[j], bag[i]];
       }
-      if (SONGS[bag[bag.length - 1]] === P) bag.reverse();
+      if ((SONGS as unknown as Songbook)[bag[bag.length - 1]] === P) bag.reverse();
     }
-    P = only || SONGS[bag.pop()];
+    P = only || (SONGS as unknown as Songbook)[bag.pop()!];
     from = n;
     day = m.day;
     turnOf = Math.floor(rnd() * 2);
     beat = 15 / P.bpm;
     echo.delayTime.setTargetAtTime(beat * 3, now.t, 0.2);
-    notes = new Map(P.tune.map(([at, p, d]) => [at, [p, d]]));
+    notes = new Map(P.tune.map(([at, p, d]): [number, [number, number]] => [at, [p, d]]));
     voice = null;
   }
-  const accents = [];
+  const accents: [name: AccentName, detail: unknown][] = []; // for the next step
   let open = 0;
   let solo = 0; // steps until which the sound stays bright, or the march makes way
-  const now = { t: 0, note: (i) => 62 + [0, 3, 7, 12, 15][i % 5], root: 50 }; // the chord that is sounding, for everything that answers it
-  const each = (list, f) => list.forEach(f);
-  const any = (list) => list[Math.floor(rnd() * list.length)];
-  const ANSWER = {
+  const now: Sounding = { t: 0, note: (i) => 62 + [0, 3, 7, 12, 15][i % 5], root: 50 }; // the chord that is sounding, for everything that answers it
+  const each = <Item>(list: readonly Item[], f: (item: Item, i: number) => void) => list.forEach(f);
+  const any = <Item>(list: readonly Item[]) => list[Math.floor(rnd() * list.length)];
+  const ANSWER: Answers = {
     // on the next sixteenth: time, step, notes of the chord, its root, and a detail
     begin(t, n, note, root) {
       roll(t, 4, 0.05);
@@ -660,7 +731,10 @@ function engine(ctx, seed = 1) {
       }
     }, // trowel and brick
     say(t0, n, note, root, k) {
-      const f = ({ magpie: 390, duchess: 310, bees: 210, major: 120 }[k] || 150) * (1 + rnd() * 0.15);
+      const f =
+        (({ magpie: 390, duchess: 310, bees: 210, major: 120 } as Record<string, number | undefined>)[k] ||
+          150) *
+        (1 + rnd() * 0.15);
       let t = now.t + 0.02;
       for (let i = 0; i < 4 + rnd() * 3; i++) {
         osc('triangle', f * any([1, 1.12, 0.89, 1.33]), t, 0.012, 0.09, 0.09, out(0.25, 0.25, 0));
@@ -719,7 +793,7 @@ function engine(ctx, seed = 1) {
     },
   };
   // The tune: soft voices while it is quiet, brass once it is loud
-  const LEAD = {
+  const LEAD: Record<LeadName, Lead> = {
     flute: (t, m, v, d) => flute(t, m + 12, v * 0.8, d),
     whistle: (t, m, v, d) => whistle(t, m + 12, v * 0.55, d),
     glass: (t, m, v) => glass(t, m + 12, v * 1.1, 0.25),
@@ -734,38 +808,40 @@ function engine(ctx, seed = 1) {
       strings(t, m + 12, v * 0.55, d);
     },
   };
-  const hit = (c) => (c > '0' && c <= '9' ? +c / 9 : 0);
-  const deg = (c, root) => ({ r: 0, f: 7, o: 12 })[c.toLowerCase()] + root;
-  const loud = (c) => (c < 'a' ? 1 : 0.62);
-  function step(n, t, m) {
-    // m: {size 0..1, heat 0..1, day, calm, night 0..1, set, march 0..1, wind, water, wood}. Says how long the step lasts.
+  // What a sign in the text of a drum or bass means: how hard, which pitch, how loud
+  const hit = (c: string) => (c > '0' && c <= '9' ? +c / 9 : 0);
+  const deg = (c: string, root: number) => ({ r: 0, f: 7, o: 12 })[c.toLowerCase() as 'r' | 'f' | 'o'] + root; // songs.ts writes no other
+  const loud = (c: string) => (c < 'a' ? 1 : 0.62);
+  // Plays one step in the mood `m`, and says how long it lasts
+  function step(n: number, t: number, m: Mood): number {
     now.t = t;
     choose(n, m);
     const k = n - from;
-    const L = P.len;
+    // `choose` has seen to it that there is a piece
+    const L = P!.len;
     const at = k % L;
     const bar = Math.floor(k / L);
-    const chord = P.chords[Math.floor(bar / P.hold) % P.chords.length];
+    const chord = P!.chords[Math.floor(bar / P!.hold) % P!.chords.length];
     const night = m.night || 0;
     const half = k % (L * 2);
     if (k % (L * 8) === 0) write(m.size, L);
     if (half === 0) key = KEYS[m.day % 7];
-    const note = (i) => chord[i % 5] + 12 * Math.floor(i / 5) + key;
+    const note: ChordNote = (i) => chord[i % 5] + 12 * Math.floor(i / 5) + key;
     const lift = m.calm ? 0.45 : 1;
     const root = chord[0] + key;
     now.note = note;
     now.root = root;
     const hot = m.calm ? 0 : m.heat;
     const force = m.calm ? 0 : Math.min(1, 0.2 + m.size * 0.45 + hot * 0.7) * (1 - 0.4 * night * (1 - hot)); // how much of the army is playing
-    if (at === 0 && bar % P.hold === 0) {
-      const d = P.hold * L * beat;
+    if (at === 0 && bar % P!.hold === 0) {
+      const d = P!.hold * L * beat;
       pad(
         t,
         chord.slice(1).map((x) => x + key),
-        P.dark ? 0.032 : 0.026,
+        P!.dark ? 0.032 : 0.026,
         d,
       );
-      if (P.choir && !m.calm && (force > 0.35 || night > 0.5)) {
+      if (P!.choir && !m.calm && (force > 0.35 || night > 0.5)) {
         choir(t, [note(1), note(2), note(3)], 0.03 + 0.04 * force, d);
       }
     }
@@ -776,7 +852,7 @@ function engine(ctx, seed = 1) {
           ? null
           : hot > 0.45
             ? 'brass'
-            : P.lead[part === 1 && night < 0.5 && force > 0.3 ? 1 : 0];
+            : P!.lead[part === 1 && night < 0.5 && force > 0.3 ? 1 : 0];
     } // every third time round the tune rests
     if (n >= solo) {
       const sung = notes.get(k % (L * 8));
@@ -799,30 +875,30 @@ function engine(ctx, seed = 1) {
       }
       const h = high[n % high.length];
       if (h !== null && bar % 4 > 1) glass(t, note(h) + 12, 0.032 * under, 0.5 * Math.sin(n * 0.7));
-      const b = P.bass[at];
+      const b = P!.bass[at];
       if (b !== '.' && (!m.calm || b < 'a')) {
         bass(t, deg(b, root) - 12, (b < 'a' ? 0.21 : 0.12) * (1 - 0.35 * hot), (b < 'a' ? 6 : 3) * beat);
       }
       if (!m.calm) {
-        const d = P.timp[at];
+        const d = P!.timp[at];
         if (d !== '.') timp(t, deg(d, root), (0.1 + 0.12 * force) * loud(d) * 1.15); // left, right
         if (hot > 0.45 && at % 8 === 6) timp(t, root, 0.14 * hot);
-        const s = hit(P.snare[at]) * (0.012 + 0.075 * force);
+        const s = hit(P!.snare[at]) * (0.012 + 0.075 * force);
         if (s && (force > 0.35 || at % 4 === 0)) snare(t, s);
-        const c = P.toms?.[at] || '.';
+        const c = P!.toms?.[at] || '.';
         if (c !== '.') tom(t, 'abc'.indexOf(c.toLowerCase()), (0.07 + 0.16 * force) * loud(c));
-        if (P.hats && force > 0.3) {
-          const e = hit(P.hats[at]);
+        if (P!.hats && force > 0.3) {
+          const e = hit(P!.hats[at]);
           if (e) tick(t, e * (0.03 + 0.05 * force), 0.5, 8200, 0.045);
         }
-        if (P.anvil) {
-          const e = hit(P.anvil[at]);
+        if (P!.anvil) {
+          const e = hit(P!.anvil[at]);
           if (e) anvil(t, e * (0.02 + 0.025 * force), 0.5, 1240, 0.3);
         }
-        if (P.clock && at % 2 === 0) wood(t, at % 4 ? 1500 : 1900, 0.035, -0.5);
+        if (P!.clock && at % 2 === 0) wood(t, at % 4 ? 1500 : 1900, 0.035, -0.5);
         if (hot > 0.3 && bar % 4 === 3 && at === L - 8) roll(t, 8, 0.07 * hot); // into the next phrase
         if (force > 0.4 && (hot > 0.7 || (!voice && (hot > 0.3 || !(bar & 2))))) {
-          for (const [when, i, long] of P.call) {
+          for (const [when, i, long] of P!.call) {
             if (when === half) {
               const v = 0.045 + 0.055 * force;
               brass(t, note(i) - (voice ? 12 : 0), v * (voice ? 0.7 : 1), long * beat * 0.85);
@@ -830,8 +906,8 @@ function engine(ctx, seed = 1) {
             }
           }
         }
-        const drive = Math.max(hot, P.urgent ? 0.5 : 0);
-        const g = P.chug[at];
+        const drive = Math.max(hot, P!.urgent ? 0.5 : 0);
+        const g = P!.chug[at];
         if (drive > 0.15 && g !== '.') chug(t, deg(g, root), 0.08 * loud(g) * drive);
         if (hot > 0.3 && at % 4 === 0) kick(t, 0.2 * hot);
         if (m.march && at % 4 === 0) {
@@ -848,7 +924,8 @@ function engine(ctx, seed = 1) {
         } // boots, in time with the drums
       }
     }
-    each(accents.splice(0), ([a, d]) => ANSWER[a]?.(t, n, note, root, d));
+    // `accent` below takes only a detail that belongs to its name, so any recipe can be handed what waits with its name. So it is with `touch` and `fx`
+    each(accents.splice(0), ([a, d]) => (ANSWER[a] as Answer | undefined)?.(t, n, note, root, d));
     if (n % 4 === 0) breathe(t, m, night);
     tone.frequency.setTargetAtTime(
       m.calm && n >= open ? 750 : (5200 + m.heat * 6000) * (1 - 0.25 * night),
@@ -859,7 +936,8 @@ function engine(ctx, seed = 1) {
   }
 
   // The open air: wind always, water near a river, birds by day and crickets by night, all hushed by fighting
-  const bed = (f, Q) => {
+  // One sound that never stops, and the two things about it that change: how loud it is, and how high
+  const bed = (f: number, Q: number): [loudness: AudioParam, frequency: AudioParam] => {
     const g = node('Gain', { gain: 0 }, tone);
     const q = node('BiquadFilter', { type: 'bandpass', frequency: f, Q }, g);
     const b = node('BufferSource', { buffer: soft4, loop: true }, q);
@@ -869,7 +947,7 @@ function engine(ctx, seed = 1) {
   const [windy, gust] = bed(420, 0.6);
   const [wet, ripple] = bed(900, 0.5);
   let blow = 0.5;
-  function breathe(t, m, night) {
+  function breathe(t: number, m: Mood, night: number) {
     const hush = (1 - 0.7 * Math.min(1, m.heat * 1.5)) * (m.calm ? 0.6 : 1);
     const air = m.air ?? 1;
     blow = Math.max(0, Math.min(1, blow + (rnd() - 0.5) * 0.35));
@@ -910,7 +988,7 @@ function engine(ctx, seed = 1) {
   }
 
   // Noises from the map: time, pan, loudness, how much room, and a detail
-  const FX = {
+  const FX: NoiseMakers = {
     clash(t, p, v, w) {
       v *= 1.7;
       const f = 1500 + rnd() * 1500;
@@ -1021,7 +1099,7 @@ function engine(ctx, seed = 1) {
   };
   const SCALE = [0, 3, 5, 7, 10];
   const SUNNY = [0, 2, 4, 7, 9];
-  const TOUCH = {
+  const TOUCH: Taps = {
     // immediate, dry and short
     gather: (t, k) =>
       osc(
@@ -1103,48 +1181,63 @@ function engine(ctx, seed = 1) {
     get song() {
       return P?.name;
     },
-    touch: (name, k = 0) => TOUCH[name]?.(ctx.currentTime + 0.002, k),
-    accent: (a, k) => {
+    touch: <Name extends TouchName>(name: Name, k: Touches[Name] | 0 = 0) =>
+      (TOUCH[name] as Tap | undefined)?.(ctx.currentTime + 0.002, k),
+    accent: <Name extends AccentName>(a: Name, k?: Accents[Name]) => {
       if (accents.length < 4 && !accents.some((x) => x[0] === a)) accents.push([a, k]);
     },
-    fx: (name, { pan = 0, v = 1, far = 0, late = 0, k = 0 } = {}) =>
-      FX[name]?.(ctx.currentTime + 0.004 + late, Math.max(-1, Math.min(1, pan)), v, far > 0.3 ? 0.6 : 0.2, k),
+    fx: <Name extends NoiseName>(
+      name: Name,
+      { pan = 0, v = 1, far = 0, late = 0, k = 0 }: Hearing<Noises[Name] | 0> = {},
+    ) =>
+      (FX[name] as NoiseMaker | undefined)?.(
+        ctx.currentTime + 0.004 + late,
+        Math.max(-1, Math.min(1, pan)),
+        v,
+        far > 0.3 ? 0.6 : 0.2,
+        k,
+      ),
   };
 }
 
 // ---- live player ---------------------------------------------------------------
-let ctx = null;
-let eng = null;
-let on = true;
-let n = 0;
+let ctx: AudioContext | null = null; // null until the first tap or key. `eng` comes and goes with it
+let eng: Engine | null = null;
+let on = true; // the player wants sound
+let n = 0; // the next step to play, and when it begins
 let next = 0;
-const mood = { size: 0, heat: 0, day: 0, calm: false };
-const counts = {};
+const mood: Mood = { size: 0, heat: 0, day: 0, calm: false };
+const counts: Record<string, number> = {};
 const playing = () => on && ctx?.state === 'running';
 // Everything but the score goes through here. Counted, so tests can see what was heard.
-function play(how, name, k) {
+function play<Name extends AccentName>(how: 'accent', name: Name, k?: Accents[Name]): void;
+function play<Name extends TouchName>(how: 'touch', name: Name, k?: Touches[Name]): void;
+function play<Name extends NoiseName>(how: 'fx', name: Name, k: Hearing<Noises[Name]>): void;
+function play(how: 'accent' | 'touch' | 'fx', name: string, k?: unknown): void {
   if (!eng || !on || (how !== 'accent' && !playing())) return;
   counts[name] = (counts[name] || 0) + 1;
-  eng[how](name, k);
+  (eng as Record<typeof how, (name: string, k: unknown) => void>)[how](name, k); // the lines above have seen to it that they belong together
 }
 function pump() {
-  if (!playing()) return;
-  if (next < ctx.currentTime) next = ctx.currentTime + 0.06;
-  while (next < ctx.currentTime + 0.16) next += eng.step(n++, next, mood);
+  if (!playing()) return; // so there is a context, and an engine
+  if (next < ctx!.currentTime) next = ctx!.currentTime + 0.06;
+  while (next < ctx!.currentTime + 0.16) next += eng!.step(n++, next, mood);
 }
 const live = () => {
   try {
-    ctx.resume()?.catch?.(() => {});
+    ctx!.resume()?.catch?.(() => {});
   } catch {}
 };
-function wake() {
-  // browsers only allow sound after a tap or key
+function wake(): void {
+  // browsers only allow sound after a tap or key. TypeScript does not know audioSession, which only Safari has: elsewhere this throws, and is caught
   if (!on || document.hidden) return;
   try {
-    navigator.audioSession.type = 'playback';
+    (navigator as Navigator & { audioSession: { type: string } }).audioSession.type = 'playback';
   } catch {} // without this an iPhone on silent plays nothing
   if (!ctx) {
-    const A = globalThis.AudioContext || globalThis.webkitAudioContext;
+    const A =
+      globalThis.AudioContext ||
+      (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!A) return;
     try {
       ctx = new A();
@@ -1157,21 +1250,21 @@ function wake() {
   }
   if (ctx.state !== 'running') live();
 }
-function set(v) {
+function set(v: boolean): void {
   on = v;
   if (on) wake();
   else {
     ctx?.suspend();
     try {
-      navigator.audioSession.type = 'auto';
+      (navigator as Navigator & { audioSession: { type: string } }).audioSession.type = 'auto';
     } catch {}
   }
 }
 
 // ---- listening to the war ---------------------------------------------------------
 // Reads the state and its events, never changes them. `ear` remembers what was true a moment ago.
-let ear = null;
-const HUSH = {
+let ear: Ear | null = null;
+const HUSH: Partial<Record<NoiseName, number>> = {
   clash: 0.07,
   fallen: 0.09,
   chip: 0.06,
@@ -1184,7 +1277,7 @@ const HUSH = {
   boom: 0.08,
   falling: 0.1,
 }; // seconds before the same noise again
-const listen = (s) => ({
+const listen = (s: SeenWar): Ear => ({
   s,
   last: {},
   dial: new Map(),
@@ -1194,36 +1287,42 @@ const listen = (s) => ({
   next: 0,
   near: {},
 });
-const hourOf = (s) => ((s.t / Sim.RULES.daySeconds) % 1) * 24;
-function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, speed = 1 } = {}) {
+const hourOf = (s: SeenWar) => ((s.t / Sim.RULES.daySeconds) % 1) * 24;
+/** Hears one frame of the war, as `me` or, with null, as somebody who only watches. Takes in the events of `s.ev`, so call it once for each. */
+function feed(
+  s: SeenWar,
+  me: PlayerId | null,
+  { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, speed = 1 }: Listening = {},
+): void {
   if (ear?.s !== s) {
     ear = listen(s);
     mood.pulse = 0;
   }
-  ear.now = (ear.now || 0) + dt;
-  const place = (x, y) => {
+  // From here on there is an ear, and it has a clock
+  ear!.now = (ear!.now || 0) + dt;
+  const place = (x: number | undefined, y: number | undefined) => {
     if (!cam || x === undefined) return { pan: 0, v: 1, far: 0 }; // quieter the further off screen, or the higher up you are
     const px = ((x - cam.x) * cam.z) / (W / 2);
-    const py = ((y - cam.y) * cam.z) / (H / 2);
+    const py = ((y! - cam.y) * cam.z) / (H / 2);
     const far = Math.max(0, Math.abs(px) - 1, Math.abs(py) - 1);
     return { pan: px * 0.75, v: (0.45 + 0.55 * Math.min(1, cam.z)) / (1 + far * 2.2), far };
   };
-  const ready = (name) => ear.now - (ear.last[name] ?? -9) >= (HUSH[name] || 0);
-  const noise = (name, x, y, more = {}) => {
+  const ready = (name: NoiseName) => ear!.now! - (ear!.last[name] ?? -9) >= (HUSH[name] || 0);
+  const noise: MakeNoise = (name, x, y, more: NoiseNotes<Noises[typeof name]> = {}) => {
     const at = { ...place(x, y), ...more };
     at.v *= more.loud || 1;
     if (at.v < 0.14 || !ready(name)) return;
-    ear.last[name] = ear.now;
+    ear!.last[name] = ear!.now;
     play('fx', name, at);
   };
   const war = me !== null;
-  const own = (o) => war && o === me;
-  const near = (a, b) => place(b.x, b.y).v - place(a.x, a.y).v;
+  const own = (o: PlayerId) => war && o === me;
+  const near = (a: Spot, b: Spot) => place(b.x, b.y).v - place(a.x, a.y).v;
   let duels = 0;
   let mine = 0;
-  const fights = [];
-  const fallen = [];
-  const hits = [];
+  const fights: Spot[] = [];
+  const fallen: Spot[] = [];
+  const hits: Spot[] = [];
   for (const e of s.ev) {
     if (e.k === 'duel') {
       const us = !war || e.a[0] === me || e.b[0] === me;
@@ -1267,7 +1366,7 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
       else if (own(e.was)) play('accent', 'uncrown');
       else if (e.o >= 0) play('accent', 'rival');
     } else if (e.k === 'stand') {
-      if (own(e.o) && s.players[me].alive) play('accent', e.on ? 'stand' : 'held');
+      if (own(e.o) && s.players[me!].alive) play('accent', e.on ? 'stand' : 'held');
     } else if (e.k === 'build') {
       own(e.o)
         ? play('accent', 'build', s.structs.find((b) => b.x === e.x && b.y === e.y)?.k)
@@ -1291,14 +1390,14 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
       [fights, 'clash', 4],
       [fallen, 'fallen', 2],
       [hits, 'chip', 3],
-    ]) {
+    ] as const) {
       if (list.length && ready(name)) {
         list.sort(near);
         const loud = Math.min(1.5, 0.75 + list.length * 0.05);
         for (let i = 0; i < Math.min(most, list.length); i++) {
           const e = list[i];
           const at = place(e.x, e.y);
-          if (i) ear.last[name] = -9;
+          if (i) ear!.last[name] = -9;
           if (at.v > 0.2) noise(name, e.x, e.y, { loud, late: i * 0.09 + Math.random() * 0.06 });
         }
       }
@@ -1306,8 +1405,8 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
   }
   if (mine) for (let i = 0; i < Math.min(3, mine); i++) play('touch', 'dice', n + i);
   if (eng && war && !calm) watch(s, me, noise);
-  if (ear.now >= ear.next) {
-    ear.next = ear.now + 0.25;
+  if (ear!.now! >= ear!.next) {
+    ear!.next = ear!.now! + 0.25;
     survey(s, me, cam, W, H);
   }
   const raid = war && s.structs.some((b) => b.o === me && b.capBy >= 0) ? 0.45 : 0;
@@ -1319,12 +1418,20 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
   mood.calm = calm;
 }
 // Things that have no event of their own: dials filling, crates touching down, the time of day, a rival on the move
-function watch(s, me, noise) {
-  const dial = (id, who, cap, parts, x, y, name) => {
-    const was = ear.dial.get(id);
+function watch(s: SeenWar, me: PlayerId, noise: MakeNoise) {
+  const dial = (
+    id: StructId | DropId,
+    who: PlayerId,
+    cap: number,
+    parts: number,
+    x: number,
+    y: number,
+    name: 'gaining' | 'prying',
+  ) => {
+    const was = ear!.dial.get(id);
     const k = who === me ? Math.floor(cap * parts) : -1;
     if (k !== was) {
-      ear.dial.set(id, k);
+      ear!.dial.set(id, k);
       if (k > 0 && k > (was ?? k)) noise(name, x, y, { k });
     }
   };
@@ -1334,8 +1441,8 @@ function watch(s, me, noise) {
   }
   for (const d of s.drops) {
     if (s.t < d.at) continue;
-    if (!ear.landed.has(d.id)) {
-      ear.landed.add(d.id);
+    if (!ear!.landed.has(d.id)) {
+      ear!.landed.add(d.id);
       noise('land', d.x, d.y, { loud: d.k === 'siege' ? 2 : 1.3 });
       if (d.k === 'siege') noise('boom', d.x, d.y, { loud: 0.4 });
     }
@@ -1348,28 +1455,29 @@ function watch(s, me, noise) {
   }
   const h = hourOf(s);
   const band = !!s.mission?.band?.length;
-  if (ear.hour < Sim.RULES.evening && h >= Sim.RULES.evening) play('accent', 'dusk');
-  ear.hour = h;
-  if (band !== ear.band) {
-    ear.band = band;
+  if (ear!.hour < Sim.RULES.evening && h >= Sim.RULES.evening) play('accent', 'dusk');
+  ear!.hour = h;
+  if (band !== ear!.band) {
+    ear!.band = band;
     play('accent', band ? 'muster' : 'march');
   }
 }
 // Where the camera is, what is on the march there, and which set of pieces suits the war
-function survey(s, me, cam, W, H) {
+function survey(s: SeenWar, me: PlayerId | null, cam: Listening['cam'], W: number, H: number) {
   const h = hourOf(s);
-  const alive = s.players.reduce((n, p) => n + p.alive, 0);
-  const p = s.players[me];
+  const alive = s.players.reduce((n, p) => n + +p.alive, 0);
+  const p: SeenWar['players'][number] | undefined = s.players[me!]; // undefined for somebody who only watches
   mood.night = Math.max(0, Math.min(1, h < 12 ? 1 - h / 1.5 : (h - Sim.RULES.evening) / 1.5));
   mood.air = me === null ? 0.5 : 1;
+  // A war with a mission is a MissionWar, and `tune` names a set, or something that is not in SETS
   mood.set =
     p?.stand && p.alive
       ? 'stand'
       : s.mission
-        ? Campaign.tune(s) in SETS
-          ? Campaign.tune(s)
+        ? (Campaign.tune(s as MissionWar) as string) in SETS
+          ? (Campaign.tune(s as MissionWar) as string)
           : 'war'
-        : me !== null && s.players.length > 2 && alive === 2 && p.alive
+        : me !== null && s.players.length > 2 && alive === 2 && p!.alive
           ? 'last'
           : 'war';
   mood.march = mood.water = mood.wood = 0;
@@ -1406,18 +1514,26 @@ if (globalThis.document) {
     else if (ctx) wake();
   });
 } // never the first start: that needs a tap
+/** All sound of the game. It has one set of ears and one orchestra, whatever war is on. */
 export const Music = {
+  /** Starts the sound, or starts it again. Only does something after a tap or key. */
   wake,
+  /** Sound on, or off. */
   set,
   feed,
   engine,
+  /** How often each sound has been heard. */
   counts,
-  accent: (a, k) => play('accent', a, k),
-  touch: (a, k) => play('touch', a, k),
-  get state() {
+  /** An answer in tune, on the next beat. */
+  accent: <Name extends AccentName>(a: Name, k?: Accents[Name]) => play('accent', a, k),
+  /** The player's own hand, at once. */
+  touch: <Name extends TouchName>(a: Name, k?: Touches[Name]) => play('touch', a, k),
+  /** Whether sound is running, as the browser says it, or `none` before the first tap. */
+  get state(): AudioContextState | 'none' {
     return ctx ? ctx.state : 'none';
   },
-  get steps() {
+  /** Steps of music played so far. */
+  get steps(): number {
     return n;
   },
 };
