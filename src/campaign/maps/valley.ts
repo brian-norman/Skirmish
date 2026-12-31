@@ -3,17 +3,17 @@ import type { Point, State } from '../../sim/types.ts';
 import { grove } from './landscape.ts';
 
 // The valley where you live, in 'posts' and again in 'siege'
-export const HOUSE: Point = [850, 600];
+export const PLAYER_HOUSE: Point = [850, 600];
 
-export const NEST: Point = [1500, 1040];
+export const MAGPIE_NEST: Point = [1500, 1040];
 
-export const DOORS: Point[] = [
+export const POSTS: Point[] = [
   [490, 330],
   [1240, 390],
   [830, 1010],
 ];
 
-export function valley(s: State) {
+export function layValley(s: State) {
   s.river = [
     [-120, 770],
     [160, 800],

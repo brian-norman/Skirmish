@@ -2,9 +2,9 @@
 import * as Sim from '../../sim.ts';
 import { cos, RULES, sin } from '../../sim.ts';
 import type { PlayerId, Point, Segment, State } from '../../sim/types.ts';
-import { TAU } from '../geometry.ts';
+import { FULL_CIRCLE } from '../geometry.ts';
 
-export const crowd = (s: State, o: PlayerId, n: number, x: number, y: number) => {
+export const addCrowd = (s: State, o: PlayerId, n: number, x: number, y: number) => {
   for (let i = 0; i < n; i++) {
     const r = 14 + Math.sqrt(i) * 11;
     const a = i * 2.39996;
@@ -18,10 +18,10 @@ export const crowd = (s: State, o: PlayerId, n: number, x: number, y: number) =>
 };
 
 // Wall pieces along part of a circle. Angles in degrees: 0 is east, 90 is south.
-export function arc(cx: number, cy: number, r: number, from: number, to: number): Segment[] {
-  const n = Math.round((((to - from) / 360) * TAU * r) / 39);
+export function wallArc(cx: number, cy: number, r: number, from: number, to: number): Segment[] {
+  const n = Math.round((((to - from) / 360) * FULL_CIRCLE * r) / 39);
   const at = (i: number): Point => {
-    const a = ((from + ((to - from) * i) / n) * TAU) / 360;
+    const a = ((from + ((to - from) * i) / n) * FULL_CIRCLE) / 360;
     return [cx + cos(a) * r, cy + sin(a) * r];
   };
   return Array.from({ length: n }, (_, i) => {
@@ -31,19 +31,19 @@ export function arc(cx: number, cy: number, r: number, from: number, to: number)
   });
 }
 
-export const wall = (s: State, o: PlayerId, segs: Segment[]) => {
+export const addWalls = (s: State, o: PlayerId, segs: Segment[]) => {
   for (const w of segs) Sim.addWall(s, o, w.x1, w.y1, w.x2, w.y2);
 };
 
-export const base = (s: State, o: PlayerId, x: number, y: number, n: number) => {
+export const addBase = (s: State, o: PlayerId, x: number, y: number, n: number) => {
   Sim.addStruct(s, 'base', o, x, y);
-  wall(s, o, arc(x, y, RULES.gate.radius, 0, 360));
-  crowd(s, o, n, x, y);
+  addWalls(s, o, wallArc(x, y, RULES.gate.radius, 0, 360));
+  addCrowd(s, o, n, x, y);
 };
 
-export const posts = (s: State, o: PlayerId, spots: Point[], n = 0) => {
+export const addBarracks = (s: State, o: PlayerId, spots: Point[], n = 0) => {
   for (const [x, y] of spots) {
     Sim.addStruct(s, 'barracks', o, x, y);
-    crowd(s, o, n, x, y);
+    addCrowd(s, o, n, x, y);
   }
 };

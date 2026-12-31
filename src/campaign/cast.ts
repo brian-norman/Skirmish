@@ -15,7 +15,7 @@ import type { Character, Tricks } from './types.ts';
 // Her favours all clear the way for that army, and that is what brings each of them into the story: the Mason's tower would have seen it (`hill`), it needs
 // the Mason's bridge (`stones`), the Beekeeper has heard its boots (`honey`), the Postmaster knows her wax (`parcels`), and the Major leads it (`bridge`).
 // The Beekeeper cannot warn the Mason, as they do not speak, until the fair (`king`): too late, as you take the bridge for her.
-const SPARE = 7;
+const SPARE_COLOR = 7;
 
 export const CAST: Record<CharacterId, Character> = {
   duchess: {
@@ -119,7 +119,7 @@ export const CAST: Record<CharacterId, Character> = {
 
 /** The colour a character wears, `mine` being the player's. */
 export const hue = (who: CharacterId, mine: number): number =>
-  CAST[who].color === mine ? SPARE : CAST[who].color;
+  CAST[who].color === mine ? SPARE_COLOR : CAST[who].color;
 
 // What friends teach you, from the mission after the one that wins them over
 export const GIFTS: Record<string, Tricks> = {

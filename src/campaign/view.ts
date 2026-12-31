@@ -1,6 +1,6 @@
 // What the drawing, the music and the panel at the top ask about a mission under way.
 import type { Drop, MissionWar, Struct } from '../sim/types.ts';
-import { HILL } from './maps/hilltop.ts';
+import { HILLTOP } from './maps/hilltop.ts';
 import { FOE } from './seats.ts';
 import type { CharacterId } from './state.ts';
 import { of } from './story.ts';
@@ -18,7 +18,7 @@ export const look = (s: MissionWar, b: Struct | Drop): Costume | false | undefin
 
 /** The tower that is going up, unless it stands already. */
 export const site = (s: MissionWar): Site | false | undefined =>
-  !s.structs.some((b) => b.x === HILL[0] && b.y === HILL[1] && of(s).look?.(s, b)) && of(s).site?.(s);
+  !s.structs.some((b) => b.x === HILLTOP[0] && b.y === HILLTOP[1] && of(s).look?.(s, b)) && of(s).site?.(s);
 
 /** What to point out on the map now. */
 export const marks = (s: MissionWar): Mark[] => of(s).marks(s);

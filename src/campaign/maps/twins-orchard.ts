@@ -3,11 +3,11 @@ import type { Point, Segment, State } from '../../sim/types.ts';
 import { grove } from './landscape.ts';
 
 // The twins' orchard, in 'honey' and again in 'orchard': the Mason's house to the west, the Beekeeper's to the east, and the wall between them
-export const LODGE: Point = [240, 930];
+export const PLAYER_LODGE: Point = [240, 930];
 
 export const APIARY: Point = [1180, 440];
 
-export const HIVE: Point[] = [
+export const HIVES: Point[] = [
   [930, 230],
   [930, 650],
   [1240, 790],
@@ -15,7 +15,7 @@ export const HIVE: Point[] = [
   [1450, 230],
 ];
 
-export const oldWall = (): Segment[] =>
+export const orchardWall = (): Segment[] =>
   [
     [80, 330],
     [400, 720],
@@ -28,7 +28,7 @@ export const oldWall = (): Segment[] =>
     })),
   );
 
-export function grove2(s: State) {
+export function layOrchard(s: State) {
   s.hills = [
     [1230, 610, 80],
     [420, 640, 85],

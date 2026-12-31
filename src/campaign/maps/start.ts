@@ -6,7 +6,7 @@ import { ME } from '../seats.ts';
 import type { CharacterId, Mission, MissionId } from '../state.ts';
 import type { MissionDefinition } from '../types.ts';
 
-export function start<Id extends MissionId>(
+export function blankMission<Id extends MissionId>(
   M: MissionDefinition<Id>,
   w: number,
   h: number,
@@ -27,10 +27,10 @@ export function start<Id extends MissionId>(
   // The notes that this mission starts with are still missing: its `build` puts them there before anyone looks.
   s.mission = { id: M.id, said: [] } as Mission;
   if (M.pals) s.teams = true;
-  return enlist(s as MissionWar<Id>, M, cast, push); // just made so, by the same id
+  return castPlayers(s as MissionWar<Id>, M, cast, push); // just made so, by the same id
 }
 
-export function enlist<War extends MissionWar>(
+export function castPlayers<War extends MissionWar>(
   s: War,
   M: MissionDefinition,
   cast: CharacterId[],

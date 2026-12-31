@@ -8,7 +8,7 @@ import { FOE } from './seats.ts';
 import type { CharacterId, Mood, Speech } from './state.ts';
 import { DAY } from './time.ts';
 
-export const say = (s: State, text: string, o: PlayerId = FOE, big = false) =>
+export const announce = (s: State, text: string, o: PlayerId = FOE, big = false) =>
   s.ev.push({ k: 'say', text, o, big });
 
 // Somebody speaks, on the map or not, with a face to match: calm, glad or cross. Nobody gets more than eight words or so.
@@ -19,7 +19,7 @@ export const quote = (who: CharacterId, line: string): string =>
 export const speak = (s: State, who: CharacterId, line: string, mood: Mood = 'calm') =>
   s.ev.push({ k: 'say', text: quote(who, line), who, o: s.players.findIndex((p) => p.mind === who), mood });
 
-export const tell = (s: MissionWar, key: string, ...a: Speech) => once(s, key, () => speak(s, ...a));
+export const speakOnce = (s: MissionWar, key: string, ...a: Speech) => once(s, key, () => speak(s, ...a));
 
 // Two people on the map get talking, once a mission, some time after the first night. The answer comes a moment later.
 export function chat(s: MissionWar) {

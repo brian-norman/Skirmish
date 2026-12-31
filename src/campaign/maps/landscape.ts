@@ -1,14 +1,14 @@
 // The shapes of water and woods on a map drawn by hand.
 import { cos, sin } from '../../sim.ts';
 import type { Circle, Outline, Point } from '../../sim/types.ts';
-import { hyp, TAU } from '../geometry.ts';
+import { lengthOf, FULL_CIRCLE } from '../geometry.ts';
 
 // A shore through these points, rounded off
-export function shore(P: Outline): Outline {
+export function smoothShore(P: Outline): Outline {
   const out: Outline = [];
   for (let i = 0; i < P.length - 1; i++) {
     const [a, b, c, d] = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]];
-    const n = Math.max(1, Math.round(hyp(c[0] - b[0], c[1] - b[1]) / 26));
+    const n = Math.max(1, Math.round(lengthOf(c[0] - b[0], c[1] - b[1]) / 26));
     for (let k = 0; k < n; k++) {
       const u = k / n;
       out.push(
@@ -27,10 +27,10 @@ export function shore(P: Outline): Outline {
   return [...out, P[P.length - 1]];
 }
 
-export const round = (x: number, y: number, r: number): Outline =>
+export const pond = (x: number, y: number, r: number): Outline =>
   Array.from({ length: 24 }, (_, i) => [
-    Math.round(x + cos((i * TAU) / 24) * r * (1 + 0.05 * cos((i * TAU) / 8))),
-    Math.round(y - sin((i * TAU) / 24) * r * 0.86),
+    Math.round(x + cos((i * FULL_CIRCLE) / 24) * r * (1 + 0.05 * cos((i * FULL_CIRCLE) / 8))),
+    Math.round(y - sin((i * FULL_CIRCLE) / 24) * r * 0.86),
   ]); // a pond
 
 export const grove = (x: number, y: number, r: number): Circle[] =>

@@ -2,11 +2,11 @@
 import * as Sim from '../../sim.ts';
 import { ally } from '../../sim.ts';
 import type { MissionWar, Point, ScriptJob, Troop, TroopId } from '../../sim/types.ts';
-import { hyp } from '../geometry.ts';
-import { home } from '../holdings.ts';
-import { own } from '../notes.ts';
+import { lengthOf } from '../geometry.ts';
+import { baseOf } from '../holdings.ts';
+import { notesOf } from '../notes.ts';
 import { FOE } from '../seats.ts';
-import { tell } from '../speech.ts';
+import { speakOnce } from '../speech.ts';
 import { DAY } from '../time.ts';
 import type { FlockOptions } from '../types.ts';
 
@@ -26,15 +26,16 @@ export function flock(
     edge = 1.5,
   }: FlockOptions = {},
 ) {
-  const nest = home(s, o);
-  const M = own(s, o);
+  const nest = baseOf(s, o);
+  const M = notesOf(s, o);
   if (!nest || s.n % Math.round(45 / push / push)) return;
   M.jobs ||= [];
   const all = new Map(s.troops.filter((t) => t.o === o).map((t) => [t.id, t]));
   const seen = s.troops.filter((t) => !ally(s, t.o, o) && !Sim.hidden(s, t, o));
-  const foes = (x: number, y: number, r = 150) => seen.reduce((n, t) => n + +(hyp(t.x - x, t.y - y) < r), 0);
+  const foes = (x: number, y: number, r = 150) =>
+    seen.reduce((n, t) => n + +(lengthOf(t.x - x, t.y - y) < r), 0);
   const coming = (x: number, y: number) =>
-    seen.reduce((n, t) => n + +(hyp(t.x - x, t.y - y) < 150 || hyp(t.tx - x, t.ty - y) < 70), 0);
+    seen.reduce((n, t) => n + +(lengthOf(t.x - x, t.y - y) < 150 || lengthOf(t.tx - x, t.ty - y) < 70), 0);
   const fly = (ids: TroopId[]) => Sim.order(s, o, ids, nest.x + 50, nest.y + 50);
   M.jobs = M.jobs.filter((j) => {
     j.ids = j.ids.filter((i) => all.has(i));
@@ -49,23 +50,23 @@ export function flock(
           !foes(j.x, j.y, 400) &&
           s.t > j.at + 40;
     const scared =
-      foes(x, y) > band.filter((t) => hyp(t.x - x, t.y - y) < 150).length * 1.25 + 1 ||
+      foes(x, y) > band.filter((t) => lengthOf(t.x - x, t.y - y) < 150).length * 1.25 + 1 ||
       foes(j.x, j.y) > band.length * 1.25 + 1;
     if (done || scared) {
       fly(j.ids);
       if (scared) {
-        if (s.players[o].mind === 'magpie') tell(s, 'fled', 'magpie', 'I was just leaving.');
+        if (s.players[o].mind === 'magpie') speakOnce(s, 'fled', 'magpie', 'I was just leaving.');
       }
       return false;
     }
-    if (j.via && hyp(x - j.via[0], y - j.via[1]) < 60) {
+    if (j.via && lengthOf(x - j.via[0], y - j.via[1]) < 60) {
       j.via = null;
       Sim.order(s, o, j.ids, j.x, j.y);
     }
     return true;
   });
   const busy = new Set(M.jobs.flatMap((j) => j.ids));
-  const far = (t: Pick<Troop, 'x' | 'y'>, b: Pick<Troop, 'x' | 'y'>) => hyp(t.x - b.x, t.y - b.y);
+  const far = (t: Pick<Troop, 'x' | 'y'>, b: Pick<Troop, 'x' | 'y'>) => lengthOf(t.x - b.x, t.y - b.y);
   const idle = [...all.values()]
     .filter((t) => !t.moving && !busy.has(t.id) && !s.drops.some((d) => d.own === o && far(t, d) < 100))
     .sort((a, b) => far(a, nest) - far(b, nest) || a.id - b.id)
@@ -84,7 +85,7 @@ export function flock(
       !(d.own! >= 0) && // in nobody's hoard, and undefined is not either
       (push >= 1 || s.t >= d.at) &&
       !M.jobs.some((j) => j.id === d.id) &&
-      !s.troops.some((t) => t.o !== o && ally(s, t.o, o) && hyp(t.tx - d.x, t.ty - d.y) < 60)
+      !s.troops.some((t) => t.o !== o && ally(s, t.o, o) && lengthOf(t.tx - d.x, t.ty - d.y) < 60)
     ) {
       send('crate', d.id, d.x, d.y, Math.max(5, Math.ceil(coming(d.x, d.y) * 1.4) + 1));
     }
@@ -96,7 +97,7 @@ export function flock(
       (b) =>
         b.o >= 0 &&
         !ally(s, b.o, o) &&
-        (b.k === 'base' ? bold : !den.some((q) => hyp(q.x - b.x, q.y - b.y) < 230)) &&
+        (b.k === 'base' ? bold : !den.some((q) => lengthOf(q.x - b.x, q.y - b.y) < 230)) &&
         !M.jobs!.some((j) => j.id === b.id),
     )
     .map((b) => ({ b, n: coming(b.x, b.y) }))
@@ -104,8 +105,8 @@ export function flock(
   for (const { b, n } of easy) {
     if (M.jobs.filter((j) => j.k === 'post').length < most) {
       const wood = s.woods
-        .filter((w) => w[2] > 40 && hyp(w[0] - b.x, w[1] - b.y) < 260)
-        .sort((u, v) => hyp(u[0] - b.x, u[1] - b.y) - hyp(v[0] - b.x, v[1] - b.y))[0];
+        .filter((w) => w[2] > 40 && lengthOf(w[0] - b.x, w[1] - b.y) < 260)
+        .sort((u, v) => lengthOf(u[0] - b.x, u[1] - b.y) - lengthOf(v[0] - b.x, v[1] - b.y))[0];
       send('post', b.id, b.x, b.y, Math.max(6, Math.ceil(n * edge) + 2), wood && [wood[0], wood[1]]);
     }
   }

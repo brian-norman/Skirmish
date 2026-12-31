@@ -3,7 +3,7 @@ import type { State } from '../../sim/types.ts';
 import { grove } from './landscape.ts';
 
 // The river in flood, in 'stones' and again in 'bridge'
-export function flood(s: State) {
+export function layFloodedRiver(s: State) {
   s.wade = 0.1;
   s.river = [
     [835, -80],

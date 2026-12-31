@@ -11,5 +11,5 @@ export const once = (s: MissionWar, key: string, f: () => void) => {
 };
 
 // Notes a script keeps for one player. The foe's are on the mission itself.
-export const own = (s: MissionWar, o: PlayerId): ScriptNotes =>
+export const notesOf = (s: MissionWar, o: PlayerId): ScriptNotes =>
   o === FOE ? s.mission : ((s.mission.pals ||= {})[o] ||= {});

@@ -2,26 +2,26 @@
 import * as Sim from '../../sim.ts';
 import { ally, RULES } from '../../sim.ts';
 import type { MissionWar, PlayerId, Point, State } from '../../sim/types.ts';
-import { hyp } from '../geometry.ts';
-import { home } from '../holdings.ts';
-import { own } from '../notes.ts';
-import { hour } from '../time.ts';
+import { lengthOf } from '../geometry.ts';
+import { baseOf } from '../holdings.ts';
+import { notesOf } from '../notes.ts';
+import { hourOf } from '../time.ts';
 
 // The Beekeeper's troops come out by day, all at once, to whatever needs them most, and go home to bed at night.
-export const awake = (s: State) => hour(s) < RULES.evening; // asleep for as long as the map is dark
+export const beesAwake = (s: State) => hourOf(s) < RULES.evening; // asleep for as long as the map is dark
 
 export function swarm(s: MissionWar, o: PlayerId, spots: Point[], keep: number) {
   if (s.n % 30) return;
-  const M = own(s, o);
-  const hive = home(s, o);
+  const M = notesOf(s, o);
+  const hive = baseOf(s, o);
   if (!hive) return;
   const foes = (p: Point) =>
-    s.troops.some((t) => !ally(s, t.o, o) && hyp(t.x - p[0], t.y - p[1]) < 200 && !Sim.hidden(s, t, o));
+    s.troops.some((t) => !ally(s, t.o, o) && lengthOf(t.x - p[0], t.y - p[1]) < 200 && !Sim.hidden(s, t, o));
   const lost = (p: Point) => s.structs.some((b) => b.x === p[0] && b.y === p[1] && !ally(s, b.o, o));
-  const to = awake(s)
+  const to = beesAwake(s)
     ? spots
         .filter((p) => foes(p) || lost(p))
-        .sort((a, b) => hyp(a[0] - hive.x, a[1] - hive.y) - hyp(b[0] - hive.x, b[1] - hive.y))[0]
+        .sort((a, b) => lengthOf(a[0] - hive.x, a[1] - hive.y) - lengthOf(b[0] - hive.x, b[1] - hive.y))[0]
     : null;
   const all = s.troops.filter((t) => t.o === o);
   const out = all.filter((t) => M.out?.includes(t.id));
@@ -32,7 +32,7 @@ export function swarm(s: MissionWar, o: PlayerId, spots: Point[], keep: number) 
     return;
   }
   const more = all
-    .filter((t) => !t.moving && !out.includes(t) && hyp(t.x - hive.x, t.y - hive.y) < 170)
+    .filter((t) => !t.moving && !out.includes(t) && lengthOf(t.x - hive.x, t.y - hive.y) < 170)
     .sort((a, b) => a.id - b.id)
     .slice(keep);
   const ids = [...out, ...more].map((t) => t.id);

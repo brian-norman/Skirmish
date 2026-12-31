@@ -3,8 +3,8 @@ import * as Sim from '../../sim.ts';
 import { RULES } from '../../sim.ts';
 import type { MissionWar } from '../../sim/types.ts';
 import { hue } from '../cast.ts';
-import { enlist } from '../maps/start.ts';
-import { tell } from '../speech.ts';
+import { castPlayers } from '../maps/start.ts';
+import { speakOnce } from '../speech.ts';
 import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
 
@@ -36,18 +36,18 @@ export const fridayMission: MissionDefinition<'friday'> = {
     });
     s.mission = { id: 'friday', said: [] };
     s.rng = seed | 0;
-    return enlist(s as MissionWar<'friday'>, M, cast, push); // it has just become that mission
+    return castPlayers(s as MissionWar<'friday'>, M, cast, push); // it has just become that mission
   },
   step(s) {
     const out = s.players.filter((p) => !p.alive).length;
-    if (s.t > 4) tell(s, 'hello', 'duchess', 'You all came!', 'glad');
-    if (s.t > 10) tell(s, 'jam', 'magpie', 'I brought back the teapot.', 'glad');
-    if (s.t > 14) tell(s, 'chair', 'duchess', 'Same chair, dear. I kept it.', 'glad');
-    if (s.t > 18) tell(s, 'lost', 'major', 'Is this the right house?');
-    if (s.t > DAY) tell(s, 'letter', 'post', 'A letter for the Duchess. From me.');
-    if (s.t > DAY + 4) tell(s, 'letter2', 'duchess', 'A reply! With a stamp!', 'glad');
-    if (out > 1) tell(s, 'out', 'duchess', 'There is cake for whoever is out.', 'glad');
-    if (s.final !== null) tell(s, 'final', 'mason', 'Mind the hammer. It is on loan.');
+    if (s.t > 4) speakOnce(s, 'hello', 'duchess', 'You all came!', 'glad');
+    if (s.t > 10) speakOnce(s, 'jam', 'magpie', 'I brought back the teapot.', 'glad');
+    if (s.t > 14) speakOnce(s, 'chair', 'duchess', 'Same chair, dear. I kept it.', 'glad');
+    if (s.t > 18) speakOnce(s, 'lost', 'major', 'Is this the right house?');
+    if (s.t > DAY) speakOnce(s, 'letter', 'post', 'A letter for the Duchess. From me.');
+    if (s.t > DAY + 4) speakOnce(s, 'letter2', 'duchess', 'A reply! With a stamp!', 'glad');
+    if (out > 1) speakOnce(s, 'out', 'duchess', 'There is cake for whoever is out.', 'glad');
+    if (s.final !== null) speakOnce(s, 'final', 'mason', 'Mind the hammer. It is on loan.');
   },
   goal: (s) => {
     const all = s.players.slice(1);
