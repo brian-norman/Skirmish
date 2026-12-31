@@ -19,46 +19,51 @@ export const NOW = path.join(ROOT, 'src');
 
 const layoutOf = (file) => LAYOUTS.find(({ extension }) => extension === path.extname(file));
 
-function show(ref, file) {
-  try {
-    return cp.execFileSync('git', ['show', `${ref}:${file}`], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      maxBuffer: 1e8,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-  } catch {
-    return null;
-  }
-}
+const git = (...args) =>
+  cp.execFileSync('git', args, {
+    cwd: ROOT,
+    encoding: 'utf8',
+    maxBuffer: 1e8,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
 
-// The files of some of the game's modules at a commit, or as they are now without one: [{ file: 'sim.ts', text }].
-export function sourcesOf(ref, names) {
+// All scripts of the game at a commit, or as they are now without one: [{ file: 'sim/rules.ts', text }]. All of them, so that it does not
+// matter how a module is divided into files.
+export function sourcesOf(ref) {
   if (!ref) {
-    return names.map((name) => ({
-      file: `${name}.ts`,
-      text: fs.readFileSync(path.join(NOW, `${name}.ts`), 'utf8'),
-    }));
+    return fs
+      .readdirSync(NOW, { recursive: true })
+      .filter((file) => path.extname(file) === LAYOUTS[0].extension)
+      .sort()
+      .map((file) => ({ file, text: fs.readFileSync(path.join(NOW, file), 'utf8') }));
   }
   for (const { folder, extension } of LAYOUTS) {
-    const files = names.map((name) => ({
-      file: name + extension,
-      text: show(ref, `${folder}/${name}${extension}`),
-    }));
-    if (files.every(({ text }) => text !== null)) return files;
+    const files = git('ls-tree', '-r', '-z', '--name-only', ref, '--', `${folder}/`)
+      .split('\0')
+      .filter((name) => path.extname(name) === extension);
+    if (files.includes(`${folder}/sim${extension}`)) {
+      return files.map((name) => ({
+        file: path.relative(folder, name),
+        text: git('show', `${ref}:${name}`),
+      }));
+    }
   }
-  throw new Error(`There is no ${names.join(', ')} at ${ref}, neither in src/ nor in public/`);
+  throw new Error(`There is no simulation at ${ref}, neither in src/ nor in public/`);
 }
 
 // Puts such files in a folder, which has to say what kind they are before Node can load them.
 export function put(files, folder) {
-  fs.mkdirSync(folder, { recursive: true });
-  for (const { file, text } of files) fs.writeFileSync(path.join(folder, file), text);
+  for (const { file, text } of files) {
+    const to = path.join(folder, file);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, text);
+  }
   const { type } = layoutOf(files[0].file);
   fs.writeFileSync(path.join(folder, 'package.json'), JSON.stringify({ type }));
 }
 
-// A module that passes on another one, so that a version of one file can be used with a version of another.
+// A module that passes on another one, so that a version of one can be used with a version of another. It takes the place of whatever is
+// in `to`. The folder beside it stays, but nobody uses that: the game's modules know each other only by their main file.
 export function passOn(from, to) {
   const url = JSON.stringify(pathToFileURL(from).href);
   if (layoutOf(to).type === 'commonjs') {
@@ -71,12 +76,15 @@ export function passOn(from, to) {
   }
 }
 
-// One of the game's modules from a folder: NOW, or one filled by `put`. Every folder has a copy of its own, with its own RULES.
-export function load(folder, name) {
+// The main file of one of the game's modules in a folder: NOW, or one filled by `put`.
+export function mainFile(folder, name) {
   const file = LAYOUTS.map(({ extension }) => path.join(folder, name + extension)).find(fs.existsSync);
   if (!file) throw new Error(`There is no ${name} in ${folder}`);
-  return require(file);
+  return file;
 }
+
+// One of the game's modules from such a folder. Every folder has a copy of its own, with its own RULES.
+export const load = (folder, name) => require(mainFile(folder, name));
 
 // A script of somebody's own, which may be of either kind.
 export function loadScript(file) {

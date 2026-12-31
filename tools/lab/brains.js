@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import cp from 'node:child_process';
-import { NOW, load, passOn, put, sourcesOf } from './versions.js';
+import { NOW, load, mainFile, passOn, put, sourcesOf } from './versions.js';
 
 const change = (LEVELS, set) => {
   for (const kv of set) {
@@ -85,12 +85,16 @@ function judge(r) {
 // The other version gets a folder of its own, with a sim.ts that passes on today's: they play in one war
 function fetch(ref) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brains-'));
-  const ai = fs.existsSync(ref)
-    ? { file: 'ai' + path.extname(ref), text: fs.readFileSync(ref, 'utf8') }
-    : sourcesOf(ref === 'now' ? null : ref, ['ai'])[0];
-  put([ai], dir);
-  passOn(path.join(NOW, 'sim.ts'), path.join(dir, 'sim' + path.extname(ai.file)));
+  put(fs.existsSync(ref) ? withFile(ref) : sourcesOf(ref === 'now' ? null : ref), dir);
+  passOn(mainFile(NOW, 'sim'), mainFile(dir, 'sim'));
   return { dir, drop: () => fs.rmSync(dir, { recursive: true }) };
+}
+// Somebody's own ai.ts among the other files of today, or an ai.js from before those, which needs only a simulation
+function withFile(own) {
+  const extension = path.extname(own);
+  const ai = { file: 'ai' + extension, text: fs.readFileSync(own, 'utf8') };
+  if (extension === '.js') return [ai, { file: 'sim.js', text: '' }];
+  return [...sourcesOf(null).filter(({ file }) => file !== ai.file), ai];
 }
 export { spread, judge, fetch };
 if (process.argv[2] === 'play') process.stdout.write(JSON.stringify(play(JSON.parse(process.argv[3]))));

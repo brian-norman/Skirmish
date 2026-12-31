@@ -199,8 +199,7 @@ if (!isMainThread) parentPort.on('message', (job) => parentPort.postMessage(play
 // ---- which rules, and the wars already played with them ---------------------------
 const hash = (...a) => crypto.createHash('sha256').update(a.join('\0')).digest('hex').slice(0, 12);
 function rulesOf({ ref = null, set = '', mod = null, shape = null }) {
-  const files = sourcesOf(ref, ['sim', 'ai']);
-  const [sim, ai] = files.map(({ text }) => text);
+  const files = sourcesOf(ref);
   const pairs = set
     .split(',')
     .filter(Boolean)
@@ -211,8 +210,7 @@ function rulesOf({ ref = null, set = '', mod = null, shape = null }) {
   const file = mod && path.resolve(mod);
   const key = hash(
     FORM,
-    sim,
-    ai,
+    JSON.stringify(files),
     JSON.stringify(pairs),
     file ? fs.readFileSync(file, 'utf8') : '',
     String(play),
