@@ -258,7 +258,6 @@ const NOT_YET = {
     'src/campaign/speech.ts',
     'src/campaign/story.ts',
     'src/campaign/wording.ts',
-    'src/guide.ts',
     'src/main.ts',
     'src/music.ts',
     'src/net.ts',
