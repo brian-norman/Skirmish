@@ -16,6 +16,7 @@ interface Background {
   level: AudioParam;
   frequency: AudioParam;
 }
+/** The wind and the water, which never stop, and only grow louder or softer. */
 export interface Air {
   wind: Background;
   water: Background;

@@ -245,7 +245,7 @@ export interface Player {
   /** They gave up. Missing if not. */
   gave?: boolean;
 
-  // Tricks that only characters and their pupils in the campaign have (`trait` and `GIFTS` in campaign.ts). All are missing in any other war.
+  // Tricks that only characters and their pupils in the campaign have (`trait` and `GIFTS` in campaign/cast.ts). All are missing in any other war.
   /** Has broken walls back at dawn. */
   mends?: boolean;
   /** Opens crates `RULES.supply.quick` times as fast. */
@@ -411,7 +411,7 @@ export interface Bomb {
 
 // ---- what other modules keep in the state --------------------------------------------
 
-/** An attack that the computer has under way (`march` and `follow` in ai.ts). */
+/** An attack that the computer has under way (`setOut` and `followUpAttacks` in ai/attacks.ts). */
 export interface AttackPlan {
   /** The building it goes for. */
   to: StructId;
@@ -485,7 +485,7 @@ export interface CoachNotes {
   visit?: number;
 }
 
-/** Two troops who walk up to each other and roll, over and over, to show how dice work (tutorial.ts). */
+/** Two troops who walk up to each other and roll, round after round, to show how dice work (tutorial.ts). */
 export interface ShowDuel {
   x: number;
   y: number;
@@ -631,6 +631,7 @@ export interface EventMap {
   /** A friend turns on the player. */
   betray: { o: PlayerId; x: number; y: number };
 }
+/** The kinds of event. */
 export type EventKind = keyof EventMap;
 /** One event: its kind `k`, and what `EventMap` says about that kind. Checking `k` is enough to know the rest. */
 export type GameEvent = { [Kind in EventKind]: { k: Kind } & EventMap[Kind] }[EventKind];
@@ -672,7 +673,7 @@ export interface Shape {
   bays?: number;
   /** It has one great lake in the middle. */
   mere?: boolean;
-  /** It is built of parts, by the entry of this name in `LANDS`. */
+  /** It is built of parts, by the entry of this name in `LANDS` (world/lands.ts). */
   land?: LandName;
   /** The landmark in its middle. */
   heart?: 'peak' | 'wildwood' | 'moat';
@@ -702,9 +703,9 @@ export interface Climate {
   /** Its lakes are many and small. */
   ponds?: boolean;
 }
-/** Hills come in these forms, `HILLS`. */
+/** Hills come in these forms (`HILLS` in world/forms.ts). */
 export type HillForm = 'pair' | 'tor' | 'ridge' | 'horns' | 'range';
-/** Forests come in these forms, `WOODS`. */
+/** Forests come in these forms (`WOODS` in world/forms.ts). */
 export type WoodForm = 'clump' | 'grove' | 'belt' | 'great';
 /** Makes a hill, a forest or a lake as circles round (0, 0), a new one at every try. After many tries it may choose something smaller. */
 export type Growth = (s: State, tries: number) => Circle[];

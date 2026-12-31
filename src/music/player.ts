@@ -36,6 +36,7 @@ interface Orchestra {
   mood: Mood;
 }
 
+/** The orchestra of this page. There is only ever one. */
 export const orchestra: Orchestra = {
   context: null,
   engine: null,

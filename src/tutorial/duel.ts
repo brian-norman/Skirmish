@@ -6,7 +6,7 @@
 import type { Point, ShowDuel, State } from '../sim/types.ts';
 import type { LessonView } from './types.ts';
 
-// In seconds of a round. Both waits, until they roll and after it, leave time to read the card (toRead in main.ts).
+// In seconds of a round. Both waits, until they roll and after it, leave time to read the card (`secondsToRead` in main/card-words.ts).
 /** They have met. */
 export const MEET = 1.4;
 /** They roll. */
@@ -19,6 +19,7 @@ export const SHOW = 9;
 /** The longest that a frame can count for, so that nothing is missed when the page has been away. */
 const LONGEST_FRAME = 0.1;
 
+/** Begins a duel in the middle of (x, y) that goes through these rounds, one after the other. `up`: for each, who stands higher, 0 we or 1 they. */
 export function startDuel(s: State, [x, y]: Point, rounds: ShowDuel['rounds'], up: number[]) {
   s.duel = { x, y, rounds, up, n: 0, t: 0, last: 0, over: false };
 }

@@ -18,6 +18,7 @@ export interface Progress extends Pick<Prefs, 'learnt' | 'wars'> {
   won: Won;
 }
 
+/** One way to play that the menu offers. */
 export interface Choice {
   id: ChoiceId;
   name: string;

@@ -26,7 +26,7 @@ export type ScreenBox = [x: number, y: number, width: number, height: number];
 /** The most rows of tiles there can be. */
 const ROWS = 4096;
 
-/** The number of tile (i, j) in `Tiles`, and back again. */
+/** The number of tile (i, j) in `Tiles`. `columnOf` and `rowOf` get i and j back from it. */
 export const tileKey = (i: number, j: number) => i * ROWS + j;
 export const columnOf = (key: number) => Math.round(key / ROWS);
 export const rowOf = (key: number) => key - columnOf(key) * ROWS;

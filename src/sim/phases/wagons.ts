@@ -67,7 +67,7 @@ function changeHands(s: State, drop: Drop, taker: PlayerId) {
 }
 
 /**
- * Hitches up to a wagon for `dt` seconds. True when it is ready to go. `hauls`, a trick of the campaign (`trait` and GIFTS in campaign.ts), walks it home
+ * Hitches up to a wagon for `dt` seconds. True when it is ready to go. `hauls`, a trick of the campaign (`trait` and `GIFTS` in campaign/cast.ts), walks it home
  * twice as fast.
  */
 function hitchUp(s: State, drop: Drop, taker: PlayerId, dt: number) {

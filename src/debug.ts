@@ -33,7 +33,7 @@ const modules = {
   Stats,
 };
 
-/** The war on the screen, as main.ts sees it. */
+/** The war on the screen, and what the tests need of the page around it. main.ts makes it. */
 export interface GameOnScreen {
   readonly s: State;
   /** The seat of whoever looks at it. */
@@ -48,6 +48,7 @@ export interface GameOnScreen {
   dawn(): void;
 }
 
+/** Makes the modules, and the game as `__game`, reachable by name. */
 export function expose(game: GameOnScreen) {
   Object.assign(globalThis, modules, { __game: game });
 }

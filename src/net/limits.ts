@@ -13,11 +13,13 @@ export const COLORS = 8;
 /** For how many seconds the world holds still each morning, at most. */
 export const CHOOSE = 15;
 
+/** Who can fight whom, as a host chooses it. */
 export const MODES: Mode[] = ['free', 'sides', 'coop'];
 
 /** How many steps of the simulation a turn has. */
 export const STEPS_PER_TURN = 3;
 
+/** How many steps the simulation takes in a second at the usual speed. */
 export const STEPS_PER_SECOND = 30;
 
 /** How long a step of the simulation is, in seconds. */

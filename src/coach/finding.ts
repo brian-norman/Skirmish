@@ -46,7 +46,9 @@ export const firstBarracks = (s: CoachedWar): Struct =>
     (struct) => struct.k === 'barracks' && struct.x === s.coach.post[0] && struct.y === s.coach.post[1],
   )!;
 
+/** The learner's troops. */
 export const myTroops = (s: State): Troop[] => s.troops.filter((troop) => troop.o === ME);
+/** The rival's troops. */
 export const rivalTroops = (s: State): Troop[] => s.troops.filter((troop) => troop.o === FOE);
 /** Whether so many of the learner's troops, or one, are within `radius` of a place, or will be when they get where they are going. */
 export const areHeadingFor = (s: State, [x, y]: Point, radius: number, count = 1) =>

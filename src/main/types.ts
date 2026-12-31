@@ -72,6 +72,7 @@ export interface Saves {
   /** The missions that are won, and on which day of the war each was. */
   'skirmish.campaign': Won;
 }
+/** The missions that are won, and when. */
 export type Won = { [Id in MissionId]?: { day: number } };
 
 // ---- what is going on ------------------------------------------------------------------
@@ -285,4 +286,5 @@ export interface TrayPress extends Stroke, Drawing {
   sy?: undefined;
   mode?: undefined;
 }
+/** What a finger or the mouse went down on, for as long as it is down. */
 export type Press = MapPress | TrayPress;

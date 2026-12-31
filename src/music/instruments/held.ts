@@ -9,6 +9,7 @@ import { holdNote, playNoise, playSwell, playTone } from '../tones.ts';
 const PAD_PAIR = [-6, 6];
 const BRASS_PAIR = [-7, 7];
 
+/** The bass, with a softer octave above it. */
 export function bass(desk: Desk, t: number, pitch: number, volume: number, seconds: number): void {
   const to = exit(desk, 0, 0.05, 0);
   const frequency = frequencyOf(pitch);
@@ -37,6 +38,7 @@ export function pad(desk: Desk, t: number, pitches: number[], volume: number, se
   });
 }
 
+/** A brass voice: two of them, slightly out of tune with each other. */
 export function brass(
   desk: Desk,
   t: number,
@@ -77,6 +79,7 @@ export function chug(desk: Desk, t: number, pitch: number, volume: number): void
   playTone(desk, t, { wave: 'sawtooth', ...stroke, to: desk.sections.lowStrings });
 }
 
+/** A flute, with breath as each note begins. */
 export function flute(
   desk: Desk,
   t: number,
@@ -101,6 +104,7 @@ export function flute(
   playSwell(desk, t, { volume: volume * 0.5, attack: 0.03, decay: 0.12, pan, ...breath });
 }
 
+/** A whistle, with a chiff as each note begins. */
 export function whistle(
   desk: Desk,
   t: number,

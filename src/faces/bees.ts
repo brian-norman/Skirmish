@@ -1,3 +1,4 @@
+// The Beekeeper's portrait.
 import type { Mood } from '../campaign/state.ts';
 import { both, dot, GOLD, INK, PAPER, path, placed } from './drawing.ts';
 import type { Head, Side } from './drawing.ts';

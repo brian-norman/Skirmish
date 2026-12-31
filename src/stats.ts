@@ -24,6 +24,7 @@ export interface War extends WarFacts {
   done?: boolean;
 }
 
+/** The statistics of the wars on this page. */
 export const Stats = {
   /**
    * Called every frame of a war. Keeps count, in the war itself. `dt`: the real seconds that this person spent on the frame, 0 while the war is

@@ -2,8 +2,9 @@
 import type { Level, LevelName } from './types.ts';
 
 // What each setting means is in ai/types.ts: `LevelSettings`, `Mind` and `Temper`.
-/** What `LevelSettings.alarm` and `LevelSettings.reach` are for whoever does not say, as in an ordinary war at the level normal. */
+/** What `LevelSettings.alarm` is for whoever does not say, as in an ordinary war at the level normal. */
 export const USUAL_ALARM = 1.4;
+/** The same for `LevelSettings.reach`. */
 export const USUAL_REACH = 900;
 
 // No flanks, no retreats, one attack at a time, and no temper.

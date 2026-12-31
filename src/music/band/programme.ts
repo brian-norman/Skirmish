@@ -11,6 +11,7 @@ const FEWEST_BARS = 8;
 /** and after so many it makes way even if no new day has come. */
 const MOST_BARS_A_DAY = 40;
 
+/** Which piece plays, since when, and what comes after it. */
 export interface Programme {
   /** Null until the first step. */
   piece: Song | null;
@@ -25,6 +26,7 @@ export interface Programme {
   firstRound: number;
 }
 
+/** A programme on which nothing has been played yet. */
 export const emptyProgramme = (): Programme => ({
   piece: null,
   startedAt: 0,

@@ -14,8 +14,13 @@
 //   desk.ts             what every sound goes through on its way out
 //   tones.ts            what instruments and noises are made of
 //   instruments/        the orchestra: held.ts, struck.ts and drums.ts
-//   accents.ts, noises.ts, touches.ts, air.ts    how each sound of the four kinds is made. The accents are in accents/
-//   band.ts             the score, step by step: which piece plays (band/programme.ts), and what everybody plays of it (melody.ts, march.ts)
+//   accents.ts, noises.ts, touches.ts, air.ts    how each sound of the four kinds is made. The accents are in accents/,
+//                       by what they are about: holdings.ts, supplies.ts, people.ts and war.ts
+//   band.ts             the score, step by step. In band/:
+//     signs.ts, bar-lines.ts    reading a piece: what its signs mean, and which chord and note belong to a step
+//     strength.ts, murmur.ts    how much of the army plays, and the murmur under the tunes, which is made up
+//     programme.ts, now.ts    which piece plays, and what everybody knows of the step they are about to play
+//     melody.ts, march.ts    what they play of it: the parts with a pitch, and those that march
 //   engine.ts           all of that together, on one audio context
 //   player.ts           the orchestra of this page: starting it, and keeping it ahead of the clock
 //   hearing.ts          how loud a noise is from here, and how soon it may be heard again

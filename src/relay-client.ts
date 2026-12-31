@@ -118,7 +118,7 @@ class Room {
   readonly key: string;
   /** The last war that the relay told of. */
   war: WarNews | null = null;
-  /** net.ts: why it gave up on this room. */
+  /** Why the page gave up on this room. `quit` in net/session.ts writes it here. */
   why?: string;
 
   // ---- the connection ----

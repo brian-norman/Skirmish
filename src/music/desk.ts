@@ -48,6 +48,7 @@ interface MainLine {
   /** The exits there are so far, by where they are and how much they have of the room and the echo. */
   exits: Map<string, StereoPannerNode>;
 }
+/** All that somebody needs to make a sound: the way out, noise to work with, and the key and chord of the moment. */
 export interface Desk extends MainLine {
   sections: Sections;
   whiteNoise: AudioBuffer;

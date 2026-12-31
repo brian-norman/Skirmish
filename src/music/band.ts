@@ -24,6 +24,7 @@ const SIXTEENTHS_IN_A_BEAT = 4;
 /** The tone filter while the game waits, in Hz. */
 const CLOSED = 750;
 
+/** Everybody in the band, and where they are in the piece. */
 export interface Band {
   desk: Desk;
   air: Air;
@@ -37,6 +38,7 @@ export interface Band {
   waiting: [name: AccentName, detail: unknown][];
 }
 
+/** A band that has not played yet. */
 export const createBand = (desk: Desk, air: Air): Band => ({
   desk,
   air,

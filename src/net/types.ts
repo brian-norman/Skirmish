@@ -23,7 +23,7 @@ import type { Command, State, TeamId } from '../sim/types.ts';
 export type Status = 'idle' | 'wait' | 'ready' | 'none' | 'down';
 /** idle: in no room, or on the way into one. lobby: in a room, before the war. play: in a war, or its end screen. */
 export type Phase = 'idle' | 'lobby' | 'play';
-/** Why we are out of a room or did not get into one. It is the message of the error, and a key of `WHY` in main.ts, `left` apart: that was us. */
+/** Why we are out of a room or did not get into one. It is the message of the error, and a key of `REASONS` in main/online-words.ts, `left` apart: that was us. */
 export type Why =
   | 'left'
   | 'none'
@@ -74,7 +74,7 @@ export interface PreviousWar {
 }
 
 // ---- what a browser keeps ------------------------------------------------------------
-// main.ts puts these into `localStorage`, so their fields can only be added to.
+// The page puts these into `localStorage` (main/saves.ts and main/lobby.ts), so their fields can only be added to.
 
 /** What a host's browser keeps to find the way back to its room (`lodge`). */
 export interface Lodge {
@@ -104,7 +104,7 @@ export interface Person {
   color: number;
   name: string;
 }
-/** What main.ts wants to hear about. It puts its own functions in their place. */
+/** What the page wants to hear about. main/lobby.ts and main/online-war.ts put their own functions in their place. */
 export interface Callbacks {
   /** Something in the lobby or about the server is different. */
   change(): void;
@@ -163,7 +163,7 @@ export interface OnlineWar {
   settings: WarSettings;
   /** Ours. */
   seat: Seat;
-  /** The war itself: what main.ts last gave to `drive`, or a copy that was just loaded. Null before the first. */
+  /** The war itself: what the page last gave to `drive`, or a copy that was just loaded. Null before the first. */
   s: State | null;
 
   // How we are in touch.

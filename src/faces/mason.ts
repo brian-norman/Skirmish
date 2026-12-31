@@ -1,3 +1,4 @@
+// The Mason's portrait.
 import { both, GOLD, INK, PAPER, path, placed } from './drawing.ts';
 import type { Head } from './drawing.ts';
 import { twinBrow, twinEye, twinMouth, TWINS_NOSE } from './features.ts';

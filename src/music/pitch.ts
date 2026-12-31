@@ -3,6 +3,7 @@
 /** The pitch that orchestras tune to, and its frequency in Hz. */
 const A4 = 69;
 const A4_FREQUENCY = 440;
+/** An octave, in semitones. */
 export const OCTAVE = 12;
 
 /** How far everything is moved from D on each day of the week, in semitones. */

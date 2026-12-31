@@ -5,6 +5,7 @@ import type { Place, TuneNote } from './bar-lines.ts';
 import type { Murmur } from './murmur.ts';
 import type { Strength } from './strength.ts';
 
+/** A step of the score as the band is about to play it. */
 export interface Now extends Moment, Place, Strength {
   piece: Song;
   mood: Mood;

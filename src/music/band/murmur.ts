@@ -5,6 +5,7 @@ import type { Random } from '../chance.ts';
 /** For each step, a note of the chord that sounds then, or null for a rest. */
 export type Phrase = (number | null)[];
 
+/** The phrases that are repeated until they are written anew. */
 export interface Murmur {
   /** One bar for the mallets. */
   low: Phrase;
@@ -17,6 +18,7 @@ const HIGHEST_NOTE = 7;
 /** A bar of the mallets and one of the glass are so many steps together. */
 const BOTH_BARS = 28;
 
+/** A murmur before the first phrases are written. */
 export const silentMurmur = (): Murmur => ({ low: [], high: [] });
 
 /** Writes new phrases for bars of `length` steps. The bigger the war (a share), the more notes. */

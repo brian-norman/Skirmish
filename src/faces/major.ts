@@ -1,3 +1,4 @@
+// The Major's portrait.
 import type { Mood } from '../campaign/state.ts';
 import { dot, GOLD, PAPER, path, ring } from './drawing.ts';
 import type { Head } from './drawing.ts';

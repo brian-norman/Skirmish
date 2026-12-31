@@ -141,7 +141,7 @@ export interface MissionNotes {
 }
 /** Which mission, `id` in `MISSIONS` of campaign.ts. */
 export type MissionId = keyof MissionNotes;
-/** A mission of the campaign under way. Checking its `id` is enough to know which notes it has. A save can name one that is no more, which main.ts passes over. */
+/** A mission of the campaign under way. Checking its `id` is enough to know which notes it has. A save can name one that is no more, which `usableMission` in main/save-format.ts passes over. */
 export type Mission<Id extends MissionId = MissionId> = {
   [Each in Id]: { id: Each } & MissionProgress & MissionNotes[Each];
 }[Id];

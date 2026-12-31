@@ -32,7 +32,7 @@ export type Flag = 1;
 
 /** A person in a room: 16 hexadecimal digits, which the relay works out from the secret in their `hello`. The same secret is the same person. */
 export type PersonId = string;
-/** A war: the first 16 letters of the ids of those in it, one after the other, and then its seed (`idOf` in net.ts). */
+/** A war: the first 16 letters of the ids of those in it, one after the other, and then its seed (`warIdOf` in net/settings.ts). */
 export type WarId = string;
 /** The place in `WarSettings.seats` of a person in a war. In the simulation it is their `PlayerId`: people come first, then the computers. */
 export type Seat = PlayerId;
@@ -65,7 +65,7 @@ export interface WarSettings extends LobbySettings {
 
 /** What a page shows of itself to everyone in the room, 4 KB at most. The relay keeps the latest and hands it on without a look, `bye` apart. */
 export interface Presence {
-  /** The number `V` of net.ts. Pages with different ones cannot play together. */
+  /** `VERSION` of net/limits.ts. Pages with different ones cannot play together. */
   v?: number;
   /** What the person calls themselves. */
   name?: string;
@@ -86,7 +86,7 @@ export interface Presence {
 export type PresencePatch = { [Field in keyof Presence]: Presence[Field] | null };
 
 /**
- * Somebody else's presence as it arrives. `unknown` is what net.ts looks at before it uses it. The rest is taken at their word: that `set` is an
+ * Somebody else's presence as it arrives. `unknown` is what src/net/ looks at before it uses it. The rest is taken at their word: that `set` is an
  * object, and that its `seats` are a list of lists.
  */
 export type HeardPresence = Unchecked<Omit<Presence, 'set'>> & { set?: HeardSettings };
@@ -165,6 +165,7 @@ export interface OpenWar<Settings extends object = WarSettings> {
 export interface SyncOrder {
   sync: SyncRequest;
 }
+/** What somebody has of a war, so that the relay can say what is missing. */
 export interface SyncRequest {
   /** Which war. Always sent. The relay leaves it out when it brings the opener of a war up to date by itself. */
   w?: WarId;
@@ -190,7 +191,7 @@ export interface CommandOrder {
   /** `number`: 1 for the sender's first command in this war, and one more for each. The relay takes each once and in order, however often it is sent. */
   c: [number: number, command: Command];
 }
-/** What is sent to the clock of a war (`play` in relay.ts), not to people. */
+/** What is sent to the clock of a war (`takeWarOrder` in worker/room.ts), not to people. */
 export type WarOrder = OneOf<OpenOrder | SyncOrder | CheckIn | CommandOrder>;
 /** Any message from a page. Besides these a page sends the bare text `ping`, and gets `pong` without the room noticing. */
 export type PageMessage = OneOf<
@@ -229,6 +230,7 @@ export interface LetterFrom {
 export interface WarBegins {
   war: WarNews;
 }
+/** The war that is on in a room. */
 export interface WarNews {
   w: WarId;
   /** Who opened it. */
@@ -315,7 +317,7 @@ export type CloseCode = 1000 | 1011 | 4001 | 4008 | 4009 | 4010 | 4011;
 export type WantLetter = `want.${number}.${0 | 1}`;
 /** One part of a copy, counted from 0, of so many. `zip`: 1 if it is zipped. All `data` in order is a `Shot` as JSON, in base 64. */
 export type PartLetter = `${number}.${number}.${number}.${0 | 1}.${string}`;
-/** What pages write to each other: `mail` in net.ts reads it. */
+/** What pages write to each other: `readLetter` in net/rescue.ts reads it. */
 export type Letter = WantLetter | PartLetter;
 
 /** Somebody's copy of a war, with all it takes to go on from it. It goes to others in `PartLetter`s, and is kept in the browser. */
@@ -381,7 +383,7 @@ export interface StatProgress {
   beat?: string | null;
   /** When the war came down to two: "seconds.own troops.troops of the rival". */
   two?: string | null;
-  /** What everyone had at each dawn. worker/stats.ts says how it is written. */
+  /** What everyone had at each dawn. `MORE` in worker/stat-table.ts says how it is written. */
   story: string;
 }
 /** How a war ended for one person. */

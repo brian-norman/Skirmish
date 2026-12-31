@@ -1,3 +1,4 @@
+// The Magpie's portrait.
 import type { Mood } from '../campaign/state.ts';
 import { blush, both, dot, GOLD, INK, PAPER, path } from './drawing.ts';
 import type { Head, Side } from './drawing.ts';

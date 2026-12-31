@@ -151,6 +151,7 @@ export interface Touches {
   /** Dice roll. The number only makes them sound different. */
   dice: number;
 }
+/** The names of all accents, of all noises and of all touches. */
 export type AccentName = keyof Accents;
 export type NoiseName = keyof Noises;
 export type TouchName = keyof Touches;

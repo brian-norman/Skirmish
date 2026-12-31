@@ -29,6 +29,7 @@ interface PartWithPieces extends Part<PieceName> {
 interface PartWithCrates extends Part<Picture> {
   shows?: undefined;
 }
+/** One part of the rules, under a title of its own. */
 export type Page = PartWithPieces | PartWithCrates;
 
 const { RULES } = Sim;
@@ -41,6 +42,7 @@ const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 /** The most words that all of it may have. */
 export const WORDS = 450;
+/** All of the rules, part by part. */
 export const PAGES: Page[] = [
   {
     title: 'Goal',
