@@ -15,6 +15,7 @@ const REPEATABLE = [
   'src/campaign.ts',
   'src/campaign/**',
   'src/coach.ts',
+  'src/coach/**',
 ];
 
 // The parts of Math whose last digits the language leaves to the browser, and what to use instead.
@@ -105,19 +106,6 @@ const globals = (names: string[], access: 'readonly' | 'writable') =>
 // added: a new file keeps every rule. To see what is left of one, take it out and run npm run lint.
 const NOT_YET = {
   'typescript/ban-ts-comment': [
-    'src/ai.ts',
-    'src/campaign.ts',
-    'src/coach.ts',
-    'src/faces.ts',
-    'src/guide.ts',
-    'src/main.ts',
-    'src/music.ts',
-    'src/net.ts',
-    'src/relay-client.ts',
-    'src/render.ts',
-    'src/songs.ts',
-    'src/stats.ts',
-    'src/tutorial.ts',
     'test/pages/campaign.test.ts',
     'test/pages/endgame.test.ts',
     'test/pages/feel.test.ts',
@@ -317,7 +305,7 @@ const NOT_YET = {
 
 export default defineConfig({
   jsPlugins: ['./tools/lint-rules.js'],
-  plugins: ['eslint', 'typescript', 'oxc'],
+  plugins: ['eslint', 'typescript', 'oxc', 'import'],
   categories: { correctness: 'error' },
   env: { builtin: true },
   options: { reportUnusedDisableDirectives: 'error' },
@@ -337,6 +325,9 @@ export default defineConfig({
     'preserve-caught-error': 'error',
     // `== null` is also true for undefined, which is what is meant wherever it is written.
     eqeqeq: ['error', 'always', { null: 'ignore' }],
+
+    // Modules that need each other to start may find one another half made. Types are gone by then, so those may go round in a circle.
+    'import/no-cycle': ['error', { ignoreTypes: true }],
 
     // ---- types ----
     'typescript/ban-ts-comment': 'error',
