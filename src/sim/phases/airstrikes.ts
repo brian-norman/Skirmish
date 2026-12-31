@@ -6,41 +6,51 @@ import { lengthOf } from '../exact-math.ts';
 import { segDist } from '../geometry.ts';
 import { ally } from '../players.ts';
 import { RULES } from '../rules.ts';
-import type { State } from '../types.ts';
+import type { Bomb, State } from '../types.ts';
 import { keepRubble } from '../walls.ts';
 
-/** Lets every airstrike land that is due: troops in its ring roll for their lives, and walls take the blow. */
+/**
+ * Lets every airstrike land that is due: troops in its ring roll for their lives, and walls take the blow. Emits `boom` for each, then `die` and
+ * `break` for whoever and whatever falls, which is gone afterwards.
+ */
 export function landAirstrikes(s: State) {
-  const R = RULES.strike;
-  let hit = false;
-  for (const m of s.bombs) {
-    if (s.t >= m.at) {
-      m.gone = hit = true;
-      emit(s, 'boom', { x: m.x, y: m.y, o: m.o });
-      for (const t of s.troops) {
-        if (lengthOf(t.x - m.x, t.y - m.y) < R.r && rollDie(s) <= R.dies) {
-          t.dead = true;
-          s.players[t.o].lost++;
-          if (!ally(s, t.o, m.o)) s.players[m.o].kills++;
-          emit(s, 'die', { x: t.x, y: t.y, o: t.o });
-        }
-      }
-      for (const w of s.walls) {
-        if (segDist(m.x, m.y, w.x1, w.y1, w.x2, w.y2) < R.r) {
-          const up = w.hp > 0;
-          w.hp -= R.wall;
-          if (up && w.hp <= 0) {
-            keepRubble(s, w);
-            emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o });
-          }
-        }
-      }
-    }
+  let someLanded = false;
+  for (const bomb of s.bombs) {
+    if (s.t < bomb.at) continue;
+    bomb.gone = true;
+    someLanded = true;
+    emit(s, 'boom', { x: bomb.x, y: bomb.y, o: bomb.o });
+    hitTroops(s, bomb);
+    hitWalls(s, bomb);
   }
-  if (hit) {
-    s.bombs = s.bombs.filter((m) => !m.gone);
-    s.troops = s.troops.filter((t) => !t.dead);
-    s.walls = s.walls.filter((w) => w.hp > 0);
-    cacheOf(s).walls = null;
+  if (!someLanded) return;
+  s.bombs = s.bombs.filter((bomb) => !bomb.gone);
+  s.troops = s.troops.filter((troop) => !troop.dead);
+  s.walls = s.walls.filter((wall) => wall.hp > 0);
+  cacheOf(s).walls = null;
+}
+
+/** Everyone in the ring, whoever's they are, rolls a die, and falls when it is low. Only rivals count as kills. */
+function hitTroops(s: State, bomb: Bomb) {
+  for (const troop of s.troops) {
+    if (lengthOf(troop.x - bomb.x, troop.y - bomb.y) >= RULES.strike.r) continue;
+    if (rollDie(s) > RULES.strike.dies) continue;
+    troop.dead = true;
+    s.players[troop.o].lost++;
+    if (!ally(s, troop.o, bomb.o)) s.players[bomb.o].kills++;
+    emit(s, 'die', { x: troop.x, y: troop.y, o: troop.o });
+  }
+}
+
+/** Every wall that reaches into the ring is damaged. */
+function hitWalls(s: State, bomb: Bomb) {
+  for (const wall of s.walls) {
+    if (segDist(bomb.x, bomb.y, wall.x1, wall.y1, wall.x2, wall.y2) >= RULES.strike.r) continue;
+    const stood = wall.hp > 0; // another airstrike may have broken it just now
+    wall.hp -= RULES.strike.wall;
+    if (stood && wall.hp <= 0) {
+      keepRubble(s, wall);
+      emit(s, 'break', { x: (wall.x1 + wall.x2) / 2, y: (wall.y1 + wall.y2) / 2, o: wall.o });
+    }
   }
 }
