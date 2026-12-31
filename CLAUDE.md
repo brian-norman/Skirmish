@@ -24,7 +24,7 @@ To check a change, use the `verify` skill. To play the running game and take scr
 - **Everyone uses the same commands**, whether from a finger, the network or the AI. People's go through `Sim.apply(s, pid, cmd)`, which must treat its input as untrusted.
 - **Online play is lockstep.** Every browser runs the same simulation and only commands travel. The server keeps the clock and never waits for a player.
 - **Everything else reacts to events.** The simulation pushes them with `emit(s, kind, data)` into `s.ev`. `render.js`, `music.js` and `main.js` read them each frame, then `main.js` empties the list.
-- **Scripts are plain globals** (`Sim`, `AI`, `Render`…), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `coach.js`, `campaign.js`, `songs.js` and `faces.js` also export through `module.exports`, so tests can run them in Node.
+- **Scripts are plain globals** (`Sim`, `AI`, `Render`…), loaded in the order listed in `index.html`. `sim.js`, `ai.js`, `coach.js`, `campaign.js`, `songs.js`, `faces.js`, `director.js` and `booth.js` also export through `module.exports`, so tests can run them in Node.
 
 ## Never break these
 
@@ -50,6 +50,7 @@ Each page has the rules and reasons for one part. Claude Code loads it by itself
 | Music and sounds (`music.js`, `songs.js`) | [sound](.claude/rules/sound.md) |
 | Input, menus, the rules page (`main.js`, `guide.js`) | [interface](.claude/rules/interface.md) |
 | The first war and the practice map (`coach.js`, `tutorial.js`) | [learning](.claude/rules/learning.md) |
+| Watching a war: the camera and the commentators (`director.js`, `booth.js`) | [watching](.claude/rules/watching.md) |
 | Missions and characters (`campaign.js`, `faces.js`) | [campaign](.claude/rules/campaign.md) |
 | Anonymous statistics (`stats.js`, `worker/stats.mjs`) | [stats](.claude/rules/stats.md) |
 | Build, deploy and hosting (`worker/build.js`, `wrangler.jsonc`) | [deploying](.claude/rules/deploying.md) |
@@ -67,5 +68,6 @@ It should get all of these. `npm test` fails without the first:
 - a plan built on it in `strategies.js`, and one for each common mix with older ones
 - a sound, in `music.js`
 - a line on the rules page (`guide.js`)
+- what it is worth to the camera (`big` in `director.js`) and, if it is a great moment, a beat with lines from every commentator (`booth.js`)
 - a cue in `coach.js` if a first war is likely to meet it, otherwise a line in `NOTES` (`main.js`)
 - a campaign mission where it is met alone

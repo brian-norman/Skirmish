@@ -24,7 +24,8 @@ const inks = (id, name, tag) => $(id).innerHTML = LINES.map((l, i) => `<input ty
 const stops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join(''), HOW = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
 
 let lesson = null, coach = null, glide = null, s, level = 'normal', demo = true, speed = 1, acc = 0, endShown = false, ended = false, W = 0, H = 0, dpr = 1;
-const cam = { x: 0, y: 0, z: 1 }; let ME = 0, net = null, war = null; // net: {names} while playing online. war: what stats.js is told about this one
+const cam = { x: 0, y: 0, z: 1 }; let ME = 0, net = null, war = null, tv = null; // net: {names} while playing online. war: what stats.js is told about this one. tv: while watching (see below). ME is EYE on a screen that only watches
+const EYE = -2, NOBODY = { alive: false, offer: null, spur: 1, inv: { barracks: 0, castle: 0, wall: 0, strike: 0 } }, me = () => s.players[ME] || NOBODY;
 const view = { cam, sel: new Set(), pings: [], me: null, gather: null, ghost: null, night: false, lerp: 1, now: 0,
                calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
 
@@ -35,12 +36,12 @@ function clampCam() {
   cam.z = Math.max(fitZ() * 0.85, Math.min(2.6, cam.z));
   cam.x = Math.max(0, Math.min(s.w, cam.x)); cam.y = Math.max(0, Math.min(s.h, cam.y));
 }
-const looked = () => { intro = null; if (coach && ++coach.way > 7) coach.looked = true; };
+const looked = () => { intro = null; if (tv) tv.free = view.now; if (coach && ++coach.way > 7) coach.looked = true; };
 let fling = null, wheel = null; // the map keeps some speed when let go; the wheel zooms in smoothly
 function zoomAt(x, y, k) { glide = fling = null; looked(); const a = wx(x), b = wy(y); cam.z *= k; clampCam(); cam.x = a - (x - W / 2) / cam.z; cam.y = b - (y - H / 2) / cam.z; clampCam(); }
 function resize() {
   W = innerWidth; H = innerHeight; view.top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr;
-  if (s) demo ? frameDemo() : intro && !intro.from ? overview() : clampCam();
+  if (s) demo ? frameDemo() : intro && !intro.from ? overview() : clampCam(); measure();
 }
 function frameDemo() { // keep the live battle, or the mission's map, clear of the menu panel
   const tall = W <= 640, mw = tall ? 0 : Math.min(430, W * 0.46), mh = tall ? Math.min(H * 0.86, $('menu').offsetHeight || $('friends').offsetHeight || $('rules').offsetHeight || $('campaign').offsetHeight) : 0;
@@ -69,9 +70,9 @@ function goHome() { const b = s.structs.find(b => b.k === 'base' && b.o === ME);
 function palette(mine, n) { return [mine, ...LINES.map((_, i) => i).filter(i => i !== mine)].slice(0, n); }
 function tint(c) { document.documentElement.style.setProperty('--me', LINES[c].c); document.documentElement.style.setProperty('--on', LINES[c].on); $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff'); $('inkName').textContent = LINES[c].name; }
 const seed = () => Math.floor(Math.random() * 1e9);
-function reset() { $('endNote').textContent = ''; more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = view.names = null; lesson = coach = null; $('finger').hidden = true; $('lessonSkip').classList.remove('next'); $('paused').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
+function reset() { unwatch(); $('endNote').textContent = ''; more(false); $('rules').hidden = true; notes = []; intro = hush = null; fling = wheel = null; view.trail = view.goal = view.touch = view.duel = view.names = null; lesson = coach = null; $('finger').hidden = true; $('lessonSkip').classList.remove('next'); $('paused').hidden = $('away').hidden = true; view.marks = []; glide = null; $('lesson').hidden = true; nudge(); view.sel = new Set(); view.pings = []; view.gather = view.ghost = null; tool = null; acc = 0; endShown = ended = false; Render.clear(); }
 function toMenu() {
-  if (!demo) { Stats.away(war, s, 'menu'); save(); } if (net) { net = null; Net.close(); } ME = 0;
+  if (!demo) { Stats.away(war, s, 'menu'); save(); } if (net) { net = null; Net.close(); } if (s && /-tv$/i.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); ME = 0;
   demo = true; view.me = null; speed = 1;
   s = Sim.create({ players: 4, seed: seed(), human: false, colors: palette(prefs.color, 4) });
   for (let i = 0; i < 30 * 40; i++) { Sim.step(s, STEP); AI.step(s, STEP, 'hard'); s.ev.length = 0; }
@@ -96,7 +97,7 @@ function home() {
 }
 function setup(on) { $('home').hidden = on; $('setup').hidden = !on; $('menu').scrollTop = 0; frameDemo(); }
 function begin(state, lv, sp = 1) {
-  s = Sim.fit(state); s.ev = []; $('news').replaceChildren(); level = lv; demo = false; war = null; if (!net) ME = 0; view.me = ME; reset(); view.names = net?.names || null; if (s.coach) coach = { way: 0, on: null }; tint(s.players[ME].color); setSpeed(sp);
+  s = Sim.fit(state); s.ev = []; $('news').replaceChildren(); level = lv; demo = false; war = null; if (!net) ME = 0; view.me = ME === EYE ? null : ME; reset(); view.names = net?.names || null; if (s.coach) coach = { way: 0, on: null }; tint(me().color ?? prefs.color); setSpeed(sp);
   document.body.toggleAttribute('data-teams', !!s.teams); $('speed').hidden = !!net; $('netNote').hidden = true; $('friends').hidden = $('campaign').hidden = $('menu').hidden = $('dawn').hidden = $('end').hidden = true; $('hud').hidden = false; goHome(); Music.accent('begin'); $('goal').hidden = !s.mission; hud(true); tip();
 }
 const resume = o => { begin(o.s, o.level); war = o.war || null; }; // a war saved by an older version is not counted
@@ -108,7 +109,7 @@ const away = () => { const o = store.get(RSAVE); return o?.go && o.code && Date.
 const hosted = () => { const o = store.get(HSAVE); return o?.code && o.key && Date.now() - o.saved < 3 * 36e5 ? o : null; };
 function saveRoom() { if (net.cut) return; if (s.over !== null || !s.players[ME].alive && !s.teams) return store.set(RSAVE, null); const t = Net.ticket; if (t) store.set(RSAVE, { ...t, war, saved: Date.now() }); }
 const slot = () => lesson ? LSAVE : s.mission ? MSAVE : s.coach ? FSAVE : SAVE;
-function save() { if (lesson) saveLesson(); else if (net) saveRoom(); else if (!demo) store.set(slot(), s.over === null && s.players[ME].alive ? packed() : null); }
+function save() { if (ME === EYE) return; if (lesson) saveLesson(); else if (net) saveRoom(); else if (!demo) store.set(slot(), s.over === null && s.players[ME].alive ? packed() : null); }
 
 // ---- heads-up display ------------------------------------------------------------
 { const a = RULES.evening / 24 * Math.PI * 2; $('dusk').setAttribute('d', `M50 50L${50 + 41.5 * Math.sin(a)} ${50 - 41.5 * Math.cos(a)}A41.5 41.5 0 0 1 50 8.5Z`); } // the hours of night, up to the new day
@@ -122,7 +123,7 @@ const mate = i => i !== ME && Sim.ally(s, i, ME); // on your team, but not you
 function hud(force) {
   const turn = `rotate(${Math.round(s.t / RULES.daySeconds % 1 * 720) / 2} 50 50)`; if (turn !== hand) $('hand').setAttribute('transform', hand = turn); // finer steps cannot be seen, and each costs the page a repaint
   const n = s.players.map(() => 0); for (const t of s.troops) n[t.o]++;
-  const me = s.players[ME], k = [n, s.day, me.inv.barracks, me.inv.castle, me.inv.wall, me.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand, Sim.sieging(s, p.id)]), s.final !== null, coach && Object.values(Coach.screen(s))].join();
+  const own = me(), k = [n, s.day, own.inv.barracks, own.inv.castle, own.inv.wall, own.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand, Sim.sieging(s, p.id)]), s.final !== null, coach && Object.values(Coach.screen(s))].join();
   if (k === last && !force) return; last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
   if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('named', !!net); $('powers').classList.toggle('many', s.players.length > (s.mission ? 2 : 5)); // the goal needs the room
@@ -130,8 +131,8 @@ function hud(force) {
     b.children[1].textContent = i !== ME && (net?.names[i] || p.short) || ''; b.lastChild.textContent = (i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i]);
     b.classList.toggle('siege', Sim.sieging(s, i)); b.setAttribute('aria-label', `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : mate(i) ? ', on your team' : ''}${nature(i) ? ', ' + nature(i).is : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}${Sim.sieging(s, i) ? ', siege power' : ''}`); });
   const has = coach ? Coach.screen(s) : {}; $('powers').classList.toggle('later', has.powers === false); $('hud').querySelector('.date').classList.toggle('later', has.date === false); $('allBtn').classList.toggle('later', has.all === false);
-  $('concede').hidden = s.final === null || !me.alive || s.over !== null || !!lesson;
-  for (const b of $('tray').children) { const q = me.inv[b.dataset.k]; if (q > +b.lastChild.textContent) { const c = b.lastChild; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } b.lastChild.textContent = q; b.disabled = !q; b.hidden = b.dataset.k === 'strike' ? !q : has[b.dataset.k] === false; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
+  $('concede').hidden = s.final === null || !own.alive || s.over !== null || !!lesson;
+  for (const b of $('tray').children) { const q = own.inv[b.dataset.k]; if (q > +b.lastChild.textContent) { const c = b.lastChild; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } b.lastChild.textContent = q; b.disabled = !q; b.hidden = b.dataset.k === 'strike' ? !q : has[b.dataset.k] === false; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
   $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
   $('allBtn').hidden = !!view.sel.size;
 }
@@ -146,7 +147,7 @@ function setSpeed(v) {
 const pace = v => { if (v !== speed) Music.touch(!v ? 'halt' : v > speed ? 'faster' : 'slower'); setSpeed(v); };
 const togglePause = () => { if (net) return; pace(speed ? 0 : before); };
 $('speed').onclick = e => { const b = e.target.closest('button'); if (b) pace(+b.dataset.v); };
-$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = intro = null; glide = { x: q.x, y: q.y, z: cam.z }; } const who = +b.dataset.p, way = s.players[who].alive && nature(who); if (way) news(`${called(who)} is ${way.is}. ${way.way}`, who); };
+$('powers').onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = s.structs.find(x => x.k === 'base' && x.o === +b.dataset.p); if (q) { fling = intro = null; if (tv) tv.free = view.now; glide = { x: q.x, y: q.y, z: cam.z }; } const who = +b.dataset.p, way = s.players[who].alive && nature(who); if (way) news(`${called(who)} is ${way.is}. ${way.way}`, who); };
 const release = () => { if (view.sel.size) Music.touch('release'); view.sel = new Set(); };
 $('selChip').onclick = release;
 const selectAll = () => { tool = null; const all = s.troops.filter(t => t.o === ME); view.sel = new Set(all.map(t => t.id)); Render.hop(all, view.now); Music.touch('gather', 7); buzz(10); did(0); };
@@ -205,12 +206,13 @@ $('hintX').onclick = () => { prefs.tips = 99; prefs.seen = Object.keys(NOTES); n
 const PRIZE = { wagon: 'Wagon', siege: 'Siege power', reinforce: 'Reinforcements', strike: 'Airstrike', rush: 'Double time', turncoat: 'Turncoats' };
 const sideOf = o => { const q = s.players.filter(p => Sim.ally(s, p.id, o)).sort((a, b) => (b.id === ME) - (a.id === ME) || a.id - b.id).map(p => called(p.id)); return q.length > 1 ? q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1] : q[0]; }; // everyone on a team, in words
 const called = i => i === ME ? 'You' : net?.names[i] || s.players[i]?.name || LINES[s.players[i]?.color]?.name || 'Nobody';
-function news(text, o = -1, big = false, said = false, mood = null, who = null) { // who: somebody in the campaign is speaking, on the map or not, so show their face
+function news(text, o = -1, big = false, said = false, mood = null, who = null) { // who: somebody in the campaign is speaking, on the map or not, so tv their face
   const p = document.createElement('p'); p.textContent = text; p.className = big ? 'big' : said ? 'say' : ''; if (o >= 0) { const l = LINES[s.players[o].color]; p.style.setProperty('--c', l.c); p.style.setProperty('--o', l.on); }
   if (who) { const f = document.createElement('span'), l = LINES[Campaign.hue(who, s.players[ME].color)]; f.className = 'face'; f.innerHTML = face(who, mood, true, s.players[ME].color); p.prepend(f); p.style.setProperty('--c', l.c); p.style.setProperty('--o', l.on); }
   $('news').append(p); while ($('news').childElementCount > 3) $('news').firstChild.remove(); setTimeout(() => p.remove(), said ? 5000 : big ? 3600 : 3000);
 }
 function report() {
+  if (tv) return headlines();
   for (const e of s.ev) {
     if (e.k === 'crown' && e.o >= 0) note('crown'); else if (e.k === 'duel' && (e.a[0] === ME || e.b[0] === ME)) { note('dice'); if (e.trump && (e.w ? e.b : e.a)[0] === ME) note('twice'); } else if (e.k === 'hit' && e.o !== ME && s.troops.some(t => t.id === e.by && t.o === ME)) note('walls');
     if (e.k === 'say') news(e.text, e.o, e.big, !e.big, e.mood, s.mission && e.who);
@@ -370,7 +372,7 @@ $('cpCast').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 $('cpGo').onclick = () => { const o = under(); if (o?.s.mission.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
 
 // ---- friends: host a room, share its code, or type one in --------------------------------
-const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', wait: 'No room has that code right now. Check it, or wait here: you join as soon as the host is back.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
+const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', wait: 'No room has that code right now. Check it, or wait here: you join as soon as the host is back.', started: 'That war has already started. You can still watch it.', quiet: 'Nothing to watch in that room yet. This screen joins as soon as there is.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
   server: 'The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today\'s free limit.',
   moved: 'You are in this room in another tab.', taken: 'Somebody else has that room now. Host a new one.', drift: 'This device kept falling out of step with the others.', version: 'That room is running another version of the game. Reload this page, and ask the host to do the same.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
 const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
@@ -379,24 +381,25 @@ let invite = '';
 function friends(say = '') { toMenu(); $('menu').hidden = true; $('friends').hidden = false; $('friends').scrollTop = 0; Net.open(); room(say); }
 // Back to the room everyone is in, for the same war once more. Without a connection to it, a new one has to do.
 function rematch() { const ok = Net.rematch(who()); if (ok) { net = null; demo = true; } friends(); } // demo: the war is over, so there is nothing left to save
-function asked() { const all = Net.asking, say = all.length ? `${all.length > 1 ? all.slice(0, -1).join(', ') + ' and ' + all.at(-1) + ' want' : all[0] + ' wants'} a rematch` : ''; if ($('endNote').textContent === say) return; if (say) Music.touch('join'); $('endNote').textContent = say; }
+function asked() { const all = Net.asking, say = all.length ? `${all.length > 1 ? all.slice(0, -1).join(', ') + ' and ' + all.at(-1) + ' want' : all[0] + ' wants'} a rematch` : ME === EYE ? 'This screen joins the next war by itself.' : ''; if ($('endNote').textContent === say) return; if (all.length) Music.touch('join'); $('endNote').textContent = say; }
 let doing = '', waiting = false, seated = 0; // waiting: at the door of a room without a host, so another code may be tried as well
 function room(say) {
   const here = Net.phase === 'lobby' && Net.view?.seats.length || 0; if (here !== seated) { if (!$('friends').hidden && (here || seated)) Music.touch(here > seated ? 'join' : 'leave'); seated = here; }
   if ($('friends').hidden) return; const live = Net.status === 'ready', inside = Net.phase === 'lobby', v = Net.view;
   if (say !== undefined) $('frSay').textContent = say;
   if (!live && !inside) $('frSay').textContent = Net.status === 'none' ? WHY.nowhere : Net.status === 'down' ? WHY.server : 'Connecting…'; else if ($('frSay').textContent === 'Connecting…') { $('frSay').textContent = invite || doing; invite = ''; }
-  $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = !live || !!doing; $('frGo').disabled = !live || !!doing && !waiting; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
+  $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = !live || !!doing; $('frGo').disabled = $('frWatch').disabled = !live || !!doing && !waiting; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
   if (!inside || !v) return frameDemo();
   $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
   const fair = Net.fair(v); $('frStart').disabled = !fair;
   $('frSay').textContent = Net.host ? (v.stale ? `${v.stale} has an old copy of the game open, and has to reload the page to join.` : !fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? Net.again ? 'The others can join from their end screen.' : 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to ${Net.hostAway ? 'come back' : 'start'}.`;
   const li = ([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, Object.assign(document.createElement('span'), { textContent: name + (id === Net.me ? ' (you)' : i ? '' : ' (host)') })); return li; };
   const teams = Net.teams(v), mine = v.seats.findIndex(x => x[0] === Net.me), text = t => Object.assign(document.createElement('li'), { textContent: t }), ps = n => n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : [];
+  $('frColour').hidden = Net.watching; $('frEyes').hidden = !Net.watchers; $('frEyes').textContent = Net.watching ? '' : Net.watchers > 1 ? `${Net.watchers} screens are watching` : 'One screen is watching'; if (Net.watching) $('frSay').textContent = `This screen is watching. It shows the war as soon as ${v.seats[0]?.[2] || 'the host'} starts it.`;
   $('frSides').hidden = !teams; $('frSeats').hidden = !!teams; $('frSeats').classList.toggle('many', v.seats.length > 4);
   if (!teams) $('frSeats').replaceChildren(...v.seats.map(li), ...(v.bots ? [text(`and ${v.bots} computer ${v.bots > 1 ? 'rivals' : 'rival'}`)] : []));
   else for (const k of [0, 1]) { const box = $('frSide' + k), on = teams[mine] === k; box.classList.toggle('on', on); box.querySelector('b').textContent = v.mode === 'coop' ? ['Your team', 'Rivals'][k] : `Team ${k + 1}`;
-    box.querySelector('ul').replaceChildren(...v.seats.map((x, i) => teams[i] === k ? li(x, i) : null).filter(Boolean), ...ps(teams.slice(v.seats.length).filter(t => t === k).length)); box.querySelector('button').hidden = v.mode === 'coop' || on; }
+    box.querySelector('ul').replaceChildren(...v.seats.map((x, i) => teams[i] === k ? li(x, i) : null).filter(Boolean), ...ps(teams.slice(v.seats.length).filter(t => t === k).length)); box.querySelector('button').hidden = v.mode === 'coop' || on || Net.watching; }
   const my = v.seats.find(x => x[0] === Net.me); if (my) { tint(my[1]); $('frC' + my[1]).checked = true; }
   for (const r of $('frInks').children) r.disabled = v.seats.some(x => x[0] !== Net.me && x[1] === +r.value);
   for (const r of $('frBots').querySelectorAll('input')) { r.checked = +r.value === v.bots; r.disabled = +r.value + v.seats.length > Net.SEATS || (v.seats.length < 2 && r.value === '0'); }
@@ -413,6 +416,8 @@ $('frName').oninput = () => { prefs.name = $('frName').value; store.set(PREF, pr
 $('frHost').onclick = () => tryRoom(() => Net.create(who()), 'Opening a room…');
 $('frCode').oninput = () => { $('frCode').value = $('frCode').value.toUpperCase().replace(/[^A-Z]/g, ''); };
 $('frJoin').onsubmit = e => { e.preventDefault(); const c = $('frCode').value; if (c.length !== 4) return room('Codes are four letters.'); $('frCode').blur(); const back = [hosted(), away()].find(t => t?.code === c); if (back) return rejoin(back); tryRoom(() => Net.join(c, who()), 'Looking for the room…'); };
+const look = c => { history.replaceState(null, '', `#${c}-tv`); tryRoom(() => Net.watch(c), 'Looking for the room…'); }; // the address remembers it, so that a TV that loads the page again goes on watching
+$('frWatch').onclick = () => { const c = $('frCode').value; if (c.length !== 4) { room('Type the code of the room to watch it.'); return $('frCode').focus(); } look(c); };
 let copied = 0;
 $('frCopy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(link()); } catch { ok = false; } $('frCopy').textContent = ok ? 'Copied' : 'Select it'; clearTimeout(copied); copied = setTimeout(() => { copied = 0; room(); }, 1500); };
 $('frStart').onclick = () => Net.start();
@@ -421,28 +426,30 @@ $('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, pre
 stops('frModes', 'frMode', [['free', 'Free for all'], ['sides', 'Two teams'], ['coop', 'Us against computers']]);
 $('frModes').onchange = e => Net.setup({ mode: e.target.value }); for (const k of [0, 1]) $('frSide' + k).querySelector('button').onclick = () => Net.pick(k);
 $('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
-Net.cb.change = () => { const t = Net.lodge; if (t) store.set(HSAVE, { ...t, saved: Date.now() }); else if (Net.phase === 'lobby') store.set(HSAVE, null); room(); }; Net.cb.wait = () => { waiting = true; room(WHY.wait); };
+Net.cb.change = () => { const t = Net.lodge; if (t) store.set(HSAVE, { ...t, saved: Date.now() }); else if (Net.phase === 'lobby' && !Net.watching) store.set(HSAVE, null); room(); }; Net.cb.wait = () => { waiting = true; room(Net.watching ? WHY.quiet : WHY.wait); };
 Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
   const st = Sim.create({ players: colors.length, seed, colors, human: false, teams }); seats.forEach((_, i) => { st.players[i].ai = false; });
+  if (seat < 0) { AI.meet(st); return attend(st, lv, seats); } // as meetRivals does for the players: it draws from the same dice
   store.set(HSAVE, null); net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); survey(); news(Sim.country(s)); meetRivals(); counted(teams ? 'teams' : 'online', seats.length, Net.warId);
   if (teams) { note('team'); const all = s.players.filter(p => Sim.ally(s, p.id, ME)).length; if (all > 1) later(() => news(`${sideOf(ME)} against ${sideOf(s.players.find(p => !Sim.ally(s, p.id, ME)).id)}`, -1, true)); }
 };
 Net.cb.lost = (why, was) => {
-  if (was === 'lobby') return room(WHY[why] || WHY.gone);
-  endShown = true; tool = null; view.gather = view.ghost = null; press = null; $('end').dataset.net = 1; $('again').textContent = why === 'moved' ? 'Play here' : 'Rejoin'; $('endTitle').textContent = why === 'moved' ? 'You left this tab' : 'You were cut off'; $('away').hidden = true;
+  if (was === 'lobby') return room(WHY[why] || WHY.gone); if (ME === EYE) return friends(WHY[why] || WHY.gone);
+  endShown = true; tool = null; view.gather = view.ghost = null; press = null; $('end').dataset.net = 1; $('again').hidden = false; $('again').textContent = why === 'moved' ? 'Play here' : 'Rejoin'; $('endTitle').textContent = why === 'moved' ? 'You left this tab' : 'You were cut off'; $('away').hidden = true;
   $('endText').textContent = WHY[why] || WHY.gone;
   $('rank').hidden = $('watch').hidden = true; $('dawn').hidden = true; $('end').hidden = false; net.cut = true;
 };
 // The war as it stands now, after being out of touch or after coming back to the page.
 Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
-  if (cold) { const t = away(); net = { names: seats.map(x => x.name) }; ME = seat; begin(state, lv); war = t?.war || null; save(); return news('Welcome back', ME, true); }
+  if (cold && seat < 0) return attend(state, lv, seats); if (cold) { const t = away(); net = { names: seats.map(x => x.name) }; ME = seat; begin(state, lv); war = t?.war || null; save(); return news('Welcome back', ME, true); }
   s = state; view.sel = new Set(); view.trail = view.goal = view.gather = view.ghost = null; press = tool = null; Render.clear(); $('dawn').hidden = true; hud(true); // online() shows the morning again if it is still to come
 };
 // Somebody else lost touch or came back. The war goes on either way, so a line says it.
 Net.cb.seat = (i, away) => { if (net && !net.cut && s.players[i]?.alive && s.over === null) news(away ? `A computer plays for ${called(i)}` : `${called(i)} is back`, i); };
 function online() { // things only an online war needs on screen
   if (ended) asked();
+  if (ME === EYE) return bystander();
   const lost = s.over === null && $('end').hidden ? Net.away : 0; // for a moment a line says so, after that a page
   if (lost > 5 === $('away').hidden) { $('away').hidden = lost <= 5; if (lost > 5) { rules(false); press = null; view.gather = view.ghost = null; } else if (!lost && s.players[ME].alive) news('You are back in the war', ME); }
   const p = s.players[ME], wait = s.players.some(q => !q.ai && q.alive && q.offer), left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
@@ -450,6 +457,41 @@ function online() { // things only an online war needs on screen
   if (!$('dawn').hidden) { if (!p.offer) { $('dawn').hidden = true; hud(true); } else { if (left < 6 && left !== online.left && !$('cards').inert) Music.touch('clock'); online.left = left; } if (p.offer) $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`; }
   const note = lost > 1.5 ? 'Reconnecting…' : wait && !p.offer ? 'Waiting for the others to choose…' : ''; $('netNote').hidden = !note || !$('end').hidden; if ($('netNote').textContent !== note) $('netNote').textContent = note;
 }
+
+// ---- watching: a screen that joined a room to watch, or a player who is out ----------------------
+// The director moves the camera (director.js) and two commentators say what is going on (booth.js). tv: { D, B, free: when somebody last moved the map themselves, line, on: what the page shows of the booth, foot: the room it takes }
+const FREE = 12, STAY = 8, LAST = 4.5, NEWS = $('news'); let leave = 0; // seconds: before the director takes over again, before the end screen of somebody who is out makes way by itself, and a last look at the map once a war is won
+const known = i => net?.names[i] || LINES[s.players[i]?.color]?.name || 'Nobody', party = (i, k) => k === 'win' && s.teams ? `${known(i)}'s team` : known(i);
+function watch() { // from here on this page only watches the war
+  leave = 0; $('end').hidden = true; tool = press = null; view.gather = view.ghost = null; release(); intro = hush = glide = fling = null;
+  tv = { D: Director.create(), B: new Booth(party), free: -99, line: null, on: '', foot: 0, stir: view.now }; document.body.dataset.show = ME === EYE ? 'screen' : 'seat'; $('booth').hidden = false; $('full').hidden = !document.fullscreenEnabled;
+  tv.B.hear(ME === EYE ? { k: 'hello', p: 6 } : { k: 'fallen', p: 9, b: ME }, view.now); hud(true); faces(null); measure();
+}
+function unwatch() { leave = 0; if (!tv) return; tv = null; view.lurk = null; view.eye = false; delete document.body.dataset.show; document.body.removeAttribute('data-idle'); $('booth').hidden = $('follow').hidden = $('full').hidden = true; }
+function attend(state, lv, seats) { net = { names: seats.map(x => x.name) }; ME = EYE; begin(state, lv); overview(); watch(); view.eye = true; news(Sim.country(s)); }
+function measure() { if (tv) tv.foot = Math.max(0, H - $('booth').getBoundingClientRect().top); }
+function faces(L) { // who sits there, and what is being said
+  const B = tv.B, on = JSON.stringify([B.on, L?.who, L?.mood]); if (on !== tv.on) { tv.on = on; $('boothFaces').innerHTML = B.on.map(who => `<div class="face${L?.who === who ? ' on' : ''}" style="--c:${LINES[Campaign.hue(who)].c}">${face(who, L?.who === who ? L.mood : 'calm', true, -1)}</div>`).join(''); }
+  $('boothText').classList.toggle('on', !!L); if (!L) return; $('boothText').firstChild.textContent = Campaign.CAST[L.who].name;
+  $('boothText').lastChild.replaceChildren(...L.parts.map(x => { if (x.name === undefined) return x; const b = tag('b', x.name), l = LINES[s.players[x.o]?.color]; if (l) { b.style.setProperty('--c', l.c); b.style.setProperty('--o', l.on); } return b; }));
+}
+function direct(now, dt) {
+  if (!net && !speed || !$('end').hidden) return; const { D, B } = tv, hold = now - tv.free < FREE; if (!hold) glide = fling = wheel = null; $('follow').hidden = !hold;
+  Director.direct(D, s, cam, { W, H, top: view.top + 64, foot: tv.foot, now, dt, level, calm: view.calm, secret: ME === EYE, hold }); view.lurk = ME === EYE ? D.lurk : null;
+  for (const b of D.beats) B.hear(b, now); D.beats.length = 0; const n = s.players.map(() => 0); for (const t of s.troops) n[t.o]++; const most = n.indexOf(Math.max(...n)), L = B.tick(now, { a: most, n: n[most] }, s.over !== null);
+  if (L !== tv.line) { tv.line = L; if (L?.k === 'win') tv.win = L; faces(L); }
+  document.body.toggleAttribute('data-idle', now - tv.stir > 3);
+}
+function headlines() { // only what must not be missed: the rest is for the commentators
+  for (const e of s.ev) { if (e.k === 'out' && s.over === null) news(`${known(e.who)} ${e.gave ? 'concedes' : 'is out'}`, e.who, true); else if (e.k === 'final') news('The endgame', -1, true); else if (e.k === 'drop' && e.kind === 'siege') news('Siege crate coming!', -1, true); else if (e.k === 'open' && e.kind === 'siege') news(`${known(e.o)} has siege power`, e.o, true); }
+}
+function bystander() { // the line at the foot of a screen that watches
+  const lost = s.over === null ? Net.away : 0, say = lost > 2 ? 'Waiting for the room…' : s.players.some(q => !q.ai && q.alive && q.offer) ? 'A new morning. Everyone is choosing…' : ''; $('netNote').hidden = !say || !$('end').hidden; if ($('netNote').textContent !== say) $('netNote').textContent = say; }
+function curtain() { // the war is over, on a screen that watched
+  rules(false); endShown = ended = true; Music.accent('win'); const W = tv.win, who = W?.who || tv.B.on[0]; $('end').dataset.net = 1; $('endTitle').textContent = s.teams ? `${sideOf(s.over)} win` : `${known(s.over)} wins`;
+  $('endText').textContent = `The whole map, on day ${s.day + 1}.`; $('endFace').hidden = false; $('endFace').innerHTML = face(who, 'glad', false, -1); $('endPrize').textContent = W ? Campaign.quote(who, W.text) : ''; $('rank').hidden = $('again').hidden = $('watch').hidden = true; $('end').hidden = false; }
+$('follow').onclick = () => { tv.free = -99; }; $('full').onclick = () => { more(false); if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
+addEventListener('pointermove', () => { if (tv) tv.stir = view.now; });
 
 // ---- sound ---------------------------------------------------------------------------------
 function sound(v) { prefs.sound = v; store.set(PREF, prefs); Music.set(v); for (const b of document.querySelectorAll('[data-sound]')) { b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', 'Sound'); b.title = v ? 'Sound on' : 'Sound off'; } }
@@ -472,8 +514,8 @@ $('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.p
   act(['pick', i]); took(); $('dawn').hidden = true; hud(true); save(); };
 const victory = () => s.over !== null && Sim.ally(s, s.over, ME);
 function finish(victory) {
-  rules(false);
-  $('end').dataset.net = net ? 1 : ''; endShown = true; ended = s.over !== null; const p = s.players[ME]; if (ended || !s.teams) Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken, gave: !!p.gave }, s); if (net) saveRoom(); else store.set(slot(), null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
+  rules(false); leave = 0;
+  $('end').dataset.net = net ? 1 : ''; $('again').hidden = false; $('watch').className = 'pill'; $('again').className = 'go'; $('watch').textContent = 'Keep watching'; endShown = true; ended = s.over !== null; const p = s.players[ME]; if (ended || !s.teams) Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken, gave: !!p.gave }, s); if (net) saveRoom(); else store.set(slot(), null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
   $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
   const quit = s.players.find(q => q.gave && !Sim.ally(s, q.id, ME)); // a rival who gave up instead of being beaten
@@ -496,13 +538,13 @@ function finish(victory) {
   // Who took your last base, in their colour. It replaces the plain words, and goes before what became of the others.
   if (!victory && !p.alive && p.by >= 0 && !s.mission?.why) { const b = tag('b', called(p.by)), l = LINES[s.players[p.by].color], rest = $('endText').textContent.replace('Your last base has been taken.', '').trim(); b.className = 'by'; b.style.setProperty('--c', l.c); b.style.setProperty('--o', l.on);
     $('endText').replaceChildren(b, s.over === p.by && !s.teams && s.players.length > 2 ? ' took your last base, and with it the whole map.' : ` took your last base. ${rest}`.trimEnd()); }
-  $('watch').hidden = s.over !== null; $('dawn').hidden = true; $('end').hidden = false; $('again').focus({ preventScroll: true });
+  $('watch').hidden = s.over !== null; $('dawn').hidden = true; $('end').hidden = false; if (net && !ended) { leave = view.now + STAY; $('watch').className = 'go'; $('again').className = 'pill'; } $(net && !ended ? 'watch' : 'again').focus({ preventScroll: true });
 }
 const showPrefs = () => { for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k]; howLong(); };
 const fresh = first => { // someone who has only had the basics meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; showPrefs(); }
   prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); meetRivals(); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
-$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut) rejoin(away()); else if (net && s.over !== null) rematch(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; };
+$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut) rejoin(away()); else if (net && s.over !== null) rematch(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; if (!s.mission && !lesson) watch(); };
 
 // ---- menu ----------------------------------------------------------------------------
 inks('inks', 'color', 'c'); stops('rivals', 'rivals', [1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); stops('levels', 'level', HOW);
@@ -517,7 +559,7 @@ $('resume').onclick = () => { const o = store.get(SAVE); if (o) resume(o); };
 
 // Every command goes through here: straight into the game, or out to the room first.
 const r1 = v => Math.round(v * 10) / 10;
-const act = cmd => { const l = lesson || coach, done = net ? Net.send(cmd) : Sim.apply(s, ME, cmd); if (l && done) l.waits = false; if (done && cmd[0] !== 'pick') Stats.act(war); return done; };
+const act = cmd => { if (tv) return false; const l = lesson || coach, done = net ? Net.send(cmd) : Sim.apply(s, ME, cmd); if (l && done) l.waits = false; if (done && cmd[0] !== 'pick') Stats.act(war); return done; };
 // ---- building --------------------------------------------------------------------------
 let tool = null, press = null, carried = false; // carried: a piece is being dragged out of the tray
 function ghostAt(x, y, touch) { // fingers hide what is under them, so lift the piece above the touch
@@ -607,7 +649,7 @@ cv.onpointerdown = e => {
   if (ptrs.size === 2) { press = null; view.gather = view.ghost = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
   if (ptrs.size > 1 || e.button === 2) return;
   press = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() / 1000, mode: e.button === 1 ? 'pan' : tool ? 'build' : 'wait', touch: e.pointerType === 'touch' };
-  if (press.mode === 'build' && s.players[ME].alive) { if (tool === 'wall') { Object.assign(press, setOut(e.clientX, e.clientY, press.touch)); extend(e.clientX, e.clientY); } else ghostAt(e.clientX, e.clientY, press.touch); }
+  if (press.mode === 'build' && me().alive) { if (tool === 'wall') { Object.assign(press, setOut(e.clientX, e.clientY, press.touch)); extend(e.clientX, e.clientY); } else ghostAt(e.clientX, e.clientY, press.touch); }
 };
 cv.onpointermove = e => {
   const p = ptrs.get(e.pointerId);
@@ -633,7 +675,7 @@ function lift(e, cancelled) {
   else if (p.mode === 'pan') { if (p.at && performance.now() / 1000 - p.at < 0.07 && Math.hypot(p.vx, p.vy) > 90 && !view.calm) { const v = Math.min(1, 3200 / Math.hypot(p.vx, p.vy)); fling = { x: p.vx * v, y: p.vy * v }; } }
   else if (p.mode === 'gather') { view.gather = null; if (view.sel.size) did(0); }
   else if (p.mode === 'wait' && lesson && Lesson.STEPS[lesson.i].still) { } // a staged fight plays by itself
-  else if (p.mode === 'wait') view.sel.size ? send(p) : touchTroops(p);
+  else if (p.mode === 'wait' && !tv) view.sel.size ? send(p) : touchTroops(p);
 }
 function send(p) {
   const x = r1(wx(p.x)), y = r1(wy(p.y)); if (Sim.offMap(s, x, y)) { slip('off'); Music.touch('no'); buzz([10, 40, 10]); return; } // they stay selected, for another try
@@ -661,7 +703,7 @@ addEventListener('keydown', e => {
   if (frozen() || e.metaKey || e.ctrlKey || e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
   if (panKeys.has(k)) { keys.add(k); e.preventDefault(); }
   else if (k === ' ' && e.target.tagName !== 'BUTTON') { togglePause(); e.preventDefault(); }
-  else if (k === 'escape') { tool = null; view.ghost = null; release(); } else if (k === 'q') selectAll(); else if (k === 'm') sound(!prefs.sound);
+  else if (k === 'escape') { tool = null; view.ghost = null; release(); } else if (k === 'q' && !tv) selectAll(); else if (k === 'm') sound(!prefs.sound);
   else if (k === '0' && !net) pace(0.5); else if (k === '1' && !net) pace(1); else if (k === '2' && !net) pace(2.5); else if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2);
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
@@ -673,7 +715,7 @@ function edge(dt) {
   cam.x += dx * v; cam.y += dy * v; clampCam(); if (G.k !== 'wall') { const X = wx(x), Y = wy(y); view.ghost = { ...G, x: X, y: Y, why: Sim.blockedAt(s, ME, G.k, X, Y) }; } else if (press?.nodes) extend(x, y);
 }
 function gather(dt) {
-  if (!press || press.wall) return;
+  if (!press || press.wall || tv) return;
   if (press.mode === 'wait' && view.now - press.t > 0.05) view.touch = { x: press.x, y: press.y, t: press.t };
   if (press.mode === 'wait' && view.now - press.t > HOLD && !(lesson && Lesson.STEPS[lesson.i].still)) {
     press.mode = 'gather'; press.r = 16; }
@@ -708,7 +750,7 @@ function weigh() {
 }
 // Keep the phone awake while a war is on.
 let awake = null, waking = false;
-async function stayAwake() { const want = !demo && !document.hidden && $('paused').hidden && $('end').hidden && (net || speed > 0); if (waking || !navigator.wakeLock || want === !!awake) return; waking = true;
+async function stayAwake() { const want = !document.hidden && (Net.watching || !demo && $('paused').hidden && $('end').hidden && (net || speed > 0)); if (waking || !navigator.wakeLock || want === !!awake) return; waking = true;
   try { if (want) { awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => { awake = null; }); } else { await awake.release(); awake = null; } } catch { awake = null; stayAwake.no = (stayAwake.no || 0) + 1; } waking = false; }
 function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - prev); prev = now; view.now = now;
@@ -747,11 +789,15 @@ function frame() {
     if (intro) flyHome(dt);
     if (hush && !(intro && !intro.from)) { const all = hush; hush = null; tip(); all.forEach(f => f()); }
     gather(dt); hud(); if (s.mission) goal(); if (s.over !== null) $('lesson').hidden = true; else if (lesson) teach(); else if (coach) advise();
-    if (tool && !s.players[ME].inv[tool]) tool = null;
+    if (tool && !me().inv[tool]) tool = null;
     if (!tool && !press) view.ghost = null;
-    if (!lesson && !endShown && now > lookAt) { lookAt = now + 0.4; meet(); }
-    if (coach && !$('lesson').hidden) tipAt = now; else if (notes.length) { if (now - tipAt > 11) { notes.shift(); tip(); } } else if (prefs.tips >= 4 && now - tipAt > 14) did(prefs.tips);
-    if (!endShown && !net?.cut && (!s.players[ME].alive || s.over !== null)) finish(victory());
+    if (!lesson && !endShown && !tv && now > lookAt) { lookAt = now + 0.4; meet(); }
+    if (coach && !$('lesson').hidden) tipAt = now; else if (notes.length) { if (now - tipAt > 11) { notes.shift(); tip(); } } else if (!tv && prefs.tips >= 4 && now - tipAt > 14) did(prefs.tips);
+    if (leave && !$('end').hidden) { const left = Math.ceil(leave - now); if (left > 0) { if (left !== leave.said) $('watch').textContent = `Keep watching (${left})`; } else $('watch').click(); }
+    if (tv) direct(now, dt);
+    if (tv && s.over !== null && now - (tv.over ||= now) < LAST) { } // the last base has just fallen: look at it for a moment
+    else if (ME === EYE) { if (s.over !== null && !ended) curtain(); }
+    else if (!endShown && !net?.cut && (!me().alive || s.over !== null)) finish(victory());
     else if (endShown && s.over !== null && ($('end').hidden || (net || s.teams) && !ended) && !net?.cut) finish(victory());
     if (now - saveAt > 5) { saveAt = now; save(); }
     if (s.ev.length) weigh();
@@ -759,7 +805,7 @@ function frame() {
   if ((stayAwake.no || 0) < 3) stayAwake();
   view.pings = view.pings.filter(p => now - p.t < 0.7);
   if (!demo && !lesson && s.ev.length) report();
-  Music.feed(s, view.me, { dt, cam, W, H, speed: net ? 1 : speed, calm: demo ? !!s.mission : (!net && (!speed || !$('rules').hidden) || !$('dawn').hidden || !$('end').hidden) });
+  Music.feed(s, ME === EYE ? EYE : view.me, { dt, cam, W, H, speed: net ? 1 : speed, calm: demo ? !!s.mission : (!net && (!speed || !$('rules').hidden) || !$('dawn').hidden || !$('end').hidden) });
   Render.draw(g, s, { ...view, W, H, dpr }); s.ev.length = 0;
   requestAnimationFrame(frame);
 }
@@ -770,9 +816,9 @@ $('awayMenu').onclick = toMenu; $('unpause').onclick = () => { $('paused').hidde
 document.addEventListener('visibilitychange', () => { if (!document.hidden || demo) return; Stats.away(war, s, 'hidden'); save(); if (speed && !net && !frozen()) hold(); });
 
 function invited() { // someone opened a friend's link
-  const c = location.hash.slice(1).toUpperCase(); if (!/^[A-HJ-NP-Z]{4}$/.test(c) || !demo || Net.phase !== 'idle') return;
+  const [, c, tv] = location.hash.toUpperCase().match(/^#([A-HJ-NP-Z]{4})(-TV)?$/) || []; if (!c || !demo || Net.phase !== 'idle') return; if (tv) { friends(); $('frCode').value = c; return look(c); }
   friends(); invite = `You are invited to room ${c}. Add your name and join.`; $('frCode').value = c; room(Net.status === 'ready' ? invite : undefined); }
 sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange', invited);
 prev = performance.now() / 1000; requestAnimationFrame(frame);
-self.__game = { get me() { return ME; }, get s() { return s; }, get opening() { return !!intro; }, cam, view, begin, dawn }; // handy in the console
+self.__game = { get me() { return ME; }, get s() { return s; }, get opening() { return !!intro; }, get show() { return tv; }, cam, view, begin, dawn }; // handy in the console
 }

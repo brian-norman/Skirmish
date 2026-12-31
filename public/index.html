@@ -28,15 +28,16 @@
       <button data-v="1" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l12 8-12 8z"/></svg><span>Play</span></button>
       <button data-v="2.5" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 3l9 7-9 7zM10 3l9 7-9 7z"/></svg><span>Fast</span></button>
     </div>
-    <div class="row"><button class="pill" type="button" id="menuBtn">Menu</button><button class="pill" type="button" id="rulesBtn">Rules</button><button class="pill snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg>Sound</button></div><button class="pill concede" type="button" id="concede" hidden>Concede</button></div>
+    <div class="row"><button class="pill" type="button" id="menuBtn">Menu</button><button class="pill" type="button" id="rulesBtn">Rules</button><button class="pill snd" data-sound type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13"/><path class="cut" d="M16.5 9l5 6M21.5 9l-5 6"/></svg>Sound</button></div><button class="pill concede" type="button" id="concede" hidden>Concede</button><button class="pill" type="button" id="full" hidden>Full screen</button></div>
   </div>
   <div class="news" id="news" role="status"></div>
   <div class="foot">
     <div class="lesson" id="lesson" hidden><p id="lessonText" aria-live="polite"></p><div><span class="route" id="route"></span><button type="button" id="lessonSkip">Skip step</button></div></div>
     <div class="pill dark note" id="netNote" role="status" hidden></div>
     <div class="hint" id="hint" hidden><span id="hintText"></span><button id="hintX" aria-label="Hide tips">×</button></div>
-    <div class="row"><button class="pill dark" id="selChip" hidden></button><button class="pill" id="allBtn">Select all</button></div>
+    <div class="row"><button class="pill dark" id="selChip" hidden></button><button class="pill" id="allBtn">Select all</button><button class="pill dark" type="button" id="follow" hidden>Follow the action</button></div>
     <div class="tray" id="tray"></div>
+    <div class="booth" id="booth" hidden><div id="boothFaces"></div><p id="boothText"><b></b><span></span></p></div>
   </div>
   <div class="finger" id="finger" aria-hidden="true" hidden><svg viewBox="0 0 48 60"><circle cx="18" cy="8" r="7"/><path d="M13 9a5 5 0 0110 0v17l13 3q7 2 6 9l-2 11q-1 7-8 7H21q-5 0-8-4L4 39q-2-4 1-6 3-1 5 1l3 3z"/></svg></div>
 </div>
@@ -96,13 +97,14 @@
     <label class="field">Your name<input id="frName" maxlength="14" autocomplete="nickname" placeholder="Player"></label>
     <button class="go" type="button" id="frHost">Host a room</button>
     <form id="frJoin"><label class="field" for="frCode">Or join with a code</label><div class="row"><input id="frCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="pill" id="frGo">Join</button></div></form>
+    <div class="only"><button class="back" type="button" id="frWatch">Only watch</button><span>For a TV beside the players: this screen takes no seat, and shows everyone the best of the war.</span></div>
   </div>
   <div id="frRoom" hidden>
     <div class="code"><div><span>Room code</span><b id="frShown"></b></div><button class="pill" type="button" id="frCopy">Copy</button></div>
-    <ul id="frSeats"></ul>
+    <ul id="frSeats"></ul><p id="frEyes" hidden></p>
     <div class="sides" id="frSides" hidden><div id="frSide0"><b></b><ul></ul><button class="pill" type="button" aria-label="Join team 1">Join</button></div><div id="frSide1"><b></b><ul></ul><button class="pill" type="button" aria-label="Join team 2">Join</button></div></div>
     <button class="go" type="button" id="frStart">Start the war</button>
-    <fieldset><legend>Your colour</legend><div class="inks" id="frInks"></div></fieldset>
+    <fieldset id="frColour"><legend>Your colour</legend><div class="inks" id="frInks"></div></fieldset>
     <div id="frOpts"><fieldset><legend>Who fights whom</legend><div class="stops wide3" id="frModes"></div></fieldset>
       <fieldset><legend>Computer players</legend><div class="stops" id="frBots"></div></fieldset>
       <fieldset><legend>Difficulty</legend><div class="stops" id="frLevels"></div></fieldset></div>
@@ -128,6 +130,8 @@
 <script src="guide.js"></script>
 <script src="faces.js"></script>
 <script src="campaign.js"></script>
+<script src="director.js"></script>
+<script src="booth.js"></script>
 <script src="relay-client.js"></script>
 <script src="net.js"></script>
 <script src="stats.js"></script>
