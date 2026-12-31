@@ -10,6 +10,8 @@
 //   a share                 from 0 to 1
 // A field marked `?` can be missing, and its comment says when. A field that belongs to another module than sim.ts says which.
 
+import type { CharacterId, Mission, MissionId, Mood } from '../campaign/state.ts';
+
 // ---- who is who --------------------------------------------------------------
 
 // Every id is a number, and so are teams and counts. A tag keeps them apart: handing over a troop's id where a player is meant does not compile
@@ -170,7 +172,7 @@ export interface State {
   wade?: number;
   /** Online (net.ts): seconds the world has been holding still this morning for people to choose. */
   hold?: number;
-  /** The campaign's (campaign.ts): which mission this is, and how far along. Missing in any other war. */
+  /** The campaign's (campaign/state.ts): which mission this is, and how far along. Missing in any other war. */
   mission?: Mission;
   /** The coach's (coach.ts): how far the learner has come. Only in the first war. */
   coach?: CoachNotes;
@@ -186,8 +188,8 @@ export interface State {
   lured?: boolean;
 }
 
-/** A war that is a mission. What campaign.ts works on. */
-export type MissionWar = State & { mission: Mission };
+/** A war that is a mission, any one or the one named `Id`. What campaign.ts works on. */
+export type MissionWar<Id extends MissionId = MissionId> = State & { mission: Mission<Id> };
 /** The first war, with the coach. What coach.ts works on. */
 export type CoachedWar = State & { coach: CoachNotes };
 
@@ -453,33 +455,6 @@ export interface ScriptJob {
   /** When they set out. */
   at: number;
 }
-/** A mission of the campaign under way. */
-export interface Mission extends ScriptNotes {
-  /** Which one, `id` in `MISSIONS`. */
-  id: string;
-  /** The keys of everything that happens once and has happened. */
-  said: string[];
-  /** It is played by the rules of an ordinary war, endgame, wagons and tempers included. */
-  real?: boolean;
-  /** How hard the foe is: how many it has, how fast it trains and how sharp it is. Around 1. */
-  push?: number;
-  /** Why it was won or lost, in words for the player. */
-  why?: string;
-  /** Whose music plays, when it is not the usual. */
-  tune?: string;
-  /** 1 once two characters have had their talk. */
-  chat?: number;
-  /** The answer that is still to come in that talk. */
-  reply?: { at: number; line: [who: string, line: string, mood?: string] } | null;
-  /** The buildings that a foe who leaves others alone had from the start. */
-  own?: StructId[];
-  /** The notes of friends and other rivals, by player. */
-  pals?: Record<PlayerId, ScriptNotes>;
-  /** When a friend changed sides, in the mission where one does. */
-  turned?: number;
-  /** Whatever else a single mission counts. campaign.ts has no types yet that say which. */
-  [progress: string]: unknown;
-}
 
 /** What the coach of the first war remembers. The prompts are `BASICS` and `CUES` in coach.ts. */
 export interface CoachNotes {
@@ -650,7 +625,7 @@ export interface EventMap {
   boom: { x: number; y: number; o: PlayerId };
 
   /** Something is said, or shown in words. `who`: the character who says it, with a face in this `mood`. `big`: for a big moment. */
-  say: { text: string; o: PlayerId; big?: boolean; who?: string; mood?: string };
+  say: { text: string; o: PlayerId; big?: boolean; who?: CharacterId; mood?: Mood };
   /** Somebody joins the player's side. The camera goes there, if there is a place. */
   join: { o: PlayerId; x?: number; y?: number };
   /** A friend turns on the player. */
