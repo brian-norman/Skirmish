@@ -1,265 +1,272 @@
-// @ts-nocheck
-// The wagon, in staged scenes and in whole wars.
-import { expect, test } from 'vitest';
-import * as Sim from '../../src/sim.ts';
+// The wagon, in staged scenes and in whole wars. Single steps of one are in sim/phases/wagons.test.ts.
+import { beforeAll, describe, expect, test } from 'vitest';
 import * as AI from '../../src/ai.ts';
+import { lengthOf } from '../../src/sim/exact-math.ts';
+import * as Sim from '../../src/sim.ts';
+import type { Drop, PlayerId, Point, State, Struct } from '../../src/sim.ts';
+import {
+  addLandedDrop,
+  addTroops,
+  baseOf,
+  distance,
+  emptyPlain,
+  inRows,
+  middleOf,
+  ofKind,
+  run,
+  savedAndLoaded,
+  SECOND,
+  STEP,
+  strayed,
+  troopsOf,
+} from '../support/staged-war.ts';
 
-const R = Sim.RULES;
-const H = 1 / 30;
-const hyp = (x, y) => Math.sqrt(x * x + y * y);
-const put = (s, o, n, x, y) => {
-  const ids = [];
-  for (let i = 0; i < n; i++) {
-    ids.push(Sim.addTroop(s, o, x + (i % 5) * 13 - 26, y + Math.floor(i / 5) * 13 - 13).id);
-  }
-  return ids;
-};
-const run = (s, secs, stop) => {
-  const all = [];
-  for (let i = 0; i < secs * 30 && s.over === null; i++) {
-    s.ev.length = 0;
-    Sim.step(s, H);
-    all.push(...s.ev);
-    if (stop?.(s)) break;
-  }
-  return all;
-};
-const base = (s, o) => s.structs.find((b) => b.k === 'base' && b.o === o);
+const { RULES, NOBODY } = Sim;
+const TWO_TEAMS = [0, 0, 1, 1];
 
-// ---- the wagon ---------------------------------------------------------------------
-const field = (players = 2, teams) => {
-  const s = Sim.create({ players, seed: 7, human: false, teams, shape: 'plains', climate: 'meadow' });
-  Object.assign(s, {
-    river: [],
-    bridges: [],
-    woods: [],
-    hills: [],
-    lakes: [],
-    coast: [],
-    walls: [],
-    troops: [],
-    nextDrop: 1e9,
+/** Bare ground on which nobody trains troops, with a wagon in the middle. */
+function plainWithWagon(options: { players?: number; teams?: number[] } = {}) {
+  const s = emptyPlain({ players: 2, seed: 7, ...options });
+  return { s, wagon: addLandedDrop(s, 'wagon', middleOf(s)) };
+}
+
+/** So many troops round a place. */
+const gather = (s: State, owner: PlayerId, count: number, { x, y }: { x: number; y: number }) =>
+  addTroops(s, owner, inRows(count, [x - 26, y - 13], 5));
+
+describe('on its way', () => {
+  test('troops hitch up and walk it home, where more climb out', () => {
+    const { s, wagon } = plainWithWagon();
+    const base = baseOf(s, 0);
+    const startX = wagon.x;
+    const far = distance(base, wagon);
+    gather(s, 0, 6, wagon);
+
+    // It stands still while they hitch up.
+    run(s, RULES.wagon.hitch - 0.5);
+    expect(wagon.x).toBe(startX);
+    expect(wagon.cap).toBeGreaterThan(0);
+
+    // Then it goes towards their base, and those beside it walk along.
+    run(s, 6);
+    expect(distance(base, wagon)).toBeLessThan(far - 60);
+    expect(s.troops.filter((troop) => distance(troop, wagon) >= RULES.supply.r)).toEqual([]);
+
+    const happened = run(s, 90, () => s.drops.length === 0);
+    expect(ofKind(happened, 'open')).toEqual([expect.objectContaining({ kind: 'wagon', o: 0 })]);
+    expect(Sim.troopCount(s, 0)).toBe(6 + RULES.wagon.troops);
   });
-  s.structs = s.structs.filter((b) => b.k === 'base');
-  for (const b of s.structs) b.spawn = -1e6;
-  return s;
-};
-const wagon = (s, x = s.w / 2, y = s.h / 2) => {
-  const d = { id: s.next++, k: 'wagon', x, y, at: 0, capBy: -1, cap: 0 };
-  s.drops.push(d);
-  return d;
-};
 
-test('troops hitch up and walk it home', () => {
-  const s = field();
-  const d = wagon(s);
-  const b = base(s, 0);
-  const x0 = d.x;
-  const far = hyp(b.x - d.x, b.y - d.y);
-  put(s, 0, 6, d.x, d.y);
-  run(s, R.wagon.hitch - 0.5);
-  expect.soft(d.x === x0 && d.cap > 0, 'it stands still while they hitch up').toBeTruthy();
-  run(s, 6);
-  const near = hyp(b.x - d.x, b.y - d.y);
-  expect
-    .soft(
-      near < far - 60 && s.troops.every((t) => hyp(t.x - d.x, t.y - d.y) < R.supply.r),
-      'then it goes towards their base, and those beside it walk along',
-    )
-    .toBeTruthy();
-  const ev = run(s, 90, () => !s.drops.length);
-  expect
-    .soft(
-      ev.some((e) => e.k === 'open' && e.kind === 'wagon' && e.o === 0) &&
-        Sim.troopCount(s, 0) === 6 + R.wagon.troops,
-      `at the gate ${R.wagon.troops} troops climb out`,
-    )
-    .toBeTruthy();
+  test('left alone it stops where it is, and is gone after a while', () => {
+    const { s, wagon } = plainWithWagon();
+    gather(s, 0, 4, wagon);
+    run(s, 8);
+    const { x } = wagon;
+
+    s.troops = [];
+    run(s, 5);
+    expect(wagon.capBy).toBe(NOBODY);
+    expect(Math.abs(wagon.x - x)).toBeLessThan(1);
+
+    run(s, RULES.wagon.life + 1);
+    expect(s.drops).toEqual([]);
+  });
+
+  test('a fight in its ring stops it, and whoever drives the others off takes it to their own base', () => {
+    const { s, wagon } = plainWithWagon();
+    const base = baseOf(s, 1);
+    gather(s, 0, 4, wagon);
+    run(s, 8);
+    const { x } = wagon;
+    const far = distance(base, wagon);
+
+    gather(s, 1, 4, { x: wagon.x + 50, y: wagon.y });
+    run(s, 0.4);
+    expect(wagon.mixed).toBe(true);
+    expect(Math.abs(wagon.x - x)).toBeLessThan(1);
+
+    s.troops = troopsOf(s, 1);
+    if (s.troops.length === 0) gather(s, 1, 4, wagon);
+    const happened = run(s, 8);
+    expect(ofKind(happened, 'haul')).toEqual([expect.objectContaining({ o: 1, was: 0 })]);
+    expect(distance(base, wagon)).toBeLessThan(far - 40);
+  });
+
+  test('where it will be can be told in advance', () => {
+    const { s, wagon } = plainWithWagon();
+    gather(s, 0, 8, wagon);
+    run(s, 8);
+    const { x, y } = Sim.whither(wagon, 4);
+
+    run(s, 4);
+
+    expect(distance(wagon, { x, y })).toBeLessThan(8);
+  });
+
+  test('troops sent elsewhere leave it behind', () => {
+    const { s, wagon } = plainWithWagon();
+    gather(s, 0, 8, wagon);
+    run(s, 12);
+
+    Sim.apply(s, 0, ['go', wagon.x + 300, wagon.y, '*']);
+    run(s, 6);
+
+    expect(wagon.capBy).toBe(NOBODY);
+  });
+
+  test('teammates walk it together, and one goes on when the other falls', () => {
+    const { s, wagon } = plainWithWagon({ players: 4, teams: TWO_TEAMS });
+    gather(s, 0, 3, { x: wagon.x - 20, y: wagon.y });
+    run(s, 5);
+    gather(s, 1, 3, { x: wagon.x + 20, y: wagon.y });
+    run(s, 2);
+    expect(wagon).toMatchObject({ mixed: false, capBy: 0 });
+
+    s.troops = troopsOf(s, 1);
+    run(s, 1);
+
+    expect(wagon).toMatchObject({ capBy: 1, cap: 1 });
+  });
+
+  test('a war that is saved meanwhile goes on exactly alike', () => {
+    const { s, wagon } = plainWithWagon();
+    gather(s, 0, 6, wagon);
+    run(s, 8);
+    const loaded = savedAndLoaded(s);
+
+    run(s, 20);
+    run(loaded, 20);
+
+    expect(Sim.mark(loaded)).toBe(Sim.mark(s));
+  });
 });
 
-test('left alone it stops, and is gone after a while', () => {
-  const s = field();
-  const d = wagon(s);
-  put(s, 0, 4, d.x, d.y);
-  run(s, 8);
-  const at = d.x;
-  s.troops = [];
-  run(s, 5);
-  expect.soft(d.capBy === -1 && Math.abs(d.x - at) < 1, 'left alone it stops where it is').toBeTruthy();
-  run(s, R.wagon.life + 1);
-  expect.soft(s.drops.length, 'and is gone after a while').toBeFalsy();
-});
-
-test('rivals fight over it, and whoever wins takes it', () => {
-  const s = field();
-  const d = wagon(s);
-  put(s, 0, 4, d.x, d.y);
-  run(s, 8);
-  const x = d.x;
-  const was = hyp(base(s, 1).x - d.x, base(s, 1).y - d.y);
-  put(s, 1, 4, d.x + 50, d.y);
-  run(s, 0.4);
-  const x1 = d.x;
-  expect.soft(d.mixed && Math.abs(x1 - x) < 1, 'a fight in its ring stops it').toBeTruthy();
-  s.troops = s.troops.filter((t) => t.o === 1);
-  if (!s.troops.length) put(s, 1, 4, d.x, d.y);
-  const ev = run(s, 8);
-  expect
-    .soft(
-      ev.some((e) => e.k === 'haul' && e.o === 1 && e.was === 0) &&
-        hyp(base(s, 1).x - d.x, base(s, 1).y - d.y) < was - 40,
-      'whoever drives them off takes it to their own base',
-    )
-    .toBeTruthy();
-});
-
-test('where it is going can be told, and it can be left', () => {
-  const s = field();
-  const d = wagon(s);
-  const all = put(s, 0, 8, d.x, d.y);
-  run(s, 8);
-  const q = Sim.whither(d, 4);
-  const at = [q.x, q.y];
-  run(s, 4);
-  expect.soft(hyp(d.x - at[0], d.y - at[1]), 'where it will be can be told in advance').toBeLessThan(8);
-  Sim.order(s, 0, all, d.x + 300, d.y);
-  run(s, 6);
-  expect.soft(d.capBy, 'troops sent elsewhere leave it behind').toBe(-1);
-});
-
-test('teammates walk it together', () => {
-  const s = field(4, [0, 0, 1, 1]);
-  const d = wagon(s);
-  put(s, 0, 3, d.x - 20, d.y);
-  run(s, 5);
-  put(s, 1, 3, d.x + 20, d.y);
-  run(s, 2);
-  expect.soft(!d.mixed && d.capBy === 0, 'teammates walk it together').toBeTruthy();
-  s.troops = s.troops.filter((t) => t.o === 1);
-  run(s, 1);
-  expect.soft(d.capBy === 1 && d.cap === 1, 'and one goes on when the other falls').toBeTruthy();
-});
-
-test('a war saved with a wagon on the road goes on exactly alike', () => {
-  const s = field();
-  const d = wagon(s);
-  put(s, 0, 6, d.x, d.y);
-  run(s, 8);
-  const c = JSON.parse(JSON.stringify(s));
-  run(s, 20);
-  run(c, 20);
-  expect.soft(Sim.mark(s), 'a war saved with a wagon on the road goes on exactly alike').toBe(Sim.mark(c));
-});
-
-test('a rival wall holds it up', () => {
-  const road = (n, o, teams) => {
-    const s = field(teams ? 4 : 2, teams);
-    const d = wagon(s);
-    const b = base(s, 0);
-    const l = hyp(b.x - d.x, b.y - d.y);
-    const u = (b.x - d.x) / l;
-    const v = (b.y - d.y) / l;
-    const x = d.x + u * 90;
-    const y = d.y + v * 90;
-    put(s, 0, n, d.x, d.y);
-    if (o >= 0) {
-      s.walls.push({
-        id: s.next++,
-        o,
-        x1: x - v * 20,
-        y1: y + u * 20,
-        x2: x + v * 20,
-        y2: y - u * 20,
-        hp: R.wall.hp,
-      });
-    }
-    return { s, d, x, y, u, v };
-  };
-  const secs = (r) => {
-    let t = 0;
-    while ((r.d.x - r.x) * r.u + (r.d.y - r.y) * r.v < 25 && t < 120) {
-      run(r.s, 0.1);
-      t += 0.1;
-    }
-    return t;
-  };
-  const free = secs(road(10, -1));
-  const ten = secs(road(10, 1));
-  const four = secs(road(4, 1));
-  expect
-    .soft(
-      ten > free + 5 && ten < free + 20 && four > ten + 5 && four < 60,
-      `a rival wall holds a wagon up for ${(ten - free).toFixed(0)} s with ten beside it, ${(four - free).toFixed(0)} s with four`,
-    )
-    .toBeTruthy();
-  expect
-    .soft(
-      Math.abs(secs(road(10, 0)) - free) < 0.5 &&
-        Math.abs(secs(road(10, 1, [0, 0, 1, 1])) - secs(road(10, -1, [0, 0, 1, 1]))) < 0.5,
-      "your own walls and a teammate's let it through",
-    )
-    .toBeTruthy();
-  const r = road(6, 1);
-  const home = put(r.s, 1, 8, r.d.x + r.v * 200, r.d.y - r.u * 200);
-  run(r.s, 14);
-  expect
-    .soft(
-      r.s.troops.some((t) => home.includes(t.id) && hyp(t.x - t.tx, t.y - t.ty) > 40) ||
-        Sim.troopCount(r.s, 0) < 6,
-      'whoever built it comes to see who is at their wall',
-    )
-    .toBeTruthy();
-  const h = road(6, 1);
-  while (!h.d.bar) run(h.s, 0.1);
-  const c = JSON.parse(JSON.stringify(h.s));
-  run(h.s, 20);
-  run(c, 20);
-  expect.soft(Sim.mark(h.s), 'a war saved at a roadblock goes on exactly alike').toBe(Sim.mark(c));
-});
-
-test('it only comes down where it should', () => {
-  let bad = 0;
-  for (const [k, n] of [
-    ['mission', 4],
-    ['coach', 4],
-    ['', 3],
-  ]) {
-    const s = field(n);
-    if (k) s[k] = { id: 'x' };
-    s.nextDrop = 1;
-    for (let i = 0; i < 30 * 45 * 8; i++) {
-      s.ev.length = 0;
-      Sim.step(s, H);
-      bad += s.drops.some((d) => d.k === 'wagon');
-      s.drops.length = 0;
-    }
+describe('a wall across its way', () => {
+  interface Roadblock {
+    s: State;
+    wagon: Drop;
+    /** The way home, one unit long. */
+    way: Point;
+    /** The middle of the wall, or where it would be. */
+    middle: Point;
   }
-  expect.soft(bad, 'none comes down in the campaign, the first war or with three players').toBeFalsy();
+  /** So many troops walk a wagon to the base of player 0, and 90 further on there is a wall of `wallOwner`, if anybody. */
+  function roadblock(count: number, wallOwner: PlayerId | null, teams?: number[]): Roadblock {
+    const { s, wagon } = plainWithWagon(teams && { players: teams.length, teams });
+    const base: Struct = baseOf(s, 0);
+    const length = lengthOf(base.x - wagon.x, base.y - wagon.y);
+    const way: Point = [(base.x - wagon.x) / length, (base.y - wagon.y) / length];
+    const [alongX, alongY] = way;
+    const x = wagon.x + alongX * 90;
+    const y = wagon.y + alongY * 90;
+    gather(s, 0, count, wagon);
+    if (wallOwner !== null) {
+      Sim.addWall(s, wallOwner, x - alongY * 20, y + alongX * 20, x + alongY * 20, y - alongX * 20);
+    }
+    return { s, wagon, way, middle: [x, y] };
+  }
+
+  /** How many seconds it takes until the wagon is 25 past the wall, or 120 at most. */
+  function secondsToPass(count: number, wallOwner: PlayerId | null, teams?: number[]) {
+    const { s, wagon, way, middle } = roadblock(count, wallOwner, teams);
+    const past = () => (wagon.x - middle[0]) * way[0] + (wagon.y - middle[1]) * way[1];
+    let steps = 0;
+    run(s, 120, () => {
+      steps++;
+      return past() >= 25;
+    });
+    return steps / SECOND;
+  }
+
+  test('a rival one holds it up, for longer with fewer beside it', () => {
+    const free = secondsToPass(10, null);
+    const withTen = secondsToPass(10, 1);
+    const withFour = secondsToPass(4, 1);
+
+    expect(withTen).toBeGreaterThan(free + 5);
+    expect(withTen).toBeLessThan(free + 20);
+    expect(withFour).toBeGreaterThan(withTen + 5);
+    expect(withFour).toBeLessThan(60);
+  });
+
+  test.each([
+    { whose: 'your own', wallOwner: 0, teams: undefined },
+    { whose: "a teammate's", wallOwner: 1, teams: TWO_TEAMS },
+  ])('$whose lets it through', ({ wallOwner, teams }) => {
+    const free = secondsToPass(10, null, teams);
+
+    expect(Math.abs(secondsToPass(10, wallOwner, teams) - free)).toBeLessThan(0.5);
+  });
+
+  test('whoever built it comes to see who is at their wall', () => {
+    const { s, wagon, way } = roadblock(6, 1);
+    const [alongX, alongY] = way;
+    const builders = gather(s, 1, 8, { x: wagon.x + alongY * 200, y: wagon.y - alongX * 200 });
+
+    run(s, 14);
+
+    const haveLeftTheirPost = builders.some((troop) => s.troops.includes(troop) && strayed(troop) > 40);
+    const haveFought = Sim.troopCount(s, 0) < 6;
+    expect(haveLeftTheirPost || haveFought).toBe(true);
+  });
+
+  test('a war that is saved while it stands there goes on exactly alike', () => {
+    const { s, wagon } = roadblock(6, 1);
+    run(s, 60, () => !!wagon.bar);
+    expect(wagon.bar).toBeTruthy();
+    const loaded = savedAndLoaded(s);
+
+    run(s, 20);
+    run(loaded, 20);
+
+    expect(Sim.mark(loaded)).toBe(Sim.mark(s));
+  });
 });
 
-test('whole wars between computers', () => {
-  let on = 0;
-  let wagons = 0;
-  let home = 0;
-  let robbed = 0;
-  for (let g = 0; g < 8; g++) {
-    const s = Sim.create({ players: 4, seed: 40 + g, human: false });
-    while (s.over === null && s.day < 25) {
-      s.ev.length = 0;
-      Sim.step(s, H);
-      AI.step(s, H);
-      for (const e of s.ev) {
-        wagons += e.k === 'drop' && e.kind === 'wagon';
-        home += e.k === 'open' && e.kind === 'wagon';
-        robbed += e.k === 'haul' && e.was >= 0 && e.was !== e.o;
+test.each<{ where: string; players: number; war: Partial<Record<'mission' | 'coach', object>> }>([
+  { where: 'in the campaign', players: 4, war: { mission: { id: 'bridge' } } },
+  { where: 'in the first war', players: 4, war: { coach: {} } },
+  { where: 'with three players', players: 3, war: {} },
+])('none comes down $where', ({ players, war }) => {
+  const s = emptyPlain({ players, seed: 7 });
+  Object.assign(s, war);
+  s.nextDrop = 1;
+  const kinds: string[] = [];
+
+  run(s, 8 * RULES.daySeconds, () => {
+    kinds.push(...s.drops.map((drop) => drop.k));
+    s.drops.length = 0;
+  });
+
+  expect(kinds.length).toBeGreaterThan(0);
+  expect(kinds).not.toContain('wagon');
+});
+
+describe('in eight whole wars between computers', () => {
+  const seen = { warsThatEnded: 0, broughtHome: 0, robbedOnTheWay: 0 };
+
+  beforeAll(() => {
+    for (let i = 0; i < 8; i++) {
+      const s = Sim.create({ players: 4, seed: 40 + i, human: false });
+      while (s.over === null && s.day < 25) {
+        const happened = run(s, STEP);
+        AI.step(s, STEP);
+        seen.broughtHome += ofKind(happened, 'open').filter((event) => event.kind === 'wagon').length;
+        seen.robbedOnTheWay += ofKind(happened, 'haul').filter(({ was, o }) => was >= 0 && was !== o).length;
       }
+      if (s.over !== null) seen.warsThatEnded++;
     }
-    on += s.over !== null;
-  }
-  expect
-    .soft(
-      on === 8 && home > 3 && robbed > 0,
-      `eight wars between computers all end: ${wagons} wagons, ${home} brought home, ${robbed} robbed on the way`,
-    )
-    .toBeTruthy();
+  });
+
+  test('all of them end', () => {
+    expect(seen.warsThatEnded).toBe(8);
+  });
+
+  test('some wagons are brought home', () => {
+    expect(seen.broughtHome).toBeGreaterThan(3);
+  });
+
+  test('some are robbed on the way', () => {
+    expect(seen.robbedOnTheWay).toBeGreaterThan(0);
+  });
 });

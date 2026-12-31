@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Maps without a sea, by the checks in shapes.ts.
 import { testShapes } from './shapes.ts';
 
