@@ -2,9 +2,8 @@
 //
 // Pitches are numbers as MIDI has them: 62 is the D above middle C, and 12 more is an octave up. The music counts in steps, each a sixteenth.
 // Moments are seconds on the clock of the audio context, unless a field says otherwise.
-import type { SeenWar } from '../seen.ts';
 import type { SongName, SetName, Song } from '../songs.ts';
-import type { DropId, DropKind, Piece, StructId, StructKind } from '../sim/types.ts';
+import type { DropKind, Piece, StructId, StructKind } from '../sim/types.ts';
 
 // ---- the pieces of music ------------------------------------------------------------
 
@@ -21,8 +20,6 @@ export interface Mood {
   day: number;
   /** The game waits (a menu, the morning), so only a few soft voices play. */
   calm?: boolean;
-  /** What `heat` follows: it jumps with every clash. Only `feed` uses it. */
-  pulse?: number;
   /** Which pieces take turns. Missing means the usual ones. */
   set?: SetName;
   /** How dark it is: a share. */
@@ -199,14 +196,6 @@ export interface Hearing<Detail = unknown> {
 export interface NoiseNotes<Detail = unknown> extends Hearing<Detail> {
   loud?: number;
 }
-/** Makes a noise at a place on the map, unless it is too far away or the same was heard a moment ago. */
-export type MakeNoise = <Name extends NoiseName>(
-  name: Name,
-  x: number,
-  y: number,
-  more?: NoiseNotes<Noises[Name]>,
-) => void;
-
 // ---- the instruments ----------------------------------------------------------------------
 
 /** The parts of the audio graph that the engine is made of, by what `create…` calls them. */
@@ -266,18 +255,6 @@ export interface Engine {
   fx<Name extends NoiseName>(name: Name, how?: Hearing<Noises[Name]>): void;
 }
 
-/** The orchestra of this page. */
-export interface Player {
-  /** Null until the first tap or key. `engine` comes and goes with it. */
-  context: AudioContext | null;
-  engine: Engine | null;
-  /** The player wants sound. */
-  isWanted: boolean;
-  /** The next step to play, and when it begins. */
-  step: number;
-  nextStepAt: number;
-}
-
 // ---- listening to the war --------------------------------------------------------------------
 
 /** Where the camera is and how the war is being shown. */
@@ -293,25 +270,4 @@ export interface Listening {
   H?: number;
   /** How many times as fast as usual the war goes, 0 when it stands still. */
   speed?: number;
-}
-/** What was true of the war a moment ago, to notice what changes without an event. */
-export interface Ear {
-  /** The war it listens to. It starts afresh with another. */
-  s: SeenWar;
-  /** Seconds of listening so far. Missing until the first frame. */
-  now?: number;
-  /** When each noise was last made, on that clock. */
-  last: Partial<Record<NoiseName, number>>;
-  /** How many parts of its dial you have filled, for each building and crate, and -1 where it is not you. */
-  dial: Map<StructId | DropId, number>;
-  /** The crates that have touched down. */
-  landed: Set<DropId>;
-  /** The hour of the war. */
-  hour: number;
-  /** The mission's foe has called troops together. */
-  band: boolean;
-  /** When to look round again (`survey`), on the clock `now`. */
-  next: number;
-  /** Nothing uses it. */
-  near: Record<never, never>;
 }

@@ -16,13 +16,12 @@
 //   answers.ts, noises.ts, touches.ts, air.ts    the four ways to make a sound
 //   band.ts             which piece plays, and what everybody plays of it
 //   engine.ts           all of that together, on one audio context
-//   mood.ts             what the score goes by
 //   player.ts           the orchestra of this page
-//   listening.ts        what is heard of the war
+//   hearing.ts, mood.ts, ear.ts    how loud a noise is from here, what the score goes by, what a listener remembers
+//   heard-events.ts, melee.ts, unannounced.ts, listening.ts    which sounds the war makes
 import { createEngine } from './music/engine.ts';
 import { feed } from './music/listening.ts';
-import { counts, playSound, orchestra, setSound, wake } from './music/player.ts';
-import type { AccentName, Accents, TouchName, Touches } from './music/types.ts';
+import { counts, orchestra, playAccent, playTouch, setSound, wake } from './music/player.ts';
 
 export type * from './music/types.ts';
 
@@ -37,9 +36,9 @@ export const Music = {
   /** How often each sound has been heard. */
   counts,
   /** An answer in tune, on the next beat. */
-  accent: <Name extends AccentName>(a: Name, k?: Accents[Name]) => playSound('accent', a, k),
+  accent: playAccent,
   /** The player's own hand, at once. */
-  touch: <Name extends TouchName>(a: Name, k?: Touches[Name]) => playSound('touch', a, k),
+  touch: playTouch,
   /** Whether sound is running, as the browser says it, or `none` before the first tap. */
   get state(): AudioContextState | 'none' {
     return orchestra.context ? orchestra.context.state : 'none';
