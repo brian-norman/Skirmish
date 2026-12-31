@@ -10,6 +10,7 @@ paths:
   - "test/unit/stats/**"
   - "test/unit/worker/stat*.ts"
   - "test/pages/online/stats.test.ts"
+  - "test/pages/online/stats/**"
 ---
 
 # Statistics

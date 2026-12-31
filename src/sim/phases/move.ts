@@ -153,7 +153,7 @@ const lookUp = (s: State): Lookups => ({
 
 /**
  * How far apart two can have been when the squares were filled and still push each other now, within 12: nobody goes further in a step than this.
- * Whatever makes troops faster belongs in here, or now and then one is overlooked, too rarely for tools/lab/same.js to notice.
+ * Whatever makes troops faster belongs in here, or now and then one is overlooked, too rarely for tools/lab/same.ts to notice.
  */
 const reachAfterStep = (s: State, dt: number) =>
   12.1 +

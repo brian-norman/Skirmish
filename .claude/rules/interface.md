@@ -12,8 +12,10 @@ paths:
   - "test/unit/guide/**"
   - "test/unit/elements.test.ts"
   - "test/pages/play.test.ts"
+  - "test/pages/play/**"
   - "test/pages/feel.test.ts"
   - "test/pages/walls.test.ts"
+  - "test/pages/walls/**"
 ---
 
 # Input, menus and the rules page

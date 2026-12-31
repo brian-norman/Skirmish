@@ -5,6 +5,7 @@ paths:
   - "test/unit/ai/**"
   - "test/wars/cast.test.ts"
   - "tools/lab/brains.ts"
+  - "tools/lab/brains/**"
   - "tools/lab/cast.ts"
   - "tools/lab/tune.ts"
 ---

@@ -86,15 +86,8 @@ const debugGlobals = ['globalThis', 'window', 'self'].flatMap((object) =>
   })),
 );
 
-// What some page tests keep on the page for themselves, set with `self.name = …` and then read by its bare name.
+// What warp.ts puts on the page of a test, which reads it by its bare name. Whatever else a test keeps there is reached as `self.name`.
 const SET_BY_TESTS = {
-  'test/pages/feel.test.ts': ['buzzes', 'locks', 'pasts', 'copies'],
-  'test/pages/music.test.ts': ['measure'],
-  'test/pages/online/cases.ts': ['__cut', '__fingers', '__said', '__stop', '__was', '__wire'],
-  'test/pages/online/table.ts': ['__log', '__said', '__stop'],
-  'test/pages/online/relay.test.ts': ['__copied'],
-  'test/pages/online/stats.test.ts': ['__fall'],
-  'test/pages/walls.test.ts': ['C'],
   'test/support/warp.ts': ['__wait'],
 };
 
@@ -104,22 +97,26 @@ const globals = (names: string[], access: 'readonly' | 'writable') =>
 // ---- front doors -----------------------------------------------------------
 // An area of the game is one file and the folder of the same name behind it, and the file says what others may use: `src/sim.ts` is the front
 // door of `src/sim/`. So the folder can be rearranged without looking further than its door. Types are free, as they are gone when anything runs.
-// The tests of an area may look inside, and so may the area itself. `net` is not among them, because
-// relay-client.ts uses its clock.
+// The tests of an area may look inside, and so may the area itself.
 const AREAS = [
-  ...['sim', 'ai', 'campaign', 'coach', 'tutorial', 'render'],
+  ...['sim', 'ai', 'campaign', 'coach', 'tutorial', 'net', 'render'],
   ...['music', 'songs', 'faces', 'guide', 'stats'],
 ];
 /** Files behind a door that hold nothing but types, besides `types.ts`. */
 const ONLY_TYPES: Record<string, string[]> = { campaign: ['state'] };
-/** Files that may use one thing more, on purpose: these know nothing of the page, which render.ts does. */
-const SIDE_DOORS = [{ files: ['src/main/player-names.ts', 'src/main/hud-words.ts'], opens: 'palette' }];
+/** Files that may use something more, on purpose. */
+const SIDE_DOORS = [
+  // These know nothing of the page, which render.ts does.
+  { files: ['src/main/player-names.ts', 'src/main/hud-words.ts'], opens: ['palette'] },
+  // The line to the server, which net.ts itself is built on.
+  { files: ['src/relay-client.ts'], opens: ['clock', 'limits'] },
+];
 /** What `no-restricted-imports` is given: what must not be imported, as in .gitignore. */
 type Restrictions = [severity: 'error', what: { patterns: { group: string[]; message: string }[] }];
-/** Forbids what is behind the doors of these areas. `from`: how an import from there gets to them. `opens`: one more file that may be used. */
-function closedDoors(from: 'src/' | '', areas: string[], opens?: string) {
+/** Forbids what is behind the doors of these areas. `from`: how an import from there gets to them. `opens`: more files that may be used. */
+function closedDoors(from: 'src/' | '', areas: string[], opens: string[] = []) {
   const patterns = areas.map((area) => {
-    const free = ['types', ...(ONLY_TYPES[area] ?? []), ...(opens ? [opens] : [])];
+    const free = ['types', ...(ONLY_TYPES[area] ?? []), ...opens];
     return {
       group: [`**/${from}${area}/**`, ...free.map((name) => `!**/${from}${area}/${name}.ts`)],
       message: `This is behind the front door. Import it from src/${area}.ts, and add it there if it is missing.`,
@@ -128,15 +125,6 @@ function closedDoors(from: 'src/' | '', areas: string[], opens?: string) {
   const restrictions: Restrictions = ['error', { patterns }];
   return { 'no-restricted-imports': restrictions };
 }
-
-// ---- still to be cleaned up ------------------------------------------------
-// The rules that older files break, each off for exactly those files. A file that has been cleaned up leaves its list, and nothing is ever
-// added: a new file keeps every rule. To see what is left of one, take it out and run npm run lint.
-const NOT_YET = {
-  'no-sequences': ['.claude/skills/run-skirmish/driver.js'],
-  'no-shadow': ['.claude/skills/run-skirmish/driver.js'],
-  'id-length': ['.claude/skills/run-skirmish/driver.js'],
-};
 
 export default defineConfig({
   jsPlugins: ['./tools/lint-rules.ts'],
@@ -259,6 +247,5 @@ export default defineConfig({
       files: [file],
       globals: globals(names, 'writable'),
     })),
-    ...Object.entries(NOT_YET).map(([rule, files]) => ({ files, rules: { [rule]: 'off' as const } })),
   ],
 });

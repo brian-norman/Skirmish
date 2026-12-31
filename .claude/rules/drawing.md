@@ -6,7 +6,9 @@ paths:
   - "src/seen.ts"
   - "test/unit/render/**"
   - "tools/lab/frames.ts"
+  - "tools/lab/frames/**"
   - "tools/lab/pictures.ts"
+  - "tools/lab/pictures/**"
 ---
 
 # Drawing

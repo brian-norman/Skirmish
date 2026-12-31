@@ -1,6 +1,5 @@
 // Wars that are set up by hand, for the tests that watch whole scenes: a real country made level and empty, armies put where they are wanted,
 // and time run on. A single phase of a step has smaller scenes of its own, in test/unit/sim/phases/field.ts.
-import { lengthOf } from '../../src/sim/exact-math.ts';
 import * as Sim from '../../src/sim.ts';
 import type {
   CreateOptions,
@@ -126,6 +125,9 @@ export const send = (s: State, owner: PlayerId, troops: Troop[], [x, y]: Point) 
   );
 
 export const troopsOf = (s: State, owner: PlayerId) => s.troops.filter((troop) => troop.o === owner);
+
+/** The length of the way (x, y), worked out as the simulation does it. */
+const lengthOf = (x: number, y: number) => Math.sqrt(x * x + y * y);
 
 export const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   lengthOf(a.x - b.x, a.y - b.y);

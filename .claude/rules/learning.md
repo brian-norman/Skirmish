@@ -17,7 +17,9 @@ paths:
   - "test/unit/first-war*"
   - "test/unit/practice-map*"
   - "test/pages/first.test.ts"
+  - "test/pages/first/**"
   - "test/pages/lesson.test.ts"
+  - "test/pages/lesson/**"
 ---
 
 # Learning to play

@@ -1,8 +1,11 @@
 ---
 paths:
   - "tools/lab/lab.ts"
+  - "tools/lab/lab/**"
   - "tools/lab/metrics.ts"
+  - "tools/lab/metrics/**"
   - "tools/lab/strategies.ts"
+  - "tools/lab/strategies/**"
   - "tools/lab/improve.ts"
   - "tools/lab/balance.ts"
 ---

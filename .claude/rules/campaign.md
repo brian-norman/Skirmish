@@ -9,8 +9,10 @@ paths:
   - "test/unit/campaign/**"
   - "test/unit/faces/**"
   - "test/pages/campaign.test.ts"
+  - "test/pages/campaign/**"
   - "test/wars/missions.test.ts"
   - "tools/lab/missions.ts"
+  - "tools/lab/missions/**"
 ---
 
 # The campaign

@@ -8,6 +8,7 @@ paths:
   - "test/unit/music/**"
   - "test/unit/songs/**"
   - "test/pages/music.test.ts"
+  - "test/pages/music/**"
 ---
 
 # Sound

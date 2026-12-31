@@ -27,7 +27,7 @@ To check a change, use the `verify` skill. To play the running game and take scr
 ## How it fits together
 
 - **The simulation is the centre.** `Sim.create()` returns a plain JSON state `s`, and `Sim.step(s, 1/30)` advances it. All balance numbers are in `RULES` (`src/sim/rules.ts`).
-- **Every area is a file with a folder behind it:** `src/<area>.ts` is its public face, and its header maps `src/<area>/`. From outside, use the face, and take types from `src/<area>/types.ts`. The linter insists on it for the simulation, because the lab swaps `src/sim.ts` for another commit's to compare them.
+- **Every area is a file with a folder behind it:** `src/<area>.ts` is its public face, and its header maps `src/<area>/`. From outside, use the face, and take types from `src/<area>/types.ts`. The linter insists on it for every area but `main`, and lists the few files that may do more (`SIDE_DOORS` in `oxlint.config.ts`). An area's own tests, in `test/unit/<area>/`, may look inside. The lab swaps `src/sim.ts` for another commit's to compare them.
 - **Everyone uses the same commands**, whether from a finger, the network or the AI. People's go through `Sim.apply(s, pid, cmd)`, which must treat its input as untrusted.
 - **Online play is lockstep.** Every browser runs the same simulation and only commands travel. The server keeps the clock and never waits for a player.
 - **Everything else reacts to events.** The simulation pushes them with `emit(s, kind, data)` into `s.ev`. The drawing, the sound and the page read them each frame, then `src/main/loop.ts` empties the list.
@@ -35,7 +35,7 @@ To check a change, use the `verify` skill. To play the running game and take scr
 - **What the page can work out without the browser** is in files under `src/main/` that load in Node (`*-words.ts`, `wall-plan.ts`, `camera-maths.ts`…) and have unit tests. The file that touches the page calls them.
 - **`debug.ts` puts the modules and `__game` on `globalThis`** for the tests and the console. The game itself never reads them there.
 - **Node runs the `.ts` files as they are,** by leaving the types out, so tests and tools need no build. Use only types that can be left out: no enums, namespaces or parameter properties. What the tests load in Node must not touch the page while it loads.
-- **Types and the linter's rules hold everywhere.** Never switch either off for a whole file.
+- **Every `.ts` file has strict types, and the linter's rules hold everywhere.** Never switch either off for a whole file. Only the limits on length are off for tests.
 
 ## Never break these
 

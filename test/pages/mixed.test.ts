@@ -1,5 +1,5 @@
 // While an update spreads, a browser can be given a page without the files that belong to it, and must sort itself out. And the build
-// in tools/build.js must be safe to run at any time, as several copies of wrangler do.
+// in tools/build.ts must be safe to run at any time, as several copies of wrangler do.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
