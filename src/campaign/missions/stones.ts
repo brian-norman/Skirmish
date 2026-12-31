@@ -1,5 +1,6 @@
 // A hand with the stones: hold the quarries while the Mason builds a bridge.
-import type { Point } from '../../sim/types.ts';
+import * as Sim from '../../sim.ts';
+import type { Bridge, MissionWar, Point } from '../../sim/types.ts';
 import { costumesAt, nameTags } from '../costumes.ts';
 import { endMission } from '../ending.ts';
 import { weOwnBuildingAt, ownsBuildingAt } from '../holdings.ts';
@@ -26,6 +27,15 @@ const STONE_NEEDED = 8;
 /** The day by which the bridge is due: Saturday, as 0 is Monday. */
 const DEADLINE = 5;
 
+const PLAYER_BASE: Point = [210, 720];
+const MAGPIE_BASE: Point = [500, 150];
+/** The Mason's base, across the river. */
+const MASON_BASE: Point = [1490, 540];
+/** A grey barracks south of the player. */
+const FREE_BARRACKS: Point = [470, 900];
+/** The bridge that the Mason builds. */
+const NEW_BRIDGE: Bridge = [860, 525, 1, 0];
+
 export const stonesMission: MissionDefinition<'stones'> = {
   id: 'stones',
   push: 1.4,
@@ -44,50 +54,59 @@ export const stonesMission: MissionDefinition<'stones'> = {
   build(color, seed, push) {
     const s = blankMission(stonesMission, 1700, 1050, color, seed, push);
     layFloodedRiver(s);
-    s.bridges = s.bridges.slice(1);
-    addBase(s, ME, 210, 720, 20);
-    addBase(s, FOE, 500, 150, 18 * push);
-    addBase(s, FIRST_PAL, 1490, 540, 16);
-    addBarracks(s, -1, QUARRIES);
-    addBarracks(s, -1, [[470, 900]]);
+    s.bridges = s.bridges.slice(1); // the big one is not there yet
+    addBase(s, ME, ...PLAYER_BASE, 20);
+    addBase(s, FOE, ...MAGPIE_BASE, 18 * push);
+    addBase(s, FIRST_PAL, ...MASON_BASE, 16);
+    addBarracks(s, Sim.NOBODY, [...QUARRIES, FREE_BARRACKS]);
     s.mission.stone = 0;
     return s;
   },
   step(s, dt, push) {
-    const M = s.mission;
-    const n = QUARRIES.filter((p) => weOwnBuildingAt(s, p)).length;
-    M.stone += (n * dt) / DAY;
-    speakOnce(s, 'hello', 'mason', "Nine o'clock. We begin.");
-    if (n === 3) speakOnce(s, 'three', 'mason', 'Three quarries. You are quick.', 'glad');
-    if (QUARRIES.some((p) => ownsBuildingAt(s, FOE, p))) {
-      speakOnce(s, 'lost', 'magpie', 'It is only a rock. Or forty.', 'glad');
-    }
-    if (M.stone > STONE_NEEDED / 4) speakOnce(s, 'quarter', 'mason', 'Measure twice. Get wet once.');
-    if (M.stone > STONE_NEEDED / 2) speakOnce(s, 'half', 'mason', 'Half a bridge is a pier.', 'glad');
-    if (M.stone > STONE_NEEDED * 0.75) speakOnce(s, 'twin', 'mason', 'My twin keeps bees. I keep walls.');
-    if (s.t > DAY) speakOnce(s, 'chair', 'magpie', 'Got the chair yet? I had that chair.');
-    if (s.day === DEADLINE - 1) {
-      once(s, 'last', () => announce(s, 'Friday. The Duchess wants her bridge at dawn', FOE, true));
-    }
+    const quarriesHeld = countQuarries(s);
+    s.mission.stone += (quarriesHeld * dt) / DAY;
+    tellTheStory(s, quarriesHeld);
     flock(s, push, { from: 0.5, most: 1 + (s.day >> 1), cap: 13 + s.day * 5, edge: 1.3 });
-    if (M.stone >= STONE_NEEDED) {
-      s.bridges = [[860, 525, 1, 0], ...s.bridges];
+    if (s.mission.stone >= STONE_NEEDED) {
+      s.bridges = [[...NEW_BRIDGE], ...s.bridges];
       endMission(s, true);
     } else if (s.day >= DEADLINE) endMission(s, false, 'Saturday, and it is still a pier.');
   },
-  goal: (s) => {
-    const n = QUARRIES.filter((p) => weOwnBuildingAt(s, p)).length;
-    const d = DEADLINE - s.t / DAY;
+  goal(s) {
+    const daysToGo = DEADLINE - s.t / DAY;
     return {
-      text: `Hold the quarries: ${n} of 3`,
+      text: `Hold the quarries: ${countQuarries(s)} of ${QUARRIES.length}`,
       k: s.mission.stone / STONE_NEEDED,
-      foe: 1 - d / DEADLINE,
-      foeText: `Bridge is due in ${daysLeft(d)}`,
+      foe: 1 - daysToGo / DEADLINE,
+      foeText: `Bridge is due in ${daysLeft(daysToGo)}`,
     };
   },
   marks: (s) => [
-    ...QUARRIES.filter((p) => !weOwnBuildingAt(s, p)).map((p) => ({ at: p, r: 46 })),
+    ...QUARRIES.filter((quarry) => !weOwnBuildingAt(s, quarry)).map((quarry) => ({ at: quarry, r: 46 })),
     ...nameTags(s, QUARRIES, 'Quarry'),
   ],
   won: ['mason', 'That will stand a hundred years. Good hands, you have.', 'glad'],
 };
+
+/** How many of the three quarries the player and the Mason have. */
+const countQuarries = (s: MissionWar<'stones'>) =>
+  QUARRIES.filter((quarry) => weOwnBuildingAt(s, quarry)).length;
+
+/** What is said while the bridge grows. */
+function tellTheStory(s: MissionWar<'stones'>, quarriesHeld: number) {
+  const { stone } = s.mission;
+  speakOnce(s, 'hello', 'mason', "Nine o'clock. We begin.");
+  if (quarriesHeld === QUARRIES.length) {
+    speakOnce(s, 'three', 'mason', 'Three quarries. You are quick.', 'glad');
+  }
+  if (QUARRIES.some((quarry) => ownsBuildingAt(s, FOE, quarry))) {
+    speakOnce(s, 'lost', 'magpie', 'It is only a rock. Or forty.', 'glad');
+  }
+  if (stone > STONE_NEEDED / 4) speakOnce(s, 'quarter', 'mason', 'Measure twice. Get wet once.');
+  if (stone > STONE_NEEDED / 2) speakOnce(s, 'half', 'mason', 'Half a bridge is a pier.', 'glad');
+  if (stone > STONE_NEEDED * 0.75) speakOnce(s, 'twin', 'mason', 'My twin keeps bees. I keep walls.');
+  if (s.t > DAY) speakOnce(s, 'chair', 'magpie', 'Got the chair yet? I had that chair.');
+  if (s.day === DEADLINE - 1) {
+    once(s, 'last', () => announce(s, 'Friday. The Duchess wants her bridge at dawn', FOE, true));
+  }
+}
