@@ -461,14 +461,13 @@ const grove = (x: number, y: number, r: number): Circle[] =>
     [x + r * 0.1, y - r * 0.85, r * 0.65],
   ].map((c) => c.map(Math.round) as Circle); // still three numbers
 function start<Id extends MissionId>(
-  id: Id,
+  M: MissionDefinition<Id>,
   w: number,
   h: number,
   color: number,
   seed: number,
   push: number,
 ): MissionWar<Id> {
-  const M = find(id)!;
   const cast = [M.foe, ...(M.pals || M.rivals || [])];
   const s = Sim.blank({
     players: 1 + cast.length,
@@ -480,7 +479,7 @@ function start<Id extends MissionId>(
   s.scripted = true;
   s.nextDrop = 1e9;
   // The notes that this mission starts with are still missing: its `build` puts them there before anyone looks.
-  s.mission = { id, said: [] } as Mission;
+  s.mission = { id: M.id, said: [] } as Mission;
   if (M.pals) s.teams = true;
   return enlist(s as MissionWar<Id>, M, cast, push); // just made so, by the same id
 }
@@ -1198,7 +1197,7 @@ const cratesMission: MissionDefinition<'crates'> = {
   how: 'Stand in the ring until the dial fills. Set off while the crate is still in the air.',
   tip: 'Only the crate matters. Send everyone near it at once, and be there when it lands.',
   build(color, seed, push) {
-    const s = start('crates', 1500, 1050, color, seed, push);
+    const s = start(cratesMission, 1500, 1050, color, seed, push);
     s.hills = [[750, 525, 105]];
     s.woods = [...grove(500, 215, 50), ...grove(1010, 850, 50), ...grove(330, 900, 42)];
     base(s, ME, 210, 600, 16);
@@ -1267,7 +1266,7 @@ const postsMission: MissionDefinition<'posts'> = {
   how: 'The Magpie strips any post she holds, and you lose once her sack is full. She cannot see troops hidden in woods.',
   tip: 'Keep a guard at every door, and send help as soon as the Magpie sets out.',
   build(color, seed, push) {
-    const s = start('posts', 1700, 1200, color, seed, push);
+    const s = start(postsMission, 1700, 1200, color, seed, push);
     valley(s);
     base(s, ME, ...HOUSE, 10);
     base(s, FOE, ...NEST, 16 * push);
@@ -1332,7 +1331,7 @@ const teaMission: MissionDefinition<'tea'> = {
   how: 'Troops beside the trolley walk it along. Never leave it alone with the Magpie.',
   tip: 'Walk with a crowd, not four. A few troops ahead see trouble coming.',
   build(color, seed, push) {
-    const s = start('tea', 1700, 1100, color, seed, push);
+    const s = start(teaMission, 1700, 1100, color, seed, push);
     s.hills = [
       [860, 470, 85],
       [1130, 760, 85],
@@ -1443,7 +1442,7 @@ const hillMission: MissionDefinition<'hill'> = {
   how: `Their wall only faces you, so walk round it. If they get ${TOWER} clear days up there, the tower stands.`,
   tip: 'Gather to one side of the wall first. Then climb together, not in dribs and drabs.',
   build(color, seed, push) {
-    const s = start('hill', 1600, 1100, color, seed, push);
+    const s = start(hillMission, 1600, 1100, color, seed, push);
     ridge(s);
     base(s, ME, 240, 640, 14);
     base(s, FOE, 1370, 440, 16 * push);
@@ -1531,7 +1530,7 @@ const stonesMission: MissionDefinition<'stones'> = {
   how: 'Each quarry you hold sends stone, so take all three. Be done by Saturday.',
   tip: 'Three quarries, three guards. Move whoever stands idle at home.',
   build(color, seed, push) {
-    const s = start('stones', 1700, 1050, color, seed, push);
+    const s = start(stonesMission, 1700, 1050, color, seed, push);
     flood(s);
     s.bridges = s.bridges.slice(1);
     base(s, ME, 210, 720, 20);
@@ -1595,7 +1594,7 @@ const honeyMission: MissionDefinition<'honey'> = {
   how: 'By day the whole swarm flies out at you. By night it sleeps. Be done before Saturday.',
   tip: 'Gather beside a hive at dusk, strike in the dark, and leave a few behind.',
   build(color, seed, push) {
-    const s = start('honey', 1700, 1200, color, seed, push);
+    const s = start(honeyMission, 1700, 1200, color, seed, push);
     grove2(s);
     wall(s, FOE, oldWall());
     base(s, ME, ...LODGE, 24);
@@ -1660,7 +1659,7 @@ const parcelsMission: MissionDefinition<'parcels'> = {
   how: 'Too heavy to open. Stand by a wagon and your troops walk it home. Chase off a crew, and it is yours.',
   tip: 'Let the Magpie do the work: wait by the dots, and rob them near your side.',
   build(color, seed, push) {
-    const s = start('parcels', 1600, 1150, color, seed, push);
+    const s = start(parcelsMission, 1600, 1150, color, seed, push);
     s.river = [
       [800, -90],
       [790, 80],
@@ -1761,7 +1760,7 @@ const kingMission: MissionDefinition<'king'> = {
   how: 'Everyone for themselves. Take a building from whoever wears the crown, and troops join you at once.',
   tip: 'Take the grey posts early. Rob the crown when it is close, and guard your posts once it is yours.',
   build(color, seed, push) {
-    const s = start('king', 1800, 1300, color, seed, push);
+    const s = start(kingMission, 1800, 1300, color, seed, push);
     s.scripted = false;
     s.nextDrop = 12;
     s.lakes = [round(900, 650, 135)];
@@ -1865,7 +1864,7 @@ const bridgeMission: MissionDefinition<'bridge'> = {
   how: 'Hold both ends at the same time. There is an old footbridge up north. Nobody can wade the flood.',
   tip: 'Gather a big party for each end. Leave guards behind on the first.',
   build(color, seed, push) {
-    const s = start('bridge', 1700, 1050, color, seed, push);
+    const s = start(bridgeMission, 1700, 1050, color, seed, push);
     flood(s);
     base(s, PAL, 200, 330, 16);
     base(s, ME, 210, 720, 26);
@@ -1968,7 +1967,7 @@ const siegeMission: MissionDefinition<'siege'> = {
   how: 'The Major charges at eight and at four. Far outnumbered, you make a last stand: an extra die near your base.',
   tip: 'Bring everyone home before eight and four. A castle beside the base helps them most.',
   build(color, seed, push) {
-    const s = start('siege', 1700, 1200, color, seed, push);
+    const s = start(siegeMission, 1700, 1200, color, seed, push);
     valley(s);
     s.players[PAL].team = PAL; // the Magpie has yet to pick a side
     base(s, ME, ...HOUSE, 16);
@@ -2063,7 +2062,7 @@ const pantryMission: MissionDefinition<'pantry'> = {
   how: `Open all ${CACHE.length} stashes. The Major marches out at noon, which is a good time to call.`,
   tip: 'One stash at a time, with everyone. Walk round to the side with no wall.',
   build(color, seed, push) {
-    const s = start('pantry', 1900, 1300, color, seed, push);
+    const s = start(pantryMission, 1900, 1300, color, seed, push);
     s.river = [
       [830, -90],
       [850, 120],
@@ -2214,7 +2213,7 @@ const towerMission: MissionDefinition<'tower'> = {
   how: `It takes ${SPIRE} days with nobody else up there. The Major charges the top at eight and at four.`,
   tip: 'Be on top, in numbers, before each charge. A castle up there helps.',
   build(color, seed, push) {
-    const s = start('tower', 1600, 1100, color, seed, push);
+    const s = start(towerMission, 1600, 1100, color, seed, push);
     ridge(s);
     base(s, ME, 240, 640, 22);
     base(s, FOE, 1370, 440, 18 * push);
@@ -2301,7 +2300,7 @@ const orchardMission: MissionDefinition<'orchard'> = {
   how: 'The camps attack the twins at noon, harder every day. A camp you take sends nobody.',
   tip: 'Go early: the camps grow every day. Walk round the wall and hit one with everyone.',
   build(color, seed, push) {
-    const s = start('orchard', 1700, 1200, color, seed, push);
+    const s = start(orchardMission, 1700, 1200, color, seed, push);
     const [MASON, BEES] = [PAL, PAL + 1];
     grove2(s);
     wall(s, MASON, oldWall());
@@ -2398,7 +2397,7 @@ const mailMission: MissionDefinition<'mail'> = {
   how: 'The dots show where a coach is going. Beat its guard, stand by it, and it comes home with you instead.',
   tip: 'Hide in the trees beside the road, let them walk past, and hit them from behind.',
   build(color, seed, push) {
-    const s = start('mail', 1900, 1300, color, seed, push);
+    const s = start(mailMission, 1900, 1300, color, seed, push);
     s.hills = [
       [1180, 640, 95],
       [430, 620, 80],
@@ -2497,7 +2496,7 @@ const paradeMission: MissionDefinition<'parade'> = {
   how: 'They cross the bridges from east to west, and never look at the trees. Hide there and strike first.',
   tip: 'Put a crowd at each bridge, in the trees, before the drums start.',
   build(color, seed, push) {
-    const s = start('parade', 1900, 1100, color, seed, push);
+    const s = start(paradeMission, 1900, 1100, color, seed, push);
     s.wade = 0.15;
     s.river = [
       [1290, -90],
@@ -2620,7 +2619,7 @@ const medalMission: MissionDefinition<'medal'> = {
   how: 'The Major will not take a step while the road ahead is blocked. Clear it, and mind who follows.',
   tip: 'Clear the road well ahead of the Major, and keep a guard behind.',
   build(color, seed, push) {
-    const s = start('medal', 1800, 1100, color, seed, push);
+    const s = start(medalMission, 1800, 1100, color, seed, push);
     const OLD = PAL + 1;
     s.hills = [
       [1010, 560, 95],
@@ -2733,7 +2732,7 @@ const crowningMission: MissionDefinition<'crowning'> = {
   how: `She already wears it, so every manor you take brings ${RULES.crown.barracks} troops over to you. Her army comes to take one back each morning.`,
   tip: 'Begin with the nearest. Each brings you the troops for the next, so do not stop to rest.',
   build(color, seed, push) {
-    const s = start('crowning', 1900, 1250, color, seed, push);
+    const s = start(crowningMission, 1900, 1250, color, seed, push);
     s.crown = FOE;
     s.players[FOE].pace! *= 1.3;
     s.hills = [
@@ -2836,7 +2835,7 @@ const hammerMission: MissionDefinition<'hammer'> = {
   how: "The Mason's hammer falls at every dawn. Hold its ring, and for a day walls break four times as fast. Hers mend overnight.",
   tip: 'Be in the ring at dawn with everyone, then go straight for a gatehouse while the hammer lasts. Leave a guard in each.',
   build(color, seed, push) {
-    const s = start('hammer', 1700, 1150, color, seed, push);
+    const s = start(hammerMission, 1700, 1150, color, seed, push);
     s.scripted = false;
     s.final = 0;
     s.siegeAt = DAY;
@@ -2968,7 +2967,7 @@ const masterpieceMission: MissionDefinition<'masterpiece'> = {
   how: 'Your friends march at noon: march with them. From Thursday her guard calls every morning. On Sunday the wall is mended.',
   tip: 'Meet her guard at home each morning. Then go for the palace with a full army, at noon.',
   build(color, seed, push) {
-    const s = start('masterpiece', 2100, 1350, color, seed, push);
+    const s = start(masterpieceMission, 2100, 1350, color, seed, push);
     s.nextDrop = DAY * 0.8;
     s.players[FOE].pace! *= 1.6;
     s.crown = FOE;
@@ -3201,7 +3200,7 @@ const fridayMission: MissionDefinition<'friday'> = {
   tip: 'Let them wear each other out. Take grey posts, rob the crown, and be first at the hammer.',
   build(color, seed, push) {
     // a war like any other, on a map that is always the same
-    const M = find('friday')!;
+    const M = fridayMission;
     const cast = [M.foe, ...M.rivals!];
     const s = Sim.create({
       players: 7,
