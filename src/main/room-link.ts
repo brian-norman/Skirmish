@@ -1,6 +1,6 @@
 // The code of a room, and the link that carries it to friends. Nothing here touches the page.
 
-/** How many letters a code has. */
+/** How many letters a code has. The same as in net/limits.ts, which the page does not import: it only knows net.ts. */
 export const CODE_LENGTH = 4;
 
 /** The address of the page with the code of a room filled in. */

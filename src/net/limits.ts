@@ -10,6 +10,9 @@ export const SEATS = 8;
 /** How many colours there are. */
 export const COLORS = 8;
 
+/** How many letters the code of a room has. */
+export const CODE_LENGTH = 4;
+
 /** For how many seconds the world holds still each morning, at most. */
 export const CHOOSE = 15;
 
