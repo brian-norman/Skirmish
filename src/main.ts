@@ -1,22 +1,74 @@
-// @ts-nocheck
 import * as AI from './ai.ts';
 import * as Campaign from './campaign.ts';
+import type { CharacterId, Mood, Speech } from './campaign/state.ts';
 import * as Coach from './coach.ts';
+import type { NoteId, SlipKind } from './coach/types.ts';
 import { expose } from './debug.ts';
 import * as Faces from './faces.ts';
 import * as Guide from './guide.ts';
+import type { Elements } from './main/elements.ts';
+import type {
+  CardOnScreen,
+  CoachOnScreen,
+  Drawing,
+  Fling,
+  Intro,
+  Joint,
+  LessonOnScreen,
+  MapPress,
+  OnlineView,
+  Pinch,
+  Prefs,
+  Press,
+  SavedLesson,
+  SavedLodge,
+  SavedMission,
+  SavedTicket,
+  SavedWar,
+  Saves,
+  WheelZoom,
+  Won,
+} from './main/types.ts';
 import { Music } from './music.ts';
 import { Net } from './net.ts';
+import type { Why } from './net.ts';
+import type { Level, Mode, SeatRow } from './protocol.ts';
 import * as Render from './render.ts';
+import type { Camera, Mark, PieceGhost, PlannedWall, View, WallGhost } from './render/types.ts';
+import type { SeenEvent } from './seen.ts';
 import * as Sim from './sim.ts';
+import type {
+  CoachedWar,
+  Command,
+  DropKind,
+  MissionWar,
+  Obstacle,
+  Piece,
+  PlayerId,
+  Point,
+  Rubble,
+  SavedState,
+  Segment,
+  State,
+  Troop,
+  TroopId,
+  Wall,
+} from './sim/types.ts';
 import { Stats } from './stats.ts';
+import type { War } from './stats.ts';
 import * as Lesson from './tutorial.ts';
 
-const $ = (id) => document.getElementById(id);
+declare global {
+  /** The script `freshness` in index.html puts it there. */
+  var gameStarted: (() => void) | undefined;
+}
+
+// An element of the page by its id. `as`: all of these are there, as main/elements.ts says, and a test looks whether it is right.
+const $ = <Id extends keyof Elements>(id: Id) => document.getElementById(id) as unknown as Elements[Id];
 const { RULES } = Sim;
 const { LINES } = Render;
 const cv = $('map');
-const g = cv.getContext('2d');
+const g = cv.getContext('2d')!;
 const STEP = 1 / 30;
 const SAVE = 'skirmish.v1';
 const PREF = 'skirmish.prefs';
@@ -36,24 +88,25 @@ try {
   }
 } catch {}
 const store = {
-  get(k) {
+  // Taken at its word: only what an older version may have left out is looked at, where it is used. Null when there is nothing.
+  get<Key extends keyof Saves>(k: Key): Saves[Key] | null {
     try {
-      return JSON.parse(localStorage.getItem(k));
+      return JSON.parse(localStorage.getItem(k)!); // null is read as null
     } catch {
       return null;
     }
   },
-  set(k, v) {
+  set<Key extends keyof Saves>(k: Key, v: Saves[Key] | null) {
     try {
       v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v));
     } catch {}
   },
 };
-const prefs = { color: 0, rivals: 3, level: 'normal', tips: 0, sound: true, ...store.get(PREF) };
+const prefs = { color: 0, rivals: 3, level: 'normal', tips: 0, sound: true, ...store.get(PREF) } as Prefs; // the lines that say `prefs.… ??=` add the rest
 prefs.learnt ??= 0; // 1 after the basics of the first war, 2 after the practice map
 prefs.wars ??= prefs.tips || store.get(SAVE) || store.get(WON) ? 9 : 0; // wars started: the first is easy, the first few open with the goal
 
-const KIT = {
+const KIT: Record<Piece, { name: string; about: string }> = {
   barracks: { name: 'Barracks', about: `Trains a troop every ${RULES.barracks.spawnHours} hours` },
   castle: { name: 'Castle', about: 'Nearby troops roll an extra die and keep the best' },
   wall: { name: 'Walls', about: 'Your troops walk through. Rivals must break them' },
@@ -61,7 +114,7 @@ const KIT = {
 };
 // A short buzz, on phones that have one. Never more than one at a time.
 let buzzed = 0;
-const buzz = (p) => {
+const buzz = (p: number | number[]) => {
   const t = performance.now();
   if (demo || view.calm || t - buzzed < 45) return;
   buzzed = t;
@@ -71,26 +124,32 @@ const buzz = (p) => {
 };
 const { icon } = Render;
 // Rows of choices, asked in the menu and again in a room: colours, and names or numbers along a line
-const inks = (id, name, tag) =>
+const inks = (id: 'inks' | 'frInks', name: string, tag: string) =>
   ($(id).innerHTML = LINES.map(
     (l, i) =>
       `<input type="radio" name="${name}" id="${tag}${i}" value="${i}" style="--c:${l.c};--t:${l.on}" aria-label="${l.name}">`,
   ).join(''));
-const stops = (id, name, list) =>
+type Stop = [value: string | number, label: string | number];
+const stops = (id: 'rivals' | 'levels' | 'frBots' | 'frLevels' | 'frModes', name: string, list: Stop[]) =>
   ($(id).innerHTML = list
     .map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`)
     .join(''));
-const HOW = [
+const HOW: Stop[] = [
   ['easy', 'Easy'],
   ['normal', 'Normal'],
   ['hard', 'Hard'],
 ];
 
-let lesson = null;
-let coach = null;
-let glide = null;
-let s;
-let level = 'normal';
+/** The practice map, while it is played. */
+let lesson: LessonOnScreen | null = null;
+/** The first war, while it is played. Then `s.coach` is there, and `s` a `CoachedWar`. */
+let coach: CoachOnScreen | null = null;
+/** Where the camera glides to by itself. */
+let glide: Camera | null = null;
+/** The war on the screen. `toMenu` puts the first one here before anything but `resize` needs it. */
+let s: State;
+let level: Level = 'normal';
+/** The menu is up, and the war is only there to look at. */
 let demo = true;
 let speed = 1;
 let acc = 0;
@@ -99,11 +158,14 @@ let ended = false;
 let W = 0;
 let H = 0;
 let dpr = 1;
-const cam = { x: 0, y: 0, z: 1 };
-let ME = 0;
-let net = null;
-let war = null; // net: {names} while playing online. war: what stats.ts is told about this one
-const view = {
+const cam: Camera = { x: 0, y: 0, z: 1 };
+/** Who we are in `s.players`. */
+let ME: PlayerId = 0;
+/** The online war, while there is one. */
+let net: OnlineView | null = null;
+/** What stats.ts is told about this one. Null when it is not counted. */
+let war: War | null = null;
+const view: View = {
   cam,
   sel: new Set(),
   pings: [],
@@ -117,8 +179,8 @@ const view = {
 };
 
 // ---- camera ------------------------------------------------------------------
-const wx = (x) => (x - W / 2) / cam.z + cam.x;
-const wy = (y) => (y - H / 2) / cam.z + cam.y;
+const wx = (x: number) => (x - W / 2) / cam.z + cam.x;
+const wy = (y: number) => (y - H / 2) / cam.z + cam.y;
 const fitZ = () => Math.min(W / (s.w + 60), H / (s.h + 60));
 function clampCam() {
   cam.z = Math.max(fitZ() * 0.85, Math.min(2.6, cam.z));
@@ -129,9 +191,9 @@ const looked = () => {
   intro = null;
   if (coach && ++coach.way > 7) coach.looked = true;
 };
-let fling = null;
-let wheel = null; // the map keeps some speed when let go; the wheel zooms in smoothly
-function zoomAt(x, y, k) {
+let fling: Fling | null = null;
+let wheel: WheelZoom | null = null; // the map keeps some speed when let go; the wheel zooms in smoothly
+function zoomAt(x: number, y: number, k: number) {
   glide = fling = null;
   looked();
   const a = wx(x);
@@ -177,9 +239,9 @@ function frameDemo() {
   cam.y = s.h / 2 + mh / 2 / cam.z;
 }
 // A new war opens on the whole map, then flies home. Moving the map yourself ends that; giving an order only puts it off.
-let intro = null; // {till: when to leave, from: where the flight began, at: how far it is}
-let hush = null; // big words that would cover the whole map, kept until the look at it is over
-const later = (f) => {
+let intro: Intro | null = null;
+let hush: (() => void)[] | null = null; // big words that would cover the whole map, kept until the look at it is over
+const later = (f: () => void) => {
   if (hush) hush.push(f);
   else f();
 };
@@ -195,18 +257,19 @@ function survey() {
   hush = [];
   tip();
 }
-function flyHome(dt) {
+function flyHome(dt: number) {
+  // only while there is an `intro`
   if (press || pinch || tool || view.ghost || view.sel.size) {
-    intro = { till: Math.max(intro.till, view.now + 0.8), from: null, at: 0 };
+    intro = { till: Math.max(intro!.till, view.now + 0.8), from: null, at: 0 };
     return;
   }
-  if (view.now < intro.till) return;
-  const a = (intro.from ||= { ...cam });
-  intro.at = view.calm ? 1 : Math.min(1, intro.at + dt / 1.5);
+  if (view.now < intro!.till) return;
+  const a = (intro!.from ||= { ...cam });
+  intro!.at = view.calm ? 1 : Math.min(1, intro!.at + dt / 1.5);
   goHome();
   const b = { ...cam };
-  const k = intro.at * intro.at * (3 - 2 * intro.at);
-  if (intro.at === 1) {
+  const k = intro!.at * intro!.at * (3 - 2 * intro!.at);
+  if (intro!.at === 1) {
     intro = null;
     return;
   }
@@ -226,10 +289,10 @@ function goHome() {
 }
 
 // ---- starting and stopping -----------------------------------------------------
-function palette(mine, n) {
+function palette(mine: number, n: number) {
   return [mine, ...LINES.map((_, i) => i).filter((i) => i !== mine)].slice(0, n);
 }
-function tint(c) {
+function tint(c: number) {
   document.documentElement.style.setProperty('--me', LINES[c].c);
   document.documentElement.style.setProperty('--on', LINES[c].on);
   $('menu').toggleAttribute('data-dark-on', LINES[c].on !== '#fff');
@@ -285,6 +348,8 @@ function toMenu() {
 }
 // The menu leads with one thing: whatever was left behind, else the first war, else the campaign. The rest is smaller, and what a war needs to know is asked only once you want one.
 function home() {
+  type Offered = [name: string, more: string, offered: unknown];
+  type Choice = 'rejoin' | 'resume' | 'firstBtn' | 'learn' | 'campaignBtn' | 'soloBtn' | 'friendsBtn';
   const mine = hosted();
   const room = mine || away();
   const old = store.get(SAVE);
@@ -295,7 +360,7 @@ function home() {
   const next = Campaign.MISSIONS.find((m) => !done[m.id]);
   const tried = !!on || !!done[Campaign.MISSIONS[0].id];
   const novice = !prefs.learnt && prefs.wars <= 3 && !tried;
-  const lead = room
+  const lead: Choice = room
     ? 'rejoin'
     : old
       ? 'resume'
@@ -308,14 +373,14 @@ function home() {
             : on || next
               ? 'campaignBtn'
               : 'soloBtn';
-  const all = {
+  const all: Record<string, Offered> = {
     // what it says, a line below it when it leads, and whether it is a choice at all or only a link at the foot
     rejoin: [
       `${mine ? 'Back to' : 'Rejoin'} room ${room?.code}`,
       mine ? 'You are the host' : 'Take your colour back',
       room,
     ],
-    resume: ['Resume war', `You left on day ${old?.s.day + 1}`, old],
+    resume: ['Resume war', `You left on day ${(old?.s.day as number) + 1}`, old], // without one nobody sees it
     firstBtn: [
       begun ? 'Resume first war' : 'Learn to play',
       begun ? `You left on day ${begun.s.day + 1}` : 'A real war, with a little help',
@@ -337,9 +402,14 @@ function home() {
     ],
     soloBtn: ['Single war', 'Pick your rivals and go', true],
     friendsBtn: ['Play with friends', '', true],
-  };
+  } satisfies Record<Choice, Offered>;
   const ids = [lead, ...Object.keys(all).filter((k) => k !== lead && all[k][2])];
-  const el = Object.fromEntries([...Object.keys(all), 'relearn', 'guideBtn'].map((k) => [k, $(k)])); // looked up first: moving one group takes the other off the page for a moment
+  const el = Object.fromEntries(
+    [...Object.keys(all), 'relearn', 'guideBtn'].map((k): [string, HTMLButtonElement] => [
+      k,
+      $(k as Choice | 'relearn' | 'guideBtn'),
+    ]),
+  ); // looked up first: moving one group takes the other off the page for a moment
   for (const k in all) {
     const b = el[k];
     const [name, more] = all[k];
@@ -359,13 +429,13 @@ function home() {
     : 'Every rival is out for themselves.';
   setup(false);
 }
-function setup(on) {
+function setup(on: boolean) {
   $('home').hidden = on;
   $('setup').hidden = !on;
   $('menu').scrollTop = 0;
   frameDemo();
 }
-function begin(state, lv, sp = 1) {
+function begin(state: SavedState, lv: Level, sp = 1) {
   s = Sim.fit(state);
   s.ev = [];
   $('news').replaceChildren();
@@ -390,12 +460,12 @@ function begin(state, lv, sp = 1) {
   hud(true);
   tip();
 }
-const resume = (o) => {
+const resume = (o: SavedWar) => {
   begin(o.s, o.level);
   war = o.war || null;
 }; // a war saved by an older version is not counted
-const packed = () => ({ s: { ...s, ev: [] }, level, war });
-function counted(mode, people = 1, id) {
+const packed = (): SavedWar => ({ s: { ...s, ev: [] }, level, war });
+function counted(mode: War['mode'], people = 1, id?: string | null) {
   war = Stats.start({
     mode,
     people,
@@ -417,7 +487,7 @@ const hosted = () => {
   return o?.code && o.key && Date.now() - o.saved < 3 * 36e5 ? o : null;
 };
 function saveRoom() {
-  if (net.cut) return;
+  if (net!.cut) return;
   if (s.over !== null || (!s.players[ME].alive && !s.teams)) return store.set(RSAVE, null);
   const t = Net.ticket;
   if (t) store.set(RSAVE, { ...t, war, saved: Date.now() });
@@ -442,7 +512,7 @@ $('ticks').innerHTML = Array.from(
   (_, i) =>
     `<line class="tick" x1="50" y1="${i % 3 ? 14 : 12}" x2="50" y2="${i % 3 ? 16 : 20}" transform="rotate(${i * 30} 50 50)"/>`,
 ).join('');
-$('tray').innerHTML = Object.keys(KIT)
+$('tray').innerHTML = (Object.keys(KIT) as Piece[]) // it has no others
   .map(
     (k) =>
       `<button type="button" data-k="${k}" id="t-${k}">${icon(k)}<span>${KIT[k].name}</span><b>0</b></button>`,
@@ -451,18 +521,18 @@ $('tray').innerHTML = Object.keys(KIT)
 let last = '';
 let hand = '';
 // Every computer in an ordinary war has a way of its own (TEMPERS in ai.ts). Few enough to remember are introduced at the start; tapping a colour at the top tells you again.
-const nature = (i) => {
+const nature = (i: PlayerId) => {
   const p = s.players[i];
-  return (p.ai && !Sim.tale(s) && !s.coach && !lesson && AI.TEMPERS[p.temper]) || null;
+  return (p.ai && !Sim.tale(s) && !s.coach && !lesson && AI.TEMPERS[p.temper!]) || null;
 };
 function meetRivals() {
   AI.meet(s);
   const all = s.players.filter((p) => nature(p.id));
-  const say = all.map((p) => `${called(p.id)} is ${nature(p.id).is}`).join('. ');
+  const say = all.map((p) => `${called(p.id)} is ${nature(p.id)!.is}`).join('. ');
   if (all.length && all.length < 4) later(() => news(say));
 } // worked out now: by the time it is said, somebody may have taken a seat back
-const mate = (i) => i !== ME && Sim.ally(s, i, ME); // on your team, but not you
-function hud(force) {
+const mate = (i: PlayerId) => i !== ME && Sim.ally(s, i, ME); // on your team, but not you
+function hud(force?: boolean) {
   const turn = `rotate(${Math.round(((s.t / RULES.daySeconds) % 1) * 720) / 2} 50 50)`;
   if (turn !== hand) $('hand').setAttribute('transform', (hand = turn)); // finer steps cannot be seen, and each costs the page a repaint
   const n = s.players.map(() => 0);
@@ -480,7 +550,7 @@ function hud(force) {
     s.crown,
     s.players.map((p) => [p.alive, p.stand, Sim.sieging(s, p.id)]),
     s.final !== null,
-    coach && Object.values(Coach.screen(s)),
+    coach && Object.values(Coach.screen(s as CoachedWar)),
   ].join();
   if (k === last && !force) return;
   last = k;
@@ -504,32 +574,32 @@ function hud(force) {
       (s.crown === i ? 'crown ' : '') +
       (p.stand ? 'stand' : '');
     b.children[1].textContent = (i !== ME && (net?.names[i] || p.short)) || '';
-    b.lastChild.textContent = i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : n[i];
+    b.lastChild!.textContent = i === ME ? `${n[i]}/${Sim.housing(s, ME)}` : String(n[i]);
     b.classList.toggle('siege', Sim.sieging(s, i));
     b.setAttribute(
       'aria-label',
-      `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : mate(i) ? ', on your team' : ''}${nature(i) ? ', ' + nature(i).is : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}${Sim.sieging(s, i) ? ', siege power' : ''}`,
+      `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : mate(i) ? ', on your team' : ''}${nature(i) ? ', ' + nature(i)!.is : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}${Sim.sieging(s, i) ? ', siege power' : ''}`,
     );
   });
-  const has = coach ? Coach.screen(s) : {};
+  const has: Partial<Coach.Screen> = coach ? Coach.screen(s as CoachedWar) : {};
   $('powers').classList.toggle('later', has.powers === false);
   $('hud')
-    .querySelector('.date')
+    .querySelector('.date')!
     .classList.toggle('later', has.date === false);
   $('allBtn').classList.toggle('later', has.all === false);
   $('concede').hidden = s.final === null || !me.alive || s.over !== null || !!lesson;
   for (const b of $('tray').children) {
     const q = me.inv[b.dataset.k];
-    if (q > +b.lastChild.textContent) {
-      const c = b.lastChild;
+    if (q > +b.lastChild!.textContent!) {
+      const c = b.lastChild as HTMLElement; // the <b> with the number
       c.classList.remove('up');
       void c.offsetWidth;
       c.classList.add('up');
     }
-    b.lastChild.textContent = q;
+    b.lastChild!.textContent = String(q);
     b.disabled = !q;
     b.hidden = b.dataset.k === 'strike' ? !q : has[b.dataset.k] === false;
-    b.setAttribute('aria-pressed', tool === b.dataset.k);
+    b.setAttribute('aria-pressed', String(tool === b.dataset.k));
     b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`);
   }
   $('selChip').hidden = !view.sel.size;
@@ -538,15 +608,15 @@ function hud(force) {
   $('allBtn').hidden = !!view.sel.size;
 }
 let before = 1; // the speed to go back to after a pause
-function setSpeed(v) {
+function setSpeed(v: number) {
   speed = v;
   if (v) before = v;
   for (const b of $('speed').children) {
-    const on = +b.dataset.v === v;
-    b.setAttribute('aria-pressed', on);
+    const on = +b.dataset.v! === v;
+    b.setAttribute('aria-pressed', String(on));
     if (on) {
       $('pace').hidden = v === 1;
-      $('pace').innerHTML = b.firstElementChild.outerHTML;
+      $('pace').innerHTML = b.firstElementChild!.outerHTML;
       $('moreBtn').setAttribute(
         'aria-label',
         'Menu, speed and sound' + (v === 1 ? '' : `, now on ${b.textContent.trim().toLowerCase()}`),
@@ -554,7 +624,7 @@ function setSpeed(v) {
     } // folded away, a war standing still must say why
   }
 }
-const pace = (v) => {
+const pace = (v: number) => {
   if (v !== speed) Music.touch(!v ? 'halt' : v > speed ? 'faster' : 'slower');
   setSpeed(v);
 };
@@ -562,19 +632,20 @@ const togglePause = () => {
   if (net) return;
   pace(speed ? 0 : before);
 };
+// Here and below, `e.target as Element`: these events only come from elements.
 $('speed').onclick = (e) => {
-  const b = e.target.closest('button');
-  if (b) pace(+b.dataset.v);
+  const b = (e.target as Element).closest('button');
+  if (b) pace(+b.dataset.v!);
 };
 $('powers').onclick = (e) => {
-  const b = e.target.closest('button');
+  const b = (e.target as Element).closest('button');
   if (!b) return;
-  const q = s.structs.find((x) => x.k === 'base' && x.o === +b.dataset.p);
+  const q = s.structs.find((x) => x.k === 'base' && x.o === +b.dataset.p!);
   if (q) {
     fling = intro = null;
     glide = { x: q.x, y: q.y, z: cam.z };
   }
-  const who = +b.dataset.p;
+  const who = +b.dataset.p!;
   const way = s.players[who].alive && nature(who);
   if (way) news(`${called(who)} is ${way.is}. ${way.way}`, who);
 };
@@ -593,8 +664,8 @@ const selectAll = () => {
   did(0);
 };
 // The rules, over the menu or over a war. Alone, the war waits; online it goes on, so anything that needs an answer closes them.
-let opener = null;
-function rules(on) {
+let opener: HTMLElement | null = null;
+function rules(on: boolean) {
   if ($('rules').hidden === !on) return;
   $('rules').hidden = !on;
   if (demo) $('menu').hidden = on;
@@ -613,7 +684,7 @@ function rules(on) {
     $('rulesBack').textContent = demo ? 'Back' : 'Close';
     $('rules').scrollTop = 0;
     $('rules').focus({ preventScroll: true });
-  } else opener.focus({ preventScroll: true });
+  } else opener!.focus({ preventScroll: true });
 }
 $('guideBtn').onclick = $('rulesBtn').onclick = () => rules(true);
 $('rulesBack').onclick = () => rules(false);
@@ -625,16 +696,16 @@ addEventListener('keydown', (e) => {
 });
 $('allBtn').onclick = selectAll;
 $('menuBtn').onclick = toMenu;
-const sure = (on) => {
+const sure = (on: boolean) => {
   $('concede').classList.toggle('sure', on);
   $('concede').textContent = on ? 'Tap again to concede' : 'Concede';
 };
-const more = (on) => {
+const more = (on: boolean) => {
   sure(false);
   $('more').hidden = !on;
-  $('moreBtn').setAttribute('aria-expanded', on);
+  $('moreBtn').setAttribute('aria-expanded', String(on));
 };
-$('moreBtn').onclick = () => more($('more').hidden);
+$('moreBtn').onclick = () => more($('more').hidden as boolean); // nothing here is hidden "until found", which DOM allows too
 // Giving up takes two taps, and is only offered in the endgame
 $('concede').onclick = () => {
   if (!$('concede').classList.contains('sure')) return sure(true);
@@ -643,7 +714,7 @@ $('concede').onclick = () => {
 addEventListener(
   'pointerdown',
   (e) => {
-    if (!$('more').hidden && !e.target.closest('#more,#moreBtn')) more(false);
+    if (!$('more').hidden && !(e.target as Element).closest('#more,#moreBtn')) more(false);
   },
   true,
 ); // any touch elsewhere folds it away
@@ -658,7 +729,7 @@ const TIPS = [
   'A run-up or a hit from behind rolls an extra die. Attack from two sides',
 ];
 // Notes explain a thing the first time you meet it, in whatever order that happens. Each is shown once ever.
-const NOTES = {
+const NOTES: Record<NoteId, string> = {
   wood: 'Forest: rivals cannot see your troops in here until they are close',
   hill: 'Hill: whoever stands on a higher ring rolls an extra die, and climbing is slow',
   river: 'River: slow to wade, and no extra die in the water. Troops use a bridge when that is quicker',
@@ -680,18 +751,18 @@ const NOTES = {
   full: `No room for more troops. Each barracks makes room for ${RULES.barracks.houses} more`,
 };
 prefs.seen ??= prefs.tips >= 11 ? Object.keys(NOTES) : [];
-let notes = [];
+let notes: NoteId[] = [];
 let lookAt = 0;
-const seen = (k) => {
-  if (NOTES[k] && !prefs.seen.includes(k)) {
-    prefs.seen.push(k);
+const seen = (k: NoteId | undefined) => {
+  if (NOTES[k!] && !prefs.seen.includes(k!)) {
+    prefs.seen.push(k!); // nobody has a line for undefined
     store.set(PREF, prefs);
   }
 };
-const note = (k) => {
+const note = (k: NoteId) => {
   if (
     coach &&
-    (Coach.learning(s) || Coach.CUES.some((c) => c.note === k && s.coach.told[c.id] === undefined))
+    (Coach.learning(s) || Coach.CUES.some((c) => c.note === k && s.coach!.told[c.id] === undefined))
   ) {
     return;
   }
@@ -730,7 +801,7 @@ function tip() {
   if (say) $('hintText').textContent = say;
   tipAt = view.now;
 }
-function did(i) {
+function did(i: number) {
   if (demo || lesson || coach || prefs.tips !== i) return;
   prefs.tips++;
   store.set(PREF, prefs);
@@ -745,7 +816,7 @@ $('hintX').onclick = () => {
 };
 
 // ---- news: big moments, in words -----------------------------------------------------------
-const PRIZE = {
+const PRIZE: Record<DropKind, string> = {
   wagon: 'Wagon',
   siege: 'Siege power',
   reinforce: 'Reinforcements',
@@ -753,16 +824,23 @@ const PRIZE = {
   rush: 'Double time',
   turncoat: 'Turncoats',
 };
-const sideOf = (o) => {
+const sideOf = (o: PlayerId) => {
   const q = s.players
     .filter((p) => Sim.ally(s, p.id, o))
-    .sort((a, b) => (b.id === ME) - (a.id === ME) || a.id - b.id)
+    .sort((a, b) => +(b.id === ME) - +(a.id === ME) || a.id - b.id)
     .map((p) => called(p.id));
   return q.length > 1 ? q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1] : q[0];
 }; // everyone on a team, in words
-const called = (i) =>
+const called = (i: PlayerId): string =>
   i === ME ? 'You' : net?.names[i] || s.players[i]?.name || LINES[s.players[i]?.color]?.name || 'Nobody';
-function news(text, o = -1, big = false, said = false, mood = null, who = null) {
+function news(
+  text: string,
+  o: PlayerId = -1,
+  big = false,
+  said = false,
+  mood: Mood | null = null,
+  who: CharacterId | null = null,
+) {
   // who: somebody in the campaign is speaking, on the map or not, so show their face
   const p = document.createElement('p');
   p.textContent = text;
@@ -782,7 +860,7 @@ function news(text, o = -1, big = false, said = false, mood = null, who = null) 
     p.style.setProperty('--o', l.on);
   }
   $('news').append(p);
-  while ($('news').childElementCount > 3) $('news').firstChild.remove();
+  while ($('news').childElementCount > 3) $('news').firstChild!.remove();
   setTimeout(() => p.remove(), said ? 5000 : big ? 3600 : 3000);
 }
 function report() {
@@ -799,7 +877,7 @@ function report() {
       if (e.k === 'join') note('team');
       if (e.x !== undefined && !press && !pinch && !intro) {
         fling = null;
-        glide = { x: e.x, y: e.y, z: Math.min(cam.z, Math.max(fitZ(), 0.62)) };
+        glide = { x: e.x, y: e.y!, z: Math.min(cam.z, Math.max(fitZ(), 0.62)) };
       }
     } // somebody changes sides: look there
     else if (e.k === 'mend') {
@@ -847,16 +925,19 @@ function report() {
         e.o,
       );
     } else if (e.k === 'drop') {
-      if (!coach || s.coach.told.crate !== undefined) news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`);
+      if (!coach || s.coach!.told.crate !== undefined) news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`);
       note('crate');
     } else if (e.k === 'open' && e.o === ME) {
+      // a wagon and a siege crate have been dealt with above
       news(
-        {
-          reinforce: `${e.n} reinforcements join you`,
-          strike: 'Airstrike ready. Drag it from the tray',
-          rush: 'Double time! Your troops are faster and charge sooner',
-          turncoat: `${e.n} of ${called(e.from)}'s troops join you`,
-        }[e.kind],
+        (
+          {
+            reinforce: `${e.n} reinforcements join you`,
+            strike: 'Airstrike ready. Drag it from the tray',
+            rush: 'Double time! Your troops are faster and charge sooner',
+            turncoat: `${e.n} of ${called(e.from)}'s troops join you`,
+          } as Partial<Record<DropKind, string>>
+        )[e.kind]!,
         ME,
       );
     } else if (e.k === 'open' && e.from === ME && e.n) {
@@ -887,7 +968,8 @@ function report() {
 }
 
 // ---- the first war: a real one, with a coach (coach.ts) ----------------------------------
-function nudge(...on) {
+// on: elements, or anything else to be passed over
+function nudge(...on: unknown[]) {
   for (const el of [...$('tray').children, $('allBtn')]) el.classList.toggle('nudge', on.includes(el));
 }
 function first(again = false) {
@@ -898,14 +980,14 @@ function first(again = false) {
 }
 // The card of the first war and the practice map (l: coach or lesson). An instruction goes as soon as it is followed, but words that only explain (plain) stay until there was time to read them.
 const PAUSED = 'Paused. Open the menu under the clock and press play to carry on.';
-const toRead = (say) => 2 + 0.35 * say.split(' ').length; // seconds, with a moment to look at the map as well
-const unread = (l) => !!l.plain && l.had < toRead(l.said);
-const reading = (l) => {
+const toRead = (say: string) => 2 + 0.35 * say.split(' ').length; // seconds, with a moment to look at the map as well
+const unread = (l: CardOnScreen) => !!l.plain && l.had! < toRead(l.said!); // `tell` sets all three
+const reading = (l: CardOnScreen) => {
   if (speed) l.had = (l.had || 0) + Math.min(0.1, view.now - (l.clock ?? view.now));
   l.clock = view.now;
 };
 // While a card asks for something the war stands still (waits), from when it is asked until the player gives an order, right or wrong. asks: undefined leaves it as it is.
-const tell = (l, say, plain, asks) => {
+const tell = (l: CardOnScreen, say: string, plain: boolean | number, asks: boolean | undefined) => {
   if (asks !== undefined) {
     l.waits = asks && (l.waits || !l.asked);
     l.asked = asks;
@@ -918,7 +1000,7 @@ const tell = (l, say, plain, asks) => {
 };
 const touchy = () => matchMedia('(pointer: coarse)').matches;
 const aside = () => (H <= 480 && W > H ? Math.min(290, W * 0.36) + 24 : 0); // the room the card takes at the left, on a phone on its side
-const out = (q) => {
+const out = (q: Mark) => {
   const pts = q.at ? [q.at] : q.line;
   const left = aside();
   const foot = left ? H - 172 : $('lesson').getBoundingClientRect().top - 12;
@@ -928,31 +1010,32 @@ const out = (q) => {
     return X < left + 20 || X > W - 20 || Y < (left ? 20 : 90) || Y > foot;
   });
 }; // is this mark off the screen, or behind the card and the buttons?
-function advise(jump) {
+// Only in the first war, so there is a `coach`, and `s.coach` with it.
+function advise(jump?: boolean) {
   if (!$('dawn').hidden || !$('rules').hidden || endShown) return;
-  reading(coach);
+  reading(coach!);
   const foe = LINES[s.players[1].color].name;
-  const e = {
-    s,
+  const e: Coach.CoachView = {
+    s: s as CoachedWar,
     sel: view.sel.size,
-    unread: unread(coach),
+    unread: unread(coach!),
     busy: !!press || !!view.ghost,
-    looked: coach.looked,
+    looked: coach!.looked!, // set below, as soon as there is a card
     touch: touchy(),
     foe,
-    wait: view.now - coach.since,
+    wait: view.now - coach!.since!, // likewise
   };
-  const st = Coach.next(s, e);
+  const st = Coach.next(s as CoachedWar, e);
   const basic = Coach.learning(s);
-  if (st?.id !== coach.on) {
+  if (st?.id !== coach!.on) {
     // something new to say, or nothing any more
-    coach.on = st?.id;
-    coach.said = '';
-    coach.plain = coach.asked = coach.waits = false;
-    coach.since = view.now;
-    coach.looked = false;
-    coach.way = 0;
-    coach.slip = coach.shown = null;
+    coach!.on = st?.id;
+    coach!.said = '';
+    coach!.plain = coach!.asked = coach!.waits = false;
+    coach!.since = view.now;
+    coach!.looked = false;
+    coach!.way = 0;
+    coach!.slip = coach!.shown = null;
     $('lesson').hidden = !st;
     $('route').dataset.step = st?.id || '';
     if (st) {
@@ -960,16 +1043,16 @@ function advise(jump) {
       if (st.note) seen(st.note);
       $('route').innerHTML = basic
         ? Coach.BASICS.map(
-            (_, i) => `<i class="${i < s.coach.i ? 'on' : i === s.coach.i ? 'now' : ''}"></i>`,
+            (_, i) => `<i class="${i < s.coach!.i ? 'on' : i === s.coach!.i ? 'now' : ''}"></i>`,
           ).join('')
         : '';
       $('route').hidden = !basic;
       if (basic) {
         $('route').setAttribute('role', 'img');
-        $('route').setAttribute('aria-label', `Basics, step ${s.coach.i + 1} of ${Coach.BASICS.length}`);
+        $('route').setAttribute('aria-label', `Basics, step ${s.coach!.i + 1} of ${Coach.BASICS.length}`);
       }
       if (st.view) {
-        frameOn(st.view(s));
+        frameOn(st.view(s as CoachedWar));
         if (jump) {
           Object.assign(cam, glide);
           glide = null;
@@ -984,51 +1067,52 @@ function advise(jump) {
     nudge();
     return;
   }
-  const oops = coach.slip && view.now < coach.slip.till && Coach.slip(coach.slip.k, e, st, coach.slip.why);
-  if (!speed || oops || !unread(coach)) {
+  const oops =
+    coach!.slip && view.now < coach!.slip.till && Coach.slip(coach!.slip.k, e, st, coach!.slip.why);
+  if (!speed || oops || !unread(coach!)) {
     view.marks = st.mark ? st.mark(e) : [];
-    const asks = view.marks.length > 0 || !!st.tray || !!st.still || !!st.next;
+    const asks = view.marks!.length > 0 || !!st.tray || !!st.still || !!st.next;
     tell(
-      coach,
+      coach!,
       speed ? oops || st.say(e) : PAUSED,
       speed && !oops && !asks && !st.now,
       speed && !oops ? asks : undefined,
     );
   }
-  coach.far = !basic && !st.next && view.marks.length > 0 && out(view.marks[0]);
-  if (coach.far && st.look && !coach.shown && !press && !view.sel.size) {
-    coach.shown = true;
+  coach!.far = !basic && !st.next && view.marks!.length > 0 && out(view.marks![0]);
+  if (coach!.far && st.look && !coach!.shown && !press && !view.sel.size) {
+    coach!.shown = true;
     show();
   }
-  const b = st.next ? 'Next' : basic ? 'Skip the basics' : coach.far ? 'Show me' : 'Got it';
+  const b = st.next ? 'Next' : basic ? 'Skip the basics' : coach!.far ? 'Show me' : 'Got it';
   if ($('lessonSkip').textContent !== b) $('lessonSkip').textContent = b;
   $('lessonSkip').classList.toggle('next', !!st.next);
   nudge(
-    st.tray && !tool && !view.ghost && $('t-' + st.tray),
-    st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'),
+    st.tray && !tool && !view.ghost && $(`t-${st.tray}`),
+    st.all && !view.sel.size && !view.goal && view.marks!.length && $('allBtn'),
     st.next && $('lessonSkip'),
   );
   point(st, basic);
 }
 // A finger shows the next move, over and over, until the learner makes one of their own: at once in the basics, afterwards only to somebody who has not moved for a while.
-function point(st, basic) {
+function point(st: Coach.Card, basic: boolean) {
   const f = $('finger');
-  const since = view.now - Math.max(coach.since, coach.touched || 0);
-  const m = view.marks[0];
-  const mid = (el) => {
+  const since = view.now - Math.max(coach!.since!, coach!.touched || 0);
+  const m = view.marks![0];
+  const mid = (el: Element): Point => {
     const r = el.getBoundingClientRect();
     return [r.x + r.width / 2, r.y + r.height / 2];
   };
-  const on = ([x, y]) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
-  if (press || view.ghost || glide || !speed) coach.touched = view.now;
-  let from = null;
-  let to = null;
-  if (!st.next && !coach.far && since > (basic ? 1 : 5)) {
+  const on = ([x, y]: Point): Point => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
+  if (press || view.ghost || glide || !speed) coach!.touched = view.now;
+  let from: Point | null = null;
+  let to: Point | null = null;
+  if (!st.next && !coach!.far && since > (basic ? 1 : 5)) {
     if (st.hand === 'pan') {
       from = [W * 0.65, H * 0.35];
       to = [W * 0.35, H * 0.42];
     } else if (st.tray && tool !== st.tray) {
-      from = mid($('t-' + st.tray));
+      from = mid($(`t-${st.tray}`));
       to = m?.at ? on(m.at) : from;
     } else if (m?.line) [from, to] = m.line.map(on);
     else if (m) {
@@ -1043,25 +1127,25 @@ function point(st, basic) {
   const down = u > 0.12 && u < (st.hand === 'hold' || from !== to ? 0.82 : 0.4);
   const up = down ? 0 : 10;
   f.classList.toggle('down', down);
-  f.style.transform = `translate(${from[0] + (to[0] - from[0]) * q}px,${from[1] + (to[1] - from[1]) * q + up}px)`;
+  f.style.transform = `translate(${from![0] + (to![0] - from![0]) * q}px,${from![1] + (to![1] - from![1]) * q + up}px)`; // hidden without either
 }
 const show = () => {
   fling = null;
   frameOn(
-    view.marks.flatMap((m) =>
-      (m.line || [m.at]).flatMap(([x, y]) => [
+    view.marks!.flatMap((m) =>
+      (m.line || [m.at]).flatMap(([x, y]): Point[] => [
         [x - 160, y - 160],
         [x + 160, y + 160],
       ]),
     ),
   );
 };
-function ready(told) {
+function ready(told: boolean) {
   // enough to play with: from here on it is a war like any other. told: the last card said how to win
   prefs.learnt = Math.max(prefs.learnt, 1);
   prefs.tips = Math.max(prefs.tips, 4);
   store.set(PREF, prefs);
-  frameOn(Coach.BASICS[0].view(s));
+  frameOn(Coach.BASICS[0].view!(s as CoachedWar));
   if (!told) {
     news(`Build an army, then take ${LINES[s.players[1].color].name}'s base to win`, -1, true);
     Music.accent('win');
@@ -1079,11 +1163,11 @@ $('lessonSkip').onclick = () => {
     if (!lesson.done) Lesson.STEPS[lesson.i].skip?.(s);
     nextStep();
     teach();
-  } else if (coach.far) show();
+  } else if (coach!.far) show();
   else {
     const was = Coach.learning(s);
-    const told = s.coach.well;
-    Coach.skip(s);
+    const told = s.coach!.well;
+    Coach.skip(s as CoachedWar);
     if (was && !Coach.learning(s)) ready(told);
   }
 };
@@ -1091,15 +1175,15 @@ $('lessonSkip').onclick = () => {
 // ---- practice: its own little map, one tactic at a time ---------------------------------
 // A lesson left halfway is kept, map and all, until it is finished or started over.
 function saveLesson() {
-  const st = Lesson.STEPS[lesson.i];
-  const begun = lesson.i > 0;
+  const st = Lesson.STEPS[lesson!.i];
+  const begun = lesson!.i > 0;
   store.set(LSAVE, begun && s.over === null ? { ...packed(), step: st.id } : null);
 }
 function halfway() {
   const o = store.get(LSAVE);
   return o?.s && Lesson.STEPS.some((q) => q.id === o.step) ? o : null;
 } // an update may have dropped the step
-function relearn(o) {
+function relearn(o: SavedLesson) {
   Lesson.lay(o.s.h > o.s.w);
   begin(o.s, o.level);
   if (s.duel) s.duel.t = s.duel.last = 0; // play this round again: `last` is from a clock which may have restarted
@@ -1115,19 +1199,20 @@ function learn() {
   $('lesson').hidden = false;
   nextStep(true);
 }
-const slip = (k, why) => {
+const slip = (k: SlipKind, why?: string) => {
   const l = lesson || coach;
   if (l) l.slip = { k, why, till: view.now + 9 };
 };
-function nextStep(jump, back) {
+// As in `teach`, there is a `lesson`.
+function nextStep(jump?: boolean, back?: boolean) {
   // back: this step had already begun, so leave the map as it is
-  const st = Lesson.STEPS[++lesson.i];
-  const at = lesson.i;
+  const st = Lesson.STEPS[++lesson!.i];
+  const at = lesson!.i;
   const of = Lesson.STEPS.length;
-  lesson.slip = null;
-  lesson.since = view.now;
-  lesson.done = lesson.plain = lesson.asked = lesson.waits = false;
-  lesson.halt = !!st.halt;
+  lesson!.slip = null;
+  lesson!.since = view.now;
+  lesson!.done = lesson!.plain = lesson!.asked = lesson!.waits = false;
+  lesson!.halt = !!st.halt;
   if (!back) s.duel = null;
   view.duel = null;
   $('route').dataset.step = st.id;
@@ -1135,7 +1220,7 @@ function nextStep(jump, back) {
   tool = null;
   press = null;
   view.gather = view.ghost = null;
-  lesson.said = '';
+  lesson!.said = '';
   if (st.all) view.sel = new Set();
   $('route').innerHTML = Array.from(
     { length: of },
@@ -1148,9 +1233,9 @@ function nextStep(jump, back) {
   $('route').setAttribute('role', 'img');
   if (!back) st.enter?.(s);
   const from = back
-    ? Lesson.STEPS.slice(0, lesson.i + 1)
+    ? Lesson.STEPS.slice(0, lesson!.i + 1)
         .reverse()
-        .find((q) => q.view)
+        .find((q) => q.view)! // the first has one
     : st; // some steps keep the view of the one before
   if (from.view) {
     frameOn(from.view(s));
@@ -1160,7 +1245,7 @@ function nextStep(jump, back) {
     }
   }
 }
-function frameOn(pts) {
+function frameOn(pts: Point[]) {
   // fit these points into the space between the clock and the tutorial card
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
@@ -1176,53 +1261,53 @@ function frameOn(pts) {
 }
 function teach() {
   if (!$('rules').hidden) return;
-  const st = Lesson.STEPS[lesson.i];
-  const e = {
+  const st = Lesson.STEPS[lesson!.i];
+  const e: Lesson.LessonView = {
     s,
     sel: view.sel.size,
     busy: !!press,
     touch: touchy(),
     foe: LINES[s.players[1].color].name,
-    wait: view.now - lesson.since,
+    wait: view.now - lesson!.since!, // `nextStep` has set it
     now: view.now,
     paused: !speed,
   };
-  reading(lesson);
-  if (!lesson.done && st.done(e)) {
-    lesson.done = true;
+  reading(lesson!);
+  if (!lesson!.done && st.done(e)) {
+    lesson!.done = true;
     [st.note].flat().forEach(seen);
   }
-  if (lesson.done) {
+  if (lesson!.done) {
     // the next step waits until this one's last words are read, or for the button
-    if (!unread(lesson)) {
+    if (!unread(lesson!)) {
       nextStep();
       return teach();
     }
     if ($('lessonSkip').textContent !== 'Next') $('lessonSkip').textContent = 'Next';
     view.marks = [];
     nudge();
-    Lesson.care(s, lesson.i);
+    Lesson.care(s, lesson!.i);
     return;
   }
   if (st.tick?.(s, e) === 'roll') Music.touch('dice');
   view.duel = s.duel;
-  Lesson.care(s, lesson.i);
+  Lesson.care(s, lesson!.i);
   const oops =
-    lesson.slip && view.now < lesson.slip.till && Coach.slip(lesson.slip.k, e, st, lesson.slip.why);
-  if (!speed || oops || !unread(lesson)) {
+    lesson!.slip && view.now < lesson!.slip.till && Coach.slip(lesson!.slip.k, e, st, lesson!.slip.why);
+  if (!speed || oops || !unread(lesson!)) {
     view.marks = st.mark ? st.mark(e) : [];
-    const asks = view.marks.length > 0;
+    const asks = view.marks!.length > 0;
     tell(
-      lesson,
+      lesson!,
       speed ? oops || st.say(e) : PAUSED,
       speed && !oops && !asks,
       speed && !oops ? asks : undefined,
     );
   }
-  if (speed) lesson.halt &&= unread(lesson);
+  if (speed) lesson!.halt &&= unread(lesson!);
   nudge(
-    st.tray && !tool && !view.ghost && $('t-' + st.tray),
-    st.all && !view.sel.size && !view.goal && view.marks.length && $('allBtn'),
+    st.tray && !tool && !view.ghost && $(`t-${st.tray}`),
+    st.all && !view.sel.size && !view.goal && view.marks!.length && $('allBtn'),
   );
 }
 $('learn').onclick = () => {
@@ -1233,22 +1318,24 @@ $('learn').onclick = () => {
 $('relearn').onclick = learn;
 
 // ---- campaign: one line of missions, a word from whoever asks, go ---------------------------
-const won = () => store.get(WON) || {};
-const under = () => {
+const won = (): Won => store.get(WON) || {};
+const under = (): SavedMission | null => {
   const o = store.get(MSAVE);
   return o?.s?.mission &&
     Campaign.find(o.s.mission.id) &&
     o.s.structs.every((b) => RULES[b.k]) &&
-    o.s.players.every((p) => !p.mind || Campaign.CAST[p.mind])
-    ? o
+    o.s.players.every((p) => !p.mind || Campaign.CAST[p.mind as CharacterId]) // none, if it is no more
+    ? (o as SavedMission) // its mission is there
     : null;
 }; // an update may have dropped the mission, or somebody or a building in it
-const face = (who, mood, near, mine = prefs.color) =>
-  Faces.svg(who, LINES[Campaign.hue(who, mine)].c, mood, near);
-const tag = (name, text) => Object.assign(document.createElement(name), { textContent: text });
-let pick = null;
-let friend = null; // the mission, and the character, being looked at
-function campaign(id) {
+const face = (who: CharacterId, mood: Mood | null, near?: boolean, mine = prefs.color) =>
+  Faces.svg(who, LINES[Campaign.hue(who, mine)].c, mood!, near); // null is drawn like calm
+const tag = <Tag extends keyof HTMLElementTagNameMap>(name: Tag, text: string): HTMLElementTagNameMap[Tag] =>
+  Object.assign(document.createElement(name), { textContent: text });
+/** The mission being looked at, and the character: their ids. */
+let pick: string | null = null;
+let friend: string | null = null;
+function campaign(id?: string) {
   toMenu();
   $('menu').hidden = true;
   $('campaign').hidden = false;
@@ -1262,9 +1349,9 @@ function campaign(id) {
 function brief() {
   const done = won();
   const old = under();
-  const M = Campaign.find(pick);
+  const M = Campaign.find(pick!)!; // `campaign` has picked one that is there
   const on = old?.s.mission.id === pick;
-  const d = done[pick];
+  const d = (done as Record<string, Won[keyof Won]>)[pick!]; // undefined for anything that is not won
   $('cpList').replaceChildren(
     ...Campaign.MISSIONS.map((m, i) => {
       const li = document.createElement('li');
@@ -1275,24 +1362,24 @@ function brief() {
       b.dataset.id = m.id;
       b.disabled = !can;
       b.className = done[m.id] ? 'done' : '';
-      b.setAttribute('aria-pressed', m.id === pick);
+      b.setAttribute('aria-pressed', String(m.id === pick));
       b.setAttribute(
         'aria-label',
         `Mission ${i + 1}${can ? `, ${m.name}${done[m.id] ? ', won' : ''}` : ', locked'}`,
       );
       b.style.setProperty('--c', LINES[Campaign.hue(m.star || m.foe, prefs.color)].c);
       if (can) f.innerHTML = face(m.star || m.foe, 'calm', true);
-      else f.textContent = i + 1;
+      else f.textContent = String(i + 1);
       b.append(f);
       li.append(b);
       return li;
     }),
   );
   const line = $('cpList');
-  const at = line.children[Campaign.index(pick)];
+  const at = line.children[Campaign.index(pick!)] as HTMLElement; // an <li> for each mission
   line.scrollLeft = at.offsetLeft - line.offsetLeft - (line.clientWidth - at.offsetWidth) / 2; // on a phone the line slides
   $('cpNo').textContent =
-    `${Campaign.chapter(pick)}, ${Campaign.index(pick) + 1} of ${Campaign.MISSIONS.length}`;
+    `${Campaign.chapter(pick!)}, ${Campaign.index(pick!) + 1} of ${Campaign.MISSIONS.length}`;
   $('cpTitle').textContent = M.name;
   $('cpQuote').textContent = M.quote;
   $('cpWho').textContent = Campaign.CAST[M.from].name;
@@ -1300,7 +1387,7 @@ function brief() {
   const task = tag('b', M.task);
   if (M.piece) task.insertAdjacentHTML('afterbegin', icon(M.piece));
   $('cpBrief').replaceChildren(task, tag('p', M.how), ...(d ? [tag('p', `Won on day ${d.day}`)] : []));
-  $('cpGo').textContent = on ? `Continue day ${old.s.day + 1}` : d ? 'Play again' : 'Start';
+  $('cpGo').textContent = on ? `Continue day ${old!.s.day + 1}` : d ? 'Play again' : 'Start';
   $('cpOver').hidden = !on;
   folk();
   preview();
@@ -1311,12 +1398,12 @@ function preview() {
   s = Sim.fit(
     old?.s.mission.id === pick
       ? old.s
-      : Campaign.build(pick, { color: prefs.color, done: won(), form: prefs.form }),
+      : Campaign.build(pick!, { color: prefs.color, done: won(), form: prefs.form }),
   );
   s.ev = [];
   acc = 0;
   view.me = ME;
-  view.marks = Campaign.marks(s);
+  view.marks = Campaign.marks(s as MissionWar);
   Render.clear();
   frameDemo();
 }
@@ -1330,7 +1417,7 @@ function folk() {
       const f = document.createElement('i');
       b.type = 'button';
       b.dataset.id = c.id;
-      b.setAttribute('aria-pressed', c.id === friend);
+      b.setAttribute('aria-pressed', String(c.id === friend));
       b.setAttribute('aria-label', `${c.name}, ${c.side}`);
       b.style.setProperty('--c', LINES[Campaign.hue(c.id, prefs.color)].c);
       f.innerHTML = face(c.id, c.side === 'foe' ? 'cross' : c.side === 'friend' ? 'glad' : 'calm', true);
@@ -1341,7 +1428,7 @@ function folk() {
   $('cpLore').hidden = !who;
   if (who) $('cpLore').replaceChildren(tag('b', who.name), ' ' + who.text);
 }
-function mission(id) {
+function mission(id: string) {
   prefs.wars ||= 1;
   store.set(PREF, prefs);
   const st = Campaign.build(id, { color: prefs.color, seed: seed(), done: won(), form: prefs.form });
@@ -1349,9 +1436,10 @@ function mission(id) {
   survey();
   counted('campaign');
 }
+// Only in a mission.
 function goal() {
-  const q = Campaign.goal(s);
-  const M = Campaign.of(s);
+  const q = Campaign.goal(s as MissionWar);
+  const M = Campaign.of(s as MissionWar);
   if ($('goalPic').dataset.k !== (M.piece || '')) {
     $('goalPic').dataset.k = M.piece || '';
     $('goalPic').innerHTML = M.piece ? icon(M.piece) : '';
@@ -1361,52 +1449,53 @@ function goal() {
   if ($('goalFoe').textContent !== q.foeText) $('goalFoe').textContent = q.foeText;
   $('goalBar').style.transform = `scaleX(${Math.max(0, Math.min(1, q.k))})`;
   $('goalFoeBar').style.transform = `scaleX(${Math.max(0, Math.min(1, q.foe))})`;
-  view.marks = s.over === null ? Campaign.marks(s) : [];
+  view.marks = s.over === null ? Campaign.marks(s as MissionWar) : [];
 }
 $('campaignBtn').onclick = () => campaign();
 $('cpBack').onclick = toMenu;
 $('cpList').onclick = (e) => {
-  const b = e.target.closest('button');
+  const b = (e.target as Element).closest('button');
   if (b && !b.disabled) {
-    pick = b.dataset.id;
+    pick = b.dataset.id!;
     brief();
-    $('cpList').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+    $('cpList').querySelector<HTMLElement>('[aria-pressed=true]')!.focus({ preventScroll: true });
   }
 };
 $('cpCast').onclick = (e) => {
-  const b = e.target.closest('button');
+  const b = (e.target as Element).closest('button');
   if (!b) return;
-  friend = friend === b.dataset.id ? null : b.dataset.id;
+  friend = friend === b.dataset.id ? null : b.dataset.id!;
   folk();
-  $('cpCast').querySelector(`[data-id=${b.dataset.id}]`).focus({ preventScroll: true });
+  $('cpCast').querySelector<HTMLElement>(`[data-id=${b.dataset.id}]`)!.focus({ preventScroll: true });
   if (friend) $('cpLore').scrollIntoView({ block: 'nearest' });
 };
 $('cpGo').onclick = () => {
   const o = under();
   if (o?.s.mission.id === pick) resume(o);
-  else mission(pick);
+  else mission(pick!);
 };
-$('cpOver').onclick = () => mission(pick);
+$('cpOver').onclick = () => mission(pick!);
 
 // ---- friends: host a room, share its code, or type one in --------------------------------
-const WHY = {
-  over: 'That war is over.',
-  nobody: 'No room has that code right now. Check it with the host.',
-  wait: 'No room has that code right now. Check it, or wait here: you join as soon as the host is back.',
-  started: 'That war has already started.',
-  full: 'That room is full.',
-  host: 'The host closed the room.',
-  gone: 'The connection to the room was lost.',
-  busy: 'Could not find a free code. Try again.',
-  server:
-    "The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today's free limit.",
-  moved: 'You are in this room in another tab.',
-  taken: 'Somebody else has that room now. Host a new one.',
-  drift: 'This device kept falling out of step with the others.',
-  version:
-    'That room is running another version of the game. Reload this page, and ask the host to do the same.',
-  nowhere: 'This copy of the game has no server behind it, so it can only be played solo.',
-};
+const WHY: Record<Exclude<Why, 'left' | 'none'> | 'wait' | 'nowhere', string> & Partial<Record<Why, string>> =
+  {
+    over: 'That war is over.',
+    nobody: 'No room has that code right now. Check it with the host.',
+    wait: 'No room has that code right now. Check it, or wait here: you join as soon as the host is back.',
+    started: 'That war has already started.',
+    full: 'That room is full.',
+    host: 'The host closed the room.',
+    gone: 'The connection to the room was lost.',
+    busy: 'Could not find a free code. Try again.',
+    server:
+      "The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today's free limit.",
+    moved: 'You are in this room in another tab.',
+    taken: 'Somebody else has that room now. Host a new one.',
+    drift: 'This device kept falling out of step with the others.',
+    version:
+      'That room is running another version of the game. Reload this page, and ask the host to do the same.',
+    nowhere: 'This copy of the game has no server behind it, so it can only be played solo.',
+  };
 const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
 const who = () => ({ name: prefs.name || '', color: prefs.color });
 let invite = '';
@@ -1439,7 +1528,7 @@ function asked() {
 let doing = '';
 let waiting = false;
 let seated = 0; // waiting: at the door of a room without a host, so another code may be tried as well
-function room(say) {
+function room(say?: string) {
   const here = (Net.phase === 'lobby' && Net.view?.seats.length) || 0;
   if (here !== seated) {
     if (!$('friends').hidden && (here || seated)) Music.touch(here > seated ? 'join' : 'leave');
@@ -1481,7 +1570,7 @@ function room(say) {
             : 'Send this code to your friends.'
           : 'Start when everyone is here.'
     : `Waiting for ${v.seats[0]?.[2] || 'the host'} to ${Net.hostAway ? 'come back' : 'start'}.`;
-  const li = ([id, c, name], i) => {
+  const li = ([id, c, name]: SeatRow, i: number) => {
     const li = document.createElement('li');
     const dot = document.createElement('i');
     dot.style.setProperty('--c', LINES[c].c);
@@ -1495,8 +1584,8 @@ function room(say) {
   };
   const teams = Net.teams(v);
   const mine = v.seats.findIndex((x) => x[0] === Net.me);
-  const text = (t) => Object.assign(document.createElement('li'), { textContent: t });
-  const ps = (n) => (n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : []);
+  const text = (t: string) => Object.assign(document.createElement('li'), { textContent: t });
+  const ps = (n: number) => (n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : []);
   $('frSides').hidden = !teams;
   $('frSeats').hidden = !!teams;
   $('frSeats').classList.toggle('many', v.seats.length > 4);
@@ -1506,24 +1595,22 @@ function room(say) {
       ...(v.bots ? [text(`and ${v.bots} computer ${v.bots > 1 ? 'rivals' : 'rival'}`)] : []),
     );
   } else {
-    for (const k of [0, 1]) {
-      const box = $('frSide' + k);
+    for (const k of [0, 1] as const) {
+      const box = $(`frSide${k}`);
       const on = teams[mine] === k;
       box.classList.toggle('on', on);
-      box.querySelector('b').textContent = v.mode === 'coop' ? ['Your team', 'Rivals'][k] : `Team ${k + 1}`;
-      box
-        .querySelector('ul')
-        .replaceChildren(
-          ...v.seats.map((x, i) => (teams[i] === k ? li(x, i) : null)).filter(Boolean),
-          ...ps(teams.slice(v.seats.length).filter((t) => t === k).length),
-        );
-      box.querySelector('button').hidden = v.mode === 'coop' || on;
+      box.querySelector('b')!.textContent = v.mode === 'coop' ? ['Your team', 'Rivals'][k] : `Team ${k + 1}`;
+      box.querySelector('ul')!.replaceChildren(
+        ...(v.seats.map((x, i) => (teams[i] === k ? li(x, i) : null)).filter(Boolean) as HTMLLIElement[]), // null is gone
+        ...ps(teams.slice(v.seats.length).filter((t) => t === k).length),
+      );
+      box.querySelector('button')!.hidden = v.mode === 'coop' || on;
     }
   }
   const my = v.seats.find((x) => x[0] === Net.me);
   if (my) {
     tint(my[1]);
-    $('frC' + my[1]).checked = true;
+    $(`frC${my[1]}`).checked = true;
   }
   for (const r of $('frInks').children) {
     r.disabled = v.seats.some((x) => x[0] !== Net.me && x[1] === +r.value);
@@ -1539,7 +1626,7 @@ function room(say) {
 }
 const REJOIN = 'Getting you back into the war…';
 const REOPEN = 'Getting you back into your room…';
-function rejoin(t) {
+function rejoin(t: SavedLodge | SavedTicket | null) {
   friends();
   if (!t) return room(WHY.over);
   $('frCode').value = t.code;
@@ -1547,7 +1634,7 @@ function rejoin(t) {
   else tryRoom(() => Net.reopen(t, who()), REOPEN);
 }
 $('rejoin').onclick = () => rejoin(hosted() || away());
-async function tryRoom(f, label) {
+async function tryRoom(f: () => Promise<unknown>, label: string) {
   if (waiting) {
     Net.close();
     doing = '';
@@ -1562,10 +1649,10 @@ async function tryRoom(f, label) {
     waiting = false;
     room('');
   } catch (e) {
-    if (e.message === 'left') return;
+    if ((e as Error).message === 'left') return; // net.ts throws nothing else
     doing = '';
     waiting = false;
-    let why = e.message;
+    let why = (e as Error).message as Why; // or that of a fault, which has no line in `WHY`
     if (why === 'nobody' && label === REJOIN) {
       store.set(RSAVE, null);
       why = 'over';
@@ -1625,13 +1712,13 @@ inks('frInks', 'frColor', 'frC');
 stops(
   'frBots',
   'frBot',
-  [0, 1, 2, 3, 4, 5, 6, 7].map((n) => [n, n]),
+  [0, 1, 2, 3, 4, 5, 6, 7].map((n): Stop => [n, n]),
 );
 stops('frLevels', 'frLevel', HOW);
 $('frInks').onchange = (e) => {
-  prefs.color = +e.target.value;
+  prefs.color = +(e.target as HTMLInputElement).value;
   store.set(PREF, prefs);
-  $('menu').elements.color.value = prefs.color;
+  $('menu').elements.color.value = String(prefs.color);
   Net.profile(who());
 };
 stops('frModes', 'frMode', [
@@ -1639,10 +1726,10 @@ stops('frModes', 'frMode', [
   ['sides', 'Two teams'],
   ['coop', 'Us against computers'],
 ]);
-$('frModes').onchange = (e) => Net.setup({ mode: e.target.value });
-for (const k of [0, 1]) $('frSide' + k).querySelector('button').onclick = () => Net.pick(k);
-$('frBots').onchange = (e) => Net.setup({ bots: +e.target.value });
-$('frLevels').onchange = (e) => Net.setup({ level: e.target.value });
+$('frModes').onchange = (e) => Net.setup({ mode: (e.target as HTMLInputElement).value as Mode });
+for (const k of [0, 1] as const) $(`frSide${k}`).querySelector('button')!.onclick = () => Net.pick(k);
+$('frBots').onchange = (e) => Net.setup({ bots: +(e.target as HTMLInputElement).value });
+$('frLevels').onchange = (e) => Net.setup({ level: (e.target as HTMLInputElement).value as Level });
 Net.cb.change = () => {
   const t = Net.lodge;
   if (t) store.set(HSAVE, { ...t, saved: Date.now() });
@@ -1676,7 +1763,7 @@ Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
     const all = s.players.filter((p) => Sim.ally(s, p.id, ME)).length;
     if (all > 1) {
       later(() =>
-        news(`${sideOf(ME)} against ${sideOf(s.players.find((p) => !Sim.ally(s, p.id, ME)).id)}`, -1, true),
+        news(`${sideOf(ME)} against ${sideOf(s.players.find((p) => !Sim.ally(s, p.id, ME))!.id)}`, -1, true),
       );
     }
   }
@@ -1687,7 +1774,7 @@ Net.cb.lost = (why, was) => {
   tool = null;
   view.gather = view.ghost = null;
   press = null;
-  $('end').dataset.net = 1;
+  $('end').dataset.net = '1';
   $('again').textContent = why === 'moved' ? 'Play here' : 'Rejoin';
   $('endTitle').textContent = why === 'moved' ? 'You left this tab' : 'You were cut off';
   $('away').hidden = true;
@@ -1695,7 +1782,7 @@ Net.cb.lost = (why, was) => {
   $('rank').hidden = $('watch').hidden = true;
   $('dawn').hidden = true;
   $('end').hidden = false;
-  net.cut = true;
+  net!.cut = true;
 };
 // The war as it stands now, after being out of touch or after coming back to the page.
 Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
@@ -1722,6 +1809,8 @@ Net.cb.seat = (i, away) => {
     news(away ? `A computer plays for ${called(i)}` : `${called(i)} is back`, i);
   }
 };
+/** How many seconds were left to choose when `online` last looked. Undefined before the first morning. */
+let leftToChoose: number | undefined;
 function online() {
   // things only an online war needs on screen
   if (ended) asked();
@@ -1746,8 +1835,8 @@ function online() {
       $('dawn').hidden = true;
       hud(true);
     } else {
-      if (left < 6 && left !== online.left && !$('cards').inert) Music.touch('clock');
-      online.left = left;
+      if (left < 6 && left !== leftToChoose && !$('cards').inert) Music.touch('clock');
+      leftToChoose = left;
     }
     if (p.offer) {
       $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`;
@@ -1759,17 +1848,17 @@ function online() {
 }
 
 // ---- sound ---------------------------------------------------------------------------------
-function sound(v) {
+function sound(v: boolean) {
   prefs.sound = v;
   store.set(PREF, prefs);
   Music.set(v);
-  for (const b of document.querySelectorAll('[data-sound]')) {
-    b.setAttribute('aria-pressed', v);
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sound]')) {
+    b.setAttribute('aria-pressed', String(v));
     b.setAttribute('aria-label', 'Sound');
     b.title = v ? 'Sound on' : 'Sound off';
   }
 }
-for (const b of document.querySelectorAll('[data-sound]')) b.onclick = () => sound(!prefs.sound);
+for (const b of document.querySelectorAll<HTMLElement>('[data-sound]')) b.onclick = () => sound(!prefs.sound);
 for (const k of ['pointerup', 'touchend', 'click', 'keydown']) {
   addEventListener(
     k,
@@ -1797,7 +1886,8 @@ function dawn() {
       : wait === 0 || wait === 1
         ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}`
         : `You receive ${RULES.dailyWalls} walls.${!Sim.tale(s) && s.walls.some((w) => w.o === ME && !Sim.rings(s, w)) ? ' Walls away from a base lose a third of their strength.' : ''}`;
-  $('cards').innerHTML = p.offer
+  $('cards').innerHTML = p
+    .offer! // there is one, or it would be no morning
     .map(
       (k, i) =>
         `<button type="button" data-i="${i}"><span>${icon(k)}</span><b>${k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name}</b><small>${KIT[k].about}</small></button>`,
@@ -1814,14 +1904,14 @@ function dawn() {
   $('cards').inert = false;
   $('dawnWait').textContent = '';
   $('dawn').hidden = false;
-  $('cards').firstChild.focus({ preventScroll: true });
+  ($('cards').firstChild as HTMLElement).focus({ preventScroll: true });
 }
 $('cards').onclick = (e) => {
-  const b = e.target.closest('button');
+  const b = (e.target as Element).closest('button');
   if (!b || !s.players[ME].offer) return;
-  Music.touch('card', +b.dataset.i);
-  const i = +b.dataset.i;
-  const two = s.players[ME].offer;
+  Music.touch('card', +b.dataset.i!);
+  const i = +b.dataset.i! as 0 | 1; // `dawn` made two
+  const two = s.players[ME].offer!;
   const took = () => Stats.pick(war, two[i], two[1 - i]);
   if (net) {
     if (act(['pick', i])) {
@@ -1837,9 +1927,9 @@ $('cards').onclick = (e) => {
   save();
 };
 const victory = () => s.over !== null && Sim.ally(s, s.over, ME);
-function finish(victory) {
+function finish(victory: boolean) {
   rules(false);
-  $('end').dataset.net = net ? 1 : '';
+  $('end').dataset.net = net ? '1' : '';
   endShown = true;
   ended = s.over !== null;
   const p = s.players[ME];
@@ -1860,7 +1950,7 @@ function finish(victory) {
   }
   const place = victory ? 1 : p.place; // only where it says more than won or lost
   $('rank').hidden = !place || !!lesson || !!s.teams || !!s.mission || s.players.length < 3;
-  $('rank').innerHTML = `<b>${['1st', '2nd', '3rd'][place - 1] || place + 'th'}</b> of ${s.players.length}`;
+  $('rank').innerHTML = `<b>${['1st', '2nd', '3rd'][place! - 1] || place + 'th'}</b> of ${s.players.length}`;
   $('again').textContent = lesson ? 'Play for real' : 'Play again';
   if (net) {
     $('again').textContent = ended ? 'Rematch' : 'New room';
@@ -1880,7 +1970,7 @@ function finish(victory) {
         ? p.alive
           ? 'Every base on the map is in your hands.'
           : 'You fell, but your team took every base on the map.'
-        : `${sideOf(s.over)} took the whole map.`;
+        : `${sideOf(s.over!)} took the whole map.`;
     } else $('endTitle').textContent = 'You are out';
   }
   if (p.gave && !victory) {
@@ -1889,7 +1979,7 @@ function finish(victory) {
       $('endText').textContent = s.teams
         ? 'Your team fights on, and can still win it for you.'
         : 'The others fight on.';
-    } else if (!s.teams) $('endText').textContent = `The map goes to ${called(s.over)}.`;
+    } else if (!s.teams) $('endText').textContent = `The map goes to ${called(s.over!)}.`;
   }
   if (lesson) {
     prefs.tips = 99;
@@ -1918,11 +2008,11 @@ function finish(victory) {
     s.coach && !victory
       ? 'More buildings train more troops. Take the grey ones early, and go for their base once you have twice as many troops as they do.'
       : '';
-  if (s.mission) {
+  if (Campaign.isMissionWar(s)) {
     const M = Campaign.of(s);
     const done = won();
     const next = Campaign.next(M.id);
-    const [who, line, mood] = victory ? M.won : [M.foe, '', 'glad'];
+    const [who, line, mood]: Speech = victory ? M.won : [M.foe, '', 'glad'];
     if (!done[M.id]) {
       prefs.form = Campaign.form(prefs.form, victory);
       store.set(PREF, prefs);
@@ -1960,10 +2050,10 @@ function finish(victory) {
   $('again').focus({ preventScroll: true });
 }
 const showPrefs = () => {
-  for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k];
+  for (const k of ['rivals', 'level'] as const) $('menu').elements[k].value = String(prefs[k]);
   howLong();
 };
-const fresh = (first) => {
+const fresh = (first?: boolean) => {
   // someone who has only had the basics meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) {
     prefs.rivals = 1;
@@ -2003,10 +2093,10 @@ inks('inks', 'color', 'c');
 stops(
   'rivals',
   'rivals',
-  [1, 2, 3, 4, 5, 6, 7].map((n) => [n, n]),
+  [1, 2, 3, 4, 5, 6, 7].map((n): Stop => [n, n]),
 );
 stops('levels', 'level', HOW);
-for (const k of ['color', 'rivals', 'level']) $('menu').elements[k].value = prefs[k];
+for (const k of ['color', 'rivals', 'level'] as const) $('menu').elements[k].value = String(prefs[k]);
 // More rivals mean a bigger map and a longer war. No minutes: difficulty and the player change those too much.
 const howLong = () => {
   const n = prefs.rivals;
@@ -2018,7 +2108,7 @@ $('menu').onchange = () => {
   const f = $('menu').elements;
   prefs.color = +f.color.value;
   prefs.rivals = +f.rivals.value;
-  prefs.level = f.level.value;
+  prefs.level = f.level.value as Level; // HOW has no others
   store.set(PREF, prefs);
   tint(prefs.color);
   howLong();
@@ -2046,23 +2136,33 @@ $('resume').onclick = () => {
 };
 
 // Every command goes through here: straight into the game, or out to the room first.
-const r1 = (v) => Math.round(v * 10) / 10;
-const act = (cmd) => {
+const r1 = (v: number) => Math.round(v * 10) / 10;
+const act = (cmd: Command) => {
   const l = lesson || coach;
   const done = net ? Net.send(cmd) : Sim.apply(s, ME, cmd);
   if (l && done) l.waits = false;
   return done;
 };
 // ---- building --------------------------------------------------------------------------
-let tool = null;
-let press = null;
+/** What is in hand to be put on the map. */
+let tool: Piece | null = null;
+/** The finger or button that is down on the map, or the walls being dragged out of the tray. */
+let press: Press | null = null;
 let carried = false; // carried: a piece is being dragged out of the tray
-function ghostAt(x, y, touch) {
+// Only with a piece in hand, and not for walls.
+function ghostAt(x: number, y: number, touch?: boolean) {
   // fingers hide what is under them, so lift the piece above the touch
   const sy = y - (touch ? 56 : 0);
   const X = wx(x);
   const Y = wy(sy);
-  view.ghost = { k: tool, x: X, y: Y, sx: x, sy, why: Sim.blockedAt(s, ME, tool, X, Y) };
+  view.ghost = {
+    k: tool as PieceGhost['k'],
+    x: X,
+    y: Y,
+    sx: x,
+    sy,
+    why: Sim.blockedAt(s, ME, tool as PieceGhost['k'], X, Y),
+  };
 }
 function drop() {
   const G = view.ghost;
@@ -2078,9 +2178,9 @@ function drop() {
     buzz([10, 40, 10]);
   }
 }
-const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const apart = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const shared = () => s.walls.filter((w) => Sim.ally(s, w.o, ME)); // walls that are as good as yours
-const loose = (walls, w, x, y) =>
+const loose = (walls: Wall[], w: Wall, x: number, y: number) =>
   !walls.some(
     (v) =>
       v !== w &&
@@ -2091,20 +2191,22 @@ const loose = (walls, w, x, y) =>
 const looseEnds = () => {
   const walls = shared();
   return walls.flatMap((w) =>
-    [
-      [w.x1, w.y1],
-      [w.x2, w.y2],
-    ].filter((q) => loose(walls, w, ...q)),
+    (
+      [
+        [w.x1, w.y1],
+        [w.x2, w.y2],
+      ] satisfies Point[]
+    ).filter((q) => loose(walls, w, ...q)),
   );
 };
 // Where a line would join a wall near the pointer. Loose ends reach furthest: a second row beside a finished one must not be drawn into it. `line` is what has been drawn so far
-function joint(X, Y, touch, line = []) {
+function joint(X: number, Y: number, touch: boolean, line: Point[] = []): Joint | null {
   const walls = shared();
   const young = line.length < 4;
   const reach = Math.max(28, Math.min(48, (touch ? 30 : 20) / cam.z));
-  let best = null;
+  let best: Joint | null = null;
   let least = reach;
-  const offer = (d, x, y, w) => {
+  const offer = (d: number, x: number, y: number, w?: Wall) => {
     if (d < least) {
       least = d;
       best = [x, y];
@@ -2135,7 +2237,7 @@ function joint(X, Y, touch, line = []) {
   return best;
 }
 // The rules want a little room between walls that meet at a sharp angle or halfway along, so a piece that joins one may stop just short. Nobody fits through what is left
-function fitted(w, laid, start, end) {
+function fitted(w: Segment, laid: Segment[], start: unknown, end: unknown): Segment | null {
   const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
   const u = (w.x2 - w.x1) / l;
   const v = (w.y2 - w.y1) / l;
@@ -2149,12 +2251,13 @@ function fitted(w, laid, start, end) {
   }
   return null;
 }
-function planWalls(nodes, start, end) {
+// start, end: the walls it joins, or null
+function planWalls(nodes: Point[], start: Joint | null, end: Joint | null): PlannedWall[] {
   let left = s.players[ME].inv.wall;
-  const laid = [];
+  const laid: Segment[] = [];
   return nodes.slice(1).map((n, i) => {
-    let w = { x1: r1(nodes[i][0]), y1: r1(nodes[i][1]), x2: r1(n[0]), y2: r1(n[1]) };
-    let why = Sim.wallBlockedAt(s, ME, w, laid);
+    let w: PlannedWall = { x1: r1(nodes[i][0]), y1: r1(nodes[i][1]), x2: r1(n[0]), y2: r1(n[1]) };
+    let why: Obstacle = Sim.wallBlockedAt(s, ME, w, laid);
     const first = start && !i;
     const last = end && i === nodes.length - 2;
     if (why && (first || last)) {
@@ -2169,13 +2272,13 @@ function planWalls(nodes, start, end) {
     return w;
   });
 }
-function setOut(x, y, touch) {
-  const raw = [wx(x), wy(y)];
+function setOut(x: number, y: number, touch: boolean): Drawing {
+  const raw: Point = [wx(x), wy(y)];
   const start = joint(...raw, touch);
   return { nodes: [start || raw], raw, start, touch };
 }
 // Takes a line on to the pointer, like a metro line; pull back to undo. The last piece swings with the pointer, and joins a wall that is near unless that puts it in the way
-function trace(nodes, start, at, touch) {
+function trace(nodes: Point[], start: Joint | null, at: Point, touch: boolean) {
   const N = [...nodes];
   const L = RULES.wall.length;
   for (let i = 0; i < 40; i++) {
@@ -2192,7 +2295,7 @@ function trace(nodes, start, at, touch) {
   const end = joint(...at, touch, N);
   const tip = N[N.length - 1];
   const far = apart(tip, at);
-  const free =
+  const free: Point[] =
     far > L / 2 ? [...N, [tip[0] + ((at[0] - tip[0]) / far) * L, tip[1] + ((at[1] - tip[1]) / far) * L]] : N;
   if (end) {
     const base = N.length > 1 && apart(tip, end) < L / 2 ? N.slice(0, -1) : N;
@@ -2203,7 +2306,7 @@ function trace(nodes, start, at, touch) {
       const plan = planWalls(
         [
           ...base,
-          ...Array.from({ length: n }, (_, i) => [
+          ...Array.from({ length: n }, (_, i): Point => [
             a[0] + ((end[0] - a[0]) * (i + 1)) / n,
             a[1] + ((end[1] - a[1]) * (i + 1)) / n,
           ]),
@@ -2216,45 +2319,53 @@ function trace(nodes, start, at, touch) {
   }
   return { N, plan: planWalls(free, start, null), end: null };
 }
-function extend(x, y) {
-  const at = [wx(x), wy(y)];
-  const ghost = { k: 'wall', plan: [], joins: press.start ? [press.start] : [], why: '', sx: x, sy: y };
-  if (!press.tray && !press.drew && Math.hypot(x - press.sx, y - press.sy) < 12) {
+// Only while a line is being drawn, so there is a `press` with all of `Drawing`.
+function extend(x: number, y: number) {
+  const at: Point = [wx(x), wy(y)];
+  const ghost = {
+    k: 'wall',
+    plan: [],
+    joins: press!.start ? [press!.start] : [],
+    why: '',
+    sx: x,
+    sy: y,
+  } satisfies WallGhost;
+  if (!press!.tray && !press!.drew && Math.hypot(x - press!.sx, y - press!.sy) < 12) {
     view.ghost = ghost;
     return;
   } // still a tap
-  let way = trace(press.nodes, press.start, at, press.touch);
-  let start = press.start;
-  press.nodes = way.N;
+  let way = trace(press!.nodes!, press!.start!, at, press!.touch);
+  let start: Joint | null = press!.start!; // it can be null, but is there
+  press!.nodes = way.N;
   if (start && way.plan[0]?.why) {
-    const own = trace([press.raw], null, at, press.touch); // along a wall rather than away from it: then it is a line of its own
+    const own = trace([press!.raw!], null, at, press!.touch); // along a wall rather than away from it: then it is a line of its own
     if (own.plan.length && !own.plan[0].why) {
       way = own;
       start = null;
       if (own.N.length > 2) {
-        press.nodes = own.N;
-        press.start = null;
+        press!.nodes = own.N;
+        press!.start = null;
       }
     }
   }
   const { plan, end } = way;
   const n = plan.length * 2 + (end ? 1 : 0);
-  if (plan.length) press.drew = true;
-  if (press.n !== n) {
-    if (press.n) {
+  if (plan.length) press!.drew = true;
+  if (press!.n !== n) {
+    if (press!.n) {
       Music.touch('button');
       buzz(end ? 14 : 5);
     }
-    press.n = n;
+    press!.n = n;
   }
   view.ghost = {
     ...ghost,
     plan,
-    joins: [start, end].filter(Boolean),
-    why: plan.length ? plan[plan.length - 1].why : '',
+    joins: [start, end].filter(Boolean) as Joint[], // null is gone
+    why: plan.length ? plan[plan.length - 1].why! : '', // `planWalls` tells it of each
   };
 }
-function hoverWall(x, y) {
+function hoverWall(x: number, y: number) {
   // in hand under the mouse: a loose piece, or one that carries on from the wall it would join
   const X = wx(x);
   const Y = wy(y);
@@ -2262,7 +2373,7 @@ function hoverWall(x, y) {
   const J = joint(X, Y, false);
   let plan = [{ x1: X - L / 2, y1: Y, x2: X + L / 2, y2: Y }];
   if (J) {
-    const w = J.w;
+    const w = J.w!; // no line has begun, so it is a wall
     const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
     const u = (w.x2 - w.x1) / l;
     const v = (w.y2 - w.y1) / l;
@@ -2275,8 +2386,8 @@ function hoverWall(x, y) {
 }
 function layWalls() {
   // one line, and the tray lets go, as it does after a building, so that nobody draws walls who means to pick up troops
-  const plan = view.ghost?.plan || [];
-  const ok = plan.filter((w) => !w.why).map((w) => [w.x1, w.y1, w.x2, w.y2].map(r1));
+  const plan = (view.ghost as WallGhost | null)?.plan || []; // with walls in hand it is no other
+  const ok = plan.filter((w) => !w.why).map((w) => [w.x1, w.y1, w.x2, w.y2].map(r1) as Rubble); // still four numbers
   view.ghost = null;
   if (!ok.length) {
     if (plan.length) {
@@ -2294,7 +2405,7 @@ function layWalls() {
 
 for (const b of $('tray').children) {
   // drag from the tray, or tap to arm and then use the map
-  let from = null;
+  let from: Point | null = null;
   let out = false;
   const k = b.dataset.k;
   b.onpointerdown = (e) => {
@@ -2350,8 +2461,9 @@ for (const b of $('tray').children) {
 
 // ---- the map: hold to gather, tap to send, drag to pan, pinch or wheel to zoom ---------------
 const HOLD = 0.17;
-const ptrs = new Map();
-let pinch = null;
+/** The fingers on the map, by `pointerId`. */
+const ptrs = new Map<number, { x: number; y: number }>();
+let pinch: Pinch | null = null;
 const frozen = () =>
   demo || !$('rules').hidden || !$('paused').hidden || !$('dawn').hidden || !$('end').hidden;
 cv.oncontextmenu = (e) => {
@@ -2436,7 +2548,7 @@ cv.onpointermove = (e) => {
     tool === 'wall' ? extend(press.x, press.y) : ghostAt(press.x, press.y, press.touch);
   }
 };
-function lift(e, cancelled) {
+function lift(e: PointerEvent, cancelled?: boolean) {
   if (!ptrs.delete(e.pointerId)) return;
   cv.classList.remove('pan');
   if (pinch) {
@@ -2465,9 +2577,9 @@ function lift(e, cancelled) {
   }
   if (p.mode === 'build' && tool) tool === 'wall' ? layWalls() : drop();
   else if (p.mode === 'pan') {
-    if (p.at && performance.now() / 1000 - p.at < 0.07 && Math.hypot(p.vx, p.vy) > 90 && !view.calm) {
-      const v = Math.min(1, 3200 / Math.hypot(p.vx, p.vy));
-      fling = { x: p.vx * v, y: p.vy * v };
+    if (p.at && performance.now() / 1000 - p.at < 0.07 && Math.hypot(p.vx!, p.vy!) > 90 && !view.calm) {
+      const v = Math.min(1, 3200 / Math.hypot(p.vx!, p.vy!));
+      fling = { x: p.vx! * v, y: p.vy! * v }; // set together with `at`
     }
   } else if (p.mode === 'gather') {
     view.gather = null;
@@ -2476,7 +2588,7 @@ function lift(e, cancelled) {
     // a staged fight plays by itself
   } else if (p.mode === 'wait') view.sel.size ? send(p) : touchTroops(p);
 }
-function send(p) {
+function send(p: MapPress) {
   const x = r1(wx(p.x));
   const y = r1(wy(p.y));
   if (Sim.offMap(s, x, y)) {
@@ -2514,12 +2626,12 @@ function send(p) {
   did(1);
 }
 // A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all.
-const touched = (p) => {
+const touched = (p: MapPress) => {
   const X = wx(p.x);
   const Y = wy(p.y);
   return s.troops.filter((t) => t.o === ME && Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / cam.z);
 };
-function touchTroops(p) {
+function touchTroops(p: MapPress) {
   const mine = s.troops.filter((t) => t.o === ME);
   const hit = touched(p);
   if (!hit.length) {
@@ -2535,7 +2647,7 @@ function touchTroops(p) {
   const got = new Set(hit);
   const todo = [...hit];
   while (todo.length) {
-    const a = todo.pop();
+    const a = todo.pop()!;
     for (const t of mine) {
       if (!got.has(t) && Math.hypot(t.x - a.x, t.y - a.y) < 34) {
         got.add(t);
@@ -2563,15 +2675,15 @@ cv.addEventListener(
   { passive: false },
 );
 
-const keys = new Set();
+const keys = new Set<string>();
 const panKeys = new Set(['arrowup', 'arrowleft', 'arrowdown', 'arrowright', 'w', 'a', 's', 'd']);
 addEventListener('keydown', (e) => {
-  if (frozen() || e.metaKey || e.ctrlKey || e.target.tagName === 'INPUT') return;
+  if (frozen() || e.metaKey || e.ctrlKey || (e.target as Element).tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
   if (panKeys.has(k)) {
     keys.add(k);
     e.preventDefault();
-  } else if (k === ' ' && e.target.tagName !== 'BUTTON') {
+  } else if (k === ' ' && (e.target as Element).tagName !== 'BUTTON') {
     togglePause();
     e.preventDefault();
   } else if (k === 'escape') {
@@ -2590,14 +2702,16 @@ addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 
 // Carrying a building to the edge of the screen moves the map along.
-function edge(dt) {
+/** Since when it has been there, or 0. */
+let edgeSince = 0;
+function edge(dt: number) {
   const G = view.ghost;
   if (!G || G.sx === undefined || (!ptrs.size && !carried)) {
-    edge.t = 0;
+    edgeSince = 0;
     return;
   }
   const M = 46;
-  const y0 = view.top + 70;
+  const y0 = view.top! + 70;
   const v = (520 * dt) / cam.z;
   const x = G.sx;
   const y = G.sy;
@@ -2605,11 +2719,11 @@ function edge(dt) {
   const dx = x < M ? -1 : x > W - M ? 1 : 0;
   const dy = y < y0 ? -1 : y > H1 && G.k !== 'wall' && !carried ? 1 : 0;
   if (!dx && !dy) {
-    edge.t = 0;
+    edgeSince = 0;
     return;
   }
-  if (!edge.t) edge.t = view.now;
-  if (view.now - edge.t < 0.25) return; // passing by is not asking
+  if (!edgeSince) edgeSince = view.now;
+  if (view.now - edgeSince < 0.25) return; // passing by is not asking
   cam.x += dx * v;
   cam.y += dy * v;
   clampCam();
@@ -2619,7 +2733,7 @@ function edge(dt) {
     view.ghost = { ...G, x: X, y: Y, why: Sim.blockedAt(s, ME, G.k, X, Y) };
   } else if (press?.nodes) extend(x, y);
 }
-function gather(dt) {
+function gather(dt: number) {
   if (!press || press.wall) return;
   if (press.mode === 'wait' && view.now - press.t > 0.05) view.touch = { x: press.x, y: press.y, t: press.t };
   if (press.mode === 'wait' && view.now - press.t > HOLD && !(lesson && Lesson.STEPS[lesson.i].still)) {
@@ -2627,13 +2741,13 @@ function gather(dt) {
     press.r = 16;
   }
   if (press.mode !== 'gather') return;
-  press.r = Math.min(Math.max(W, H) * 0.7, press.r + (90 + press.r * 1.1) * dt);
+  press.r = Math.min(Math.max(W, H) * 0.7, press.r! + (90 + press.r! * 1.1) * dt); // 16 since it became a ring
   view.gather = { sx: press.x, sy: press.y, r: press.r };
   const X = wx(press.x);
   const Y = wy(press.y);
   const R = press.r / cam.z;
   const had = (press.got ||= new Set());
-  const fresh = [];
+  const fresh: Troop[] = [];
   view.sel = new Set();
   for (const t of s.troops) {
     if (t.o === ME && Math.hypot(t.x - X, t.y - Y) < R) {
@@ -2660,7 +2774,7 @@ function gather(dt) {
 document.addEventListener('touchstart', () => {}, { passive: true });
 document.addEventListener('pointerdown', (e) => {
   fling = wheel = null;
-  const b = e.target.closest?.('button,label');
+  const b = (e.target as Element).closest?.<HTMLButtonElement>('button,label'); // a label has no `disabled`
   if (b && !b.disabled) {
     Music.touch('button');
     buzz(6);
@@ -2677,7 +2791,7 @@ let saveAt = 0;
 let slowTill = 0;
 // Big moments land in the hand too, and solo wars hold their breath for a blink.
 function weigh() {
-  for (const e of s.ev) {
+  for (const e of s.ev as SeenEvent[]) {
     const mine = e.o === ME || e.was === ME || e.by === ME;
     if (e.k === 'out' || (e.k === 'take' && e.b === 'base' && mine)) {
       buzz(e.was === ME ? [50, 50, 90] : [30, 40, 60]);
@@ -2694,8 +2808,10 @@ function weigh() {
   }
 }
 // Keep the phone awake while a war is on.
-let awake = null;
+let awake: WakeLockSentinel | null = null;
 let waking = false;
+/** How many times that was refused. */
+let refused = 0;
 async function stayAwake() {
   const want = !demo && !document.hidden && $('paused').hidden && $('end').hidden && (net || speed > 0);
   if (waking || !navigator.wakeLock || want === !!awake) return;
@@ -2707,12 +2823,12 @@ async function stayAwake() {
         awake = null;
       });
     } else {
-      await awake.release();
+      await awake!.release();
       awake = null;
     }
   } catch {
     awake = null;
-    stayAwake.no = (stayAwake.no || 0) + 1;
+    refused++;
   }
   waking = false;
 }
@@ -2739,7 +2855,7 @@ function frame() {
         : lesson
           ? Lesson.STEPS[lesson.i].pace || 1
           : coach
-            ? Coach.pace(s)
+            ? Coach.pace(s as CoachedWar)
             : 1);
     while (acc >= STEP) {
       acc -= STEP;
@@ -2770,7 +2886,7 @@ function frame() {
     if (!s.mission && (s.over !== null || s.day > 25) && $('rules').hidden) toMenu();
   } else {
     if (view.sel.size) {
-      const live = new Set();
+      const live = new Set<TroopId>();
       for (const t of s.troops) if (view.sel.has(t.id)) live.add(t.id);
       view.sel = live;
     }
@@ -2806,7 +2922,7 @@ function frame() {
       view.goal &&
       (now - view.goal.t > 45 ||
         (now - view.goal.t > 0.6 &&
-          s.troops.reduce((n, t) => n + (t.moving && view.goal.ids.has(t.id)), 0) <=
+          s.troops.reduce((n, t) => n + +(t.moving && view.goal!.ids.has(t.id)), 0) <=
             view.goal.ids.size * 0.15))
     ) {
       view.goal = null;
@@ -2821,7 +2937,7 @@ function frame() {
     }
     if (glide) {
       const k = view.calm ? 1 : 1 - Math.exp(-dt * 5);
-      for (const c of ['x', 'y', 'z']) cam[c] += (glide[c] - cam[c]) * k;
+      for (const c of ['x', 'y', 'z'] as const) cam[c] += (glide[c] - cam[c]) * k;
       if (Math.abs(glide.x - cam.x) + Math.abs(glide.y - cam.y) < 1 && Math.abs(glide.z - cam.z) < 0.004) {
         glide = null;
       }
@@ -2862,7 +2978,7 @@ function frame() {
     }
     if (s.ev.length) weigh();
   }
-  if ((stayAwake.no || 0) < 3) stayAwake();
+  if (refused < 3) stayAwake();
   view.pings = view.pings.filter((p) => now - p.t < 0.7);
   if (!demo && !lesson && s.ev.length) report();
   Music.feed(s, view.me, {

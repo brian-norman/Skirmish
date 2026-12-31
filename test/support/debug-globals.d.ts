@@ -3,6 +3,7 @@
 import type * as AIModule from '../../src/ai.ts';
 import type * as CampaignModule from '../../src/campaign.ts';
 import type * as CoachModule from '../../src/coach.ts';
+import type { GameOnScreen } from '../../src/debug.ts';
 import type * as FacesModule from '../../src/faces.ts';
 import type * as GuideModule from '../../src/guide.ts';
 import type { Music as MusicObject } from '../../src/music.ts';
@@ -13,24 +14,6 @@ import type * as SimModule from '../../src/sim.ts';
 import type * as SongsModule from '../../src/songs.ts';
 import type { Stats as StatsObject } from '../../src/stats.ts';
 import type * as LessonModule from '../../src/tutorial.ts';
-
-type Spot = [x: number, y: number];
-
-// The war on the screen, as main.ts sees it.
-interface GameOnScreen {
-  readonly s: ReturnType<typeof SimModule.create>;
-  // The seat of whoever looks at it.
-  readonly me: number;
-  // Still flying in from the whole map?
-  readonly opening: boolean;
-  readonly cam: { x: number; y: number; z: number };
-  readonly view: {
-    sel: Set<number>;
-    // Where the first war and the practice map point.
-    marks: { at?: Spot; line?: [Spot, Spot] }[];
-  };
-  begin(state: ReturnType<typeof SimModule.create>, level: string, seat?: number): void;
-}
 
 declare global {
   const AI: typeof AIModule;

@@ -8,9 +8,12 @@ import * as Guide from './guide.ts';
 import { Music } from './music.ts';
 import { Net } from './net.ts';
 import { Relay } from './relay-client.ts';
+import type { Level } from './protocol.ts';
 import * as Render from './render.ts';
+import type { Camera, View } from './render/types.ts';
 import * as Sim from './sim.ts';
 import * as Songs from './songs.ts';
+import type { State, PlayerId, SavedState } from './sim/types.ts';
 import { Stats } from './stats.ts';
 import * as Lesson from './tutorial.ts';
 
@@ -30,7 +33,21 @@ const modules = {
   Stats,
 };
 
-// game: the war on the screen, as main.ts sees it: its state, the camera and the view.
-export function expose(game: object) {
+/** The war on the screen, as main.ts sees it. */
+export interface GameOnScreen {
+  readonly s: State;
+  /** The seat of whoever looks at it. */
+  readonly me: PlayerId;
+  /** Still flying in from the whole map. */
+  readonly opening: boolean;
+  readonly cam: Camera;
+  readonly view: View;
+  /** Puts another war on the screen and plays it, at the usual speed unless told. */
+  begin(state: SavedState, level: Level, speed?: number): void;
+  /** Shows the morning cards. */
+  dawn(): void;
+}
+
+export function expose(game: GameOnScreen) {
   Object.assign(globalThis, modules, { __game: game });
 }
