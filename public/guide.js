@@ -18,7 +18,7 @@ const WORDS = 450, PAGES = [
     ['Barracks', `Trains troops, with room for ${R.barracks.houses} more.`, 'barracks'],
     ['Castle', 'Your troops in its circle roll an extra die.', 'castle'],
     ['Walls', 'Only your side can pass. They stand until someone breaks them.', 'wall'],
-    ['Tank', 'Slow. Shells rivals inside its ring, so keep it behind your troops.', 'tank'],
+    ['Tank', 'Slow. Drag it to where it should stand. It shells rivals in its ring by itself.', 'tank'],
     ['Airstrike', 'Breaks walls and kills half the troops in its ring, yours too.', 'strike'],
   ] },
   { title: 'Capturing', intro: `Stand beside a building until its dial is full: ${R.barracks.captureHours} hours, or ${R.base.captureHours} for a base. It trains nobody meanwhile. Drive everyone off to save it.` },

@@ -437,12 +437,16 @@ function draw(g, s, view) {
   for (const p of s.players) discs(sides[p.id], 6.4, C(p.id));
   if (z > 0.55) { g.fillStyle = '#fff'; for (const { t, x, y } of troops) { g.beginPath(); g.arc(x + Math.cos(t.a) * 2.9, y + Math.sin(t.a) * 2.9, 1.9, 0, TAU); g.fill(); } }
 
-  // How far a tank reaches is always on the map, so that it can be parked behind the fight, or kept clear of. Yours show it where they are going too, and wherever you are about to send one
+  // How far a tank reaches is always on the map, so that it can be parked behind the fight, or kept clear of. Where yours is going, or would go if you let go now, stands a pale copy
+  // of it with the reach it will have there, and its gun on the nearest rival. Nothing here may look like a sight: a player picks a place, never a target.
   const gun = (x, y, c, line, fill, w = 3) => { const R = RULES.tank.range; if (!on(x, y, R)) return; g.beginPath(); g.arc(x, y, R, 0, TAU); if (fill) { g.globalAlpha = fill; g.fillStyle = c; g.fill(); } g.globalAlpha = line; g.strokeStyle = c; g.lineWidth = w; g.setLineDash([3, 10]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; };
-  for (const t of s.troops) { if (!t.hp || spy && Sim.hidden(s, t, view.me) || view.lurk?.has(t.id)) continue; const own = t.o === view.me || mate(t.o), sel = view.sel.has(t.id), x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L;
-    gun(x, y, C(t.o), sel ? 0.9 : own ? 0.55 : 0.4, own ? sel ? 0.1 : 0.05 : 0, sel ? 4 : 3);
-    if (t.o === view.me && t.moving) { const k = Math.max(1, 1 / z); gun(t.tx, t.ty, C(t.o), 0.8, 0.06); g.strokeStyle = C(t.o); g.lineWidth = 3 * k; g.beginPath(); g.moveTo(t.tx - 7 * k, t.ty); g.lineTo(t.tx + 7 * k, t.ty); g.moveTo(t.tx, t.ty - 7 * k); g.lineTo(t.tx, t.ty + 7 * k); g.stroke(); } }
-  if (view.aim) { const { x, y } = view.aim, R = RULES.tank.range; gun(x, y, C(view.me), 1, 0.16, 5); g.strokeStyle = P.ink; g.lineWidth = 2.5; for (const q of [...troops, ...tanks]) if (!Sim.ally(s, q.t.o, view.me) && Math.hypot(q.t.x - x, q.t.y - y) < R) { g.beginPath(); g.arc(q.x, q.y, q.t.hp ? 25 : 10.5, 0, TAU); g.stroke(); } } // and whom it would have in reach
+  const post = (x, y, from, way, strong) => { const c = C(view.me), R = RULES.tank.range, k = Math.max(1, Math.min(1.7, 0.5 / z)), p = way[way.length - 1], turn = Math.atan2(y - p[1], x - p[0]); let near = null, d = R;
+    g.strokeStyle = c; g.globalAlpha = strong ? 0.8 : 0.5; g.lineWidth = 4 * Math.max(1, 0.6 / z); g.setLineDash([12, 10]); g.beginPath(); g.moveTo(from[0], from[1]); for (const q of way.slice(1)) g.lineTo(q[0], q[1]); g.lineTo(x, y); g.stroke(); g.setLineDash([]); gun(x, y, c, strong ? 1 : 0.75, strong ? 0.16 : 0.08, strong ? 5 : 3);
+    for (const q of [...troops, ...tanks]) { if (Sim.ally(s, q.t.o, view.me)) continue; const e = Math.hypot(q.t.x - x, q.t.y - y); if (e >= R) continue; if (e < d) { d = e; near = q; } if (strong) { g.strokeStyle = P.ink; g.lineWidth = 2.5; g.beginPath(); g.arc(q.x, q.y, q.t.hp ? 25 : 10.5, 0, TAU); g.stroke(); } }
+    g.globalAlpha = strong ? 0.8 : 0.5; tank(g, x, y, turn, near ? Math.atan2(near.y - y, near.x - x) : turn, k, c, strong ? P.paper : null, P); g.globalAlpha = 1; };
+  for (const t of s.troops) { if (!t.hp || spy && Sim.hidden(s, t, view.me) || view.lurk?.has(t.id)) continue; const x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L, own = t.o === view.me || mate(t.o), sel = view.sel.has(t.id), off = t.o === view.me && (t.moving || sel && view.park);
+    gun(x, y, C(t.o), off ? 0.3 : sel ? 0.9 : own ? 0.55 : 0.4, off || !own ? 0 : sel ? 0.1 : 0.05, sel && !off ? 4 : 3);
+    if (t.o !== view.me) continue; if (sel && view.park) post(view.park.x, view.park.y, [x, y], [[x, y]], true); else if (t.moving) post(t.tx, t.ty, [x, y], [[x, y], ...(t.wp || [])], false); }
   for (const { t, x, y, r } of tanks) {
     const full = RULES.tank.hp, sel = view.sel.has(t.id), power = Sim.sieging(s, t.o), k = r * Math.max(1, Math.min(1.7, 0.5 / z)); g.globalAlpha = 1;
     g.fillStyle = '#000'; g.globalAlpha = P.shade * 1.3; g.save(); g.translate(x + 4, y + 6); g.rotate(t.a); g.beginPath(); g.roundRect(-17 * k, -14.5 * k, 34 * k, 29 * k, 5); g.fill(); g.restore(); g.globalAlpha = 1;

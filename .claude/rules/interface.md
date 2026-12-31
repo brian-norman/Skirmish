@@ -26,7 +26,7 @@ paths:
 - The tray lets go of a piece once it is placed, and of walls after one line (`layWalls`). Select all, or a tap on troops, puts walls away too.
 - A tank that was just picked is put in hand at once (`garage`), as it needs a base chosen. An order to troops goes before it, and it then waits in the tray.
 - A tap picks up a tank by itself, or a bunch without its tanks, since they are so much slower. Holding picks up both.
-- With only tanks in hand, holding aims instead: the ring follows the finger, and letting go sends them (`aim`). A mouse shows the ring without holding.
+- **A tank gets one order: where to stand.** It aims by itself, so nothing may suggest that the player does. Drag it there, or pick it up and tap the place. `park` works out where its copy stands, and letting go must send it exactly there.
 - A line of walls joins what is near its beginning and its end (`joint`), measured on the screen so that it works zoomed out. The plan the player sees must be exactly what the rules will build, so check each piece against those before it (`wallBlockedAt`'s `also`).
 - A new war opens on the whole map (`survey`), and `flyHome` then zooms in on your base. A resumed one, the first war and the practice map do not.
 - The tests rely on `__game`, which exposes the current state, camera and view.
