@@ -5,8 +5,14 @@ import type { MissionWar } from '../../sim/types.ts';
 import { hue } from '../cast.ts';
 import { castPlayers } from '../maps/start.ts';
 import { speakOnce } from '../speech.ts';
+import type { CharacterId } from '../state.ts';
 import { DAY } from '../time.ts';
 import type { MissionDefinition } from '../types.ts';
+
+/** Who else is there, besides the Duchess. */
+const RIVALS: CharacterId[] = ['magpie', 'mason', 'bees', 'post', 'major'];
+/** The map is always the one that comes of this number. */
+const MAP_SEED = 5;
 
 export const fridayMission: MissionDefinition<'friday'> = {
   id: 'friday',
@@ -16,7 +22,7 @@ export const fridayMission: MissionDefinition<'friday'> = {
   tune: 'duchess',
   from: 'duchess',
   foe: 'duchess',
-  rivals: ['magpie', 'mason', 'bees', 'post', 'major'],
+  rivals: RIVALS,
   name: 'Fridays at four',
   task: 'Be the last one standing',
   piece: 'trolley',
@@ -25,21 +31,21 @@ export const fridayMission: MissionDefinition<'friday'> = {
   tip: 'Let them wear each other out. Take grey posts, rob the crown, and be first at the hammer.',
   build(color, seed, push) {
     // a war like any other, on a map that is always the same
-    const M = fridayMission;
-    const cast = [M.foe, ...M.rivals!];
+    const cast = [fridayMission.foe, ...RIVALS];
     const s = Sim.create({
-      players: 7,
-      seed: 5,
+      players: 1 + cast.length,
+      seed: MAP_SEED,
       shape: 'mere',
       climate: 'mixed',
-      colors: [color, ...cast.map((c) => hue(c, color))],
+      colors: [color, ...cast.map((who) => hue(who, color))],
     });
     s.mission = { id: 'friday', said: [] };
     s.rng = seed | 0;
-    return castPlayers(s as MissionWar<'friday'>, M, cast, push); // it has just become that mission
+    return castPlayers(s as MissionWar<'friday'>, fridayMission, cast, push); // it has just become that mission
   },
+  // Everybody plays by themselves, by the rules of any war. Only what is said comes from here. Times are in seconds.
   step(s) {
-    const out = s.players.filter((p) => !p.alive).length;
+    const out = s.players.filter((player) => !player.alive).length;
     if (s.t > 4) speakOnce(s, 'hello', 'duchess', 'You all came!', 'glad');
     if (s.t > 10) speakOnce(s, 'jam', 'magpie', 'I brought back the teapot.', 'glad');
     if (s.t > 14) speakOnce(s, 'chair', 'duchess', 'Same chair, dear. I kept it.', 'glad');
@@ -50,16 +56,19 @@ export const fridayMission: MissionDefinition<'friday'> = {
     if (s.final !== null) speakOnce(s, 'final', 'mason', 'Mind the hammer. It is on loan.');
   },
   goal: (s) => {
-    const all = s.players.slice(1);
-    const on = all.filter((p) => p.alive);
-    const top = [...on].sort((a, b) => Sim.strength(s, b.id) - Sim.strength(s, a.id))[0];
-    const might = top ? Sim.strength(s, top.id) : 0;
-    const sum = s.players.reduce((n, p) => n + (p.alive ? Sim.strength(s, p.id) : 0), 0);
+    const rivals = s.players.slice(1);
+    const left = rivals.filter((player) => player.alive);
+    const strongest = [...left].sort((a, b) => Sim.strength(s, b.id) - Sim.strength(s, a.id))[0];
+    const strength = strongest ? Sim.strength(s, strongest.id) : 0;
+    const everyones = s.players.reduce(
+      (sum, player) => sum + (player.alive ? Sim.strength(s, player.id) : 0),
+      0,
+    );
     return {
-      text: `Be the last one standing: ${on.length} to go`,
-      k: 1 - on.length / all.length,
-      foe: might / (sum || 1),
-      foeText: top ? `Strongest rival: ${top.short}` : 'Nobody else is left',
+      text: `Be the last one standing: ${left.length} to go`,
+      k: 1 - left.length / rivals.length,
+      foe: strength / (everyones || 1),
+      foeText: strongest ? `Strongest rival: ${strongest.short}` : 'Nobody else is left',
     };
   },
   marks: () => [],
