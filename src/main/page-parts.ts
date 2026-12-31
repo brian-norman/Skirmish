@@ -7,24 +7,33 @@ import { $ } from './elements.ts';
 import { prefs } from './storage.ts';
 
 /** Makes a row of colours to choose from, asked in the menu and again in a room. The ids of the choices are `tag` and a number. */
-export const fillColourChoices = (id: 'inks' | 'frInks', name: string, tag: string) =>
-  ($(id).innerHTML = LINES.map(
-    (l, i) =>
-      `<input type="radio" name="${name}" id="${tag}${i}" value="${i}" style="--c:${l.c};--t:${l.on}" aria-label="${l.name}">`,
-  ).join(''));
+export function fillColourChoices(id: 'inks' | 'frInks', name: string, tag: string) {
+  $(id).innerHTML = LINES.map((line, i) => {
+    const field = `type="radio" name="${name}" id="${tag}${i}" value="${i}"`;
+    return `<input ${field} style="--c:${line.c};--t:${line.on}" aria-label="${line.name}">`;
+  }).join('');
+}
 
 /** One choice in a row: what it stands for, and what it says. */
 export type RowChoice = [value: string | number, label: string | number];
 
 /** Makes a row of names or numbers to choose from, asked in the menu and again in a room. */
-export const fillChoices = (
+export function fillChoices(
   id: 'rivals' | 'levels' | 'frBots' | 'frLevels' | 'frModes',
   name: string,
-  list: RowChoice[],
-) =>
-  ($(id).innerHTML = list
-    .map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`)
-    .join(''));
+  choices: RowChoice[],
+) {
+  $(id).innerHTML = choices
+    .map(([value, label]) => {
+      const field = `type="radio" name="${name}" id="${name}-${value}" value="${value}"`;
+      return `<label><input ${field}>${label}</label>`;
+    })
+    .join('');
+}
+
+/** The numbers from the first to the last, to choose from. */
+export const numberChoices = (first: number, last: number): RowChoice[] =>
+  Array.from({ length: last - first + 1 }, (_, i) => [first + i, first + i]);
 
 /** How well the computer plays. */
 export const LEVEL_CHOICES: RowChoice[] = [

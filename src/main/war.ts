@@ -25,17 +25,27 @@ import { toggleWarMenu, setSpeed } from './war-menu.ts';
 
 /** How much of the war one step is. The simulation always takes the same. */
 export const STEP_SECONDS = 1 / 30;
+/** Seeds are smaller than this. */
+const SEEDS = 1e9;
+/** For how long the camera stays on the whole map of a new war, in seconds. */
+const LOOK_AT_MAP = 2.2;
+/** For how long the war behind the menu has been going on, in steps: 40 seconds. */
+const DEMO_STEPS = 30 * 40;
+/** And how many computers fight it. */
+const DEMO_PLAYERS = 4;
+/** More rivals than this are not introduced. */
+const MOST_TO_REMEMBER = 3;
 
 /** Shows all of a new war for a moment, before `flyHome`. Big news waits until then. */
 export function openOnWholeMap() {
   showWholeMap();
-  cameraMotion.opening = { till: view.now + 2.2, from: null, at: 0 };
+  cameraMotion.opening = { till: view.now + LOOK_AT_MAP, from: null, at: 0 };
   messages.untilLookedOver = [];
   showHint();
 }
 
 /** For a war that nobody else has to have too. */
-export const randomSeed = () => Math.floor(Math.random() * 1e9);
+export const randomSeed = () => Math.floor(Math.random() * SEEDS);
 
 /** Nobody is picked up, nothing is in hand, and nothing is pointed at. */
 function clearView() {
@@ -64,7 +74,23 @@ function clearWarScreen() {
   Render.clear();
 }
 
-/** Leaves the war, which is saved, and shows the menu with a war of computers behind it, which has been going on for a while. */
+/** A war to look at behind the menu, which has been going on for a while. */
+function warOfComputers() {
+  const s = Sim.create({
+    players: DEMO_PLAYERS,
+    seed: randomSeed(),
+    human: false,
+    colors: playerColours(prefs.color, DEMO_PLAYERS),
+  });
+  for (let i = 0; i < DEMO_STEPS; i++) {
+    Sim.step(s, STEP_SECONDS);
+    AI.step(s, STEP_SECONDS, 'hard');
+    s.ev.length = 0;
+  }
+  return s;
+}
+
+/** Leaves the war, which is saved, and shows the menu with a war of computers behind it. */
 export function returnToMenu() {
   if (!session.demo) saveWar();
   if (session.online) {
@@ -75,17 +101,7 @@ export function returnToMenu() {
   session.demo = true;
   view.me = null;
   session.speed = 1;
-  session.state = Sim.create({
-    players: 4,
-    seed: randomSeed(),
-    human: false,
-    colors: playerColours(prefs.color, 4),
-  });
-  for (let i = 0; i < 30 * 40; i++) {
-    Sim.step(session.state, STEP_SECONDS);
-    AI.step(session.state, STEP_SECONDS, 'hard');
-    session.state.ev.length = 0;
-  }
+  session.state = warOfComputers();
   clearWarScreen();
   $('hud').hidden = $('dawn').hidden = $('end').hidden = true;
   $('friends').hidden = $('campaign').hidden = true;
@@ -95,11 +111,11 @@ export function returnToMenu() {
 }
 
 /** Puts this war on the screen, and plays it. */
-export function beginWar(state: SavedState, lv: Level, sp = 1) {
+export function beginWar(state: SavedState, level: Level, speed = 1) {
   session.state = Sim.fit(state);
   session.state.ev = [];
   $('news').replaceChildren();
-  session.level = lv;
+  session.level = level;
   session.demo = false;
   session.warStats = null;
   if (!session.online) session.mySeat = 0;
@@ -108,7 +124,7 @@ export function beginWar(state: SavedState, lv: Level, sp = 1) {
   view.names = session.online?.names || null;
   if (session.state.coach) learning.coach = { way: 0, on: null };
   setPageColour(session.state.players[session.mySeat].color);
-  setSpeed(sp);
+  setSpeed(speed);
   document.body.toggleAttribute('data-teams', !!session.state.teams);
   $('speed').hidden = !!session.online;
   $('netNote').hidden = true;
@@ -122,9 +138,9 @@ export function beginWar(state: SavedState, lv: Level, sp = 1) {
 }
 
 /** Goes on with a war that was saved. One saved by an older version is not counted. */
-export const resumeWar = (o: SavedWar) => {
-  beginWar(o.s, o.level);
-  session.warStats = o.war || null;
+export const resumeWar = (saved: SavedWar) => {
+  beginWar(saved.s, saved.level);
+  session.warStats = saved.war || null;
 };
 
 /**
@@ -132,12 +148,15 @@ export const resumeWar = (o: SavedWar) => {
  * everyone in it shares.
  */
 export function countWar(mode: War['mode'], people = 1, id?: string | null) {
+  const { players, mission } = session.state;
+  // It says how well the computers play, if there are any and that was chosen.
+  const hasLevel = people < players.length && !mission;
   session.warStats = Stats.start({
     mode,
     people,
-    rivals: session.state.players.length - 1,
-    level: people < session.state.players.length && !session.state.mission ? session.level : null,
-    mission: session.state.mission?.id ?? null,
+    rivals: players.length - 1,
+    level: hasLevel ? session.level : null,
+    mission: mission?.id ?? null,
     ...(id && { war: id }),
   });
   saveWar();
@@ -148,7 +167,11 @@ export function countWar(mode: War['mode'], people = 1, id?: string | null) {
  */
 export function introduceRivals() {
   AI.meet(session.state);
-  const all = session.state.players.filter((p) => temperOf(p.id));
-  const say = all.map((p) => `${nameOf(p.id)} is ${temperOf(p.id)!.is}`).join('. ');
-  if (all.length && all.length < 4) afterOpening(() => showNews(say));
+  const introductions = session.state.players.flatMap(({ id }) => {
+    const temper = temperOf(id);
+    return temper ? [`${nameOf(id)} is ${temper.is}`] : [];
+  });
+  if (!introductions.length || introductions.length > MOST_TO_REMEMBER) return;
+  const say = introductions.join('. ');
+  afterOpening(() => showNews(say));
 }

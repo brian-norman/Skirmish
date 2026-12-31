@@ -2,30 +2,29 @@
 import { Music } from '../music.ts';
 import { PREFS_KEY, prefs, store } from './storage.ts';
 
+/** Every screen that has room for it has a button of its own. */
+const soundButtons = () => document.querySelectorAll<HTMLButtonElement>('[data-sound]');
+
+/** What browsers take for a tap or a key. Not all of them take each of these. */
+const WAKING_EVENTS = ['pointerup', 'touchend', 'click', 'keydown'];
+
 /** Turns the sound on or off, and remembers it. */
-export function setSound(v: boolean) {
-  prefs.sound = v;
+export function setSound(on: boolean) {
+  prefs.sound = on;
   store.set(PREFS_KEY, prefs);
-  Music.set(v);
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sound]')) {
-    b.setAttribute('aria-pressed', String(v));
-    b.setAttribute('aria-label', 'Sound');
-    b.title = v ? 'Sound on' : 'Sound off';
+  Music.set(on);
+  for (const button of soundButtons()) {
+    button.setAttribute('aria-pressed', String(on));
+    button.setAttribute('aria-label', 'Sound');
+    button.title = on ? 'Sound on' : 'Sound off';
   }
 }
 
 /** Connects the buttons. Browsers only allow sound after a tap or key, so each of those wakes it. */
 export function wireSound() {
-  for (const b of document.querySelectorAll<HTMLElement>('[data-sound]')) {
-    b.onclick = () => setSound(!prefs.sound);
-  }
-  for (const k of ['pointerup', 'touchend', 'click', 'keydown']) {
-    addEventListener(
-      k,
-      () => {
-        if (prefs.sound) Music.wake();
-      },
-      true,
-    );
-  }
+  for (const button of soundButtons()) button.onclick = () => setSound(!prefs.sound);
+  const wake = () => {
+    if (prefs.sound) Music.wake();
+  };
+  for (const event of WAKING_EVENTS) addEventListener(event, wake, true);
 }

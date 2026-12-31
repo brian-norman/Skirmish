@@ -13,29 +13,37 @@ export const LESSON_KEY = 'skirmish.lesson';
 export const FIRST_WAR_KEY = 'skirmish.first';
 export const ROOM_KEY = 'skirmish.room';
 export const HOST_KEY = 'skirmish.host';
-// the game used to be called Terminus: bring along wars and settings saved under that name
+
+// The game used to be called Terminus: bring along wars and settings saved under that name, unless there are newer ones.
 try {
-  for (const k of ['v1', 'prefs']) {
-    const was = localStorage.getItem('terminus.' + k);
-    if (was === null) continue;
-    if (localStorage.getItem('skirmish.' + k) === null) localStorage.setItem('skirmish.' + k, was);
-    localStorage.removeItem('terminus.' + k);
+  for (const name of ['v1', 'prefs']) {
+    const oldKey = `terminus.${name}`;
+    const newKey = `skirmish.${name}`;
+    const saved = localStorage.getItem(oldKey);
+    if (saved === null) continue;
+    if (localStorage.getItem(newKey) === null) localStorage.setItem(newKey, saved);
+    localStorage.removeItem(oldKey);
   }
 } catch {}
 
 /** Reads and writes them. Without `localStorage`, or with no room left in it, nothing is kept, and the game goes on. */
 export const store = {
-  // Taken at its word: only what an older version may have left out is looked at, where it is used. Null when there is nothing.
-  get<Key extends keyof Saves>(k: Key): Saves[Key] | null {
+  /**
+   * Null when there is nothing, or no JSON. Trusted: that what is there is what `Saves` says. Only what an older version may have left out is
+   * looked at, where it is used.
+   */
+  get<Key extends keyof Saves>(key: Key): Saves[Key] | null {
     try {
-      return JSON.parse(localStorage.getItem(k)!); // null is read as null
+      return JSON.parse(localStorage.getItem(key)!); // null is read as null
     } catch {
       return null;
     }
   },
-  set<Key extends keyof Saves>(k: Key, v: Saves[Key] | null) {
+  /** Null takes it away. */
+  set<Key extends keyof Saves>(key: Key, value: Saves[Key] | null) {
     try {
-      v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v));
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(value));
     } catch {}
   },
 };
@@ -47,7 +55,13 @@ export const prefs = {
   level: 'normal',
   tips: 0,
   sound: true,
-  ...store.get(PREFS_KEY),
+  ...store.get(PREFS_KEY), // trusted: `color` is a place in `LINES`, and `rivals` and `level` are among the choices
 } as Prefs; // the lines that say `prefs.… ??=` add the rest
-prefs.learnt ??= 0; // 1 after the basics of the first war, 2 after the practice map
-prefs.wars ??= prefs.tips || store.get(SINGLE_WAR_KEY) || store.get(CAMPAIGN_KEY) ? 9 : 0; // wars started: the first is easy, the first few open with the goal
+
+/** `Prefs.wars` for somebody who has played, but not when that was counted. More than the first few, in which the game still explains itself. */
+const NOT_NEW = 9;
+/** Whether an older version has left something behind that only a player has. */
+const hasPlayed = () => Boolean(prefs.tips || store.get(SINGLE_WAR_KEY) || store.get(CAMPAIGN_KEY));
+
+prefs.learnt ??= 0;
+prefs.wars ??= hasPlayed() ? NOT_NEW : 0;
