@@ -456,7 +456,7 @@ async function queries() {
   fs.writeFileSync(path.join(dir, 'real.json'), JSON.stringify([{ results: await ask(all.at(-1)) }]));
   const lab = cp.spawnSync(
     process.execPath,
-    [path.join(root, 'tools/lab/lab.js'), '--real', path.join(dir, 'real.json')],
+    [path.join(root, 'tools/lab/lab.ts'), '--real', path.join(dir, 'real.json')],
     { encoding: 'utf8' },
   );
   expect

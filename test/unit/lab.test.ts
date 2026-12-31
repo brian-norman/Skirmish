@@ -1,239 +1,248 @@
-// @ts-nocheck
 // Does the lab (tools/lab) measure what it says, and does its catalog of strategies cover every rule of the game?
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 // The lab loads the game by itself. These tell vitest --changed that a change to it needs this test.
 import '../../src/sim.ts';
 import '../../src/ai.ts';
-import { gameOf, lived, loaded, play, rulesOf, tables, wars } from '../../tools/lab/lab.js';
-import * as M from '../../tools/lab/metrics.js';
-import * as P from '../../tools/lab/strategies.js';
+import { playTable, playWar } from '../../tools/lab/lab/play-war.ts';
+import { readRow } from '../../tools/lab/lab/real-wars.ts';
+import { gameWith, ruleSet } from '../../tools/lab/lab/rule-sets.ts';
+import { strategiesFor, tablesOf } from '../../tools/lab/lab/tables.ts';
+import { warsOf } from '../../tools/lab/lab/war-store.ts';
+import {
+  chanceOfSpread,
+  learnWeights,
+  rangeOfWins,
+  settleField,
+  tellStory,
+  testPromises,
+  winChances,
+  type TableRecord,
+  type Weights,
+} from '../../tools/lab/metrics.ts';
+import { AMBIENT, CATALOG, TRAITS } from '../../tools/lab/strategies.ts';
+import { chance, madeUpWar, nothingDone, times } from './tools/made-up-wars.ts';
 
-const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
-const war = (rows, o = {}) => ({
-  n: rows[0].length,
-  over: 0,
-  min: (rows.length * 5) / 60,
-  walk: 20,
-  seed: 1,
-  out: rows[0].map(() => null),
-  quiet: rows[0].map(() => 0),
-  days: [],
-  crates: [0, 0, 0],
-  samples: rows.map((r) => r.flatMap((t) => [t, t ? 1 : 0, 0, 0])),
-  ...o,
-});
-const W = [1, 0, 0];
-const times = (k, r) => Array(k).fill(r);
-// Chance, the same every time
-const chance = () => {
-  let a = 5;
-  return () => (a = (a * 16807) % 2147483647) / 2147483647;
-};
+/** Only troops count. */
+const TROOPS_ONLY: Weights = [1, 0, 0];
 
-test('the measures', () => {
-  const next = chance();
-  expect
-    .soft(
-      near(M.chances(war([[26, 6]]), W)[1][0], 0.75),
-      'three times the troops is a 75% chance when that is all that counts',
-    )
-    .toBeTruthy();
-  const calm = M.story(war(times(36, [96, 6])), W);
-  const late = M.story(war([...times(27, [6, 36]), ...times(9, [96, 6])]), W);
-  expect
-    .soft(
-      calm.leads === 0 && calm.back === false && near(calm.doubt, 5 / 180),
-      'a war led from start to end is never in doubt',
-    )
-    .toBeTruthy();
-  expect
-    .soft(
-      late.leads === 1 && late.back === true && near(late.doubt, 140 / 180),
-      'a late turn counts as a comeback, in doubt until then',
-    )
-    .toBeTruthy();
-  expect
-    .soft(
-      calm.swings.length === 4 && calm.swings[0] > 0.3 && calm.swings[1] === 0 && late.swings[3] > 0.5,
-      'swings are counted by the day',
-    )
-    .toBeTruthy();
-  expect
-    .soft(
-      calm.lost[0] === 175 && late.lost[0] === 40,
-      'time without hope runs from the last moment there was some',
-    )
-    .toBeTruthy(); // a tenth is the limit for two players
-  const made = Array.from({ length: 400 }, () => {
-    const t = [5 + next() * 60, 5 + next() * 60];
-    const p = (t[0] + 4) ** 2 / ((t[0] + 4) ** 2 + (t[1] + 4) ** 2);
-    return war(times(4, t), { over: next() < p ? 0 : 1 });
+describe('win chances', () => {
+  test('are 75% with three times the troops, when that is all that counts', () => {
+    const war = madeUpWar([[26, 6]]); // 4 are added to each, as nobody is ever quite without hope
+
+    const [, afterFirstSample] = winChances(war, TROOPS_ONLY);
+
+    expect(afterFirstSample[0]).toBeCloseTo(0.75, 6);
   });
-  const w = M.learn(made);
-  expect
-    .soft(Math.abs(w[0] - 2), `win chances are learnt from results (${w[0].toFixed(2)}, should be about 2)`)
-    .toBeLessThan(0.4);
-  expect
-    .soft(
-      M.honest(made).every((b) => !b || Math.abs(b[0] - b[1]) < 8),
-      'and what they promise comes true',
-    )
-    .toBeTruthy();
-  expect
-    .soft(
-      M.luck([25, 25, 25, 25]) > 0.9 && M.luck([60, 10, 15, 15]) < 0.01,
-      'an unfair seat is told from luck',
-    )
-    .toBeTruthy();
-  expect.soft(M.share(12, 48)[0] < 15 && M.share(12, 48)[1] > 37, 'few wars give a wide range').toBeTruthy();
-  const seen = lived({ rivals: 1, won: 0, seconds: 200, story: 'u.1.2.0,c.1.0.0;;5.1.0.0,1a.1.2.1;4' });
-  expect
-    .soft(
-      seen.samples.length === 4 &&
-        seen.samples[0].join() === '30,1,2,0,12,1,0,0' &&
-        seen.samples[1] === seen.samples[0] &&
-        seen.samples[2][4] === 46 &&
-        seen.over === 1 &&
-        M.story(seen, W).leads === 1,
-      'a real war is read from the stats table, gaps and all',
-    )
-    .toBeTruthy();
+
+  test('are learnt from results, and come true', () => {
+    const next = chance();
+    // Whoever has more troops wins more often: by the square of how many.
+    const wars = Array.from({ length: 400 }, () => {
+      const troops = [5 + next() * 60, 5 + next() * 60];
+      const [mine, theirs] = troops.map((count) => (count + 4) * (count + 4));
+      return madeUpWar(times(4, troops), { winner: next() < mine / (mine + theirs) ? 0 : 1 });
+    });
+
+    const [weightOfTroops] = learnWeights(wars);
+    const promises = testPromises(wars);
+
+    expect.soft(Math.abs(weightOfTroops - 2), 'how far the weight is from 2').toBeLessThan(0.4);
+    for (const promise of promises) {
+      if (promise) expect.soft(Math.abs(promise[0] - promise[1]), 'said and came true').toBeLessThan(8);
+    }
+  });
 });
 
-const now = rulesOf({});
+describe('the story of a war', () => {
+  test('that is led from start to end has no doubt in it', () => {
+    const story = tellStory(madeUpWar(times(36, [96, 6])), TROOPS_ONLY);
 
-test('a war is the same every time, and every side has its own rules', async () => {
-  const again = rulesOf({ set: 'supply.on=false,final.on=false' });
-  const a = play({ rules: now, n: 2, g: 0, level: 'normal' });
-  const b = play({ rules: again, n: 2, g: 0, level: 'normal' });
-  const c = play({ rules: now, n: 2, g: 0, level: 'normal' });
-  expect
-    .soft(
-      JSON.stringify(a) === JSON.stringify(c),
-      'the same seed gives the same war, whatever was played in between',
-    )
-    .toBeTruthy();
-  expect.soft(b.crates[0] === 0 && a.crates[0] > 0, 'rules can be changed for one side only').toBeTruthy();
-  const [x] = await wars([{ rules: { ...now, dir: now.dir }, n: 2, N: 2, level: 'normal' }], false);
-  expect
-    .soft(
-      JSON.stringify(x[0]) === JSON.stringify(a),
-      'a war played on another thread, or kept from before, is the same',
-    )
-    .toBeTruthy();
+    expect.soft(story.leads).toBe(0);
+    expect.soft(story.isComeback).toBe(false);
+    expect.soft(story.doubt).toBeCloseTo(5 / 180, 6);
+    expect.soft(story.swings).toHaveLength(4);
+    expect.soft(story.swings[0], 'the first day, which decides it').toBeGreaterThan(0.3);
+    expect.soft(story.swings[1], 'the second, on which nothing changes').toBe(0);
+    // A tenth is the limit for two players.
+    expect.soft(story.hopeless[0], 'time without hope, from the last moment there was some').toBe(175);
+  });
+
+  test('that turns late has a comeback, and is in doubt until then', () => {
+    const war = madeUpWar([...times(27, [6, 36]), ...times(9, [96, 6])]);
+
+    const story = tellStory(war, TROOPS_ONLY);
+
+    expect.soft(story.leads).toBe(1);
+    expect.soft(story.isComeback).toBe(true);
+    expect.soft(story.doubt).toBeCloseTo(140 / 180, 6);
+    expect.soft(story.swings[3], 'the day of the turn').toBeGreaterThan(0.5);
+    expect.soft(story.hopeless[0]).toBe(40);
+  });
+
+  test('is read from the stats table, gaps and all', () => {
+    const row = {
+      ...{ mode: 'solo', level: 'normal', rivals: 1, won: 0, gave: 0, ended: 1 },
+      ...{ seconds: 200, played: 200, quiet: 0, picks: null },
+      story: 'u.1.2.0,c.1.0.0;;5.1.0.0,1a.1.2.1;4',
+    };
+
+    const war = readRow(row);
+
+    expect.soft(war.samples).toHaveLength(4);
+    expect.soft(war.samples[0]).toEqual([
+      [30, 1, 2, 0],
+      [12, 1, 0, 0],
+    ]);
+    expect.soft(war.samples[1], 'a dawn that is missing').toBe(war.samples[0]);
+    expect.soft(war.samples[2][1][0]).toBe(46);
+    expect.soft(war.winner).toBe(1);
+    expect.soft(tellStory(war, TROOPS_ONLY).leads).toBe(1);
+  });
 });
 
-test('strategies are judged right, by made-up results with a known answer', () => {
-  const next = chance();
-  const duels = (ids, p, N) =>
-    ids.flatMap((a, i) =>
-      ids
-        .slice(0, i)
-        .flatMap((b) => Array.from({ length: N }, () => ({ seats: [a, b], over: next() < p(a, b) ? 0 : 1 }))),
-    );
-  const four = ['a', 'b', 'c', 'd'];
-  const judged = (p) => M.field(duels(four, p, 200), four).v;
-  const level = judged(() => 0.5);
-  const king = judged((a) => (a === 'd' ? 0.9 : 0.5));
-  const ring = judged((a, b) =>
-    ['b a', 'c b', 'd c', 'a d'].includes(`${a} ${b}`) ? 0.8 : `${a} ${b}` === 'd a' ? 0.2 : 0.5,
-  );
-  const ladder = judged(() => 0.75);
-  expect
-    .soft(
-      level.viable === 4 && level.real > 3.8 && level.counter < 5,
-      'equal strategies are all viable, and all real choices',
-    )
-    .toBeTruthy();
-  expect
-    .soft(
-      king.viable === 1 && king.real < 2.6 && king.top > 1.2,
-      `one that beats everything leaves one viable (real choices ${king.real.toFixed(1)})`,
-    )
-    .toBeTruthy();
-  expect
-    .soft(
-      ring.viable === 4 && ring.counter > 12,
-      `rock, paper, scissors is all viable, with counterplay (${ring.counter.toFixed(0)} points)`,
-    )
-    .toBeTruthy();
-  expect
-    .soft(ladder.counter, `a plain ladder has little of it (${ladder.counter.toFixed(0)})`)
-    .toBeLessThan(ring.counter / 2);
+describe('how sure a number is', () => {
+  test('an unfair seat is told from luck', () => {
+    expect.soft(chanceOfSpread([25, 25, 25, 25])).toBeGreaterThan(0.9);
+    expect.soft(chanceOfSpread([60, 10, 15, 15])).toBeLessThan(0.01);
+  });
+
+  test('few wars give a wide range', () => {
+    const [least, most] = rangeOfWins(12, 48);
+
+    expect.soft(least).toBeLessThan(15);
+    expect.soft(most).toBeGreaterThan(37);
+  });
 });
 
-test('the catalog has a strategy for every rule', () => {
-  const all = gameOf(now).plans;
-  const used = new Set([...P.CATALOG.flatMap((c) => c.uses), ...Object.keys(P.AMBIENT)]);
-  const rules = Object.keys(gameOf(now).Sim.RULES);
-  const lost = rules.filter((k) => !used.has(k));
-  const gone = [...used].filter((k) => !rules.includes(k));
-  expect
-    .soft(
-      lost.length,
-      lost.length
-        ? `a rule no strategy uses: ${lost.join(', ')}. Add one to tools/lab/strategies.js, or say in AMBIENT why nobody can plan around it`
-        : 'every rule has a strategy that uses it, or a reason why not',
-    )
-    .toBeFalsy();
-  expect.soft(gone.length, `the catalog names only rules that exist ${gone.join(', ')}`).toBeFalsy();
-  expect
-    .soft(
-      P.CATALOG.every(
-        (c) =>
-          all[c.id] &&
-          c.words &&
-          [c.shows]
-            .flat()
-            .filter(Boolean)
-            .every((t) => t.replace('-', '') in P.TRAITS),
+describe('a war', () => {
+  const job = { rules: ruleSet(), players: 2, index: 0, level: 'normal' as const };
+
+  test('is the same every time, and every side has its own rules', async () => {
+    const withoutSupplies = ruleSet({ set: 'supply.on=false,final.on=false' });
+
+    const first = playWar(job);
+    const other = playWar({ ...job, rules: withoutSupplies });
+    const again = playWar(job);
+    const [[elsewhere]] = await warsOf([{ ...job, wars: 2 }], { isQuiet: true });
+
+    expect.soft(again, 'the same seed, whatever was played in between').toEqual(first);
+    expect.soft(first.crates.dropped).toBeGreaterThan(0);
+    expect.soft(other.crates.dropped, 'crates where that rule is off').toBe(0);
+    expect
+      .soft(JSON.stringify(elsewhere), 'played on another thread, or kept from before')
+      .toBe(JSON.stringify(first));
+  });
+
+  test('between two plans is the same every time', () => {
+    const strategies = strategiesFor(gameWith(job.rules).plans, 2);
+    const [table] = tablesOf(strategies, 2, 2);
+
+    const first = playTable({ ...job, ...table });
+    const again = playTable({ ...job, ...table });
+
+    expect.soft(again).toEqual(first);
+    expect.soft(first.deeds).toHaveLength(2);
+  });
+});
+
+describe('strategies are judged right, by made-up results with a known answer', () => {
+  const NAMES = ['a', 'b', 'c', 'd'];
+
+  /** Everyone against everyone 200 times. `chanceOf`: how often the first beats the second, whose name comes earlier. */
+  function judge(chanceOf: (first: string, second: string) => number) {
+    const next = chance();
+    const duels = NAMES.flatMap((first, i) =>
+      NAMES.slice(0, i).flatMap((second) =>
+        Array.from({ length: 200 }, (_, index): TableRecord => ({
+          key: `${index} ${first} ${second}`,
+          index,
+          seats: [first, second],
+          winner: next() < chanceOf(first, second) ? 0 : 1,
+          minutes: 1,
+          deeds: [nothingDone(), nothingDone()],
+        })),
       ),
-      'every strategy can be played, and says how to recognise it',
-    )
-    .toBeTruthy();
-  const bare = rulesOf({ set: 'crown.on=false' });
-  expect
-    .soft(
-      !gameOf(bare).plans.kingslayer && all.kingslayer,
-      'a strategy is left out where its rule does not exist',
-    )
-    .toBeTruthy();
+    );
+    return settleField(duels, NAMES).values;
+  }
+  const ladder = () => judge(() => 0.75);
+
+  test('equal ones are all viable, and all real choices', () => {
+    const { viable, real, counter } = judge(() => 0.5);
+
+    expect.soft(viable).toBe(4);
+    expect.soft(real).toBeGreaterThan(3.8);
+    expect.soft(counter).toBeLessThan(5);
+  });
+
+  test('one that beats everything leaves one viable', () => {
+    const { viable, real, top } = judge((first) => (first === 'd' ? 0.9 : 0.5));
+
+    expect.soft(viable).toBe(1);
+    expect.soft(real).toBeLessThan(2.6);
+    expect.soft(top).toBeGreaterThan(1.2);
+  });
+
+  test('rock, paper, scissors is all viable, with counterplay, and a plain ladder has little of that', () => {
+    const chances: Record<string, number> = { 'b a': 0.8, 'c b': 0.8, 'd c': 0.8, 'd a': 0.2 };
+
+    const ring = judge((first, second) => chances[`${first} ${second}`] ?? 0.5);
+
+    expect.soft(ring.viable).toBe(4);
+    expect.soft(ring.counter).toBeGreaterThan(12);
+    expect.soft(ladder().counter).toBeLessThan(ring.counter / 2);
+  });
 });
 
-test('tables, and wars between two plans', () => {
-  const t1 = tables(now, 4, 40);
-  const cut = P.CATALOG.pop();
-  const kept = P.CATALOG.splice(1, 1)[0];
-  loaded.delete(now.key);
-  const t2 = new Set(
-    tables(now, 4, 40)
-      .filter((j) => !j.control)
-      .map((j) => j.key),
-  );
-  const same = t1.filter((j) => !j.control && t2.has(j.key)).length;
-  P.CATALOG.splice(1, 0, kept);
-  P.CATALOG.push(cut);
-  loaded.delete(now.key);
-  expect
-    .soft(same >= 18 && same < 40, `a new strategy leaves most tables as they were (${same} of 40)`)
-    .toBeTruthy();
-  const job = { rules: now, n: 2, level: 'normal', suite: 'strategies', ...tables(now, 2, 2)[0] };
-  const d1 = play(job);
-  const d2 = play(job);
-  expect
-    .soft(
-      JSON.stringify(d1) === JSON.stringify(d2) && d1.did.length === 2,
-      'a war between two plans is the same every time',
-    )
-    .toBeTruthy();
+describe('the catalog', () => {
+  const { Sim, plans } = gameWith(ruleSet());
+  const rules = Object.keys(Sim.RULES);
+  const used = [...CATALOG.flatMap(({ uses }) => uses), ...Object.keys(AMBIENT)];
+
+  test('has a strategy for every rule, or a reason why not', () => {
+    const forgotten = rules.filter((rule) => !used.includes(rule));
+
+    expect(
+      forgotten,
+      'rules that no strategy uses. Add one to tools/lab/strategies/, or say in AMBIENT why nobody can plan around it',
+    ).toEqual([]);
+  });
+
+  test('names only rules that exist', () => {
+    expect(used.filter((rule) => !rules.includes(rule))).toEqual([]);
+  });
+
+  test.each(CATALOG)('$id can be played, and says how to recognise it', ({ id, words, shows }) => {
+    expect.soft(plans[id]).toBeDefined();
+    expect.soft(words).not.toBe('');
+    if (shows) expect.soft(Object.keys(TRAITS)).toContain(shows.replace('-', ''));
+  });
+
+  test('leaves out a strategy where its rule does not exist', () => {
+    const withoutCrown = gameWith(ruleSet({ set: 'crown.on=false' }));
+
+    expect.soft(withoutCrown.plans.kingslayer).toBeUndefined();
+    expect.soft(plans.kingslayer).toBeDefined();
+  });
+});
+
+test('a new strategy leaves most tables as they were', () => {
+  const strategies = strategiesFor(gameWith(ruleSet()).plans, 4);
+  const newcomers = [strategies[1], strategies[strategies.length - 1]];
+  /** The tables without a control. */
+  const tablesWith = (some: typeof strategies) =>
+    tablesOf(some, 4, 40)
+      .filter(({ isControl }) => !isControl)
+      .map(({ key }) => key);
+
+  const before = tablesWith(strategies.filter((strategy) => !newcomers.includes(strategy)));
+  const after = tablesWith(strategies);
+
+  const same = after.filter((key) => before.includes(key));
+  expect.soft(same.length).toBeGreaterThanOrEqual(18);
+  expect.soft(same.length).toBeLessThan(40);
 });
 
 test('a misspelt rule is refused', () => {
-  let threw = false;
-  try {
-    rulesOf({ set: 'crown.leed=2' });
-  } catch {
-    threw = true;
-  }
-  expect.soft(threw, 'a misspelt rule is refused').toBeTruthy();
+  expect(() => ruleSet({ set: 'crown.leed=2' })).toThrow('no rule called crown.leed');
 });

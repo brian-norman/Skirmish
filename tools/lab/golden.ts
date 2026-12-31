@@ -2,7 +2,7 @@
 // went differently, and test/pages/engines.test.ts plays some of them in every browser. After a change that is meant to alter how
 // wars go, record them again:  node tools/lab/golden.ts
 // Wars of 2 to 8 at every level, in teams, and every mission: on its own, and at each end and the middle of its strength.
-// same.js asks the same of another commit. This needs no old source files, so it also works when those have moved.
+// same.ts asks the same of another commit. This needs no old source files, so it also works when those have moved.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,15 +12,17 @@ import * as AI from '../../src/ai.ts';
 import * as Campaign from '../../src/campaign.ts';
 import * as Sim from '../../src/sim.ts';
 
+/** A war with the name it has in golden.json. */
 export type GoldenWar = War & { name: string };
 
-// What golden.json keeps of a war.
+/** What golden.json keeps of a war. */
 export interface Recording {
   steps: number;
   events: number;
   hash: string;
   checkpoints: string;
 }
+/** How a war went, unless it broke. */
 export type Outcome = Recording | { error: string };
 
 const GOLDEN_FILE = path.join(import.meta.dirname, '../../test/wars/golden.json');
@@ -34,12 +36,13 @@ const TEAMS = [
   [0, 0, 1, 1, 2, 2],
   [0, 0, 0, 0, 1, 1, 1, 1],
 ];
-// The weakest a mission gets after losses, its own strength, and the strongest after wins: `form` in campaign.ts.
+/** The weakest a mission gets after losses, its own strength, and the strongest after wins: `form` in campaign.ts. */
 const FORMS = [-3, 0, 1.5];
 const MISSION_SEED = 7;
-// Enough of a checkpoint's hash to tell when a war went another way. The hash of the whole war is kept in full.
+/** Enough of a checkpoint's hash to tell when a war went another way. The hash of the whole war is kept in full. */
 const CHECKPOINT_DIGITS = 8;
 
+/** Every number of players at every level. */
 function ordinaryWars() {
   const wars: (GoldenWar & { players: number })[] = [];
   for (let players = 2; players <= 8; players++) {
@@ -53,6 +56,7 @@ function ordinaryWars() {
   return wars;
 }
 
+/** Teams of several sizes, even and uneven. */
 function teamWars() {
   const wars: (GoldenWar & { players: number })[] = [];
   for (const teams of TEAMS) {
@@ -66,10 +70,10 @@ function teamWars() {
   return wars;
 }
 
-// The game always gives missions the level `normal`; what makes them harder or easier is the form.
+/** The game always gives missions the level `normal`; what makes them harder or easier is the form. */
 function missionWars() {
   const wars: GoldenWar[] = [];
-  const missions: string[] = Campaign.MISSIONS.map((mission: { id: string }) => mission.id);
+  const missions: string[] = Campaign.MISSIONS.map(({ id }) => id);
   missions.forEach((mission, index) => {
     const common = { mission, seed: MISSION_SEED, level: 'normal' };
     wars.push({ ...common, name: `mission ${mission}, without gifts` });
@@ -80,12 +84,13 @@ function missionWars() {
   return wars;
 }
 
-// Wars with the most players take longest, and farm.ts wants those first.
+/** Wars with the most players take longest, and farm.ts wants those first. */
 export function allWars(): GoldenWar[] {
   const wars = [...ordinaryWars(), ...teamWars()].sort((a, b) => b.players - a.players);
   return [...wars, ...missionWars()];
 }
 
+/** Plays a war and says how it went. */
 function record(war: GoldenWar): Outcome {
   try {
     const { checkpoints, ...result } = replay({ Sim, AI, Campaign }, war, createHash('sha256'));
@@ -96,15 +101,16 @@ function record(war: GoldenWar): Outcome {
   }
 }
 
-// On every core, or one after another in this process, where the coverage of what they run can be seen.
+/** On every core, or one after another in this process, where the coverage of what they run can be seen. */
 export async function playAll(wars: GoldenWar[]): Promise<Outcome[]> {
   if (process.env.WARS_IN_PROCESS) return wars.map(record);
   return farm(import.meta.filename, wars, { args: [] });
 }
 
+/** Seconds as minutes and seconds. */
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-// When two recordings of one war part, to the nearest checkpoint.
+/** When two recordings of one war part, to the nearest checkpoint. */
 export function whenTheyPart(expected: Recording, actual: Recording) {
   const before = expected.checkpoints.split(' ');
   const after = actual.checkpoints.split(' ');
@@ -113,6 +119,7 @@ export function whenTheyPart(expected: Recording, actual: Recording) {
   return `after ${clock(agreed * CHECKPOINT_SECONDS)}`;
 }
 
+/** Records all of them again. */
 async function write() {
   const wars = allWars();
   const outcomes = await playAll(wars);

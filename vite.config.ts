@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 
-// How the game is made into the files that are served. tools/build.js runs this, and puts the result in dist/.
+// How the game is made into the files that are served. tools/build.ts runs this, and puts the result in dist/.
 export default defineConfig({
   // Paths that begin at the page, so that the game also works in a folder of a site.
   base: './',

@@ -13,6 +13,7 @@ beforeAll(async () => {
   wars.forEach(({ name }, index) => played.set(name, outcomes[index]));
 });
 
+/** How long a war is. */
 const sizes = ({ steps, events }: Recording) => ({ steps, events });
 
 describe('the wars go as recorded', () => {

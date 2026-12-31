@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Browser, Page, Route } from '@playwright/test';
-import { build } from '../../tools/build.js';
+import { build } from '../../tools/build.ts';
 import { expect, test as base } from '../support/game-page.ts';
 import { serve } from '../support/serve.ts';
 

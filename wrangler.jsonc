@@ -5,7 +5,7 @@
   "compatibility_date": "2026-06-01",
   // Before every deploy, preview and local run, the game is built into dist/.
   "build": {
-    "command": "node tools/build.js",
+    "command": "node tools/build.ts",
     "watch_dir": ["./src", "./public", "./index.html", "./vite.config.ts"],
   },
   // The game itself: plain files, which Cloudflare serves free and without limit.

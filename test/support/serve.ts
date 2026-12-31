@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
-import { build } from '../../tools/build.js';
+import { build } from '../../tools/build.ts';
 
 const GAME = path.join(import.meta.dirname, '../../dist');
 const TYPES: Record<string, string> = {
@@ -13,10 +13,13 @@ const TYPES: Record<string, string> = {
   svg: 'image/svg+xml',
   png: 'image/png',
 };
-// The pages are tested as they are shipped, so the game is built first. Once is enough for all the tests of a run, whose processes
-// inherit this variable from the one that did it.
+/**
+ * The pages are tested as they are shipped, so the game is built first. Once is enough for all the tests of a run, whose processes
+ * inherit this variable from the one that did it.
+ */
 const BUILT = 'SKIRMISH_BUILT';
 
+/** The folder of the game as it is now, built. */
 export async function builtGame() {
   if (!process.env[BUILT]) {
     await build({ to: GAME });
@@ -25,12 +28,14 @@ export async function builtGame() {
   return GAME;
 }
 
+/** Something that is being served. */
 export interface Served {
-  // With a slash at the end.
+  /** With a slash at the end. */
   url: string;
   stop: () => Promise<void>;
 }
 
+/** Sends one file. */
 function answer(folder: string, request: http.IncomingMessage, response: http.ServerResponse) {
   const { pathname } = new URL(request.url ?? '/', 'http://localhost');
   const file = path.join(folder, pathname === '/' ? 'index.html' : pathname.slice(1));
@@ -42,7 +47,7 @@ function answer(folder: string, request: http.IncomingMessage, response: http.Se
   fs.createReadStream(file).pipe(response);
 }
 
-// The game, unless a folder is named.
+/** The game, unless a folder is named. */
 export async function serve(folder?: string): Promise<Served> {
   const root = folder ?? (await builtGame());
   const server = http.createServer((request, response) => answer(root, request, response));
