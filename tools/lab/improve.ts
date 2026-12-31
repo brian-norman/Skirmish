@@ -4,57 +4,72 @@ import cp from 'node:child_process';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
-const i = args.indexOf('--vs');
-const ref = i < 0 ? null : args[i + 1];
-const quick = args.includes('--quick');
-const wars = quick ? 60 : 160;
-const t0 = Date.now();
-const run = (title, file, ...a) => {
-  if (title) console.log(`\n=== ${title}\n    node tools/lab/${file} ${a.join(' ')}`);
-  const r = cp.spawnSync(process.execPath, [path.join(import.meta.dirname, file), ...a.map(String)], {
-    encoding: 'utf8',
-    maxBuffer: 1e8,
-  });
-  if (title) process.stdout.write(r.stdout);
-  if (r.status && !/FAIL|MISS/.test(r.stdout)) process.stdout.write(r.stderr);
-  return r.stdout;
-};
-const vs = ref ? ['--vs', ref] : [];
-run('Speed', 'speed.ts', ...(ref ? [ref] : []));
-const card = run('Short, dramatic, fair, varied', 'lab.ts', '2,4', '--wars', wars, ...vs);
-const skill = run('Does the better computer win?', 'lab.ts', '2,4', '--suite', 'skill', '--wars', wars);
-const cast = run('Is every rival somebody?', 'cast.ts', 4, wars);
-if (ref) {
-  run(
-    'Is the computer cleverer?',
-    'brains.ts',
-    '2,4',
-    '--vs',
-    ref,
-    '--level',
-    'hard',
-    '--maps',
-    quick ? 30 : 80,
+const refIndex = args.indexOf('--vs');
+const ref = refIndex < 0 ? null : args[refIndex + 1];
+const isQuick = args.includes('--quick');
+const wars = String(isQuick ? 60 : 160);
+const maps = String(isQuick ? 30 : 80);
+
+/** Runs an instrument, and returns what it printed. */
+function run(file: string, ...settings: string[]) {
+  const { status, stdout, stderr } = cp.spawnSync(
+    process.execPath,
+    [path.join(import.meta.dirname, file), ...settings],
+    { encoding: 'utf8', maxBuffer: 1e8 },
   );
+  return { stdout, complaints: status && !/FAIL|MISS/.test(stdout) ? stderr : '' };
 }
-const aims = ref ? run('', 'lab.ts', '2,4', '--wars', wars) : ''; // a comparison does not say what misses its aim. These wars are kept, so asking is free
-let who = '';
-const lines = [card, aims, skill, cast]
-  .join('\n')
-  .split('\n')
-  .map((l) => {
-    who = (/^(?:skill, )?(\d players)/.exec(l) || [null, who])[1];
-    return [who, l];
-  });
-const pick = (re) => lines.filter((l) => re.test(l[1])).map((l) => `  ${l[0]}  ${l[1].trim()}`);
-console.log(`\n=== In short (${((Date.now() - t0) / 60000).toFixed(0)} min)`);
-for (const [say, re] of ref
+
+/** The same, for all to see under a title. */
+function show(title: string, file: string, ...settings: string[]) {
+  console.log(`\n=== ${title}\n    node tools/lab/${file} ${settings.join(' ')}`);
+  const { stdout, complaints } = run(file, ...settings);
+  process.stdout.write(stdout + complaints);
+  return stdout;
+}
+
+/** The lines of some reports, each after the number of players it is about. */
+function linesByPlayers(reports: string[]) {
+  let players = '';
+  return reports
+    .join('\n')
+    .split('\n')
+    .map((line) => {
+      players = /^(?:skill, )?(\d players)/.exec(line)?.[1] ?? players;
+      return { players, line };
+    });
+}
+
+const began = Date.now();
+const against = ref ? ['--vs', ref] : [];
+show('Speed', 'speed.ts', ...(ref ? [ref] : []));
+const card = show('Short, dramatic, fair, varied', 'lab.ts', '2,4', '--wars', wars, ...against);
+const skill = show('Does the better computer win?', 'lab.ts', '2,4', '--suite', 'skill', '--wars', wars);
+const cast = show('Is every rival somebody?', 'cast.ts', '4', wars);
+if (ref) {
+  const settings = ['2,4', '--vs', ref, '--level', 'hard', '--maps', maps];
+  show('Is the computer cleverer?', 'brains.ts', ...settings);
+}
+let aims = '';
+if (ref) {
+  // A comparison does not say what misses its aim. These wars are kept, so asking is free.
+  const { stdout, complaints } = run('lab.ts', '2,4', '--wars', wars);
+  aims = stdout;
+  process.stdout.write(complaints);
+}
+
+const lines = linesByPlayers([card, aims, skill, cast]);
+const headings: [title: string, pattern: RegExp][] = ref
   ? [
       ['Better', /^ BETTER/],
       ['Worse: explain it or drop it', /^ WORSE/],
       ['Outside its aim', /^ MISS |^FAIL/],
     ]
-  : [['To improve', /^ MISS|^FAIL/]]) {
-  const l = pick(re);
-  console.log(`${say}: ${l.length ? '\n' + l.join('\n') : 'nothing'}`);
+  : [['To improve', /^ MISS|^FAIL/]];
+console.log(`\n=== In short (${((Date.now() - began) / 60000).toFixed(0)} min)`);
+for (const [title, pattern] of headings) {
+  const found = lines
+    .filter(({ line }) => pattern.test(line))
+    .map(({ players, line }) => `\n  ${players}  ${line.trim()}`);
+  console.log(`${title}: ${found.join('') || 'nothing'}`);
 }

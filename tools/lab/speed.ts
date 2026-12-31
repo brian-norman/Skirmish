@@ -1,87 +1,127 @@
 // How long does a step of the simulation take? node tools/lab/speed.ts [commit to compare with, e.g. origin/main]
 // The same wars for everyone, with the computers of today. With a commit: its simulation against this one. Times are the best of three rounds, as other programs only ever make it slower.
+import cp from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import cp from 'node:child_process';
-import { NOW, load, mainFile, passOn, put, sourcesOf } from './versions.ts';
+import type { State } from '../../src/sim/types.ts';
+import { playWhile, STEP_SECONDS } from './playing.ts';
+import { load, mainFile, NOW, passOn, put, sourcesOf } from './versions.ts';
 
-const H = 1 / 30;
-if (process.argv[2] === 'time') {
-  // the most crowded moments of a few wars, stepped over and over from the same start
-  const Sim = load(process.argv[3], 'sim');
-  const AI = load(process.argv[3], 'ai');
-  const out = {};
-  for (const n of [2, 4, 8]) {
-    let best = [1e9, 1e9];
-    let troops = 0;
-    const starts = [0, 1].map((g) =>
-      JSON.parse(fs.readFileSync(path.join(process.argv[4], `${n}-${g}.json`), 'utf8')),
-    );
-    for (let round = 0; round < 3; round++) {
-      let sim = 0n;
-      let ai = 0n;
-      let k = 0;
-      for (const start of starts) {
-        const s = Sim.fit(JSON.parse(JSON.stringify(start)));
-        troops = Math.max(troops, s.troops.length);
-        for (let i = 0; i < 1500 && s.over === null; i++) {
-          const a = process.hrtime.bigint();
-          Sim.step(s, H);
-          const b = process.hrtime.bigint();
-          AI.step(s, H, 'hard');
-          ai += process.hrtime.bigint() - b;
-          sim += b - a;
-          k++;
-          s.ev.length = 0;
-        }
-      }
-      best = [Math.min(best[0], Number(sim) / k / 1e3), Math.min(best[1], Number(ai) / k / 1e3)];
-    }
-    out[n] = [...best, troops];
-  }
-  process.stdout.write(JSON.stringify(out));
-} else {
-  const ref = process.argv[2];
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'speed-'));
-  const Sim = load(NOW, 'sim');
-  const AI = load(NOW, 'ai');
-  for (const [n, days] of [
-    [2, 3],
-    [4, 5],
-    [8, 5],
-  ]) {
-    for (const g of [0, 1]) {
-      const s = Sim.create({ players: n, seed: 500 + g * 31, human: false });
-      while (s.over === null && s.day < days) {
-        Sim.step(s, H);
-        AI.step(s, H, 'normal');
+/** The most crowded moments of a few wars: how many players, and the day. */
+const CROWDED_MOMENTS = [
+  [2, 3],
+  [4, 5],
+  [8, 5],
+];
+/** How many wars of each kind. */
+const WARS = [0, 1];
+const ROUNDS = 3;
+const STEPS_PER_WAR = 1500;
+/** The first argument of the processes that take the time, followed by the folder with a version and the one with the wars. */
+const TAKE_TIME = 'time';
+
+/** What a step takes, in microseconds, and the most troops at the start. */
+type Times = [rules: number, computers: number, troops: number];
+/** The times by number of players. */
+type AllTimes = Record<string, Times>;
+
+/** Where a war is kept between the processes. */
+const warFile = (folder: string, players: number | string, war: number) =>
+  path.join(folder, `${players}-${war}.json`);
+
+/** Steps wars over and over from the same start. Returns the best times. */
+function takeTimes(gameFolder: string, warFolder: string): AllTimes {
+  const Sim = load(gameFolder, 'sim');
+  const AI = load(gameFolder, 'ai');
+
+  /** The time that both took in all these wars, in nanoseconds, and how many steps that was. */
+  const playRound = (starts: State[]) => {
+    let rules = 0n;
+    let computers = 0n;
+    let steps = 0;
+    for (const start of starts) {
+      const s = Sim.fit(JSON.parse(JSON.stringify(start)) as State);
+      for (let i = 0; i < STEPS_PER_WAR && s.over === null; i++) {
+        const before = process.hrtime.bigint();
+        Sim.step(s, STEP_SECONDS);
+        const between = process.hrtime.bigint();
+        AI.step(s, STEP_SECONDS, 'hard');
+        computers += process.hrtime.bigint() - between;
+        rules += between - before;
+        steps++;
         s.ev.length = 0;
       }
-      fs.writeFileSync(path.join(tmp, `${n}-${g}.json`), JSON.stringify(s));
+    }
+    return { rules: Number(rules) / steps / 1e3, computers: Number(computers) / steps / 1e3 };
+  };
+
+  return Object.fromEntries(
+    CROWDED_MOMENTS.map(([players]) => {
+      const starts: State[] = WARS.map((war) =>
+        JSON.parse(fs.readFileSync(warFile(warFolder, players, war), 'utf8')),
+      );
+      const rounds = Array.from({ length: ROUNDS }, () => playRound(starts));
+      const times: Times = [
+        Math.min(...rounds.map(({ rules }) => rules)),
+        Math.min(...rounds.map(({ computers }) => computers)),
+        Math.max(...starts.map(({ troops }) => troops.length)),
+      ];
+      return [players, times];
+    }),
+  );
+}
+
+/** Plays wars up to their crowded moments, and keeps them in a folder. */
+function prepareWars(folder: string) {
+  const game = { Sim: load(NOW, 'sim'), AI: load(NOW, 'ai') };
+  for (const [players, days] of CROWDED_MOMENTS) {
+    for (const war of WARS) {
+      const s = game.Sim.create({ players, seed: 500 + war * 31, human: false });
+      playWhile(s, () => s.day < days, { game });
+      fs.writeFileSync(warFile(folder, players, war), JSON.stringify(s));
     }
   }
-  const time = (dir) =>
+}
+
+/** A folder with the rules of a commit and the computers of today. */
+function withRulesOf(ref: string, folder: string) {
+  const mixed = path.join(folder, 'mixed');
+  const old = path.join(folder, 'old');
+  put(sourcesOf(ref), old);
+  put(sourcesOf(null), mixed);
+  passOn(mainFile(old, 'sim'), mainFile(mixed, 'sim'));
+  return mixed;
+}
+
+/** Times both versions, and prints the table. */
+function main(ref: string | undefined) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'speed-'));
+  prepareWars(folder);
+  // In a process of its own, which no other version has warmed up.
+  const timesOf = (gameFolder: string): AllTimes =>
     JSON.parse(
-      cp.execFileSync(process.execPath, [import.meta.filename, 'time', dir, tmp], { encoding: 'utf8' }),
+      cp.execFileSync(process.execPath, [import.meta.filename, TAKE_TIME, gameFolder, folder], {
+        encoding: 'utf8',
+      }),
     );
-  const now = time(NOW);
-  let was = null;
-  if (ref) {
-    const dir = path.join(tmp, 'mixed');
-    const old = path.join(tmp, 'old');
-    put(sourcesOf(ref), old);
-    put(sourcesOf(null), dir);
-    passOn(mainFile(old, 'sim'), mainFile(dir, 'sim'));
-    was = time(dir);
-  }
+  const now = timesOf(NOW);
+  const before = ref ? timesOf(withRulesOf(ref, folder)) : null;
+
   console.log(
     `microseconds a step (one is due every 33,333 at normal speed)${ref ? `, and ${ref} from the same start` : ''}`,
   );
-  for (const n in now) {
+  for (const [players, [rules, computers, troops]] of Object.entries(now)) {
+    const comparison = before
+      ? `   rules before: ${before[players][0].toFixed(0)}, so ${(before[players][0] / rules).toFixed(2)}× as fast`
+      : '';
     console.log(
-      `  ${n} players, from ${now[n][2]} troops: ${now[n][0].toFixed(0)} for the rules, ${now[n][1].toFixed(0)} for the computers${was ? `   rules before: ${was[n][0].toFixed(0)}, so ${(was[n][0] / now[n][0]).toFixed(2)}× as fast` : ''}`,
+      `  ${players} players, from ${troops} troops: ${rules.toFixed(0)} for the rules, ${computers.toFixed(0)} for the computers${comparison}`,
     );
   }
-  fs.rmSync(tmp, { recursive: true });
+  fs.rmSync(folder, { recursive: true });
 }
+
+const [, , first, gameFolder, warFolder] = process.argv;
+if (first === TAKE_TIME) process.stdout.write(JSON.stringify(takeTimes(gameFolder, warFolder)));
+else main(first);
