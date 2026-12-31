@@ -1,0 +1,12 @@
+{
+  // The tests, their helpers, and what has types among the instruments.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // Some instruments and the build are plain JavaScript. Their types are worked out, not checked.
+    "allowJs": true,
+    "checkJs": false,
+    "resolveJsonModule": true
+  },
+  "include": [".", "../tools/lab", "../playwright.config.ts", "../vitest.config.ts"]
+}

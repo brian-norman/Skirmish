@@ -3,9 +3,12 @@ dist/
 dist.*.tmp/
 node_modules/
 .wrangler/
-test/.lab/
+tools/lab/.lab/
+test-results/
+playwright-report/
+coverage/
 package-lock.json
-test/golden.json
+test/wars/golden.json
 
 # Written by hand, and laid out for reading
 *.md
