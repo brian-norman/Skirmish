@@ -1,84 +1,106 @@
 // Buildings and their shadows.
 import * as Campaign from '../../campaign.ts';
+import type { Seen } from '../../seen.ts';
 import { RULES } from '../../sim.ts';
+import type { Struct } from '../../sim/types.ts';
 import { effects } from '../effect-list.ts';
 import { overshoot } from '../maths.ts';
-import { ageOf, beats } from '../motion.ts';
+import { ageOf, BEAT_LASTS, beats } from '../motion.ts';
 import { drawPiece, drawCrown, drawTowerInScaffolding } from '../pieces/piece.ts';
 import { PIECE_PATHS } from '../pieces/inked-pieces.ts';
-import { PIECES } from '../pieces/piece-looks.ts';
+import { sizeOf } from '../pieces/piece-looks.ts';
 import type { Stage } from '../stage.ts';
+import type { PieceName } from '../types.ts';
+
+/** How far a building with its shadow and crown reaches, for whether it is on the screen. */
+const REACH = 130;
+/** Where its shadow falls, away from the light in the north-west. */
+const SHADOW_X = 7;
+const SHADOW_Y = 10;
+
+/** Seconds that a new building takes to come down, and how high above its place it begins. */
+const LANDING_LASTS = 0.38;
+const LANDS_FROM = 34;
+/** How much bigger a building swells when it is taken, and when it trains a troop. */
+const TAKEN_SWELL = 0.3;
+const BEAT_SWELL = 0.07;
 
 /** Everything that stands on the ground throws a shadow, away from the light like the hills and trees. */
 export function drawBuildingShadows(stage: Stage) {
-  const { g, s, palette: P, lookOf: look, pieceScale: big, isOnScreen: on } = stage;
+  const { g, s, palette, lookOf, pieceScale, isOnScreen } = stage;
   g.fillStyle = '#000';
-  g.globalAlpha = P.shade * 1.3;
-  for (const b of s.structs) {
-    if (on(b.x, b.y, 130)) {
-      const k = look(b);
-      const n = (PIECES[k].size || 1) * big(k);
-      g.save();
-      g.translate(b.x + 7, b.y + 10);
-      g.scale(n, n);
-      g.fill(PIECE_PATHS[k].body);
-      g.restore();
-    }
+  g.globalAlpha = palette.shade * 1.3;
+  for (const struct of s.structs) {
+    if (!isOnScreen(struct.x, struct.y, REACH)) continue;
+    const look = lookOf(struct);
+    const scale = sizeOf(look) * pieceScale(look);
+    g.save();
+    g.translate(struct.x + SHADOW_X, struct.y + SHADOW_Y);
+    g.scale(scale, scale);
+    g.fill(PIECE_PATHS[look].body);
+    g.restore();
   }
   g.globalAlpha = 1;
 }
 
 /** The tower that somebody is putting up in a mission. */
 export function drawRisingTower(stage: Stage) {
-  const { g, s, palette: P, colourOf: C } = stage;
-  const rising = Campaign.isMissionWar(s) && Campaign.site(s);
-  if (rising) drawTowerInScaffolding(g, rising, C(rising.o), P);
+  const { g, s, palette, colourOf } = stage;
+  const site = Campaign.isMissionWar(s) && Campaign.site(s);
+  if (site) drawTowerInScaffolding(g, site, colourOf(site.o), palette);
 }
 
 /** Every building, as it lands, swells or is taken, with the crown on whichever its wearer has. */
 export function drawBuildings(stage: Stage) {
-  const {
-    g,
-    s,
-    view,
-    palette: P,
-    colourOf: C,
-    lookOf: look,
-    pieceScale: big,
-    isOnScreen: on,
-    isMate: mate,
-  } = stage;
-  const { now } = view;
-  for (const b of s.structs) {
-    const old = ageOf(b, now);
-    if (!on(b.x, b.y, 130)) continue;
-    const f = effects.find((e) => e.id === b.id && e.k === 'take');
-    const q = f && !view.calm ? 1 + 0.3 * Math.sin(Math.min(1, (now - f.t) / f.d) * Math.PI) : 1;
-    const u = view.calm ? 1 : Math.min(1, old / 0.38);
-    const v = beats.has(b.id) ? Math.sin(((now - beats.get(b.id)!) / 0.3) * Math.PI) * 0.07 : 0;
-    if (mate(b.o)) {
-      g.save();
-      g.translate(b.x, b.y - (u < 1 ? 34 * (1 - u) ** 2 : 0));
-      const m = (q + v) * (u < 1 ? 0.6 + 0.4 * overshoot(u) : 1);
-      g.scale(m, m);
-      const n = (PIECES[look(b)].size || 1) * big(look(b));
-      g.scale(n, n);
-      g.strokeStyle = C(view.me!);
-      g.lineWidth = 6 + 11 / n;
-      g.stroke(PIECE_PATHS[look(b)].body);
-      g.restore();
-    }
-    drawPiece(
-      g,
-      look(b),
-      b.x,
-      b.y - (u < 1 ? 34 * (1 - u) ** 2 : 0),
-      C(b.o),
-      P,
-      (q + v) * (u < 1 ? 0.6 + 0.4 * overshoot(u) : 1) * big(look(b)),
-    );
-    if (b.o >= 0 && b.o === s.crown) {
-      drawCrown(g, b.x, b.y - RULES[b.k].r - (b.k === 'base' ? 13 : 10), b.k === 'base' ? 15 : 9, P);
-    }
+  const { s, view, isOnScreen } = stage;
+  for (const struct of s.structs) {
+    const age = ageOf(struct, view.now); // before anything is left out, or it lands anew when the camera gets there
+    if (isOnScreen(struct.x, struct.y, REACH)) drawBuilding(stage, struct, age);
   }
+}
+
+/** One building, which has been there for `age` seconds. */
+function drawBuilding(stage: Stage, struct: Seen<Struct>, age: number) {
+  const { g, s, view, palette, colourOf, lookOf, pieceScale, isMate } = stage;
+  const landed = view.calm ? 1 : Math.min(1, age / LANDING_LASTS); // a share
+  const y = struct.y - (landed < 1 ? LANDS_FROM * (1 - landed) ** 2 : 0);
+  const growth = swellOf(stage, struct) * (landed < 1 ? 0.6 + 0.4 * overshoot(landed) : 1);
+  const look = lookOf(struct);
+  if (isMate(struct.o)) drawMateEdge(stage, struct.x, y, look, growth);
+  drawPiece(g, look, struct.x, y, colourOf(struct.o), palette, growth * pieceScale(look));
+  if (struct.o < 0 || struct.o !== s.crown) return;
+  const isBase = struct.k === 'base';
+  drawCrown(g, struct.x, struct.y - RULES[struct.k].r - (isBase ? 13 : 10), isBase ? 15 : 9, palette);
+}
+
+/** How many times its usual size a building has, from being taken just now and from training a troop. */
+function swellOf({ view }: Stage, struct: Seen<Struct>): number {
+  const { now } = view;
+  const taking = effects.find((effect) => effect.id === struct.id && effect.k === 'take');
+  const taken =
+    taking && !view.calm
+      ? 1 + TAKEN_SWELL * Math.sin(Math.min(1, (now - taking.since) / taking.lasts) * Math.PI)
+      : 1;
+  const beatAt = beats.get(struct.id);
+  const beat = beatAt === undefined ? 0 : Math.sin(((now - beatAt) / BEAT_LASTS) * Math.PI) * BEAT_SWELL;
+  return taken + beat;
+}
+
+/** The edge in your colour round a teammate's building, which goes on top of it. */
+function drawMateEdge(
+  { g, view, colourOf, pieceScale }: Stage,
+  x: number,
+  y: number,
+  look: PieceName,
+  growth: number,
+) {
+  const scale = sizeOf(look) * pieceScale(look);
+  g.save();
+  g.translate(x, y);
+  g.scale(growth, growth);
+  g.scale(scale, scale);
+  g.strokeStyle = colourOf(view.me!);
+  g.lineWidth = 6 + 11 / scale;
+  g.stroke(PIECE_PATHS[look].body);
+  g.restore();
 }
