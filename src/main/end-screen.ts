@@ -1,23 +1,31 @@
-// The end of a war, for us or for everyone, and what comes after it.
+// The end of a war, for us or for everyone, and what comes after it. What it says is in end-words.ts.
 import * as Campaign from '../campaign.ts';
 import type { Speech } from '../campaign/state.ts';
 import { Music } from '../music.ts';
 import { LINES } from '../render.ts';
 import * as Sim from '../sim.ts';
+import type { MissionWar, PlayerId } from '../sim/types.ts';
 import { Stats } from '../stats.ts';
 import { showCampaign, beginMission } from './campaign-screen.ts';
 import { $ } from './elements.ts';
+import { emptyHand } from './empty-hand.ts';
+import { endWords, isPlaceWorthTelling, ordinal, placeOf, takerInWords } from './end-words.ts';
+import type { EndedWar, EndWords } from './end-words.ts';
 import { beginFirstWar } from './first-war.ts';
 import { showFriends, returnToRoom, askForRematch } from './lobby.ts';
 import { showWarChoices } from './menu.ts';
 import { faceSvg, textElement } from './page-parts.ts';
-import { nameOf, teamInWords } from './players.ts';
+import { nameOf, ourselves } from './players.ts';
 import { toggleRules } from './rules-page.ts';
 import { roomToRejoin, saveOnlineWar, saveKey, missionsWon } from './saves.ts';
 import { beginSingleWar } from './single-war.ts';
-import { hand, learning, session, view } from './state.ts';
+import { learning, session } from './state.ts';
 import { PREFS_KEY, CAMPAIGN_KEY, prefs, store } from './storage.ts';
 import { returnToMenu } from './war.ts';
+
+/** `prefs.learnt` after the practice map, and `prefs.tips` for somebody who needs no more of them. */
+const LEARNT_ALL = 2;
+const NO_MORE_TIPS = 99;
 
 /** Whether the war is over, and ours. */
 export const weHaveWon = () =>
@@ -32,153 +40,128 @@ export function showEnd(victory: boolean) {
   $('end').dataset.net = session.online ? '1' : '';
   session.endShown = true;
   session.endShownForAll = session.state.over !== null;
-  const p = session.state.players[session.mySeat];
-  if (session.endShownForAll || !session.state.teams) {
-    Stats.end(
-      session.warStats,
-      { won: victory, days: session.state.day + 1, kills: p.kills, taken: p.taken, gave: !!p.gave },
-      session.state,
-    );
-  }
-  if (session.online) saveOnlineWar();
-  else store.set(saveKey(), null);
+  closeBooks(victory);
   Music.accent(victory ? 'win' : 'lose');
-  hand.tool = null;
-  view.gather = view.ghost = null;
-  hand.press = null;
-  $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
-  $('endText').textContent = victory ? 'Every base on the map is yours.' : 'Your last base has been taken.';
-  const quit = session.state.players.find((q) => q.gave && !Sim.ally(session.state, q.id, session.mySeat)); // a rival who gave up instead of being beaten
-  if (
-    victory &&
-    quit &&
-    session.state.players.filter((q) => !Sim.ally(session.state, q.id, session.mySeat)).every((q) => !q.alive)
-  ) {
-    $('endText').textContent = `${nameOf(quit.id)} conceded. The map is yours.`;
-  }
-  const place = victory ? 1 : p.place; // only where it says more than won or lost
-  $('rank').hidden =
-    !place ||
-    !!learning.lesson ||
-    !!session.state.teams ||
-    !!session.state.mission ||
-    session.state.players.length < 3;
-  $('rank').innerHTML =
-    `<b>${['1st', '2nd', '3rd'][place! - 1] || place + 'th'}</b> of ${session.state.players.length}`;
-  $('again').textContent = learning.lesson ? 'Play for real' : 'Play again';
-  if (session.online) {
-    $('again').textContent = session.endShownForAll ? 'Rematch' : 'New room';
-    if (!victory) {
-      $('endText').textContent =
-        session.state.over !== null
-          ? `${session.online.names[session.state.over] || LINES[session.state.players[session.state.over].color].name} took the whole map.`
-          : session.state.teams
-            ? 'Your last base has been taken. Your team fights on, and can still win it for you.'
-            : 'Your last base has been taken. The others fight on.';
-    }
-  }
-  if (session.state.teams) {
-    if (session.endShownForAll) {
-      $('endTitle').textContent = victory ? 'Your team wins' : 'Your team is beaten';
-      $('endText').textContent = victory
-        ? p.alive
-          ? 'Every base on the map is in your hands.'
-          : 'You fell, but your team took every base on the map.'
-        : `${teamInWords(session.state.over!)} took the whole map.`;
-    } else $('endTitle').textContent = 'You are out';
-  }
-  if (p.gave && !victory) {
-    $('endTitle').textContent = 'You conceded';
-    if (!session.endShownForAll) {
-      $('endText').textContent = session.state.teams
-        ? 'Your team fights on, and can still win it for you.'
-        : 'The others fight on.';
-    } else if (!session.state.teams) {
-      $('endText').textContent = `The map goes to ${nameOf(session.state.over!)}.`;
-    }
-  }
-  if (learning.lesson) {
-    prefs.tips = 99;
-    prefs.learnt = 2;
-    store.set(PREFS_KEY, prefs);
-    $('endTitle').textContent = 'You are ready';
-    $('endText').textContent =
-      'You have used every trick in the game. Now try them on somebody who fights back.';
-    if (!prefs.wars) $('again').textContent = 'Play an easy war';
-  }
-  if (session.state.coach) {
-    if (victory) {
-      $('endTitle').textContent = 'You won your first war';
-      if (!prefs.wars) {
-        prefs.wars = 1;
-        prefs.rivals = 2;
-        prefs.level = 'easy';
-        showWarChoices();
-        store.set(PREFS_KEY, prefs);
-        $('again').textContent = 'Play two easy rivals';
-      } else $('again').textContent = 'Play a single war';
-    } else $('again').textContent = 'Try again';
-  }
-  $('endFace').hidden = !session.state.mission;
-  $('endPrize').textContent =
-    session.state.coach && !victory
-      ? 'More buildings train more troops. Take the grey ones early, and go for their base once you have twice as many troops as they do.'
-      : '';
-  if (Campaign.isMissionWar(session.state)) {
-    const M = Campaign.of(session.state);
-    const done = missionsWon();
-    const next = Campaign.next(M.id);
-    const [who, line, mood]: Speech = victory ? M.won : [M.foe, '', 'glad'];
-    if (!done[M.id]) {
-      prefs.form = Campaign.form(prefs.form, victory);
-      store.set(PREFS_KEY, prefs);
-    } // going back to an old mission does not count
-    if (victory) {
-      done[M.id] = { day: session.state.day + 1 };
-      store.set(CAMPAIGN_KEY, done);
-    }
-    $('endTitle').textContent = victory ? M.name : 'Not this time';
-    $('endText').textContent = victory
-      ? Campaign.quote(who, line)
-      : session.state.mission.why || 'Your last base has been taken.';
-    $('endPrize').textContent = victory ? M.prize || '' : M.tip;
-    $('endFace').innerHTML = faceSvg(who, mood || 'calm', false, p.color);
-    $('again').textContent = !victory ? 'Try again' : next ? 'Next mission' : 'Campaign';
-  }
-  // Who took your last base, in their colour. It replaces the plain words, and goes before what became of the others.
-  if (!victory && !p.alive && p.by >= 0 && !session.state.mission?.why) {
-    const b = textElement('b', nameOf(p.by));
-    const l = LINES[session.state.players[p.by].color];
-    const rest = $('endText').textContent.replace('Your last base has been taken.', '').trim();
-    b.className = 'by';
-    b.style.setProperty('--c', l.c);
-    b.style.setProperty('--o', l.on);
-    $('endText').replaceChildren(
-      b,
-      session.state.over === p.by && !session.state.teams && session.state.players.length > 2
-        ? ' took your last base, and with it the whole map.'
-        : ` took your last base. ${rest}`.trimEnd(),
-    );
-  }
+  emptyHand();
+  const war: EndedWar = {
+    ...ourselves(),
+    victory,
+    isLesson: !!learning.lesson,
+    warsBefore: prefs.wars,
+  };
+  sayHowItEnded(war, endWords(war));
+  showPlace(war);
+  noteProgress(victory);
   $('watch').hidden = session.state.over !== null;
   $('dawn').hidden = true;
   $('end').hidden = false;
   $('again').focus({ preventScroll: true });
 }
 
+/** Tells the statistics, once nothing can change for us any more, and drops the save. */
+function closeBooks(victory: boolean) {
+  const { state, warStats } = session;
+  const { kills, taken, gave } = state.players[session.mySeat];
+  if (session.endShownForAll || !state.teams) {
+    Stats.end(warStats, { won: victory, days: state.day + 1, kills, taken, gave: !!gave }, state);
+  }
+  if (session.online) saveOnlineWar();
+  else store.set(saveKey(), null);
+}
+
+/** Writes the words, with the face of whoever speaks at the end of a mission. */
+function sayHowItEnded(war: EndedWar, { title, text, prize, again }: EndWords) {
+  $('endTitle').textContent = title;
+  $('endText').textContent = text;
+  $('endPrize').textContent = prize;
+  $('again').textContent = again;
+  const taken = takerInWords(war, text);
+  if (taken) $('endText').replaceChildren(nameInColour(taken.taker), taken.rest);
+  $('endFace').hidden = !war.s.mission;
+  if (Campaign.isMissionWar(war.s)) $('endFace').innerHTML = faceAtTheEnd(war.s, war.victory);
+}
+
+/** What a player is called, in their colour. */
+function nameInColour(player: PlayerId) {
+  const name = textElement('b', nameOf(player));
+  const colour = LINES[session.state.players[player].color];
+  name.className = 'by';
+  name.style.setProperty('--c', colour.c);
+  name.style.setProperty('--o', colour.on);
+  return name;
+}
+
+/** The face of whoever speaks when a mission is won, or of the foe, who is glad that it is lost. */
+function faceAtTheEnd(s: MissionWar, victory: boolean) {
+  const { won, foe } = Campaign.of(s);
+  const [who, , mood = 'calm']: Speech = victory ? won : [foe, '', 'glad'];
+  return faceSvg(who, mood, false, s.players[session.mySeat].color);
+}
+
+/** Says where we finished, among how many. */
+function showPlace(war: EndedWar) {
+  $('rank').hidden = !isPlaceWorthTelling(war);
+  $('rank').innerHTML = `<b>${ordinal(placeOf(war))}</b> of ${war.s.players.length}`;
+}
+
+// ---- what has been reached ------------------------------------------------------------
+
+/** Remembers what this war has taught or won, for the menu and for whatever is played next. */
+function noteProgress(victory: boolean) {
+  const { state } = session;
+  if (learning.lesson) {
+    prefs.tips = NO_MORE_TIPS;
+    prefs.learnt = LEARNT_ALL;
+    store.set(PREFS_KEY, prefs);
+  }
+  if (state.coach && victory && !prefs.wars) suggestEasyWar();
+  if (Campaign.isMissionWar(state)) noteMission(state, victory);
+}
+
+/** After the first war comes one against two easy rivals, unless there have been others. */
+function suggestEasyWar() {
+  prefs.wars = 1;
+  prefs.rivals = 2;
+  prefs.level = 'easy';
+  showWarChoices();
+  store.set(PREFS_KEY, prefs);
+}
+
+/** How the player is doing makes the next missions harder or easier. Going back to an old mission does not count. */
+function noteMission(s: MissionWar, victory: boolean) {
+  const { id } = Campaign.of(s);
+  const done = missionsWon();
+  if (!done[id]) {
+    prefs.form = Campaign.form(prefs.form, victory);
+    store.set(PREFS_KEY, prefs);
+  }
+  if (!victory) return;
+  done[id] = { day: s.day + 1 };
+  store.set(CAMPAIGN_KEY, done);
+}
+
+// ---- its buttons -----------------------------------------------------------------------
+
+/** Goes on with whatever comes after this war, as the first button says. */
+function goOn() {
+  const { state, online } = session;
+  if (state.mission) goOnWithCampaign(state.mission.id);
+  else if (state.coach && !weHaveWon()) beginFirstWar(true);
+  else if (online?.cut) returnToRoom(roomToRejoin());
+  else if (online && state.over !== null) askForRematch();
+  else if (online || $('end').dataset.net) showFriends();
+  else beginSingleWar();
+}
+
+/** The same mission again, until it is won. After the last one the campaign opens where it is. */
+function goOnWithCampaign(id: string) {
+  if (weHaveWon()) showCampaign(Campaign.next(id)?.id || id);
+  else beginMission(id);
+}
+
 /** Connects its buttons. The first does what it says, which `showEnd` has chosen. */
 export function wireEndScreen() {
-  $('again').onclick = () => {
-    if (session.state.mission) {
-      const id = session.state.mission.id;
-      if (!weHaveWon()) beginMission(id);
-      else showCampaign(Campaign.next(id)?.id || id);
-    } else if (session.state.coach && !weHaveWon()) beginFirstWar(true);
-    else if (session.online?.cut) returnToRoom(roomToRejoin());
-    else if (session.online && session.state.over !== null) askForRematch();
-    else if (session.online || $('end').dataset.net) showFriends();
-    else beginSingleWar();
-  };
+  $('again').onclick = goOn;
   $('toMenu').onclick = returnToMenu;
   $('watch').onclick = () => {
     $('end').hidden = true;
