@@ -247,7 +247,6 @@ const NOT_YET = {
     'src/main/campaign-screen.ts',
     'src/main/colours.ts',
     'src/main/commands.ts',
-    'src/main/elements.ts',
     'src/main/end-screen.ts',
     'src/main/first-war.ts',
     'src/main/haptics.ts',
@@ -405,10 +404,14 @@ export default defineConfig({
     curly: ['error', 'multi-line'],
     'no-shadow': 'error',
     // A name says what it holds. Those of one letter that everyone knows: an index, a count, a pair to compare, a place, a time, and `s`, the
-    // state of the war. Properties are free, as the state has short ones that saved wars depend on.
+    // state of the war; and `$`, which finds an element of the page. Properties are free, as the state has short ones that saved wars depend on.
     'id-length': [
       'error',
-      { min: 2, properties: 'never', exceptions: ['_', 'a', 'b', 'i', 'j', 'k', 'n', 's', 't', 'x', 'y'] },
+      {
+        min: 2,
+        properties: 'never',
+        exceptions: ['$', '_', 'a', 'b', 'i', 'j', 'k', 'n', 's', 't', 'x', 'y'],
+      },
     ],
     'max-lines': ['error', { max: 500, skipBlankLines: true, skipComments: true }],
     'max-lines-per-function': ['error', { max: 80, skipBlankLines: true, skipComments: true }],
