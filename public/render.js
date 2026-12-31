@@ -75,7 +75,11 @@ const PIECES = {
   gate:     { size: 1.7, body: 'M-25 20V-21H-20.5V-15.5H-15.5V-21H-11V-9H11V-21H15.5V-15.5H20.5V-21H25V20Z', gap: 'M-7.5 17V4A7.5 7.5 0 0 1 7.5 4V17Z', line: 'M-2.6 -2V17M2.6 -2V17M-7 4H7M-7 10.5H7' }, // with its portcullis down
   garage:   { size: 1.6, body: 'M-24 20V-8Q0 -30 24 -8V20Z', gap: 'M-15 17V-3H15V17Z', line: 'M-15 4H15M-15 10.5H15' }, // a round roof over a roller door
   coach:    { size: 1.55, body: 'M-19 -13Q-19 -19 -13 -19H13Q19 -19 19 -13V6H23V11H-23V6H-19ZM-18 16A5 5 0 1 1 -8 16A5 5 0 1 1 -18 16ZM8 16A5 5 0 1 1 18 16A5 5 0 1 1 8 16Z', gap: 'M-13 -13H13V3H-13Z', line: 'M-13 -13L0 -4L13 -13' }, // the mail
-  crown:    { body: 'M-19 14L-23 -11L-11 -1L0 -18L11 -1L23 -11L19 14Z', line: 'M-18 7H18' }, // these two are only shown beside a task
+  crown:    { body: 'M-19 14L-23 -11L-11 -1L0 -18L11 -1L23 -11L19 14Z', line: 'M-18 7H18' }, // this and the wagon are only shown beside a task
+  // The tricks for a whole war (PERKS in main.js), of which the wagon below is another
+  drill:    { size: 1, body: 'M-24 -16H-15L-2 0L-15 16H-24L-11 0ZM2 -16H11L24 0L11 16H2L15 0Z' },
+  quick:    { body: 'M-18 -1H18V19H-18ZM-21 -12L17 -22L19 -14L-19 -4Z', line: 'M-18 6H18M0 -1V19' }, // a crate with its lid off
+  mends:    { body: 'M-23 19V4H-8V-8H8V4H23V19ZM-13 -22H13V-13H-13Z', line: 'M-23 11.5H23M-8 4H8M0 -8V4M-8 11.5V19M8 11.5V19M0 4V11.5' }, // a wall, and the next stone for it
   wagon:    { body: 'M-23 -14H14V7H-23ZM14 2L24 -8M-17 15A5.5 5.5 0 1 1 -6 15A5.5 5.5 0 1 1 -17 15ZM0 15A5.5 5.5 0 1 1 11 15A5.5 5.5 0 1 1 0 15Z', line: 'M-23 -3.5H14M-4.5 -14V7' },
   trolley:  { size: 1.5, body: 'M-22 4H22V10H-22ZM-17 16A4.5 4.5 0 1 1 -8 16A4.5 4.5 0 1 1 -17 16ZM8 16A4.5 4.5 0 1 1 17 16A4.5 4.5 0 1 1 8 16ZM-7 2C-15 -4 -11 -15 0 -15C5 -15 8 -12.5 9.5 -8.5L15 -15L18.5 -13L11 -1L7 2ZM-3 -18A3 3 0 1 1 3 -18A3 3 0 1 1 -3 -18Z', line: 'M-10 -10C-20 -14 -20 0 -11 -2M22 4L26 -7' }, // tea for everybody
   jar:      { size: 1.4, body: 'M-14 -21H14V-13H-14ZM-12 -13H12Q19 -10 19 -3V13Q19 19 13 19H-13Q-19 19 -19 13V-3Q-19 -10 -12 -13Z', gap: 'M-13 -6H13V13H-13Z', label: [0, 3.5, 7.5] }, // out of the pantry, with what is in it on the label

@@ -88,8 +88,11 @@ async function run(b, tag, opts, touch) {
   } else T('found room for walls', false);
   await p.keyboard.press('Escape');
   // the morning choice
-  await get(() => { __game.s.t = 44.9; }); await p.waitForSelector('#dawn:not([hidden])'); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/${tag}-5dawn.png` });
+  T('somebody new is not asked for a perk', await get(() => !__game.s.perks)); await get(() => { __game.s.perks = true; __game.s.t = 44.9; }); await p.waitForSelector('#dawn:not([hidden])'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/${tag}-5perk.png` });
+  T('three perks, and all of it on the screen', await get(() => { const all = [...document.querySelectorAll('#cards button')]; return all.length === 3 && all.every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && b.scrollWidth <= b.clientWidth; }); }));
+  const perk = await get(() => __game.s.players[0].perks[1]); await p.click('#cards button >> nth=1'); T('a perk is chosen, and then a card', await get(k => { const q = __game.s.players[0]; return q.perk === k && q[k] === true && !q.perks && q.offer?.length === 2; }, perk) && await p.locator('#cards button').count() === 2); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/${tag}-5dawn.png` });
   const inv = await get(() => JSON.stringify(__game.s.players[0].inv)); await p.click('#cards button >> nth=0'); T('choice adds stock', inv !== await get(() => JSON.stringify(__game.s.players[0].inv)));
+  await p.click('#powers button >> nth=0'); T('tapping your colour says which perk it is', /^Your perk is/.test(await p.locator('#news p').last().textContent()));
   // a real mid-game: let the AI fight for me, then look. It stands still from then on, or my base, which nobody defends now, may fall before the test is done
   T('a fought war that is still on', await get(() => { const s = __game.s, was = JSON.stringify(s); let tries = 0; do { Object.assign(s, JSON.parse(was)); s.rng = (s.rng + tries * 7919) >>> 0; s.players[0].ai = true; for (let i = 0; i < 30 * 45 * 3.4 && s.over === null && s.players[0].alive; i++) { Sim.step(s, 1 / 30); AI.step(s, 1 / 30); } } while ((s.over !== null || !s.players[0].alive) && ++tries < 8); s.players[0].ai = false; s.ev.length = 0;
     const fight = s.structs.find(b => b.capBy >= 0) || s.structs[0]; __game.cam.x = fight.x; __game.cam.y = fight.y; document.querySelector('#speed [data-v="0"]').click(); return s.over === null && s.players[0].alive; }));

@@ -5,7 +5,7 @@ const farm = require('./farm.js'), Sim = require('../public/sim.js'), AI = requi
 const set = process.argv.find(a => a.includes('=')) || ''; for (const [k, v] of set.split(',').filter(Boolean).map(x => x.split('='))) { const q = k.split('.'), last = q.pop(), o = q.reduce((o, x) => o[x] ||= {}, AI.TEMPERS); o[last] = v === 'true' ? true : v === 'false' ? false : +v; }
 const n = +process.argv[2] || 4, wars = +process.argv[3] || 160, level = process.argv[4]?.includes('=') ? 'normal' : process.argv[4] || 'normal';
 if (farm.hand) farm.work(g => {
-  const s = Sim.create({ players: n, seed: 4000 + g * 41, human: false }), eyes = P.watcher(Sim, s);
+  const s = Sim.create({ players: n, seed: 4000 + g * 41, human: false, perks: true }), eyes = P.watcher(Sim, s);
   while (s.over === null && s.day < 25) { Sim.step(s, H); AI.step(s, H, level); for (const e of s.ev) eyes.event(e); s.ev.length = 0; if (s.n % 150 === 0) eyes.look(); }
   return eyes.done().map((did, i) => ({ who: s.players[i].temper, won: s.over === i, did }));
 }); else {

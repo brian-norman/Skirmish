@@ -112,6 +112,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 .cards span{width:clamp(104px,28vw,136px);height:clamp(104px,28vw,136px);border-radius:50%;border:8px solid var(--ink);background:var(--paper);display:grid;place-items:center;margin-bottom:10px;transition:transform .15s}
 .cards svg{width:64px;height:64px}
 .cards button:hover span,.cards button:focus-visible span{transform:scale(1.06);background:color-mix(in srgb,var(--me) 22%,var(--paper))}
+.cards.perks{grid-template-columns:repeat(3,1fr);gap:clamp(4px,2vw,24px)}.cards.perks span{width:clamp(84px,24vw,124px);height:clamp(84px,24vw,124px)}
 .cards b{font-size:22px;font-weight:800}
 .cards small{font-size:16px;color:var(--soft);line-height:1.3}
 .veil .rank{margin:26px auto;font-size:22px;font-weight:600}

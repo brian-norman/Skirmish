@@ -40,7 +40,7 @@ function load(rules) { // a copy of the game to itself, so two sets of rules can
   for (const [k, m] of Object.entries(minds(AI))) AI.MINDS[k] = { posts: undefined, ...m }; const mod = rules.mod ? require(rules.mod)(Sim, AI) : {}, g = { Sim, AI, mod, plans: Object.fromEntries(P.playable(Sim.RULES, mod.strategies).map(c => [c.id, c])) }; for (const k in g.plans) AI.MINDS['~' + k] = { posts: undefined, ...g.plans[k].mind }; loaded.set(rules.key, g); return g;
 }
 function play({ rules, n, g, level, suite, table, key }) {
-  const { Sim, AI, mod, plans } = load(rules), seed = 500 + g * 31, s = Sim.create({ players: n, seed, human: false, shape: rules.shape }), seats = table || (suite ? SUITES[suite].seats(n, g) : null), dt = 1 / 30;
+  const { Sim, AI, mod, plans } = load(rules), seed = 500 + g * 31, s = Sim.create({ players: n, seed, human: false, shape: rules.shape, perks: true }), seats = table || (suite ? SUITES[suite].seats(n, g) : null), dt = 1 / 30;
   const r = { g, n, seed, place: s.place, seats, over: null, min: 0, walk: 0, samples: [], out: Array(n).fill(null), quiet: Array(n).fill(0), days: [], crates: [0, 0, 0] }, last = Array(n).fill(0), hot = new Set();
   if (seats) seats.forEach((m, i) => { if (m) s.players[i].mind = table ? '~' + m : m; });
   const crew = table ? table.map((k, i) => ({ c: plans[k], k: P.kit(Sim, s, s.players[i]), mem: {}, wait: 1 + i / n })) : [], eyes = P.watcher(Sim, s);

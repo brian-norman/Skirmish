@@ -54,6 +54,10 @@ const RULES = {
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
   castle:   { r: 23, captureHours: 6, attackRadius: 74, aura: 150 },
   wall:     { length: 40, hp: 80, thick: 9 },   // hp = Z, one point per attacker per tick. Stands until it is broken, or the endgame wears it down
+  // A trick for the whole war, chosen on the first morning from `deal` of them, the same for everyone. Only in wars created with `perks`; in the campaign characters
+  // have them from the start (`trait` and GIFTS in campaign.js). drill: the share of a run-up that a charge needs. hauls: how fast a wagon rolls, only dealt where there are wagons.
+  // quick: supply.quick. mends: below.
+  perk:     { on: true, deal: 3, drill: 0.6, hauls: 2 },
   mend:     { clear: 24 },   // a player who `mends` gets broken walls back at dawn, except where a rival stands this close
   gate:     { radius: 132, segments: 20 },
   // Slow to wade (troop.wade), and whoever is in it never rolls an extra die.
@@ -311,7 +315,7 @@ function blank({ players: n, w, h, seed = 1, colors = null, human = true }) {
               players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], coast: [], lakes: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, morrow: null, final: null, siegeAt: 0, ev: [], clocks: null, crates: null, place: null };
   for (let i = 0; i < n; i++) s.players.push({
     id: i, team: i, color: colors ? colors[i] : i, ai: !(human && i === 0), alive: true,
-    inv: { ...RULES.startKit }, offer: null, spur: 1, kills: 0, lost: 0, taken: 0, mind: null, stand: false, stood: 0, siege: 0, rush: 0, opened: 0, by: NOBODY }); // by: who took their last base
+    inv: { ...RULES.startKit }, offer: null, perks: null, perk: null, spur: 1, kills: 0, lost: 0, taken: 0, mind: null, stand: false, stood: 0, siege: 0, rush: 0, opened: 0, by: NOBODY }); // by: who took their last base
   return s;
 }
 // The lie of the land. A country is a shape (the outline of its land) and a climate (what grows on it). Whatever is
@@ -345,8 +349,9 @@ const CLIMATES = {
 };
 function draw(s, table) { const ks = Object.keys(table); let q = rnd(s) * ks.reduce((n, k) => n + (table[k].odds || 1), 0); for (const k of ks) if ((q -= table[k].odds || 1) < 0) return k; return ks[0]; }
 // teams: a number for each player, or null for everyone against everyone. Teammates get bases next to each other.
-function create({ players = 4, seed = 1, colors = null, human = true, shape = null, climate = null, teams = null } = {}) {
+function create({ players = 4, seed = 1, colors = null, human = true, shape = null, climate = null, teams = null, perks = false } = {}) {
   const n = players, s = blank({ players, w: 0, h: 0, seed, colors, human }), G = RULES.gate;
+  if (perks) s.perks = true;
   if (teams) { s.teams = true; for (const p of s.players) p.team = teams[p.id]; }
   const seat = s.players.map(p => p.id).sort((a, b) => team(s, a) - team(s, b) || a - b).reduce((at, id, i) => { at[id] = i; return at; }, []); // where on the ring each player sits
   let form = draw(s, SHAPES), air = draw(s, CLIMATES); const luck = rnd(s);
@@ -659,6 +664,12 @@ function choose(s, pid, i) {
   const p = s.players[pid]; if (!p.offer) return;
   const k = p.offer[i]; p.inv[k] += k === 'wall' ? RULES.wallBundle : 1; p.offer = null;
 }
+// The trick is a flag of its own name on the player, wherever it came from.
+const PERKS = ['drill', 'quick', 'mends', 'hauls'];
+function choosePerk(s, pid, i) {
+  const p = s.players[pid], k = p.perks?.[i]; if (!k) return;
+  p.perk = k; p[k] = true; p.perks = null;
+}
 // One door for every command, from a finger or from the network. Trust nothing that comes in.
 const num = (...v) => v.every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5);
 function apply(s, pid, c) {
@@ -668,6 +679,7 @@ function apply(s, pid, c) {
   if (k === 'wall' && Array.isArray(v[0])) { for (const w of v[0].slice(0, 60)) if (Array.isArray(w) && w.length === 4 && num(...w) && hyp(w[2] - w[0], w[3] - w[1]) < RULES.wall.length * 1.1 && hyp(w[2] - w[0], w[3] - w[1]) > 8) placeWall(s, pid, { x1: w[0], y1: w[1], x2: w[2], y2: w[3] }); return true; }
   if (k === 'yield') return concede(s, pid);
   if (k === 'pick' && (v[0] === 0 || v[0] === 1)) return choose(s, pid, v[0]);
+  if (k === 'perk' && Number.isInteger(v[0])) return choosePerk(s, pid, v[0]);
   return null;
 }
 // Troop ids as base-36 gaps: a few hundred fit in one small message.
@@ -675,7 +687,7 @@ const pack = ids => { let p = 0; return [...ids].sort((a, b) => a - b).map(i => 
 const unpack = t => { let p = 0; return typeof t === 'string' ? t.slice(0, 4000).split('.').map(x => p += parseInt(x, 36) || 0) : []; };
 // A short fingerprint of a state, to notice if two players ever drift apart.
 const KINDS = ['barracks', 'castle', 'wall', 'strike', 'tank'];
-function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); if (t.hp) { f(t.hp); f(t.load); } } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); f(p.inv.tank || 0); f(p.spur); f(p.temper ? p.temper.charCodeAt(0) * 16 + p.temper.length : 0); f(p.grudge ?? -1); f(p.plans?.length || 0); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
+function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); if (t.hp) { f(t.hp); f(t.load); } } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); f(p.inv.tank || 0); f(p.spur); f(p.temper ? p.temper.charCodeAt(0) * 16 + p.temper.length : 0); f(p.grudge ?? -1); f(p.plans?.length || 0); } if (s.perks) for (const p of s.players) { f(PERKS.indexOf(p.perk)); for (const k of p.perks || []) f(PERKS.indexOf(k)); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
 
 const housing = (s, pid) => s.structs.reduce((n, b) => n + (b.o === pid ? RULES[b.k].houses || 0 : 0), 0);
 const troopCount = (s, pid) => s.troops.reduce((n, t) => n + (t.o === pid), 0);
@@ -702,7 +714,13 @@ function deal(s) {
   if (armed(s) && s.day + 1 >= RULES.tank.from && rnd(s) < RULES.tank.odds) { const i = pool.indexOf('strike'); pool[i < 0 ? Math.floor(rnd(s) * 2) : 1 - i] = 'tank'; }
   return pool;
 }
+const wagons = s => RULES.wagon.on && s.players.length >= RULES.wagon.from && !tale(s) && !s.coach;
+function dealPerks(s) {
+  const pool = PERKS.filter(k => k !== 'hauls' || wagons(s)); while (pool.length > RULES.perk.deal) pool.splice(Math.floor(rnd(s) * pool.length), 1);
+  for (const p of s.players) if (p.alive && !p.perk) p.perks = [...pool];
+}
 function morning(s) {
+  if (s.perks && s.day === 1 && RULES.perk.on) dealPerks(s);
   const pair = s.morrow || deal(s); s.morrow = deal(s); // nothing was announced before the first dawn, or in an older save
   if (s.final !== null) crumble(s);
   for (const p of s.players) if (p.alive) {
@@ -889,8 +907,8 @@ function shoot(s, t, out) {
   w.hp -= R.wall * (sieging(s, t.o) ? 2 : 1); emit(s, 'fire', { x: t.x, y: t.y, u: x, v: y, o: t.o, foe: w.o, id: t.id, n: 0, wall: w.id });
   if (w.hp <= 0) { out[1] = true; fell(s, w); emit(s, 'break', { x, y, o: w.o }); }
 }
-// Tricks a player may have, in the campaign only (`trait` and GIFTS in campaign.js): `drill` shortens the run-up of a charge, `hauls` walks a wagon home twice as fast. `quick` and `mends` are above.
-const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? 0.6 : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushRun : 1);
+// Tricks a player may have (RULES.perk): `drill` shortens the run-up of a charge, `hauls` walks a wagon home faster. `quick` and `mends` are above.
+const charging = (s, t) => t.run >= RULES.charge.run * (s.players[t.o].drill ? RULES.perk.drill : 1) * (s.players[t.o].rush > s.t ? RULES.supply.rushRun : 1);
 // Idle troops look after their own, and their teammates': whoever stands closest goes to meet rivals who are at a building,
 // a wall or a fight nearby, and walks back to their post when it is over. With no trouble about, they
 // pull down rival walls within reach. Rivals wading across are met on the bank, where an extra die still counts:
@@ -1091,7 +1109,7 @@ function supply(s, dt) {
   if (s.t >= s.nextDrop) {
     const spot = s.drops.length < Math.max(1, Math.round(live.length / 3)) && dropSpot(s, live);
     if (spot) { // the four kinds come round in turn, shuffled
-      if (!s.crates?.length) { s.crates = [...CRATES]; if (RULES.wagon.on && s.players.length >= RULES.wagon.from && !tale(s) && !s.coach) s.crates.push('wagon'); for (let i = s.crates.length - 1; i > 0; i--) { const j = Math.floor(rnd(s) * (i + 1)); [s.crates[i], s.crates[j]] = [s.crates[j], s.crates[i]]; } }
+      if (!s.crates?.length) { s.crates = [...CRATES]; if (wagons(s)) s.crates.push('wagon'); for (let i = s.crates.length - 1; i > 0; i--) { const j = Math.floor(rnd(s) * (i + 1)); [s.crates[i], s.crates[j]] = [s.crates[j], s.crates[i]]; } }
       const d = { id: s.next++, k: s.crates.pop(), x: spot[0], y: spot[1], at: s.t + R.fall, capBy: NOBODY, cap: 0 }; s.drops.push(d); emit(s, 'drop', { x: d.x, y: d.y, kind: d.k });
       s.nextDrop = s.t + R.every * Math.max(0.6, Math.min(1.3, 4 / live.length)) * (0.8 + rnd(s) * 0.4);
     } else s.nextDrop = s.t + 2;
@@ -1112,7 +1130,7 @@ function supply(s, dt) {
 // A wagon goes home with whoever has it to themselves, and those standing by it walk along. d.wp is its way, as a troop's.
 function haul(s, d, who, dt) {
   const W = RULES.wagon; d.bar = 0; if (who !== d.capBy) { if (who < 0 || !ally(s, who, d.capBy)) d.cap = 0; if (who < 0) d.left = s.t; d.capBy = who; d.to = null; } if (who < 0) return;
-  if (d.cap < 1) { if ((d.cap += dt / W.hitch) < 1) return; d.cap = 1; if (s.players[who].hauls) d.v = 2; else if (d.v) d.v = 1; emit(s, 'haul', { id: d.id, x: d.x, y: d.y, o: who, was: d.had ?? NOBODY }); d.had = who; }
+  if (d.cap < 1) { if ((d.cap += dt / W.hitch) < 1) return; d.cap = 1; if (s.players[who].hauls) d.v = RULES.perk.hauls; else if (d.v) d.v = 1; emit(s, 'haul', { id: d.id, x: d.x, y: d.y, o: who, was: d.had ?? NOBODY }); d.had = who; }
   let b = s.structs.find(b => b.id === d.to && b.o === who);
   if (!b) { let far = 1e18; for (const c of s.structs) if (c.k === 'base' && c.o === who) { const q = quickest(s, d.x, d.y, c.x, c.y).cost; if (q < far) { far = q; b = c; } } if (!b) return; d.to = b.id; d.wp = null; d.tx = b.x; d.ty = b.y; route(s, d); }
   const [x, y] = d.wp ? d.wp[0] : [b.x, b.y], l = hyp(x - d.x, y - d.y), m = Math.min(l, W.speed * (d.v || 1) * dt * (inWater(s, d.x, d.y) ? RULES.troop.wade * 1.5 : 1)), u = (x - d.x) / (l || 1) * m, v = (y - d.y) / (l || 1) * m;
@@ -1171,7 +1189,7 @@ function bombs(s) {
 }
 // Losing your last base ends you: outposts go grey for anyone to take, walls fall, troops scatter.
 function knockOut(s, who, by, at) {
-  const p = s.players[who]; p.alive = p.stand = false; p.place = 1 + s.players.filter(q => q.alive).length; p.siege = 0; p.by = p.gave ? NOBODY : by; if (s.crown === who) s.crown = NOBODY; p.offer = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0, tank: 0 };
+  const p = s.players[who]; p.alive = p.stand = false; p.place = 1 + s.players.filter(q => q.alive).length; p.siege = 0; p.by = p.gave ? NOBODY : by; if (s.crown === who) s.crown = NOBODY; p.offer = p.perks = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0, tank: 0 };
   for (const b of s.structs) { if (b.o === who) { b.o = NOBODY; b.spawn = 0; } if (b.capBy === who) { b.capBy = NOBODY; b.cap = 0; } if (b.capBy === b.o) { b.capBy = NOBODY; b.cap = 0; } }
   for (const t of s.troops) if (t.o === who) emit(s, 'die', { x: t.x, y: t.y, o: who });
   s.troops = s.troops.filter(t => t.o !== who);
@@ -1182,7 +1200,7 @@ function knockOut(s, who, by, at) {
 }
 
 // Wars saved before drops, forests and hills, or lakes and coasts, existed, or while there were still boats
-function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.inv.tank ||= 0; p.rubble ||= []; p.spur ??= 1; p.by ??= NOBODY; } return disembark(s); }
+function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.inv.tank ||= 0; p.rubble ||= []; p.spur ??= 1; p.by ??= NOBODY; p.perks ??= null; p.perk ??= null; } return disembark(s); }
 
 function disembark(s) {
   s.structs = s.structs.filter(b => RULES[b.k]); if (s.place && !SHAPES[s.place[0]]) s.place[0] = 'mere';
@@ -1190,7 +1208,7 @@ function disembark(s) {
   return s;
 }
 
-const Sim = { tale, inside, whither, ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, charging, mendGate, sieging, ringOf, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, addTank, garage, create, step, order, place, placeWall, choose, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
+const Sim = { tale, inside, whither, ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, charging, mendGate, sieging, ringOf, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, addTank, garage, create, step, order, place, placeWall, choose, choosePerk, PERKS, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);
