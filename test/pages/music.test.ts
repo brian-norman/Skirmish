@@ -230,7 +230,7 @@ test('every sound by itself', async ({ music: { p, note } }) => {
 function soundsAskedFor() {
   const files = fs.readdirSync(SOURCES, { recursive: true }).filter((name) => name.endsWith('.ts'));
   const text = files.map((name) => fs.readFileSync(path.join(SOURCES, name), 'utf8')).join('\n');
-  const ask = /(?:Music\.(?:touch|accent)\(|play\('(?:touch|accent|fx)', |noise\()'([a-z]+)'/g;
+  const ask = /(?:Music\.(?:touch|accent)\(|play(?:Touch|Accent)\(|hear\(\s*frame,\s*)'([a-z]+)'/g;
   return [...text.matchAll(ask)].map((match) => match[1]);
 }
 

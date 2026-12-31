@@ -2,13 +2,13 @@
 //
 // Pitches are numbers as MIDI has them: 62 is the D above middle C, and 12 more is an octave up. The music counts in steps, each a sixteenth.
 // Moments are seconds on the clock of the audio context, unless a field says otherwise.
-import type { SeenWar } from '../seen.ts';
-import type { SongName, SetName } from '../songs.ts';
-import type { DropId, DropKind, Piece, StructId, StructKind } from '../sim/types.ts';
+import type { SetName, SongName } from '../songs.ts';
+import type { DropKind, Piece, StructId, StructKind } from '../sim/types.ts';
+import type { Desk } from './desk.ts';
 
 // ---- the pieces of music ------------------------------------------------------------
 
-/** Who can play a tune, a key of `LEAD` in music.ts. */
+/** Who can play a tune, a key of `LEADS` in band/melody.ts. */
 export type LeadName = 'flute' | 'whistle' | 'glass' | 'pluck' | 'strings' | 'horn' | 'brass';
 
 /** What the score is told about the war. Shares are from 0 to 1. */
@@ -21,8 +21,6 @@ export interface Mood {
   day: number;
   /** The game waits (a menu, the morning), so only a few soft voices play. */
   calm?: boolean;
-  /** What `heat` follows: it jumps with every clash. Only `feed` uses it. */
-  pulse?: number;
   /** Which pieces take turns. Missing means the usual ones. */
   set?: SetName;
   /** How dark it is: a share. */
@@ -157,28 +155,41 @@ export type AccentName = keyof Accents;
 export type NoiseName = keyof Noises;
 export type TouchName = keyof Touches;
 
-/** How an accent is played: when (its first sixteenth), at which step, the notes of the chord that sounds, its root, and the detail. */
-export type Answer<Detail = unknown> = (
-  at: number,
-  step: number,
-  note: ChordNote,
-  root: number,
-  detail: Detail,
-) => void;
+/**
+ * What an accent knows of the moment it answers in. The accents and everybody in the band who plays a step are told `t`, when it begins, and count on
+ * from there in steps of `beat` seconds.
+ */
+export interface Moment {
+  t: number;
+  /** Which step it is, counted from the first one of all. */
+  step: number;
+  /** One sixteenth, in seconds. */
+  beat: number;
+  /** How far everything is moved from D today, up or down, in semitones. */
+  key: number;
+  /** The notes of the chord that sounds, and the lowest of them. */
+  note: ChordNote;
+  root: number;
+}
+/** How an accent is played. */
+export type Answer<Detail = undefined> = (desk: Desk, moment: Moment, detail: Detail) => void;
 /** The recipe of each accent. */
 export type Answers = { [Name in AccentName]: Answer<Accents[Name]> };
-/** How a noise is made: when, from where (-1 left, 1 right), how loud, how much of the room is in it, and the detail. */
-export type NoiseMaker<Detail = unknown> = (
-  at: number,
-  pan: number,
-  loudness: number,
-  room: number,
-  detail: Detail,
-) => void;
+/** Where a noise comes from, and how much of it arrives. */
+export interface Spot {
+  /** -1 left, 1 right. */
+  pan: number;
+  /** 1 at the usual zoom in the middle of the screen. */
+  loudness: number;
+  /** How much of the room is in it: a gain. */
+  room: number;
+}
+/** How a noise is made. */
+export type NoiseMaker<Detail = undefined> = (desk: Desk, t: number, spot: Spot, detail: Detail) => void;
 /** The recipe of each noise. */
 export type NoiseMakers = { [Name in NoiseName]: NoiseMaker<Noises[Name]> };
-/** How a touch sounds: when, and the detail. What it returns is of no use to anybody. */
-export type Tap<Detail = unknown> = (at: number, detail: Detail) => unknown;
+/** How a touch sounds. */
+export type Tap<Detail = undefined> = (desk: Desk, t: number, detail: Detail) => void;
 /** The recipe of each touch. */
 export type Taps = { [Name in TouchName]: Tap<Touches[Name]> };
 
@@ -199,13 +210,6 @@ export interface Hearing<Detail = unknown> {
 export interface NoiseNotes<Detail = unknown> extends Hearing<Detail> {
   loud?: number;
 }
-/** Makes a noise at a place on the map, unless it is too far away or the same was heard a moment ago. */
-export type MakeNoise = <Name extends NoiseName>(
-  name: Name,
-  x: number,
-  y: number,
-  more?: NoiseNotes<Noises[Name]>,
-) => void;
 
 // ---- the instruments ----------------------------------------------------------------------
 
@@ -227,18 +231,19 @@ export type Settings<Part> = {
 };
 /** Note `i` of the chord that sounds, from the bass up. From 5 on it goes on an octave higher. */
 export type ChordNote = (i: number) => number;
-/** The chord that sounds, for everything that answers it. */
-export interface Sounding {
-  /** When the last step began. */
-  t: number;
-  note: ChordNote;
-  /** Its bass note. */
-  root: number;
+/** What sounds now, for everything that answers it. */
+export interface Sounding extends Omit<Moment, 'step'> {
+  /** The piece is in a major key. */
+  isMajor: boolean;
+  /** The step until which the sound stays bright, even while the game waits. */
+  brightUntil: number;
+  /** The step until which the march makes way for an accent. */
+  soloUntil: number;
 }
 /** One tone that a held note is made of: its frequency, its share, and how far it is out of tune, in cents. */
 export type Overtone = [type: OscillatorType, frequency: number, amount: number, detune?: number];
 /** How an instrument plays one note of the tune: when, which pitch, how loud, and for how many seconds. */
-export type Lead = (at: number, pitch: number, loudness: number, seconds: number) => void;
+export type Lead = (desk: Desk, t: number, pitch: number, loudness: number, seconds: number) => void;
 
 /** The score and all sounds, on one audio context. */
 export interface Engine {
@@ -271,25 +276,4 @@ export interface Listening {
   H?: number;
   /** How many times as fast as usual the war goes, 0 when it stands still. */
   speed?: number;
-}
-/** What was true of the war a moment ago, to notice what changes without an event. */
-export interface Ear {
-  /** The war it listens to. It starts afresh with another. */
-  s: SeenWar;
-  /** Seconds of listening so far. Missing until the first frame. */
-  now?: number;
-  /** When each noise was last made, on that clock. */
-  last: Partial<Record<NoiseName, number>>;
-  /** How many parts of its dial you have filled, for each building and crate, and -1 where it is not you. */
-  dial: Map<StructId | DropId, number>;
-  /** The crates that have touched down. */
-  landed: Set<DropId>;
-  /** The hour of the war. */
-  hour: number;
-  /** The mission's foe has called troops together. */
-  band: boolean;
-  /** When to look round again (`survey`), on the clock `now`. */
-  next: number;
-  /** Nothing uses it. */
-  near: Record<never, never>;
 }
