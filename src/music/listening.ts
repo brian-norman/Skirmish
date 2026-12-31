@@ -2,8 +2,8 @@
 import * as Sim from '../sim.ts';
 import type { SeenWar } from '../seen.ts';
 import type { DropId, PlayerId, StructId } from '../sim/types.ts';
-import { hourOf, mood, survey } from './mood.ts';
-import { play, player } from './player.ts';
+import { hourOf, mood, lookAround } from './mood.ts';
+import { playSound, orchestra } from './player.ts';
 import type { Ear, Listening, MakeNoise, NoiseName, NoiseNotes, Noises } from './types.ts';
 
 /** Where something was heard on the map. */
@@ -11,7 +11,7 @@ type Spot = { x: number; y: number };
 
 // Reads the state and its events, never changes them. `ear` remembers what was true a moment ago.
 let ear: Ear | null = null;
-const HUSH: Partial<Record<NoiseName, number>> = {
+const SECONDS_BETWEEN: Partial<Record<NoiseName, number>> = {
   clash: 0.07,
   fallen: 0.09,
   chip: 0.06,
@@ -24,7 +24,7 @@ const HUSH: Partial<Record<NoiseName, number>> = {
   boom: 0.08,
   falling: 0.1,
 }; // seconds before the same noise again
-const listen = (s: SeenWar): Ear => ({
+const newEar = (s: SeenWar): Ear => ({
   s,
   last: {},
   dial: new Map(),
@@ -41,7 +41,7 @@ export function feed(
   { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, speed = 1 }: Listening = {},
 ): void {
   if (ear?.s !== s) {
-    ear = listen(s);
+    ear = newEar(s);
     mood.pulse = 0;
   }
   // From here on there is an ear, and it has a clock
@@ -53,13 +53,13 @@ export function feed(
     const far = Math.max(0, Math.abs(px) - 1, Math.abs(py) - 1);
     return { pan: px * 0.75, v: (0.45 + 0.55 * Math.min(1, cam.z)) / (1 + far * 2.2), far };
   };
-  const ready = (name: NoiseName) => ear!.now! - (ear!.last[name] ?? -9) >= (HUSH[name] || 0);
+  const ready = (name: NoiseName) => ear!.now! - (ear!.last[name] ?? -9) >= (SECONDS_BETWEEN[name] || 0);
   const noise: MakeNoise = (name, x, y, more: NoiseNotes<Noises[typeof name]> = {}) => {
     const at = { ...place(x, y), ...more };
     at.v *= more.loud || 1;
     if (at.v < 0.14 || !ready(name)) return;
     ear!.last[name] = ear!.now;
-    play('fx', name, at);
+    playSound('fx', name, at);
   };
   const war = me !== null;
   const own = (o: PlayerId) => war && o === me;
@@ -77,7 +77,7 @@ export function feed(
       fights.push(e);
       continue;
     }
-    if (!player.eng || !war) continue;
+    if (!orchestra.engine || !war) continue;
     if (e.k === 'die') fallen.push(e);
     else if (e.k === 'hit') hits.push(e);
     else if (e.k === 'break') noise('crumble', e.x, e.y);
@@ -89,49 +89,49 @@ export function feed(
       noise('falling', e.x, e.y, { k: Sim.RULES.strike.delay / (speed || 1), loud: 1.2 });
     } else if (e.k === 'boom') {
       noise('boom', e.x, e.y);
-      play('accent', 'boom');
-    } else if (e.k === 'final') play('accent', 'final');
-    else if (e.k === 'spent') play('accent', 'spent');
+      playSound('accent', 'boom');
+    } else if (e.k === 'final') playSound('accent', 'final');
+    else if (e.k === 'spent') playSound('accent', 'spent');
     else if (e.k === 'haul') {
       noise('creak', e.x, e.y, { loud: 1.3 });
-      if (own(e.o)) play('accent', 'send', 20);
-      else if (own(e.was)) play('accent', 'robbed', '');
-    } else if (e.k === 'drop' && e.kind === 'siege') play('accent', 'call');
+      if (own(e.o)) playSound('accent', 'send', 20);
+      else if (own(e.was)) playSound('accent', 'robbed', '');
+    } else if (e.k === 'drop' && e.kind === 'siege') playSound('accent', 'call');
     else if (e.k === 'open' && e.kind === 'siege') {
       noise('crack', e.x, e.y);
-      if (Sim.ally(s, e.o, me)) play('accent', 'open', 'siege');
-      else play('accent', 'besieged');
+      if (Sim.ally(s, e.o, me)) playSound('accent', 'open', 'siege');
+      else playSound('accent', 'besieged');
     } else if (e.k === 'drop') {
-      play('accent', 'drop');
+      playSound('accent', 'drop');
       noise('chute', e.x, e.y, { loud: 1.3 });
     } else if (e.k === 'open') {
       noise('crack', e.x, e.y);
-      play('accent', own(e.o) ? 'open' : 'robbed', own(e.o) ? e.kind : own(e.from) ? 'turncoat' : '');
+      playSound('accent', own(e.o) ? 'open' : 'robbed', own(e.o) ? e.kind : own(e.from) ? 'turncoat' : '');
     } else if (e.k === 'crown') {
-      if (own(e.o)) play('accent', 'crown');
-      else if (own(e.was)) play('accent', 'uncrown');
-      else if (e.o >= 0) play('accent', 'rival');
+      if (own(e.o)) playSound('accent', 'crown');
+      else if (own(e.was)) playSound('accent', 'uncrown');
+      else if (e.o >= 0) playSound('accent', 'rival');
     } else if (e.k === 'stand') {
-      if (own(e.o) && s.players[me!].alive) play('accent', e.on ? 'stand' : 'held');
+      if (own(e.o) && s.players[me!].alive) playSound('accent', e.on ? 'stand' : 'held');
     } else if (e.k === 'build') {
       own(e.o)
-        ? play('accent', 'build', s.structs.find((b) => b.x === e.x && b.y === e.y)?.k)
+        ? playSound('accent', 'build', s.structs.find((b) => b.x === e.x && b.y === e.y)?.k)
         : noise('raised', e.x, e.y, { k: s.structs.find((b) => b.x === e.x && b.y === e.y)?.k });
-    } else if (e.k === 'mend') play('accent', 'mend', e.n);
+    } else if (e.k === 'mend') playSound('accent', 'mend', e.n);
     else if (e.k === 'say') {
-      if (e.who) play('accent', 'say', e.who);
-    } else if (e.k === 'join') play('accent', 'held');
-    else if (e.k === 'betray') play('accent', 'robbed', 'turncoat');
-    else if (e.k === 'out') play('accent', 'out');
+      if (e.who) playSound('accent', 'say', e.who);
+    } else if (e.k === 'join') playSound('accent', 'held');
+    else if (e.k === 'betray') playSound('accent', 'robbed', 'turncoat');
+    else if (e.k === 'out') playSound('accent', 'out');
     else if (e.k === 'take') {
-      if (e.b === 'base') play('accent', 'base');
-      if (own(e.o)) play('accent', 'rise', e.b);
-      else if (own(e.was)) play('accent', 'fall');
-      if (e.prize && own(e.o)) play('accent', 'prize');
+      if (e.b === 'base') playSound('accent', 'base');
+      if (own(e.o)) playSound('accent', 'rise', e.b);
+      else if (own(e.was)) playSound('accent', 'fall');
+      if (e.prize && own(e.o)) playSound('accent', 'prize');
     }
   }
   // A melee is a few clashes from its nearest corners, spread over the half second between rolls
-  if (player.eng && war) {
+  if (orchestra.engine && war) {
     for (const [list, name, most] of [
       [fights, 'clash', 4],
       [fallen, 'fallen', 2],
@@ -149,11 +149,11 @@ export function feed(
       }
     }
   }
-  if (mine) for (let i = 0; i < Math.min(3, mine); i++) play('touch', 'dice', player.n + i);
-  if (player.eng && war && !calm) watch(s, me, noise);
+  if (mine) for (let i = 0; i < Math.min(3, mine); i++) playSound('touch', 'dice', orchestra.step + i);
+  if (orchestra.engine && war && !calm) hearChanges(s, me, noise);
   if (ear!.now! >= ear!.next) {
     ear!.next = ear!.now! + 0.25;
-    survey(s, me, cam, W, H);
+    lookAround(s, me, cam, W, H);
   }
   const raid = war && s.structs.some((b) => b.o === me && b.capBy >= 0) ? 0.45 : 0;
   mood.pulse = Math.min(1, (mood.pulse || 0) * Math.exp(-dt / 2.4) + duels * 0.09);
@@ -164,7 +164,7 @@ export function feed(
   mood.calm = calm;
 }
 // Things that have no event of their own: dials filling, crates touching down, the time of day, a rival on the move
-function watch(s: SeenWar, me: PlayerId, noise: MakeNoise) {
+function hearChanges(s: SeenWar, me: PlayerId, noise: MakeNoise) {
   const dial = (
     id: StructId | DropId,
     who: PlayerId,
@@ -201,10 +201,10 @@ function watch(s: SeenWar, me: PlayerId, noise: MakeNoise) {
   }
   const h = hourOf(s);
   const band = !!s.mission?.band?.length;
-  if (ear!.hour < Sim.RULES.evening && h >= Sim.RULES.evening) play('accent', 'dusk');
+  if (ear!.hour < Sim.RULES.evening && h >= Sim.RULES.evening) playSound('accent', 'dusk');
   ear!.hour = h;
   if (band !== ear!.band) {
     ear!.band = band;
-    play('accent', band ? 'muster' : 'march');
+    playSound('accent', band ? 'muster' : 'march');
   }
 }

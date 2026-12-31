@@ -241,9 +241,9 @@ export interface Sounding {
   /** The piece that plays. Null until the first step. */
   piece: Song | null;
   /** The step until which the sound stays bright. */
-  open: number;
+  brightUntil: number;
   /** The step until which the march makes way. */
-  solo: number;
+  soloUntil: number;
 }
 /** One tone that a held note is made of: its frequency, its share, and how far it is out of tune, in cents. */
 export type Overtone = [type: OscillatorType, frequency: number, amount: number, detune?: number];
@@ -268,14 +268,14 @@ export interface Engine {
 
 /** The orchestra of this page. */
 export interface Player {
-  /** Null until the first tap or key. `eng` comes and goes with it. */
-  ctx: AudioContext | null;
-  eng: Engine | null;
+  /** Null until the first tap or key. `engine` comes and goes with it. */
+  context: AudioContext | null;
+  engine: Engine | null;
   /** The player wants sound. */
-  on: boolean;
+  isWanted: boolean;
   /** The next step to play, and when it begins. */
-  n: number;
-  next: number;
+  step: number;
+  nextStepAt: number;
 }
 
 // ---- listening to the war --------------------------------------------------------------------

@@ -9,7 +9,7 @@ import type { Listening, Mood } from './types.ts';
 export const mood: Mood = { size: 0, heat: 0, day: 0, calm: false };
 export const hourOf = (s: SeenWar) => ((s.t / Sim.RULES.daySeconds) % 1) * 24;
 // Where the camera is, what is on the march there, and which set of pieces suits the war
-export function survey(s: SeenWar, me: PlayerId | null, cam: Listening['cam'], W: number, H: number) {
+export function lookAround(s: SeenWar, me: PlayerId | null, cam: Listening['cam'], W: number, H: number) {
   const h = hourOf(s);
   const alive = s.players.reduce((n, p) => n + +p.alive, 0);
   const p: SeenWar['players'][number] | undefined = s.players[me!]; // undefined for somebody who only watches
