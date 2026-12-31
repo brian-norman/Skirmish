@@ -2,6 +2,9 @@
 // so Node cannot load it, nor whatever imports it.
 import { GLOOM_CELL, TILE_SIZE } from './tile-size.ts';
 
+/** The side of a small picture of light, in pixels. */
+const SPOT_SIZE = 128;
+
 /** The sheet of land for `paintGround`, before it is laid on the water. */
 export const landSheet = document.createElement('canvas');
 
@@ -9,14 +12,17 @@ export const landSheet = document.createElement('canvas');
 export const flashCanvas = document.createElement('canvas');
 
 /** A round patch that fades from its middle: colours at shares of the way out. */
-const fadingSpot = (stops: [at: number, colour: string][], c = document.createElement('canvas')) => {
-  c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  for (const [k, v] of stops) r.addColorStop(k, v);
-  g.fillStyle = r;
-  g.fillRect(0, 0, 128, 128);
-  return c;
+const fadingSpot = (stops: [at: number, colour: string][]) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = SPOT_SIZE;
+  canvas.height = SPOT_SIZE;
+  const g = canvas.getContext('2d')!;
+  const middle = SPOT_SIZE / 2;
+  const gradient = g.createRadialGradient(middle, middle, 0, middle, middle, middle);
+  for (const [at, colour] of stops) gradient.addColorStop(at, colour);
+  g.fillStyle = gradient;
+  g.fillRect(0, 0, SPOT_SIZE, SPOT_SIZE);
+  return canvas;
 };
 
 /** What a light takes away from the darkness. */
@@ -38,4 +44,5 @@ export const screenGloom = document.createElement('canvas');
 
 /** The darkness over one tile, small, and a pixel wider all round. */
 export const tileGloom = document.createElement('canvas');
-tileGloom.width = tileGloom.height = TILE_SIZE / GLOOM_CELL + 2;
+tileGloom.width = TILE_SIZE / GLOOM_CELL + 2;
+tileGloom.height = TILE_SIZE / GLOOM_CELL + 2;
