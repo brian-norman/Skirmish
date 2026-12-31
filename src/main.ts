@@ -1,28 +1,28 @@
 // Starts the game. Everything that is on the page and moves is in main/.
 import { expose } from './debug.ts';
 import { wireTray } from './main/building.ts';
-import { resize, wireCamera } from './main/camera.ts';
+import { fitCanvasToWindow, wireCamera } from './main/camera.ts';
 import { wireCampaign } from './main/campaign-screen.ts';
 import { wireEndScreen } from './main/end-screen.ts';
 import { wireFirstWar } from './main/first-war.ts';
 import { wireHud } from './main/hud.ts';
 import { wireKeyboard } from './main/keyboard.ts';
 import { wireLeaving } from './main/leaving.ts';
-import { invited, wireLobby } from './main/lobby.ts';
+import { followInvitation, wireLobby } from './main/lobby.ts';
 import { startLoop } from './main/loop.ts';
 import { wireMenu } from './main/menu.ts';
-import { dawn, wireMorning } from './main/morning.ts';
+import { showMorning, wireMorning } from './main/morning.ts';
 import { wireOnlineWar } from './main/online-war.ts';
 import { wirePointer } from './main/pointer.ts';
 import { wirePractice } from './main/practice.ts';
 import { wireRulesPage } from './main/rules-page.ts';
 import { wireSelection } from './main/selection.ts';
 import { wireSingleWar } from './main/single-war.ts';
-import { sound, wireSound } from './main/sound.ts';
+import { setSound, wireSound } from './main/sound.ts';
 import { camera, cameraMotion, session, view } from './main/state.ts';
 import { prefs } from './main/storage.ts';
 import { wireTips } from './main/tips.ts';
-import { begin, toMenu } from './main/war.ts';
+import { beginWar, returnToMenu } from './main/war.ts';
 import { wireWarMenu } from './main/war-menu.ts';
 
 declare global {
@@ -58,11 +58,11 @@ wireSingleWar();
 wirePointer();
 wireKeyboard();
 
-sound(prefs.sound);
-resize();
-toMenu();
-invited();
-addEventListener('hashchange', invited);
+setSound(prefs.sound);
+fitCanvasToWindow();
+returnToMenu();
+followInvitation();
+addEventListener('hashchange', followInvitation);
 startLoop();
 expose({
   get me() {
@@ -76,7 +76,7 @@ expose({
   },
   cam: camera,
   view,
-  begin,
-  dawn,
+  begin: beginWar,
+  dawn: showMorning,
 });
 globalThis.gameStarted?.(); // index.html waits for this, and loads the page again without it

@@ -4,16 +4,16 @@ import { icon } from '../render.ts';
 import * as Sim from '../sim.ts';
 import { RULES } from '../sim.ts';
 import { Stats } from '../stats.ts';
-import { act } from './commands.ts';
+import { giveCommand } from './commands.ts';
 import { $ } from './elements.ts';
-import { hud } from './hud.ts';
+import { updateHud } from './hud.ts';
 import { KIT } from './pieces.ts';
-import { rules } from './rules-page.ts';
-import { save } from './saves.ts';
+import { toggleRules } from './rules-page.ts';
+import { saveWar } from './saves.ts';
 import { hand, session, view } from './state.ts';
 
-export function dawn() {
-  rules(false);
+export function showMorning() {
+  toggleRules(false);
   const p = session.state.players[session.mySeat];
   Music.accent('dawn');
   hand.tool = null;
@@ -59,16 +59,16 @@ export function wireMorning() {
     const two = session.state.players[session.mySeat].offer!;
     const took = () => Stats.pick(session.warStats, two[i], two[1 - i]);
     if (session.online) {
-      if (act(['pick', i])) {
+      if (giveCommand(['pick', i])) {
         $('cards').inert = true;
         took();
       }
       return;
     }
-    act(['pick', i]);
+    giveCommand(['pick', i]);
     took();
     $('dawn').hidden = true;
-    hud(true);
-    save();
+    updateHud(true);
+    saveWar();
   };
 }

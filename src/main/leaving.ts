@@ -1,14 +1,14 @@
 // Leaving the war for the menu, or the page for something else.
 import { Stats } from '../stats.ts';
-import { frozen } from './commands.ts';
+import { isMapFrozen } from './commands.ts';
 import { $ } from './elements.ts';
-import { save } from './saves.ts';
+import { saveWar } from './saves.ts';
 import { hand, session, view } from './state.ts';
-import { carryOn, setSpeed } from './war-menu.ts';
-import { toMenu } from './war.ts';
+import { unpause, setSpeed } from './war-menu.ts';
+import { returnToMenu } from './war.ts';
 
 // Leaving the page pauses a solo war, and says so when you come back. The morning and end screens already wait.
-function hold() {
+function pauseForAbsence() {
   hand.press = null;
   hand.fingers.clear();
   hand.pinch = null;
@@ -20,17 +20,17 @@ function hold() {
 }
 
 export function wireLeaving() {
-  $('menuBtn').onclick = toMenu;
-  $('awayMenu').onclick = toMenu;
+  $('menuBtn').onclick = returnToMenu;
+  $('awayMenu').onclick = returnToMenu;
   $('unpause').onclick = () => {
     $('paused').hidden = true;
-    carryOn();
+    unpause();
   };
-  $('pausedMenu').onclick = toMenu;
+  $('pausedMenu').onclick = returnToMenu;
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || session.demo) return;
     Stats.away(session.warStats, session.state);
-    save();
-    if (session.speed && !session.online && !frozen()) hold();
+    saveWar();
+    if (session.speed && !session.online && !isMapFrozen()) pauseForAbsence();
   });
 }

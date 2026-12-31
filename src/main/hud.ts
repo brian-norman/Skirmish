@@ -6,16 +6,16 @@ import * as Sim from '../sim.ts';
 import { RULES } from '../sim.ts';
 import type { CoachedWar, MissionWar } from '../sim/types.ts';
 import { $ } from './elements.ts';
-import { news } from './news.ts';
+import { showNews } from './news.ts';
 import { KIT } from './pieces.ts';
-import { called, mate, nature } from './players.ts';
+import { nameOf, isTeammate, temperOf } from './players.ts';
 import { camera, cameraMotion, hand, learning, session, view } from './state.ts';
 
-let last = '';
-let clockHand = '';
-export function hud(force?: boolean) {
+let shownBefore = '';
+let clockHandTurn = '';
+export function updateHud(force?: boolean) {
   const turn = `rotate(${Math.round(((session.state.t / RULES.daySeconds) % 1) * 720) / 2} 50 50)`;
-  if (turn !== clockHand) $('hand').setAttribute('transform', (clockHand = turn)); // finer steps cannot be seen, and each costs the page a repaint
+  if (turn !== clockHandTurn) $('hand').setAttribute('transform', (clockHandTurn = turn)); // finer steps cannot be seen, and each costs the page a repaint
   const n = session.state.players.map(() => 0);
   for (const t of session.state.troops) n[t.o]++;
   const me = session.state.players[session.mySeat];
@@ -33,8 +33,8 @@ export function hud(force?: boolean) {
     session.state.final !== null,
     learning.coach && Object.values(Coach.screen(session.state as CoachedWar)),
   ].join();
-  if (k === last && !force) return;
-  last = k;
+  if (k === shownBefore && !force) return;
+  shownBefore = k;
   $('dayName').textContent = Sim.DAYS[session.state.day % 7];
   $('dayNo').textContent = `Day ${session.state.day + 1}`;
   if ($('powers').childElementCount !== session.state.players.length || force) {
@@ -51,7 +51,7 @@ export function hud(force?: boolean) {
     const b = $('powers').children[i];
     b.className =
       (p.alive ? '' : 'out ') +
-      (i === session.mySeat ? 'me ' : mate(i) ? 'mate ' : '') +
+      (i === session.mySeat ? 'me ' : isTeammate(i) ? 'mate ' : '') +
       (session.state.crown === i ? 'crown ' : '') +
       (p.stand ? 'stand' : '');
     b.children[1].textContent = (i !== session.mySeat && (session.online?.names[i] || p.short)) || '';
@@ -60,7 +60,7 @@ export function hud(force?: boolean) {
     b.classList.toggle('siege', Sim.sieging(session.state, i));
     b.setAttribute(
       'aria-label',
-      `${session.online?.names[i] || p.name ? (session.online?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === session.mySeat ? ', you' : mate(i) ? ', on your team' : ''}${nature(i) ? ', ' + nature(i)!.is : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${session.state.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}${Sim.sieging(session.state, i) ? ', siege power' : ''}`,
+      `${session.online?.names[i] || p.name ? (session.online?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === session.mySeat ? ', you' : isTeammate(i) ? ', on your team' : ''}${temperOf(i) ? ', ' + temperOf(i)!.is : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${session.state.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}${Sim.sieging(session.state, i) ? ', siege power' : ''}`,
     );
   });
   const has: Partial<Coach.Screen> = learning.coach ? Coach.screen(session.state as CoachedWar) : {};
@@ -91,7 +91,7 @@ export function hud(force?: boolean) {
   $('allBtn').hidden = !!view.sel.size;
 }
 // Only in a mission.
-export function goal() {
+export function updateGoal() {
   const q = Campaign.goal(session.state as MissionWar);
   const M = Campaign.of(session.state as MissionWar);
   if ($('goalPic').dataset.k !== (M.piece || '')) {
@@ -128,7 +128,7 @@ export function wireHud() {
       cameraMotion.glideTo = { x: q.x, y: q.y, z: camera.z };
     }
     const who = +b.dataset.p!;
-    const way = session.state.players[who].alive && nature(who);
-    if (way) news(`${called(who)} is ${way.is}. ${way.way}`, who);
+    const way = session.state.players[who].alive && temperOf(who);
+    if (way) showNews(`${nameOf(who)} is ${way.is}. ${way.way}`, who);
   };
 }

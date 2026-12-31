@@ -4,16 +4,16 @@ import type { PlannedWall, WallGhost } from '../render/types.ts';
 import * as Sim from '../sim.ts';
 import { RULES } from '../sim.ts';
 import type { Obstacle, Point, Rubble, Segment, Wall } from '../sim/types.ts';
-import { wx, wy } from './camera.ts';
-import { act, r1 } from './commands.ts';
+import { mapX, mapY } from './camera.ts';
+import { giveCommand, roundToTenth } from './commands.ts';
 import { buzz } from './haptics.ts';
-import { slip } from './lesson-card.ts';
+import { noteSlip } from './lesson-card.ts';
 import { camera, hand, session, view } from './state.ts';
 import type { Drawing, Joint } from './types.ts';
 
-const apart = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const shared = () => session.state.walls.filter((w) => Sim.ally(session.state, w.o, session.mySeat)); // walls that are as good as yours
-const loose = (walls: Wall[], w: Wall, x: number, y: number) =>
+const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const friendlyWalls = () => session.state.walls.filter((w) => Sim.ally(session.state, w.o, session.mySeat)); // walls that are as good as yours
+const isLooseEnd = (walls: Wall[], w: Wall, x: number, y: number) =>
   !walls.some(
     (v) =>
       v !== w &&
@@ -22,19 +22,19 @@ const loose = (walls: Wall[], w: Wall, x: number, y: number) =>
       Sim.segDist(x, y, v.x1, v.y1, v.x2, v.y2) < 12,
   );
 export const looseEnds = () => {
-  const walls = shared();
+  const walls = friendlyWalls();
   return walls.flatMap((w) =>
     (
       [
         [w.x1, w.y1],
         [w.x2, w.y2],
       ] satisfies Point[]
-    ).filter((q) => loose(walls, w, ...q)),
+    ).filter((q) => isLooseEnd(walls, w, ...q)),
   );
 };
 // Where a line would join a wall near the pointer. Loose ends reach furthest: a second row beside a finished one must not be drawn into it. `line` is what has been drawn so far
-function joint(X: number, Y: number, touch: boolean, line: Point[] = []): Joint | null {
-  const walls = shared();
+function findJoint(X: number, Y: number, touch: boolean, line: Point[] = []): Joint | null {
+  const walls = friendlyWalls();
   const young = line.length < 4;
   const reach = Math.max(28, Math.min(48, (touch ? 30 : 20) / camera.z));
   let best: Joint | null = null;
@@ -46,7 +46,7 @@ function joint(X: number, Y: number, touch: boolean, line: Point[] = []): Joint 
       best.w = w;
     }
   };
-  if (!young) offer(apart(line[0], [X, Y]), ...line[0]); // round to its own beginning
+  if (!young) offer(distance(line[0], [X, Y]), ...line[0]); // round to its own beginning
   for (const w of walls) {
     if (
       Sim.segDist(X, Y, w.x1, w.y1, w.x2, w.y2) >= reach ||
@@ -58,19 +58,19 @@ function joint(X: number, Y: number, touch: boolean, line: Point[] = []): Joint 
       [w.x1, w.y1],
       [w.x2, w.y2],
     ]) {
-      offer(apart([x, y], [X, Y]) * (loose(walls, w, x, y) ? 1 : 1.8), x, y, w);
+      offer(distance([x, y], [X, Y]) * (isLooseEnd(walls, w, x, y) ? 1 : 1.8), x, y, w);
     }
     const dx = w.x2 - w.x1;
     const dy = w.y2 - w.y1;
     const k = Math.max(0, Math.min(1, ((X - w.x1) * dx + (Y - w.y1) * dy) / (dx * dx + dy * dy || 1)));
     const x = w.x1 + dx * k;
     const y = w.y1 + dy * k;
-    offer(apart([x, y], [X, Y]) * 2, x, y, w);
+    offer(distance([x, y], [X, Y]) * 2, x, y, w);
   }
   return best;
 }
 // The rules want a little room between walls that meet at a sharp angle or halfway along, so a piece that joins one may stop just short. Nobody fits through what is left
-function fitted(w: Segment, laid: Segment[], start: unknown, end: unknown): Segment | null {
+function fitBetweenWalls(w: Segment, laid: Segment[], start: unknown, end: unknown): Segment | null {
   const l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
   const u = (w.x2 - w.x1) / l;
   const v = (w.y2 - w.y1) / l;
@@ -78,7 +78,12 @@ function fitted(w: Segment, laid: Segment[], start: unknown, end: unknown): Segm
     for (let a = 0; a <= sum; a += 3) {
       const b = sum - a;
       if (a > 12 || b > 12 || (a && !start) || (b && !end) || l - sum < 10) continue;
-      const q = { x1: r1(w.x1 + u * a), y1: r1(w.y1 + v * a), x2: r1(w.x2 - u * b), y2: r1(w.y2 - v * b) };
+      const q = {
+        x1: roundToTenth(w.x1 + u * a),
+        y1: roundToTenth(w.y1 + v * a),
+        x2: roundToTenth(w.x2 - u * b),
+        y2: roundToTenth(w.y2 - v * b),
+      };
       if (!Sim.wallBlockedAt(session.state, session.mySeat, q, laid)) return q;
     }
   }
@@ -89,12 +94,17 @@ function planWalls(nodes: Point[], start: Joint | null, end: Joint | null): Plan
   let left = session.state.players[session.mySeat].inv.wall;
   const laid: Segment[] = [];
   return nodes.slice(1).map((n, i) => {
-    let w: PlannedWall = { x1: r1(nodes[i][0]), y1: r1(nodes[i][1]), x2: r1(n[0]), y2: r1(n[1]) };
+    let w: PlannedWall = {
+      x1: roundToTenth(nodes[i][0]),
+      y1: roundToTenth(nodes[i][1]),
+      x2: roundToTenth(n[0]),
+      y2: roundToTenth(n[1]),
+    };
     let why: Obstacle = Sim.wallBlockedAt(session.state, session.mySeat, w, laid);
     const first = start && !i;
     const last = end && i === nodes.length - 2;
     if (why && (first || last)) {
-      const q = fitted(w, laid, first, last);
+      const q = fitBetweenWalls(w, laid, first, last);
       if (q) {
         w = q;
         why = '';
@@ -105,37 +115,37 @@ function planWalls(nodes: Point[], start: Joint | null, end: Joint | null): Plan
     return w;
   });
 }
-export function setOut(x: number, y: number, touch: boolean): Drawing {
-  const raw: Point = [wx(x), wy(y)];
-  const start = joint(...raw, touch);
+export function startLine(x: number, y: number, touch: boolean): Drawing {
+  const raw: Point = [mapX(x), mapY(y)];
+  const start = findJoint(...raw, touch);
   return { nodes: [start || raw], raw, start, touch };
 }
 // Takes a line on to the pointer, like a metro line; pull back to undo. The last piece swings with the pointer, and joins a wall that is near unless that puts it in the way
-function trace(nodes: Point[], start: Joint | null, at: Point, touch: boolean) {
+function traceLine(nodes: Point[], start: Joint | null, at: Point, touch: boolean) {
   const N = [...nodes];
   const L = RULES.wall.length;
   for (let i = 0; i < 40; i++) {
     const a = N[N.length - 1];
     const b = N[N.length - 2];
-    if (b && apart(b, at) < L * 0.6) {
+    if (b && distance(b, at) < L * 0.6) {
       N.pop();
       continue;
     }
-    const d = apart(a, at);
+    const d = distance(a, at);
     if (d < L) break;
     N.push([a[0] + ((at[0] - a[0]) / d) * L, a[1] + ((at[1] - a[1]) / d) * L]);
   }
-  const end = joint(...at, touch, N);
+  const end = findJoint(...at, touch, N);
   const tip = N[N.length - 1];
-  const far = apart(tip, at);
+  const far = distance(tip, at);
   const free: Point[] =
     far > L / 2 ? [...N, [tip[0] + ((at[0] - tip[0]) / far) * L, tip[1] + ((at[1] - tip[1]) / far) * L]] : N;
   if (end) {
-    const base = N.length > 1 && apart(tip, end) < L / 2 ? N.slice(0, -1) : N;
+    const base = N.length > 1 && distance(tip, end) < L / 2 ? N.slice(0, -1) : N;
     const a = base[base.length - 1];
-    const d = apart(a, end);
+    const d = distance(a, end);
     const n = Math.ceil(d / (L * 1.08));
-    if (d >= L / 2 && (base.length > 1 || apart(end, at) < apart(a, at))) {
+    if (d >= L / 2 && (base.length > 1 || distance(end, at) < distance(a, at))) {
       const plan = planWalls(
         [
           ...base,
@@ -153,8 +163,8 @@ function trace(nodes: Point[], start: Joint | null, at: Point, touch: boolean) {
   return { N, plan: planWalls(free, start, null), end: null };
 }
 // Only while a line is being drawn, so there is a `press` with all of `Drawing`.
-export function extend(x: number, y: number) {
-  const at: Point = [wx(x), wy(y)];
+export function extendLine(x: number, y: number) {
+  const at: Point = [mapX(x), mapY(y)];
   const ghost = {
     k: 'wall',
     plan: [],
@@ -167,11 +177,11 @@ export function extend(x: number, y: number) {
     view.ghost = ghost;
     return;
   } // still a tap
-  let way = trace(hand.press!.nodes!, hand.press!.start!, at, hand.press!.touch);
+  let way = traceLine(hand.press!.nodes!, hand.press!.start!, at, hand.press!.touch);
   let start: Joint | null = hand.press!.start!; // it can be null, but is there
   hand.press!.nodes = way.N;
   if (start && way.plan[0]?.why) {
-    const own = trace([hand.press!.raw!], null, at, hand.press!.touch); // along a wall rather than away from it: then it is a line of its own
+    const own = traceLine([hand.press!.raw!], null, at, hand.press!.touch); // along a wall rather than away from it: then it is a line of its own
     if (own.plan.length && !own.plan[0].why) {
       way = own;
       start = null;
@@ -198,12 +208,12 @@ export function extend(x: number, y: number) {
     why: plan.length ? plan[plan.length - 1].why! : '', // `planWalls` tells it of each
   };
 }
-export function hoverWall(x: number, y: number) {
+export function previewWall(x: number, y: number) {
   // in hand under the mouse: a loose piece, or one that carries on from the wall it would join
-  const X = wx(x);
-  const Y = wy(y);
+  const X = mapX(x);
+  const Y = mapY(y);
   const L = RULES.wall.length;
-  const J = joint(X, Y, false);
+  const J = findJoint(X, Y, false);
   let plan = [{ x1: X - L / 2, y1: Y, x2: X + L / 2, y2: Y }];
   if (J) {
     const w = J.w!; // no line has begun, so it is a wall
@@ -212,7 +222,11 @@ export function hoverWall(x: number, y: number) {
     const v = (w.y2 - w.y1) / l;
     const side = (X - J[0]) * -v + (Y - J[1]) * u < 0 ? -1 : 1;
     const [a, b] =
-      apart(J, [w.x1, w.y1]) < 1 ? [-u, -v] : apart(J, [w.x2, w.y2]) < 1 ? [u, v] : [-v * side, u * side];
+      distance(J, [w.x1, w.y1]) < 1
+        ? [-u, -v]
+        : distance(J, [w.x2, w.y2]) < 1
+          ? [u, v]
+          : [-v * side, u * side];
     plan = [{ x1: J[0], y1: J[1], x2: J[0] + a * L, y2: J[1] + b * L }];
   }
   view.ghost = { k: 'wall', plan, joins: J ? [J] : [] };
@@ -220,11 +234,11 @@ export function hoverWall(x: number, y: number) {
 export function layWalls() {
   // one line, and the tray lets go, as it does after a building, so that nobody draws walls who means to pick up troops
   const plan = (view.ghost as WallGhost | null)?.plan || []; // with walls in hand it is no other
-  const ok = plan.filter((w) => !w.why).map((w) => [w.x1, w.y1, w.x2, w.y2].map(r1) as Rubble); // still four numbers
+  const ok = plan.filter((w) => !w.why).map((w) => [w.x1, w.y1, w.x2, w.y2].map(roundToTenth) as Rubble); // still four numbers
   view.ghost = null;
   if (!ok.length) {
     if (plan.length) {
-      slip('spot', plan[0].why);
+      noteSlip('spot', plan[0].why);
       Music.touch('no');
       buzz([10, 40, 10]);
     }
@@ -233,5 +247,5 @@ export function layWalls() {
   Music.touch('bricks', ok.length);
   buzz(18);
   hand.tool = null;
-  for (let i = 0; i < ok.length; i += 20) act(['wall', ok.slice(i, i + 20)]);
+  for (let i = 0; i < ok.length; i += 20) giveCommand(['wall', ok.slice(i, i + 20)]);
 }

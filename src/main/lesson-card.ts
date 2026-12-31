@@ -9,22 +9,22 @@ export function endLearning() {
   $('finger').hidden = true;
   $('lessonSkip').classList.remove('next');
   $('lesson').hidden = true;
-  nudge();
+  nudgeButtons();
 }
 // on: elements, or anything else to be passed over
-export function nudge(...on: unknown[]) {
+export function nudgeButtons(...on: unknown[]) {
   for (const el of [...$('tray').children, $('allBtn')]) el.classList.toggle('nudge', on.includes(el));
 }
 // The card of the first war and the practice map (l: coach or lesson). An instruction goes as soon as it is followed, but words that only explain (plain) stay until there was time to read them.
-export const PAUSED = 'Paused. Open the menu under the clock and press play to carry on.';
-const toRead = (say: string) => 2 + 0.35 * say.split(' ').length; // seconds, with a moment to look at the map as well
-export const unread = (l: CardOnScreen) => !!l.plain && l.had! < toRead(l.said!); // `tell` sets all three
-export const reading = (l: CardOnScreen) => {
+export const PAUSED_TEXT = 'Paused. Open the menu under the clock and press play to carry on.';
+const secondsToRead = (say: string) => 2 + 0.35 * say.split(' ').length; // seconds, with a moment to look at the map as well
+export const isUnread = (l: CardOnScreen) => !!l.plain && l.had! < secondsToRead(l.said!); // `tell` sets all three
+export const countReadingTime = (l: CardOnScreen) => {
   if (session.speed) l.had = (l.had || 0) + Math.min(0.1, view.now - (l.clock ?? view.now));
   l.clock = view.now;
 };
 // While a card asks for something the war stands still (waits), from when it is asked until the player gives an order, right or wrong. asks: undefined leaves it as it is.
-export const tell = (l: CardOnScreen, say: string, plain: boolean | number, asks: boolean | undefined) => {
+export const setCard = (l: CardOnScreen, say: string, plain: boolean | number, asks: boolean | undefined) => {
   if (asks !== undefined) {
     l.waits = asks && (l.waits || !l.asked);
     l.asked = asks;
@@ -35,8 +35,8 @@ export const tell = (l: CardOnScreen, say: string, plain: boolean | number, asks
     l.had = 0;
   }
 };
-export const touchy = () => matchMedia('(pointer: coarse)').matches;
-export const slip = (k: SlipKind, why?: string) => {
+export const usesTouch = () => matchMedia('(pointer: coarse)').matches;
+export const noteSlip = (k: SlipKind, why?: string) => {
   const l = learning.lesson || learning.coach;
   if (l) l.slip = { k, why, till: view.now + 9 };
 };

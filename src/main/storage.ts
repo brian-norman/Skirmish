@@ -4,14 +4,14 @@
 // `prefs` is right for whoever looks at it first.
 import type { Prefs, Saves } from './types.ts';
 
-export const SAVE = 'skirmish.v1';
-export const PREF = 'skirmish.prefs';
-export const MSAVE = 'skirmish.mission';
-export const WON = 'skirmish.campaign';
-export const LSAVE = 'skirmish.lesson';
-export const FSAVE = 'skirmish.first';
-export const RSAVE = 'skirmish.room';
-export const HSAVE = 'skirmish.host';
+export const SINGLE_WAR_KEY = 'skirmish.v1';
+export const PREFS_KEY = 'skirmish.prefs';
+export const MISSION_KEY = 'skirmish.mission';
+export const CAMPAIGN_KEY = 'skirmish.campaign';
+export const LESSON_KEY = 'skirmish.lesson';
+export const FIRST_WAR_KEY = 'skirmish.first';
+export const ROOM_KEY = 'skirmish.room';
+export const HOST_KEY = 'skirmish.host';
 // the game used to be called Terminus: bring along wars and settings saved under that name
 try {
   for (const k of ['v1', 'prefs']) {
@@ -42,7 +42,7 @@ export const prefs = {
   level: 'normal',
   tips: 0,
   sound: true,
-  ...store.get(PREF),
+  ...store.get(PREFS_KEY),
 } as Prefs; // the lines that say `prefs.… ??=` add the rest
 prefs.learnt ??= 0; // 1 after the basics of the first war, 2 after the practice map
-prefs.wars ??= prefs.tips || store.get(SAVE) || store.get(WON) ? 9 : 0; // wars started: the first is easy, the first few open with the goal
+prefs.wars ??= prefs.tips || store.get(SINGLE_WAR_KEY) || store.get(CAMPAIGN_KEY) ? 9 : 0; // wars started: the first is easy, the first few open with the goal

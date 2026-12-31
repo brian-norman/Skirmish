@@ -5,41 +5,56 @@ import { Net } from '../net.ts';
 import { RULES } from '../sim.ts';
 import * as Lesson from '../tutorial.ts';
 import { learning, session } from './state.ts';
-import { FSAVE, HSAVE, LSAVE, MSAVE, RSAVE, SAVE, WON, store } from './storage.ts';
+import {
+  FIRST_WAR_KEY,
+  HOST_KEY,
+  LESSON_KEY,
+  MISSION_KEY,
+  ROOM_KEY,
+  SINGLE_WAR_KEY,
+  CAMPAIGN_KEY,
+  store,
+} from './storage.ts';
 import type { SavedMission, SavedWar, Won } from './types.ts';
 
-const packed = (): SavedWar => ({
+const warToSave = (): SavedWar => ({
   s: { ...session.state, ev: [] },
   level: session.level,
   war: session.warStats,
 });
 // An online war is kept too: the way back into the room, and the war itself in case nobody is left there.
-export const away = () => {
-  const o = store.get(RSAVE);
+export const roomToRejoin = () => {
+  const o = store.get(ROOM_KEY);
   return o?.go && o.code && Date.now() - o.saved < 6 * 36e5 ? o : null;
 };
 // And so is a room whose war has not begun, for its host.
-export const hosted = () => {
-  const o = store.get(HSAVE);
+export const roomToReopen = () => {
+  const o = store.get(HOST_KEY);
   return o?.code && o.key && Date.now() - o.saved < 3 * 36e5 ? o : null;
 };
-export function saveRoom() {
+export function saveOnlineWar() {
   if (session.online!.cut) return;
   if (session.state.over !== null || (!session.state.players[session.mySeat].alive && !session.state.teams)) {
-    return store.set(RSAVE, null);
+    return store.set(ROOM_KEY, null);
   }
   const t = Net.ticket;
-  if (t) store.set(RSAVE, { ...t, war: session.warStats, saved: Date.now() });
+  if (t) store.set(ROOM_KEY, { ...t, war: session.warStats, saved: Date.now() });
 }
-export const slot = () =>
-  learning.lesson ? LSAVE : session.state.mission ? MSAVE : session.state.coach ? FSAVE : SAVE;
-export function save() {
+export const saveKey = () =>
+  learning.lesson
+    ? LESSON_KEY
+    : session.state.mission
+      ? MISSION_KEY
+      : session.state.coach
+        ? FIRST_WAR_KEY
+        : SINGLE_WAR_KEY;
+export function saveWar() {
   if (learning.lesson) saveLesson();
-  else if (session.online) saveRoom();
+  else if (session.online) saveOnlineWar();
   else if (!session.demo) {
     store.set(
-      slot(),
-      session.state.over === null && session.state.players[session.mySeat].alive ? packed() : null,
+      saveKey(),
+      session.state.over === null && session.state.players[session.mySeat].alive ? warToSave() : null,
     );
   }
 }
@@ -47,15 +62,15 @@ export function save() {
 function saveLesson() {
   const st = Lesson.STEPS[learning.lesson!.i];
   const begun = learning.lesson!.i > 0;
-  store.set(LSAVE, begun && session.state.over === null ? { ...packed(), step: st.id } : null);
+  store.set(LESSON_KEY, begun && session.state.over === null ? { ...warToSave(), step: st.id } : null);
 }
-export function halfway() {
-  const o = store.get(LSAVE);
+export function lessonToResume() {
+  const o = store.get(LESSON_KEY);
   return o?.s && Lesson.STEPS.some((q) => q.id === o.step) ? o : null;
 } // an update may have dropped the step
-export const won = (): Won => store.get(WON) || {};
-export const under = (): SavedMission | null => {
-  const o = store.get(MSAVE);
+export const missionsWon = (): Won => store.get(CAMPAIGN_KEY) || {};
+export const missionToResume = (): SavedMission | null => {
+  const o = store.get(MISSION_KEY);
   return o?.s?.mission &&
     Campaign.find(o.s.mission.id) &&
     o.s.structs.every((b) => RULES[b.k]) &&

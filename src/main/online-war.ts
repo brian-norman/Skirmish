@@ -5,19 +5,19 @@ import * as Render from '../render.ts';
 import { LINES } from '../render.ts';
 import * as Sim from '../sim.ts';
 import { $ } from './elements.ts';
-import { hud } from './hud.ts';
-import { WHY, room } from './lobby.ts';
-import { dawn } from './morning.ts';
-import { later, news } from './news.ts';
-import { called, sideOf } from './players.ts';
-import { rules } from './rules-page.ts';
-import { away, save } from './saves.ts';
+import { updateHud } from './hud.ts';
+import { REASONS, updateRoom } from './lobby.ts';
+import { showMorning } from './morning.ts';
+import { afterOpening, showNews } from './news.ts';
+import { nameOf, teamInWords } from './players.ts';
+import { toggleRules } from './rules-page.ts';
+import { roomToRejoin, saveWar } from './saves.ts';
 import { hand, session, view } from './state.ts';
-import { HSAVE, store } from './storage.ts';
-import { note } from './tips.ts';
-import { begin, counted, meetRivals, survey } from './war.ts';
+import { HOST_KEY, store } from './storage.ts';
+import { queueNote } from './tips.ts';
+import { beginWar, countWar, introduceRivals, openOnWholeMap } from './war.ts';
 
-function asked() {
+function showRematchRequests() {
   const all = Net.asking;
   const say = all.length
     ? `${all.length > 1 ? all.slice(0, -1).join(', ') + ' and ' + all.at(-1) + ' want' : all[0] + ' wants'} a rematch`
@@ -28,31 +28,31 @@ function asked() {
 }
 /** How many seconds were left to choose when `online` last looked. Undefined before the first morning. */
 let leftToChoose: number | undefined;
-export function online() {
+export function updateOnlineWar() {
   // things only an online war needs on screen
-  if (session.endShownForAll) asked();
+  if (session.endShownForAll) showRematchRequests();
   const lost = session.state.over === null && $('end').hidden ? Net.away : 0; // for a moment a line says so, after that a page
   if (lost > 5 === $('away').hidden) {
     $('away').hidden = lost <= 5;
     if (lost > 5) {
-      rules(false);
+      toggleRules(false);
       hand.press = null;
       view.gather = view.ghost = null;
     } else if (!lost && session.state.players[session.mySeat].alive) {
-      news('You are back in the war', session.mySeat);
+      showNews('You are back in the war', session.mySeat);
     }
   }
   const p = session.state.players[session.mySeat];
   const wait = session.state.players.some((q) => !q.ai && q.alive && q.offer);
   const left = Math.max(0, Math.ceil(Net.CHOOSE - (session.state.hold || 0)));
   if (p.offer && p.alive && $('dawn').hidden && $('end').hidden) {
-    dawn();
+    showMorning();
     session.timeOwed = 0;
   }
   if (!$('dawn').hidden) {
     if (!p.offer) {
       $('dawn').hidden = true;
-      hud(true);
+      updateHud(true);
     } else {
       if (left < 6 && left !== leftToChoose && !$('cards').inert) Music.touch('clock');
       leftToChoose = left;
@@ -77,21 +77,21 @@ export function wireOnlineWar() {
     seats.forEach((_, i) => {
       st.players[i].ai = false;
     });
-    store.set(HSAVE, null);
+    store.set(HOST_KEY, null);
     session.online = { names: seats.map((x) => x.name) };
     session.mySeat = seat;
-    begin(st, lv);
-    survey();
-    news(Sim.country(session.state));
-    meetRivals();
-    counted(teams ? 'teams' : 'online', seats.length, Net.warId);
+    beginWar(st, lv);
+    openOnWholeMap();
+    showNews(Sim.country(session.state));
+    introduceRivals();
+    countWar(teams ? 'teams' : 'online', seats.length, Net.warId);
     if (teams) {
-      note('team');
+      queueNote('team');
       const all = session.state.players.filter((p) => Sim.ally(session.state, p.id, session.mySeat)).length;
       if (all > 1) {
-        later(() =>
-          news(
-            `${sideOf(session.mySeat)} against ${sideOf(session.state.players.find((p) => !Sim.ally(session.state, p.id, session.mySeat))!.id)}`,
+        afterOpening(() =>
+          showNews(
+            `${teamInWords(session.mySeat)} against ${teamInWords(session.state.players.find((p) => !Sim.ally(session.state, p.id, session.mySeat))!.id)}`,
             -1,
             true,
           ),
@@ -100,7 +100,7 @@ export function wireOnlineWar() {
     }
   };
   Net.cb.lost = (why, was) => {
-    if (was === 'lobby') return room(WHY[why] || WHY.gone);
+    if (was === 'lobby') return updateRoom(REASONS[why] || REASONS.gone);
     session.endShown = true;
     hand.tool = null;
     view.gather = view.ghost = null;
@@ -109,7 +109,7 @@ export function wireOnlineWar() {
     $('again').textContent = why === 'moved' ? 'Play here' : 'Rejoin';
     $('endTitle').textContent = why === 'moved' ? 'You left this tab' : 'You were cut off';
     $('away').hidden = true;
-    $('endText').textContent = WHY[why] || WHY.gone;
+    $('endText').textContent = REASONS[why] || REASONS.gone;
     $('rank').hidden = $('watch').hidden = true;
     $('dawn').hidden = true;
     $('end').hidden = false;
@@ -118,13 +118,13 @@ export function wireOnlineWar() {
   // The war as it stands now, after being out of touch or after coming back to the page.
   Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
     if (cold) {
-      const t = away();
+      const t = roomToRejoin();
       session.online = { names: seats.map((x) => x.name) };
       session.mySeat = seat;
-      begin(state, lv);
+      beginWar(state, lv);
       session.warStats = t?.war || null;
-      save();
-      return news('Welcome back', session.mySeat, true);
+      saveWar();
+      return showNews('Welcome back', session.mySeat, true);
     }
     session.state = state;
     view.sel = new Set();
@@ -132,7 +132,7 @@ export function wireOnlineWar() {
     hand.press = hand.tool = null;
     Render.clear();
     $('dawn').hidden = true;
-    hud(true); // online() shows the morning again if it is still to come
+    updateHud(true); // online() shows the morning again if it is still to come
   };
   // Somebody else lost touch or came back. The war goes on either way, so a line says it.
   Net.cb.seat = (i, away) => {
@@ -142,7 +142,7 @@ export function wireOnlineWar() {
       session.state.players[i]?.alive &&
       session.state.over === null
     ) {
-      news(away ? `A computer plays for ${called(i)}` : `${called(i)} is back`, i);
+      showNews(away ? `A computer plays for ${nameOf(i)}` : `${nameOf(i)} is back`, i);
     }
   };
 }

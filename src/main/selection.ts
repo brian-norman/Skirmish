@@ -5,16 +5,16 @@ import * as Sim from '../sim.ts';
 import { RULES } from '../sim.ts';
 import type { Troop } from '../sim/types.ts';
 import * as Lesson from '../tutorial.ts';
-import { wx, wy } from './camera.ts';
-import { act, r1 } from './commands.ts';
+import { mapX, mapY } from './camera.ts';
+import { giveCommand, roundToTenth } from './commands.ts';
 import { $ } from './elements.ts';
 import { buzz } from './haptics.ts';
-import { slip } from './lesson-card.ts';
+import { noteSlip } from './lesson-card.ts';
 import { camera, hand, learning, session, view, viewport } from './state.ts';
-import { did } from './tips.ts';
+import { finishTip } from './tips.ts';
 import type { MapPress } from './types.ts';
 
-export const release = () => {
+export const clearSelection = () => {
   if (view.sel.size) Music.touch('release');
   view.sel = new Set();
 };
@@ -25,14 +25,14 @@ export const selectAll = () => {
   Render.hop(all, view.now);
   Music.touch('gather', 7);
   buzz(10);
-  did(0);
+  finishTip(0);
 };
-const HOLD = 0.17;
-export function send(p: MapPress) {
-  const x = r1(wx(p.x));
-  const y = r1(wy(p.y));
+const HOLD_SECONDS = 0.17;
+export function sendTroops(p: MapPress) {
+  const x = roundToTenth(mapX(p.x));
+  const y = roundToTenth(mapY(p.y));
   if (Sim.offMap(session.state, x, y)) {
-    slip('off');
+    noteSlip('off');
     Music.touch('no');
     buzz([10, 40, 10]);
     return;
@@ -42,7 +42,9 @@ export function send(p: MapPress) {
   const at = b || { x: dry[0], y: dry[1] };
   const go = session.state.troops.filter((t) => view.sel.has(t.id));
   const n = go.length || 1;
-  if (!act(['go', x, y, n === Sim.troopCount(session.state, session.mySeat) ? '*' : Sim.pack(view.sel)])) {
+  if (
+    !giveCommand(['go', x, y, n === Sim.troopCount(session.state, session.mySeat) ? '*' : Sim.pack(view.sel)])
+  ) {
     return;
   }
   view.pings.push({ x: at.x, y: at.y, t: view.now });
@@ -65,22 +67,22 @@ export function send(p: MapPress) {
   Music.touch('send', go.length);
   buzz(14);
   Music.accent('send', go.length);
-  did(1);
+  finishTip(1);
 }
 // A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all.
-export const touched = (p: MapPress) => {
-  const X = wx(p.x);
-  const Y = wy(p.y);
+export const troopsUnderFinger = (p: MapPress) => {
+  const X = mapX(p.x);
+  const Y = mapY(p.y);
   return session.state.troops.filter(
     (t) => t.o === session.mySeat && Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / camera.z,
   );
 };
-export function touchTroops(p: MapPress) {
+export function pickUpTroops(p: MapPress) {
   const mine = session.state.troops.filter((t) => t.o === session.mySeat);
-  const hit = touched(p);
+  const hit = troopsUnderFinger(p);
   if (!hit.length) {
     if (!mine.length) return;
-    if (!view.goal) slip('tap');
+    if (!view.goal) noteSlip('tap');
     Music.touch('no');
     const b = $('allBtn');
     b.classList.remove('wiggle');
@@ -103,16 +105,16 @@ export function touchTroops(p: MapPress) {
   Render.hop([...got], view.now);
   Music.touch('gather', 4);
   buzz(10);
-  did(0);
+  finishTip(0);
 }
-export function gather(dt: number) {
+export function growGatherRing(dt: number) {
   if (!hand.press || hand.press.wall) return;
   if (hand.press.mode === 'wait' && view.now - hand.press.t > 0.05) {
     view.touch = { x: hand.press.x, y: hand.press.y, t: hand.press.t };
   }
   if (
     hand.press.mode === 'wait' &&
-    view.now - hand.press.t > HOLD &&
+    view.now - hand.press.t > HOLD_SECONDS &&
     !(learning.lesson && Lesson.STEPS[learning.lesson.i].still)
   ) {
     hand.press.mode = 'gather';
@@ -124,8 +126,8 @@ export function gather(dt: number) {
     hand.press.r! + (90 + hand.press.r! * 1.1) * dt,
   ); // 16 since it became a ring
   view.gather = { sx: hand.press.x, sy: hand.press.y, r: hand.press.r };
-  const X = wx(hand.press.x);
-  const Y = wy(hand.press.y);
+  const X = mapX(hand.press.x);
+  const Y = mapY(hand.press.y);
   const R = hand.press.r / camera.z;
   const had = (hand.press.got ||= new Set());
   const fresh: Troop[] = [];
@@ -152,6 +154,6 @@ export function gather(dt: number) {
 }
 
 export function wireSelection() {
-  $('selChip').onclick = release;
+  $('selChip').onclick = clearSelection;
   $('allBtn').onclick = selectAll;
 }

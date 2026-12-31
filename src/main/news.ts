@@ -3,18 +3,18 @@ import * as Campaign from '../campaign.ts';
 import type { CharacterId, Mood } from '../campaign/state.ts';
 import { LINES } from '../render.ts';
 import type { DropKind, PlayerId } from '../sim/types.ts';
-import { fitZ } from './camera.ts';
+import { zoomToFit } from './camera.ts';
 import { $ } from './elements.ts';
-import { face } from './page-parts.ts';
-import { called, mate } from './players.ts';
+import { faceSvg } from './page-parts.ts';
+import { nameOf, isTeammate } from './players.ts';
 import { camera, cameraMotion, hand, learning, messages, session } from './state.ts';
-import { note } from './tips.ts';
+import { queueNote } from './tips.ts';
 
-export const later = (f: () => void) => {
+export const afterOpening = (f: () => void) => {
   if (messages.untilLookedOver) messages.untilLookedOver.push(f);
   else f();
 };
-const PRIZE: Record<DropKind, string> = {
+const CRATE_NAMES: Record<DropKind, string> = {
   wagon: 'Wagon',
   siege: 'Siege power',
   reinforce: 'Reinforcements',
@@ -22,7 +22,7 @@ const PRIZE: Record<DropKind, string> = {
   rush: 'Double time',
   turncoat: 'Turncoats',
 };
-export function news(
+export function showNews(
   text: string,
   o: PlayerId = -1,
   big = false,
@@ -43,7 +43,7 @@ export function news(
     const f = document.createElement('span');
     const l = LINES[Campaign.hue(who, session.state.players[session.mySeat].color)];
     f.className = 'face';
-    f.innerHTML = face(who, mood, true, session.state.players[session.mySeat].color);
+    f.innerHTML = faceSvg(who, mood, true, session.state.players[session.mySeat].color);
     p.prepend(f);
     p.style.setProperty('--c', l.c);
     p.style.setProperty('--o', l.on);
@@ -52,119 +52,120 @@ export function news(
   while ($('news').childElementCount > 3) $('news').firstChild!.remove();
   setTimeout(() => p.remove(), said ? 5000 : big ? 3600 : 3000);
 }
-export function report() {
+export function reportEvents() {
   for (const e of session.state.ev) {
-    if (e.k === 'crown' && e.o >= 0) note('crown');
+    if (e.k === 'crown' && e.o >= 0) queueNote('crown');
     else if (e.k === 'duel' && (e.a[0] === session.mySeat || e.b[0] === session.mySeat)) {
-      note('dice');
-      if (e.trump && (e.w ? e.b : e.a)[0] === session.mySeat) note('twice');
+      queueNote('dice');
+      if (e.trump && (e.w ? e.b : e.a)[0] === session.mySeat) queueNote('twice');
     } else if (
       e.k === 'hit' &&
       e.o !== session.mySeat &&
       session.state.troops.some((t) => t.id === e.by && t.o === session.mySeat)
     ) {
-      note('walls');
+      queueNote('walls');
     }
-    if (e.k === 'say') news(e.text, e.o, e.big, !e.big, e.mood, session.state.mission && e.who);
+    if (e.k === 'say') showNews(e.text, e.o, e.big, !e.big, e.mood, session.state.mission && e.who);
     else if (e.k === 'join' || e.k === 'betray') {
-      if (e.k === 'join') note('team');
+      if (e.k === 'join') queueNote('team');
       if (e.x !== undefined && !hand.press && !hand.pinch && !cameraMotion.opening) {
         cameraMotion.fling = null;
-        cameraMotion.glideTo = { x: e.x, y: e.y!, z: Math.min(camera.z, Math.max(fitZ(), 0.62)) };
+        cameraMotion.glideTo = { x: e.x, y: e.y!, z: Math.min(camera.z, Math.max(zoomToFit(), 0.62)) };
       }
     } // somebody changes sides: look there
     else if (e.k === 'mend') {
-      news(
+      showNews(
         e.o === session.mySeat
           ? `Dawn. ${e.n} of your walls stand again`
-          : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`,
+          : `Dawn. ${nameOf(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`,
         e.o,
       );
     } else if (e.k === 'final') {
-      news('The endgame', -1, true);
-      news('Faster takeovers, and no wall lasts');
-      note('final');
+      showNews('The endgame', -1, true);
+      showNews('Faster takeovers, and no wall lasts');
+      queueNote('final');
     } else if (e.k === 'spent') {
-      news(
-        e.o === session.mySeat ? 'Your siege power is spent' : `${called(e.o)}'s siege power is spent`,
+      showNews(
+        e.o === session.mySeat ? 'Your siege power is spent' : `${nameOf(e.o)}'s siege power is spent`,
         e.o,
       );
     } else if (e.k === 'drop' && e.kind === 'siege') {
-      news('Siege crate coming!', -1, true);
-      note('siege');
+      showNews('Siege crate coming!', -1, true);
+      queueNote('siege');
     } else if (e.k === 'open' && e.kind === 'siege') {
-      news(e.o === session.mySeat ? 'Siege power!' : `${called(e.o)} has siege power`, e.o, true);
-      news(
+      showNews(e.o === session.mySeat ? 'Siege power!' : `${nameOf(e.o)} has siege power`, e.o, true);
+      showNews(
         e.o === session.mySeat
           ? 'Attack now! Walls fall fast for a day'
-          : mate(e.o)
+          : isTeammate(e.o)
             ? 'Attack together while it lasts'
             : 'Guard your bases for a day',
         e.o,
       );
     } else if (e.k === 'drop' && e.kind === 'wagon') {
-      news('A wagon is falling. Bring it home');
-      note('wagon');
+      showNews('A wagon is falling. Bring it home');
+      queueNote('wagon');
     } else if (e.k === 'haul') {
-      if (e.was === session.mySeat && !mate(e.o)) news(`${called(e.o)} took the wagon off you!`, e.o, true);
-      else if (e.o === session.mySeat) {
-        news(
-          e.was >= 0 && !mate(e.was)
+      if (e.was === session.mySeat && !isTeammate(e.o)) {
+        showNews(`${nameOf(e.o)} took the wagon off you!`, e.o, true);
+      } else if (e.o === session.mySeat) {
+        showNews(
+          e.was >= 0 && !isTeammate(e.was)
             ? 'The wagon is yours now! It is going home'
             : 'Your troops are walking the wagon home',
           session.mySeat,
         );
-      } else news(`${called(e.o)} is walking a wagon home`, e.o);
+      } else showNews(`${nameOf(e.o)} is walking a wagon home`, e.o);
     } else if (e.k === 'open' && e.kind === 'wagon') {
-      news(
+      showNews(
         e.o === session.mySeat
           ? `The wagon is home! ${e.n} troops climb out`
-          : `${called(e.o)} got a wagon home`,
+          : `${nameOf(e.o)} got a wagon home`,
         e.o,
       );
     } else if (e.k === 'drop') {
       if (!learning.coach || session.state.coach!.told.crate !== undefined) {
-        news(`Supply drop: ${PRIZE[e.kind].toLowerCase()}`);
+        showNews(`Supply drop: ${CRATE_NAMES[e.kind].toLowerCase()}`);
       }
-      note('crate');
+      queueNote('crate');
     } else if (e.k === 'open' && e.o === session.mySeat) {
       // a wagon and a siege crate have been dealt with above
-      news(
+      showNews(
         (
           {
             reinforce: `${e.n} reinforcements join you`,
             strike: 'Airstrike ready. Drag it from the tray',
             rush: 'Double time! Your troops are faster and charge sooner',
-            turncoat: `${e.n} of ${called(e.from)}'s troops join you`,
+            turncoat: `${e.n} of ${nameOf(e.from)}'s troops join you`,
           } as Partial<Record<DropKind, string>>
         )[e.kind]!,
         session.mySeat,
       );
     } else if (e.k === 'open' && e.from === session.mySeat && e.n) {
-      news(`${called(e.o)} turned ${e.n} of your troops`, e.o);
+      showNews(`${nameOf(e.o)} turned ${e.n} of your troops`, e.o);
     } else if (e.k === 'crown' && e.o >= 0 && !learning.coach) {
-      news(
+      showNews(
         e.o === session.mySeat
           ? 'You wear the crown. Watch your back'
-          : `${called(e.o)} wears the crown. ${mate(e.o) ? 'Help guard it' : 'Rob them for troops'}`,
+          : `${nameOf(e.o)} wears the crown. ${isTeammate(e.o) ? 'Help guard it' : 'Rob them for troops'}`,
         e.o,
       );
     } else if (e.k === 'stand' && e.on && e.o === session.mySeat) {
-      news('Last stand!', session.mySeat, true);
-      news('Extra die for troops near your base', session.mySeat);
-    } else if (e.k === 'stand' && e.on && mate(e.o)) {
-      news(`${called(e.o)} is making a last stand. Send help`, e.o);
+      showNews('Last stand!', session.mySeat, true);
+      showNews('Extra die for troops near your base', session.mySeat);
+    } else if (e.k === 'stand' && e.on && isTeammate(e.o)) {
+      showNews(`${nameOf(e.o)} is making a last stand. Send help`, e.o);
     }
     if (e.k === 'take' && e.prize && e.o === session.mySeat) {
-      news(`${e.prize} troops join you for robbing the crown`, session.mySeat);
+      showNews(`${e.prize} troops join you for robbing the crown`, session.mySeat);
     }
     if (e.k === 'take' && e.b === 'base' && e.was >= 0 && session.state.players[e.was].alive) {
-      if (e.o === session.mySeat) news(`You took a base from ${called(e.was)}`, session.mySeat);
-      else if (e.was === session.mySeat) news(`${called(e.o)} took one of your bases`, e.o);
-      else if (mate(e.o)) news(`${called(e.o)} took a base from ${called(e.was)}`, e.o);
-      else if (mate(e.was)) news(`${called(e.o)} took a base from ${called(e.was)}`, e.o);
+      if (e.o === session.mySeat) showNews(`You took a base from ${nameOf(e.was)}`, session.mySeat);
+      else if (e.was === session.mySeat) showNews(`${nameOf(e.o)} took one of your bases`, e.o);
+      else if (isTeammate(e.o)) showNews(`${nameOf(e.o)} took a base from ${nameOf(e.was)}`, e.o);
+      else if (isTeammate(e.was)) showNews(`${nameOf(e.o)} took a base from ${nameOf(e.was)}`, e.o);
     } else if (e.k === 'out' && e.who !== session.mySeat && session.state.over === null) {
-      news(`${called(e.who)} ${e.gave ? 'concedes' : 'is out'}`, e.who, true);
+      showNews(`${nameOf(e.who)} ${e.gave ? 'concedes' : 'is out'}`, e.who, true);
     }
   }
 }

@@ -3,10 +3,10 @@ import { $ } from './elements.ts';
 import { session } from './state.ts';
 
 // Keep the phone awake while a war is on.
-let awake: WakeLockSentinel | null = null;
-let waking = false;
+let wakeLock: WakeLockSentinel | null = null;
+let wakeLockPending = false;
 /** How many times that was refused. */
-let refused = 0;
+let timesRefused = 0;
 export async function stayAwake() {
   const want =
     !session.demo &&
@@ -14,21 +14,21 @@ export async function stayAwake() {
     $('paused').hidden &&
     $('end').hidden &&
     (session.online || session.speed > 0);
-  if (refused >= 3 || waking || !navigator.wakeLock || want === !!awake) return;
-  waking = true;
+  if (timesRefused >= 3 || wakeLockPending || !navigator.wakeLock || want === !!wakeLock) return;
+  wakeLockPending = true;
   try {
     if (want) {
-      awake = await navigator.wakeLock.request('screen');
-      awake.addEventListener('release', () => {
-        awake = null;
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => {
+        wakeLock = null;
       });
     } else {
-      await awake!.release();
-      awake = null;
+      await wakeLock!.release();
+      wakeLock = null;
     }
   } catch {
-    awake = null;
-    refused++;
+    wakeLock = null;
+    timesRefused++;
   }
-  waking = false;
+  wakeLockPending = false;
 }

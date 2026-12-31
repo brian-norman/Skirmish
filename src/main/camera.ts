@@ -3,31 +3,31 @@ import type { Point } from '../sim/types.ts';
 import { $ } from './elements.ts';
 import { camera, cameraMotion, hand, learning, session, view, viewport } from './state.ts';
 
-export const wx = (x: number) => (x - viewport.width / 2) / camera.z + camera.x;
-export const wy = (y: number) => (y - viewport.height / 2) / camera.z + camera.y;
-export const fitZ = () =>
+export const mapX = (x: number) => (x - viewport.width / 2) / camera.z + camera.x;
+export const mapY = (y: number) => (y - viewport.height / 2) / camera.z + camera.y;
+export const zoomToFit = () =>
   Math.min(viewport.width / (session.state.w + 60), viewport.height / (session.state.h + 60));
-export function clampCam() {
-  camera.z = Math.max(fitZ() * 0.85, Math.min(2.6, camera.z));
+export function keepCameraOnMap() {
+  camera.z = Math.max(zoomToFit() * 0.85, Math.min(2.6, camera.z));
   camera.x = Math.max(0, Math.min(session.state.w, camera.x));
   camera.y = Math.max(0, Math.min(session.state.h, camera.y));
 }
-export const looked = () => {
+export const playerMovedMap = () => {
   cameraMotion.opening = null;
   if (learning.coach && ++learning.coach.way > 7) learning.coach.looked = true;
 };
 export function zoomAt(x: number, y: number, k: number) {
   cameraMotion.glideTo = cameraMotion.fling = null;
-  looked();
-  const a = wx(x);
-  const b = wy(y);
+  playerMovedMap();
+  const a = mapX(x);
+  const b = mapY(y);
   camera.z *= k;
-  clampCam();
+  keepCameraOnMap();
   camera.x = a - (x - viewport.width / 2) / camera.z;
   camera.y = b - (y - viewport.height / 2) / camera.z;
-  clampCam();
+  keepCameraOnMap();
 }
-export function resize() {
+export function fitCanvasToWindow() {
   viewport.width = innerWidth;
   viewport.height = innerHeight;
   view.top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0;
@@ -35,10 +35,14 @@ export function resize() {
   $('map').width = viewport.width * viewport.pixelRatio;
   $('map').height = viewport.height * viewport.pixelRatio;
   if (session.state) {
-    session.demo ? frameDemo() : cameraMotion.opening && !cameraMotion.opening.from ? overview() : clampCam();
+    session.demo
+      ? showDemoBesideMenu()
+      : cameraMotion.opening && !cameraMotion.opening.from
+        ? showWholeMap()
+        : keepCameraOnMap();
   }
 }
-export function frameDemo() {
+export function showDemoBesideMenu() {
   // keep the live battle, or the mission's map, clear of the menu panel
   const tall = viewport.width <= 640;
   const mw = tall ? 0 : Math.min(430, viewport.width * 0.46);
@@ -68,11 +72,11 @@ export function frameDemo() {
   camera.x = session.state.w / 2 - mw / 2 / camera.z;
   camera.y = session.state.h / 2 + mh / 2 / camera.z;
 }
-export function overview() {
-  camera.z = fitZ();
+export function showWholeMap() {
+  camera.z = zoomToFit();
   camera.x = session.state.w / 2;
   camera.y = session.state.h / 2;
-  clampCam();
+  keepCameraOnMap();
 }
 export function flyHome(dt: number) {
   // only while there is an `opening`
@@ -83,7 +87,7 @@ export function flyHome(dt: number) {
   if (view.now < cameraMotion.opening!.till) return;
   const a = (cameraMotion.opening!.from ||= { ...camera });
   cameraMotion.opening!.at = view.calm ? 1 : Math.min(1, cameraMotion.opening!.at + dt / 1.5);
-  goHome();
+  centreOnHome();
   const b = { ...camera };
   const k = cameraMotion.opening!.at * cameraMotion.opening!.at * (3 - 2 * cameraMotion.opening!.at);
   if (cameraMotion.opening!.at === 1) {
@@ -95,17 +99,17 @@ export function flyHome(dt: number) {
   camera.x = b.x + (a.x - b.x) * left;
   camera.y = b.y + (a.y - b.y) * left;
 }
-export function goHome() {
+export function centreOnHome() {
   const b = session.state.structs.find((b) => b.k === 'base' && b.o === session.mySeat);
   camera.z = Math.max(
-    fitZ(),
+    zoomToFit(),
     Math.min(1.15, Math.max(0.62, Math.min(viewport.width, viewport.height) / 760)),
   );
   if (b) {
     camera.x = b.x;
     camera.y = b.y;
   }
-  clampCam();
+  keepCameraOnMap();
 }
 // Each part of the page clears its own, when another war comes on the screen.
 export function stopCamera() {
@@ -113,9 +117,9 @@ export function stopCamera() {
   cameraMotion.fling = cameraMotion.wheelZoom = null;
   cameraMotion.glideTo = null;
 }
-export const aside = () =>
+export const cardRoomAtSide = () =>
   viewport.height <= 480 && viewport.width > viewport.height ? Math.min(290, viewport.width * 0.36) + 24 : 0; // the room the card takes at the left, on a phone on its side
-export function frameOn(pts: Point[]) {
+export function glideToShow(pts: Point[]) {
   // fit these points into the space between the clock and the tutorial card
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
@@ -123,11 +127,11 @@ export function frameOn(pts: Point[]) {
   const x1 = Math.max(...xs);
   const y0 = Math.min(...ys);
   const y1 = Math.max(...ys);
-  const side = aside();
+  const side = cardRoomAtSide();
   const top = side ? 24 : Math.min(152, viewport.height * 0.2);
   const bot = Math.min(288, viewport.height * 0.45);
   const z = Math.max(
-    fitZ() * 0.85,
+    zoomToFit() * 0.85,
     Math.min(1.25, (viewport.width - side - 40) / (x1 - x0), (viewport.height - top - bot) / (y1 - y0)),
   );
   cameraMotion.glideTo = { z, x: (x0 + x1) / 2 - side / 2 / z, y: (y0 + y1) / 2 + (bot - top) / 2 / z };
@@ -135,5 +139,5 @@ export function frameOn(pts: Point[]) {
 
 export function wireCamera() {
   view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  addEventListener('resize', resize);
+  addEventListener('resize', fitCanvasToWindow);
 }

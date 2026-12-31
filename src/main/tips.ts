@@ -5,7 +5,7 @@ import * as Sim from '../sim.ts';
 import { RULES } from '../sim.ts';
 import { $ } from './elements.ts';
 import { learning, messages, session, view } from './state.ts';
-import { PREF, prefs, store } from './storage.ts';
+import { PREFS_KEY, prefs, store } from './storage.ts';
 
 export function forgetMessages() {
   messages.notes = [];
@@ -42,13 +42,13 @@ const NOTES: Record<NoteId, string> = {
   team: "Teammates share castles and what they see, walk through each other's walls and help each other's troops nearby. Those edged in your colour are on your team",
   full: `No room for more troops. Each barracks makes room for ${RULES.barracks.houses} more`,
 };
-export const seen = (k: NoteId | undefined) => {
+export const markNoteSeen = (k: NoteId | undefined) => {
   if (NOTES[k!] && !prefs.seen.includes(k!)) {
     prefs.seen.push(k!); // nobody has a line for undefined
-    store.set(PREF, prefs);
+    store.set(PREFS_KEY, prefs);
   }
 };
-export const note = (k: NoteId) => {
+export const queueNote = (k: NoteId) => {
   if (
     learning.coach &&
     (Coach.learning(session.state) ||
@@ -64,46 +64,46 @@ export const note = (k: NoteId) => {
       0,
       k,
     );
-    if (messages.notes.length === 1) tip();
+    if (messages.notes.length === 1) showHint();
   }
 }; // a crate does not wait, nor does a golden die, so their lines go next
-export function meet() {
+export function noteSurroundings() {
   // what are your troops standing on?
   for (const t of session.state.troops) {
     if (t.o === session.mySeat) {
-      if (t.land === Sim.WOOD) note('wood');
-      if (t.high) note('hill');
-      if (Sim.inWater(session.state, t.x, t.y) || Sim.onBridge(session.state, t.x, t.y)) note('river');
+      if (t.land === Sim.WOOD) queueNote('wood');
+      if (t.high) queueNote('hill');
+      if (Sim.inWater(session.state, t.x, t.y) || Sim.onBridge(session.state, t.x, t.y)) queueNote('river');
       if (
         (session.state.lakes.length || session.state.coast.length) &&
         Sim.shoreDist(session.state, t.x, t.y) < 34
       ) {
-        note('lake');
+        queueNote('lake');
       }
     }
   }
-  if (session.state.drops.some((d) => d.bar && d.capBy === session.mySeat)) note('bar');
+  if (session.state.drops.some((d) => d.bar && d.capBy === session.mySeat)) queueNote('bar');
   if (Sim.troopCount(session.state, session.mySeat) >= Sim.housing(session.state, session.mySeat)) {
-    note('full');
+    queueNote('full');
   }
-  if (session.state.players[session.mySeat].spur >= RULES.behind.most) note('behind');
+  if (session.state.players[session.mySeat].spur >= RULES.behind.most) queueNote('behind');
 }
-export function tip() {
+export function showHint() {
   if (learning.coach && !$('lesson').hidden) {
     $('hint').hidden = true;
     return;
   }
   const say = NOTES[messages.notes[0]] || (!learning.coach && TIPS[prefs.tips]);
-  if (messages.notes[0]) seen(messages.notes[0]);
+  if (messages.notes[0]) markNoteSeen(messages.notes[0]);
   $('hint').hidden = !say || !!messages.untilLookedOver;
   if (say) $('hintText').textContent = say;
   messages.hintSince = view.now;
 }
-export function did(i: number) {
+export function finishTip(i: number) {
   if (session.demo || learning.lesson || learning.coach || prefs.tips !== i) return;
   prefs.tips++;
-  store.set(PREF, prefs);
-  tip();
+  store.set(PREFS_KEY, prefs);
+  showHint();
 }
 
 export function wireTips() {
@@ -112,7 +112,7 @@ export function wireTips() {
     prefs.tips = 99;
     prefs.seen = Object.keys(NOTES);
     messages.notes = [];
-    store.set(PREF, prefs);
-    tip();
+    store.set(PREFS_KEY, prefs);
+    showHint();
   };
 }

@@ -4,22 +4,22 @@ import { icon } from '../render.ts';
 import type { PieceGhost } from '../render/types.ts';
 import * as Sim from '../sim.ts';
 import type { Piece, Point } from '../sim/types.ts';
-import { clampCam, wx, wy } from './camera.ts';
-import { act, r1 } from './commands.ts';
+import { keepCameraOnMap, mapX, mapY } from './camera.ts';
+import { giveCommand, roundToTenth } from './commands.ts';
 import { $ } from './elements.ts';
 import { buzz } from './haptics.ts';
-import { slip } from './lesson-card.ts';
+import { noteSlip } from './lesson-card.ts';
 import { KIT } from './pieces.ts';
 import { camera, hand, session, view, viewport } from './state.ts';
-import { did } from './tips.ts';
-import { extend, layWalls, setOut } from './walls.ts';
+import { finishTip } from './tips.ts';
+import { extendLine, layWalls, startLine } from './walls.ts';
 
 // Only with a piece in hand, and not for walls.
-export function ghostAt(x: number, y: number, touch?: boolean) {
+export function showGhost(x: number, y: number, touch?: boolean) {
   // fingers hide what is under them, so lift the piece above the touch
   const sy = y - (touch ? 56 : 0);
-  const X = wx(x);
-  const Y = wy(sy);
+  const X = mapX(x);
+  const Y = mapY(sy);
   view.ghost = {
     k: hand.tool as PieceGhost['k'],
     x: X,
@@ -29,27 +29,27 @@ export function ghostAt(x: number, y: number, touch?: boolean) {
     why: Sim.blockedAt(session.state, session.mySeat, hand.tool as PieceGhost['k'], X, Y),
   };
 }
-export function drop() {
+export function placePiece() {
   const G = view.ghost;
   view.ghost = null;
-  if (G && G.k !== 'wall' && !G.why && act(['put', G.k, r1(G.x), r1(G.y)])) {
+  if (G && G.k !== 'wall' && !G.why && giveCommand(['put', G.k, roundToTenth(G.x), roundToTenth(G.y)])) {
     Music.touch('place', G.k);
     buzz(22);
-    if (G.k === 'barracks') did(2);
+    if (G.k === 'barracks') finishTip(2);
     hand.tool = null;
   } else if (G?.why) {
-    slip('spot', G.why);
+    noteSlip('spot', G.why);
     Music.touch('no');
     buzz([10, 40, 10]);
   }
 }
 // Carrying a building to the edge of the screen moves the map along.
 /** Since when it has been there, or 0. */
-let edgeSince = 0;
-export function edge(dt: number) {
+let atEdgeSince = 0;
+export function panAtEdge(dt: number) {
   const G = view.ghost;
   if (!G || G.sx === undefined || (!hand.fingers.size && !hand.fromTray)) {
-    edgeSince = 0;
+    atEdgeSince = 0;
     return;
   }
   const M = 46;
@@ -61,19 +61,19 @@ export function edge(dt: number) {
   const dx = x < M ? -1 : x > viewport.width - M ? 1 : 0;
   const dy = y < y0 ? -1 : y > H1 && G.k !== 'wall' && !hand.fromTray ? 1 : 0;
   if (!dx && !dy) {
-    edgeSince = 0;
+    atEdgeSince = 0;
     return;
   }
-  if (!edgeSince) edgeSince = view.now;
-  if (view.now - edgeSince < 0.25) return; // passing by is not asking
+  if (!atEdgeSince) atEdgeSince = view.now;
+  if (view.now - atEdgeSince < 0.25) return; // passing by is not asking
   camera.x += dx * v;
   camera.y += dy * v;
-  clampCam();
+  keepCameraOnMap();
   if (G.k !== 'wall') {
-    const X = wx(x);
-    const Y = wy(y);
+    const X = mapX(x);
+    const Y = mapY(y);
     view.ghost = { ...G, x: X, y: Y, why: Sim.blockedAt(session.state, session.mySeat, G.k, X, Y) };
-  } else if (hand.press?.nodes) extend(x, y);
+  } else if (hand.press?.nodes) extendLine(x, y);
 }
 
 export function wireTray() {
@@ -105,13 +105,17 @@ export function wireTray() {
       if (!out) return;
       const over = b.getBoundingClientRect().top > e.clientY;
       if (k !== 'wall') {
-        over ? ghostAt(e.clientX, e.clientY, e.pointerType === 'touch') : (view.ghost = null);
+        over ? showGhost(e.clientX, e.clientY, e.pointerType === 'touch') : (view.ghost = null);
         return;
       }
       if (over && !hand.press) {
-        hand.press = { wall: true, tray: true, ...setOut(e.clientX, e.clientY, e.pointerType === 'touch') };
+        hand.press = {
+          wall: true,
+          tray: true,
+          ...startLine(e.clientX, e.clientY, e.pointerType === 'touch'),
+        };
       }
-      if (hand.press) extend(e.clientX, e.clientY);
+      if (hand.press) extendLine(e.clientX, e.clientY);
     };
     b.onpointerup = () => {
       if (!from) return;
@@ -124,7 +128,7 @@ export function wireTray() {
       if (k === 'wall') {
         if (hand.press) layWalls();
         hand.press = null;
-      } else drop();
+      } else placePiece();
       hand.tool = null;
     };
     b.onpointercancel = () => {

@@ -1,10 +1,10 @@
 // Whether there is sound, and the buttons for it.
 import { Music } from '../music.ts';
-import { PREF, prefs, store } from './storage.ts';
+import { PREFS_KEY, prefs, store } from './storage.ts';
 
-export function sound(v: boolean) {
+export function setSound(v: boolean) {
   prefs.sound = v;
-  store.set(PREF, prefs);
+  store.set(PREFS_KEY, prefs);
   Music.set(v);
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sound]')) {
     b.setAttribute('aria-pressed', String(v));
@@ -15,7 +15,7 @@ export function sound(v: boolean) {
 
 export function wireSound() {
   for (const b of document.querySelectorAll<HTMLElement>('[data-sound]')) {
-    b.onclick = () => sound(!prefs.sound);
+    b.onclick = () => setSound(!prefs.sound);
   }
   for (const k of ['pointerup', 'touchend', 'click', 'keydown']) {
     addEventListener(

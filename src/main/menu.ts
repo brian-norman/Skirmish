@@ -1,26 +1,26 @@
 // The menu, which is the first thing on the screen, and its second page, where a single war is set up.
 import * as Campaign from '../campaign.ts';
 import type { Level } from '../protocol.ts';
-import { frameDemo } from './camera.ts';
-import { palette, tint } from './colours.ts';
+import { showDemoBesideMenu } from './camera.ts';
+import { playerColours, setPageColour } from './colours.ts';
 import { $ } from './elements.ts';
-import { HOW, inks, stops, tag } from './page-parts.ts';
-import type { Stop } from './page-parts.ts';
-import { away, halfway, hosted, under, won } from './saves.ts';
+import { LEVEL_CHOICES, fillColourChoices, fillChoices, textElement } from './page-parts.ts';
+import type { RowChoice } from './page-parts.ts';
+import { roomToRejoin, lessonToResume, roomToReopen, missionToResume, missionsWon } from './saves.ts';
 import { session } from './state.ts';
-import { FSAVE, PREF, SAVE, prefs, store } from './storage.ts';
+import { FIRST_WAR_KEY, PREFS_KEY, SINGLE_WAR_KEY, prefs, store } from './storage.ts';
 
 // The menu leads with one thing: whatever was left behind, else the first war, else the campaign. The rest is smaller, and what a war needs to know is asked only once you want one.
-export function home() {
+export function showHome() {
   type Offered = [name: string, more: string, offered: unknown];
   type Choice = 'rejoin' | 'resume' | 'firstBtn' | 'learn' | 'campaignBtn' | 'soloBtn' | 'friendsBtn';
-  const mine = hosted();
-  const room = mine || away();
-  const old = store.get(SAVE);
-  const begun = store.get(FSAVE);
-  const left = halfway();
-  const done = won();
-  const on = under();
+  const mine = roomToReopen();
+  const room = mine || roomToRejoin();
+  const old = store.get(SINGLE_WAR_KEY);
+  const begun = store.get(FIRST_WAR_KEY);
+  const left = lessonToResume();
+  const done = missionsWon();
+  const on = missionToResume();
   const next = Campaign.MISSIONS.find((m) => !done[m.id]);
   const tried = !!on || !!done[Campaign.MISSIONS[0].id];
   const novice = !prefs.learnt && prefs.wars <= 3 && !tried;
@@ -79,7 +79,9 @@ export function home() {
     const [name, more] = all[k];
     b.hidden = !all[k][2] && (k !== 'learn' || novice) && k !== 'firstBtn';
     b.className = k === lead ? 'go' : ids.includes(k) ? 'pill' : '';
-    if (!b.hidden) b.replaceChildren(tag('b', name), ...(k === lead ? [tag('small', more)] : []));
+    if (!b.hidden) {
+      b.replaceChildren(textElement('b', name), ...(k === lead ? [textElement('small', more)] : []));
+    }
   }
   el.relearn.hidden = !left;
   $('choices').replaceChildren(...ids.map((k) => el[k]));
@@ -91,55 +93,55 @@ export function home() {
   $('setupSay').textContent = old
     ? `This replaces the war you left on day ${old.s.day + 1}.`
     : 'Every rival is out for themselves.';
-  setup(false);
+  toggleSetup(false);
 }
-function setup(on: boolean) {
+function toggleSetup(on: boolean) {
   $('home').hidden = on;
   $('setup').hidden = !on;
   $('menu').scrollTop = 0;
-  frameDemo();
+  showDemoBesideMenu();
 }
-export const showPrefs = () => {
+export const showWarChoices = () => {
   for (const k of ['rivals', 'level'] as const) $('menu').elements[k].value = String(prefs[k]);
-  howLong();
+  showWarLength();
 };
 // More rivals mean a bigger map and a longer war. No minutes: difficulty and the player change those too much.
-const howLong = () => {
+const showWarLength = () => {
   const n = prefs.rivals;
   $('howLong').textContent =
     n < 3 ? 'Small map, quick war' : n < 6 ? 'Medium map, longer war' : 'Big map, long war';
 };
 
 export function wireMenu() {
-  inks('inks', 'color', 'c');
-  stops(
+  fillColourChoices('inks', 'color', 'c');
+  fillChoices(
     'rivals',
     'rivals',
-    [1, 2, 3, 4, 5, 6, 7].map((n): Stop => [n, n]),
+    [1, 2, 3, 4, 5, 6, 7].map((n): RowChoice => [n, n]),
   );
-  stops('levels', 'level', HOW);
+  fillChoices('levels', 'level', LEVEL_CHOICES);
   for (const k of ['color', 'rivals', 'level'] as const) $('menu').elements[k].value = String(prefs[k]);
-  howLong();
+  showWarLength();
   $('menu').onchange = () => {
     const f = $('menu').elements;
     prefs.color = +f.color.value;
     prefs.rivals = +f.rivals.value;
     prefs.level = f.level.value as Level; // HOW has no others
-    store.set(PREF, prefs);
-    tint(prefs.color);
-    howLong();
+    store.set(PREFS_KEY, prefs);
+    setPageColour(prefs.color);
+    showWarLength();
     if (session.demo) {
-      palette(prefs.color, session.state.players.length).forEach((c, i) => {
+      playerColours(prefs.color, session.state.players.length).forEach((c, i) => {
         session.state.players[i].color = c;
       });
     }
   };
   $('soloBtn').onclick = () => {
-    setup(true);
+    toggleSetup(true);
     $('play').focus({ preventScroll: true });
   };
   $('setupBack').onclick = () => {
-    setup(false);
+    toggleSetup(false);
     $('soloBtn').focus({ preventScroll: true });
   };
 }

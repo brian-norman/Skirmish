@@ -1,40 +1,44 @@
 // A single war against the computer.
 import * as Sim from '../sim.ts';
-import { palette } from './colours.ts';
+import { playerColours } from './colours.ts';
 import { $ } from './elements.ts';
-import { showPrefs } from './menu.ts';
-import { later, news } from './news.ts';
+import { showWarChoices } from './menu.ts';
+import { afterOpening, showNews } from './news.ts';
 import { session } from './state.ts';
-import { PREF, SAVE, prefs, store } from './storage.ts';
-import { begin, counted, meetRivals, resume, seed, survey } from './war.ts';
+import { PREFS_KEY, SINGLE_WAR_KEY, prefs, store } from './storage.ts';
+import { beginWar, countWar, introduceRivals, resumeWar, randomSeed, openOnWholeMap } from './war.ts';
 
-export const fresh = (first?: boolean) => {
+export const beginSingleWar = (first?: boolean) => {
   // someone who has only had the basics meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) {
     prefs.rivals = 1;
     prefs.level = 'easy';
-    showPrefs();
+    showWarChoices();
   }
   prefs.wars++;
-  store.set(PREF, prefs);
-  begin(
-    Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1) }),
+  store.set(PREFS_KEY, prefs);
+  beginWar(
+    Sim.create({
+      players: prefs.rivals + 1,
+      seed: randomSeed(),
+      colors: playerColours(prefs.color, prefs.rivals + 1),
+    }),
     prefs.level,
   );
-  survey();
-  counted('solo');
-  news(Sim.country(session.state));
-  meetRivals();
-  if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true));
+  openOnWholeMap();
+  countWar('solo');
+  showNews(Sim.country(session.state));
+  introduceRivals();
+  if (prefs.wars <= 3) afterOpening(() => showNews('Take every rival base to win', -1, true));
 };
 
 export function wireSingleWar() {
   $('menu').onsubmit = (e) => {
     e.preventDefault();
-    if (!$('setup').hidden) fresh(true);
+    if (!$('setup').hidden) beginSingleWar(true);
   }; // from the menu, what it shows is what you get
   $('resume').onclick = () => {
-    const o = store.get(SAVE);
-    if (o) resume(o);
+    const o = store.get(SINGLE_WAR_KEY);
+    if (o) resumeWar(o);
   };
 }

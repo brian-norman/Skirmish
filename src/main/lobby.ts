@@ -4,18 +4,18 @@ import type { Why } from '../net.ts';
 import { Net } from '../net.ts';
 import type { Level, Mode, SeatRow } from '../protocol.ts';
 import { LINES } from '../render.ts';
-import { frameDemo } from './camera.ts';
-import { tint } from './colours.ts';
+import { showDemoBesideMenu } from './camera.ts';
+import { setPageColour } from './colours.ts';
 import { $ } from './elements.ts';
-import { HOW, inks, stops } from './page-parts.ts';
-import type { Stop } from './page-parts.ts';
-import { away, hosted } from './saves.ts';
+import { LEVEL_CHOICES, fillColourChoices, fillChoices } from './page-parts.ts';
+import type { RowChoice } from './page-parts.ts';
+import { roomToRejoin, roomToReopen } from './saves.ts';
 import { session } from './state.ts';
-import { HSAVE, PREF, RSAVE, prefs, store } from './storage.ts';
+import { HOST_KEY, PREFS_KEY, ROOM_KEY, prefs, store } from './storage.ts';
 import type { SavedLodge, SavedTicket } from './types.ts';
-import { toMenu } from './war.ts';
+import { returnToMenu } from './war.ts';
 
-export const WHY: Record<Exclude<Why, 'left' | 'none'> | 'wait' | 'nowhere', string> &
+export const REASONS: Record<Exclude<Why, 'left' | 'none'> | 'wait' | 'nowhere', string> &
   Partial<Record<Why, string>> = {
   over: 'That war is over.',
   nobody: 'No room has that code right now. Check it with the host.',
@@ -34,34 +34,34 @@ export const WHY: Record<Exclude<Why, 'left' | 'none'> | 'wait' | 'nowhere', str
     'That room is running another version of the game. Reload this page, and ask the host to do the same.',
   nowhere: 'This copy of the game has no server behind it, so it can only be played solo.',
 };
-const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
-const who = () => ({ name: prefs.name || '', color: prefs.color });
-let invite = '';
-export function friends(say = '') {
-  toMenu();
+const roomLink = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
+const ourProfile = () => ({ name: prefs.name || '', color: prefs.color });
+let invitation = '';
+export function showFriends(say = '') {
+  returnToMenu();
   $('menu').hidden = true;
   $('friends').hidden = false;
   $('friends').scrollTop = 0;
   Net.open();
-  room(say);
+  updateRoom(say);
 }
 // Back to the room everyone is in, for the same war once more. Without a connection to it, a new one has to do.
-export function rematch() {
-  const ok = Net.rematch(who());
+export function askForRematch() {
+  const ok = Net.rematch(ourProfile());
   if (ok) {
     session.online = null;
     session.demo = true;
   }
-  friends();
+  showFriends();
 } // demo: the war is over, so there is nothing left to save
-let doing = '';
-let waiting = false;
-let seated = 0; // waiting: at the door of a room without a host, so another code may be tried as well
-export function room(say?: string) {
+let busyWith = '';
+let waitingForHost = false;
+let seatedBefore = 0; // waiting: at the door of a room without a host, so another code may be tried as well
+export function updateRoom(say?: string) {
   const here = (Net.phase === 'lobby' && Net.view?.seats.length) || 0;
-  if (here !== seated) {
-    if (!$('friends').hidden && (here || seated)) Music.touch(here > seated ? 'join' : 'leave');
-    seated = here;
+  if (here !== seatedBefore) {
+    if (!$('friends').hidden && (here || seatedBefore)) Music.touch(here > seatedBefore ? 'join' : 'leave');
+    seatedBefore = here;
   }
   if ($('friends').hidden) return;
   const live = Net.status === 'ready';
@@ -70,19 +70,19 @@ export function room(say?: string) {
   if (say !== undefined) $('frSay').textContent = say;
   if (!live && !inside) {
     $('frSay').textContent =
-      Net.status === 'none' ? WHY.nowhere : Net.status === 'down' ? WHY.server : 'Connecting…';
+      Net.status === 'none' ? REASONS.nowhere : Net.status === 'down' ? REASONS.server : 'Connecting…';
   } else if ($('frSay').textContent === 'Connecting…') {
-    $('frSay').textContent = invite || doing;
-    invite = '';
+    $('frSay').textContent = invitation || busyWith;
+    invitation = '';
   }
   $('frDoor').hidden = inside;
   $('frRoom').hidden = !inside;
-  $('frHost').disabled = !live || !!doing;
-  $('frGo').disabled = !live || (!!doing && !waiting);
+  $('frHost').disabled = !live || !!busyWith;
+  $('frGo').disabled = !live || (!!busyWith && !waitingForHost);
   $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
-  if (!inside || !v) return frameDemo();
+  if (!inside || !v) return showDemoBesideMenu();
   $('frShown').textContent = Net.code;
-  if (!copied) $('frCopy').textContent = 'Copy link';
+  if (!copiedTimer) $('frCopy').textContent = 'Copy link';
   $('frOpts').hidden = $('frStart').hidden = !Net.host;
   const fair = Net.fair(v);
   $('frStart').disabled = !fair;
@@ -138,7 +138,7 @@ export function room(say?: string) {
   }
   const my = v.seats.find((x) => x[0] === Net.me);
   if (my) {
-    tint(my[1]);
+    setPageColour(my[1]);
     $(`frC${my[1]}`).checked = true;
   }
   for (const r of $('frInks').children) {
@@ -151,74 +151,74 @@ export function room(say?: string) {
   if (v.mode === 'coop') $('frBot-0').disabled = true;
   for (const r of $('frLevels').querySelectorAll('input')) r.checked = r.value === v.level;
   for (const r of $('frModes').querySelectorAll('input')) r.checked = r.value === v.mode;
-  frameDemo();
+  showDemoBesideMenu();
 }
-const REJOIN = 'Getting you back into the war…';
-const REOPEN = 'Getting you back into your room…';
-export function rejoin(t: SavedLodge | SavedTicket | null) {
-  friends();
-  if (!t) return room(WHY.over);
+const REJOINING = 'Getting you back into the war…';
+const REOPENING = 'Getting you back into your room…';
+export function returnToRoom(t: SavedLodge | SavedTicket | null) {
+  showFriends();
+  if (!t) return updateRoom(REASONS.over);
   $('frCode').value = t.code;
-  if (t.go) tryRoom(() => Net.resume(t), REJOIN);
-  else tryRoom(() => Net.reopen(t, who()), REOPEN);
+  if (t.go) enterRoom(() => Net.resume(t), REJOINING);
+  else enterRoom(() => Net.reopen(t, ourProfile()), REOPENING);
 }
-async function tryRoom(f: () => Promise<unknown>, label: string) {
-  if (waiting) {
+async function enterRoom(f: () => Promise<unknown>, label: string) {
+  if (waitingForHost) {
     Net.close();
-    doing = '';
+    busyWith = '';
   }
-  if (doing) return;
-  waiting = false;
-  doing = label;
-  room(label);
+  if (busyWith) return;
+  waitingForHost = false;
+  busyWith = label;
+  updateRoom(label);
   try {
     await f();
-    doing = '';
-    waiting = false;
-    room('');
+    busyWith = '';
+    waitingForHost = false;
+    updateRoom('');
   } catch (e) {
     if ((e as Error).message === 'left') return; // net.ts throws nothing else
-    doing = '';
-    waiting = false;
+    busyWith = '';
+    waitingForHost = false;
     let why = (e as Error).message as Why; // or that of a fault, which has no line in `WHY`
-    if (why === 'nobody' && label === REJOIN) {
-      store.set(RSAVE, null);
+    if (why === 'nobody' && label === REJOINING) {
+      store.set(ROOM_KEY, null);
       why = 'over';
     }
-    if (why === 'taken') store.set(HSAVE, null);
+    if (why === 'taken') store.set(HOST_KEY, null);
     Net.close();
-    room(WHY[why] || 'That did not work. Try again in a moment.');
+    updateRoom(REASONS[why] || 'That did not work. Try again in a moment.');
   }
 }
-let copied = 0;
-export function invited() {
+let copiedTimer = 0;
+export function followInvitation() {
   // someone opened a friend's link
   const c = location.hash.slice(1).toUpperCase();
   if (!/^[A-HJ-NP-Z]{4}$/.test(c) || !session.demo || Net.phase !== 'idle') return;
-  friends();
-  invite = `You are invited to room ${c}. Add your name and join.`;
+  showFriends();
+  invitation = `You are invited to room ${c}. Add your name and join.`;
   $('frCode').value = c;
-  room(Net.status === 'ready' ? invite : undefined);
+  updateRoom(Net.status === 'ready' ? invitation : undefined);
 }
 
 export function wireLobby() {
-  $('rejoin').onclick = () => rejoin(hosted() || away());
-  $('friendsBtn').onclick = () => friends();
+  $('rejoin').onclick = () => returnToRoom(roomToReopen() || roomToRejoin());
+  $('friendsBtn').onclick = () => showFriends();
   $('frBack').onclick = () => {
-    if (Net.phase === 'lobby' || doing) {
-      if (Net.host) store.set(HSAVE, null);
+    if (Net.phase === 'lobby' || busyWith) {
+      if (Net.host) store.set(HOST_KEY, null);
       Net.close();
-      doing = '';
-      waiting = false;
-      room('');
-    } else toMenu();
+      busyWith = '';
+      waitingForHost = false;
+      updateRoom('');
+    } else returnToMenu();
   };
   $('frName').oninput = () => {
     prefs.name = $('frName').value;
-    store.set(PREF, prefs);
-    Net.profile(who());
+    store.set(PREFS_KEY, prefs);
+    Net.profile(ourProfile());
   };
-  $('frHost').onclick = () => tryRoom(() => Net.create(who()), 'Opening a room…');
+  $('frHost').onclick = () => enterRoom(() => Net.create(ourProfile()), 'Opening a room…');
   $('frCode').oninput = () => {
     $('frCode').value = $('frCode')
       .value.toUpperCase()
@@ -227,41 +227,41 @@ export function wireLobby() {
   $('frJoin').onsubmit = (e) => {
     e.preventDefault();
     const c = $('frCode').value;
-    if (c.length !== 4) return room('Codes are four letters.');
+    if (c.length !== 4) return updateRoom('Codes are four letters.');
     $('frCode').blur();
-    const back = [hosted(), away()].find((t) => t?.code === c);
-    if (back) return rejoin(back);
-    tryRoom(() => Net.join(c, who()), 'Looking for the room…');
+    const back = [roomToReopen(), roomToRejoin()].find((t) => t?.code === c);
+    if (back) return returnToRoom(back);
+    enterRoom(() => Net.join(c, ourProfile()), 'Looking for the room…');
   };
   $('frCopy').onclick = async () => {
     let ok = true;
     try {
-      await navigator.clipboard.writeText(link());
+      await navigator.clipboard.writeText(roomLink());
     } catch {
       ok = false;
     }
     $('frCopy').textContent = ok ? 'Copied' : 'Select it';
-    clearTimeout(copied);
-    copied = setTimeout(() => {
-      copied = 0;
-      room();
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => {
+      copiedTimer = 0;
+      updateRoom();
     }, 1500);
   };
   $('frStart').onclick = () => Net.start();
-  inks('frInks', 'frColor', 'frC');
-  stops(
+  fillColourChoices('frInks', 'frColor', 'frC');
+  fillChoices(
     'frBots',
     'frBot',
-    [0, 1, 2, 3, 4, 5, 6, 7].map((n): Stop => [n, n]),
+    [0, 1, 2, 3, 4, 5, 6, 7].map((n): RowChoice => [n, n]),
   );
-  stops('frLevels', 'frLevel', HOW);
+  fillChoices('frLevels', 'frLevel', LEVEL_CHOICES);
   $('frInks').onchange = (e) => {
     prefs.color = +(e.target as HTMLInputElement).value;
-    store.set(PREF, prefs);
+    store.set(PREFS_KEY, prefs);
     $('menu').elements.color.value = String(prefs.color);
-    Net.profile(who());
+    Net.profile(ourProfile());
   };
-  stops('frModes', 'frMode', [
+  fillChoices('frModes', 'frMode', [
     ['free', 'Free for all'],
     ['sides', 'Two teams'],
     ['coop', 'Us against computers'],
@@ -272,12 +272,12 @@ export function wireLobby() {
   $('frLevels').onchange = (e) => Net.setup({ level: (e.target as HTMLInputElement).value as Level });
   Net.cb.change = () => {
     const t = Net.lodge;
-    if (t) store.set(HSAVE, { ...t, saved: Date.now() });
-    else if (Net.phase === 'lobby') store.set(HSAVE, null);
-    room();
+    if (t) store.set(HOST_KEY, { ...t, saved: Date.now() });
+    else if (Net.phase === 'lobby') store.set(HOST_KEY, null);
+    updateRoom();
   };
   Net.cb.wait = () => {
-    waiting = true;
-    room(WHY.wait);
+    waitingForHost = true;
+    updateRoom(REASONS.wait);
   };
 }

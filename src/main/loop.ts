@@ -10,40 +10,40 @@ import * as Sim from '../sim.ts';
 import type { CoachedWar, TroopId } from '../sim/types.ts';
 import { Stats } from '../stats.ts';
 import * as Lesson from '../tutorial.ts';
-import { edge } from './building.ts';
-import { clampCam, flyHome, looked, zoomAt } from './camera.ts';
-import { frozen } from './commands.ts';
+import { panAtEdge } from './building.ts';
+import { keepCameraOnMap, flyHome, playerMovedMap, zoomAt } from './camera.ts';
+import { isMapFrozen } from './commands.ts';
 import { $ } from './elements.ts';
-import { finish, victory } from './end-screen.ts';
-import { advise } from './first-war.ts';
+import { showEnd, weHaveWon } from './end-screen.ts';
+import { updateCoach } from './first-war.ts';
 import { buzz } from './haptics.ts';
-import { goal, hud } from './hud.ts';
-import { dawn } from './morning.ts';
-import { report } from './news.ts';
-import { online } from './online-war.ts';
-import { teach } from './practice.ts';
-import { save } from './saves.ts';
-import { gather } from './selection.ts';
+import { updateGoal, updateHud } from './hud.ts';
+import { showMorning } from './morning.ts';
+import { reportEvents } from './news.ts';
+import { updateOnlineWar } from './online-war.ts';
+import { updateLesson } from './practice.ts';
+import { saveWar } from './saves.ts';
+import { growGatherRing } from './selection.ts';
 import { camera, cameraMotion, hand, learning, messages, session, view, viewport } from './state.ts';
 import { prefs } from './storage.ts';
-import { did, meet, tip } from './tips.ts';
+import { finishTip, noteSurroundings, showHint } from './tips.ts';
 import { stayAwake } from './wake-lock.ts';
 import { looseEnds } from './walls.ts';
-import { STEP, toMenu } from './war.ts';
+import { STEP_SECONDS, returnToMenu } from './war.ts';
 
-const g = $('map').getContext('2d')!;
-let lookAt = 0;
-const dark = matchMedia('(prefers-color-scheme: dark)');
-let prev = 0;
-let saveAt = 0;
-let slowTill = 0;
+const context = $('map').getContext('2d')!;
+let nextLookAt = 0;
+const darkColours = matchMedia('(prefers-color-scheme: dark)');
+let lastFrameAt = 0;
+let lastSaveAt = 0;
+let slowMotionUntil = 0;
 // Big moments land in the hand too, and solo wars hold their breath for a blink.
-function weigh() {
+function feelBigMoments() {
   for (const e of session.state.ev as SeenEvent[]) {
     const mine = e.o === session.mySeat || e.was === session.mySeat || e.by === session.mySeat;
     if (e.k === 'out' || (e.k === 'take' && e.b === 'base' && mine)) {
       buzz(e.was === session.mySeat ? [50, 50, 90] : [30, 40, 60]);
-      if (!session.online && !view.calm && !learning.lesson) slowTill = view.now + 0.4;
+      if (!session.online && !view.calm && !learning.lesson) slowMotionUntil = view.now + 0.4;
     } else if (e.k === 'boom') {
       if (Math.hypot(e.x - camera.x, e.y - camera.y) * camera.z < Math.max(viewport.width, viewport.height)) {
         buzz(45);
@@ -52,33 +52,33 @@ function weigh() {
     else if (e.k === 'open' && e.o === session.mySeat) buzz([15, 40, 25]);
     else if (e.k === 'betray' || (e.k === 'join' && e.x !== undefined)) {
       buzz([30, 50, 90]);
-      if (!view.calm) slowTill = view.now + 0.4;
+      if (!view.calm) slowMotionUntil = view.now + 0.4;
     } else if (e.k === 'final' || (e.k === 'drop' && e.kind === 'siege')) buzz([30, 50, 30]);
     else if (e.k === 'stand' && e.on && e.o === session.mySeat) buzz([40, 60, 40, 60, 40]);
   }
 }
-function frame() {
+function runFrame() {
   const now = performance.now() / 1000;
-  const dt = Math.min(0.1, now - prev);
-  prev = now;
+  const dt = Math.min(0.1, now - lastFrameAt);
+  lastFrameAt = now;
   view.now = now;
-  view.night = dark.matches;
+  view.night = darkColours.matches;
   if (session.online) {
     if (!session.online.cut) {
       view.lerp = Net.drive(session.state, dt, () => {
-        if (session.state.ev.some((e) => e.k === 'take' && e.o === session.mySeat)) did(3);
+        if (session.state.ev.some((e) => e.k === 'take' && e.o === session.mySeat)) finishTip(3);
       });
-      if (session.online && !session.online.cut) online();
+      if (session.online && !session.online.cut) updateOnlineWar();
     }
   } else if (
-    !frozen() ||
+    !isMapFrozen() ||
     (session.demo && !session.state.mission) ||
     ($('end').hidden === false && session.state.over === null)
   ) {
     session.timeOwed +=
       dt *
       (session.demo || (session.endShown && !session.speed) ? 1 : session.speed) *
-      (now < slowTill ? 0.22 : 1) *
+      (now < slowMotionUntil ? 0.22 : 1) *
       ((learning.lesson || learning.coach)?.waits || learning.lesson?.halt
         ? 0
         : learning.lesson
@@ -86,17 +86,17 @@ function frame() {
           : learning.coach
             ? Coach.pace(session.state as CoachedWar)
             : 1);
-    while (session.timeOwed >= STEP) {
-      session.timeOwed -= STEP;
+    while (session.timeOwed >= STEP_SECONDS) {
+      session.timeOwed -= STEP_SECONDS;
       if (learning.lesson) session.state.players[session.mySeat].offer = null; // no mornings here
-      Sim.step(session.state, STEP);
-      AI.step(session.state, STEP, session.demo ? 'hard' : session.level);
-      if (session.state.mission) Campaign.step(session.state, STEP);
+      Sim.step(session.state, STEP_SECONDS);
+      AI.step(session.state, STEP_SECONDS, session.demo ? 'hard' : session.level);
+      if (session.state.mission) Campaign.step(session.state, STEP_SECONDS);
       if (session.state.coach) Coach.step(session.state);
       if (!session.demo) {
-        if (session.state.ev.some((e) => e.k === 'take' && e.o === session.mySeat)) did(3);
+        if (session.state.ev.some((e) => e.k === 'take' && e.o === session.mySeat)) finishTip(3);
         if (session.state.players[session.mySeat].offer && !learning.lesson) {
-          dawn();
+          showMorning();
           session.timeOwed = 0;
           break;
         }
@@ -107,7 +107,7 @@ function frame() {
       }
     }
   }
-  if (!session.online) view.lerp = Math.min(1, session.timeOwed / STEP);
+  if (!session.online) view.lerp = Math.min(1, session.timeOwed / STEP_SECONDS);
   if (!session.demo && !learning.lesson) {
     Stats.watch(
       session.warStats,
@@ -122,7 +122,7 @@ function frame() {
       (session.state.over !== null || session.state.day > 25) &&
       $('rules').hidden
     ) {
-      toMenu();
+      returnToMenu();
     }
   } else {
     if (view.sel.size) {
@@ -133,7 +133,7 @@ function frame() {
     if (!$('dawn').hidden || !$('end').hidden) hand.panKeysDown.clear();
     if (hand.panKeysDown.size) {
       cameraMotion.glideTo = cameraMotion.fling = null;
-      looked();
+      playerMovedMap();
     }
     if (cameraMotion.fling) {
       camera.x -= (cameraMotion.fling.x * dt) / camera.z;
@@ -143,7 +143,7 @@ function frame() {
       cameraMotion.fling.y *= k;
       const x = camera.x;
       const y = camera.y;
-      clampCam();
+      keepCameraOnMap();
       if (camera.x !== x) cameraMotion.fling.x = 0;
       if (camera.y !== y) cameraMotion.fling.y = 0;
       if (Math.hypot(cameraMotion.fling.x, cameraMotion.fling.y) < 14) cameraMotion.fling = null;
@@ -155,7 +155,7 @@ function frame() {
       w.k -= k;
       cameraMotion.wheelZoom = Math.abs(w.k) < 0.002 ? null : w;
     }
-    edge(dt);
+    panAtEdge(dt);
     view.ends = hand.tool === 'wall' ? looseEnds() : null;
     view.touch = null;
     if (
@@ -173,7 +173,7 @@ function frame() {
       if (hand.panKeysDown.has('a') || hand.panKeysDown.has('arrowleft')) camera.x -= v;
       if (hand.panKeysDown.has('s') || hand.panKeysDown.has('arrowdown')) camera.y += v;
       if (hand.panKeysDown.has('d') || hand.panKeysDown.has('arrowright')) camera.x += v;
-      clampCam();
+      keepCameraOnMap();
     }
     if (cameraMotion.glideTo) {
       const k = view.calm ? 1 : 1 - Math.exp(-dt * 5);
@@ -189,51 +189,51 @@ function frame() {
     if (messages.untilLookedOver && !(cameraMotion.opening && !cameraMotion.opening.from)) {
       const all = messages.untilLookedOver;
       messages.untilLookedOver = null;
-      tip();
+      showHint();
       all.forEach((f) => f());
     }
-    gather(dt);
-    hud();
-    if (session.state.mission) goal();
+    growGatherRing(dt);
+    updateHud();
+    if (session.state.mission) updateGoal();
     if (session.state.over !== null) $('lesson').hidden = true;
-    else if (learning.lesson) teach();
-    else if (learning.coach) advise();
+    else if (learning.lesson) updateLesson();
+    else if (learning.coach) updateCoach();
     if (hand.tool && !session.state.players[session.mySeat].inv[hand.tool]) hand.tool = null;
     if (!hand.tool && !hand.press) view.ghost = null;
-    if (!learning.lesson && !session.endShown && now > lookAt) {
-      lookAt = now + 0.4;
-      meet();
+    if (!learning.lesson && !session.endShown && now > nextLookAt) {
+      nextLookAt = now + 0.4;
+      noteSurroundings();
     }
     if (learning.coach && !$('lesson').hidden) messages.hintSince = now;
     else if (messages.notes.length) {
       if (now - messages.hintSince > 11) {
         messages.notes.shift();
-        tip();
+        showHint();
       }
-    } else if (prefs.tips >= 4 && now - messages.hintSince > 14) did(prefs.tips);
+    } else if (prefs.tips >= 4 && now - messages.hintSince > 14) finishTip(prefs.tips);
     if (
       !session.endShown &&
       !session.online?.cut &&
       (!session.state.players[session.mySeat].alive || session.state.over !== null)
     ) {
-      finish(victory());
+      showEnd(weHaveWon());
     } else if (
       session.endShown &&
       session.state.over !== null &&
       ($('end').hidden || ((session.online || session.state.teams) && !session.endShownForAll)) &&
       !session.online?.cut
     ) {
-      finish(victory());
+      showEnd(weHaveWon());
     }
-    if (now - saveAt > 5) {
-      saveAt = now;
-      save();
+    if (now - lastSaveAt > 5) {
+      lastSaveAt = now;
+      saveWar();
     }
-    if (session.state.ev.length) weigh();
+    if (session.state.ev.length) feelBigMoments();
   }
   stayAwake();
   view.pings = view.pings.filter((p) => now - p.t < 0.7);
-  if (!session.demo && !learning.lesson && session.state.ev.length) report();
+  if (!session.demo && !learning.lesson && session.state.ev.length) reportEvents();
   Music.feed(session.state, view.me, {
     dt,
     cam: camera,
@@ -244,12 +244,17 @@ function frame() {
       ? !!session.state.mission
       : (!session.online && (!session.speed || !$('rules').hidden)) || !$('dawn').hidden || !$('end').hidden,
   });
-  Render.draw(g, session.state, { ...view, W: viewport.width, H: viewport.height, dpr: viewport.pixelRatio });
+  Render.draw(context, session.state, {
+    ...view,
+    W: viewport.width,
+    H: viewport.height,
+    dpr: viewport.pixelRatio,
+  });
   session.state.ev.length = 0;
-  requestAnimationFrame(frame);
+  requestAnimationFrame(runFrame);
 }
 
 export function startLoop() {
-  prev = performance.now() / 1000;
-  requestAnimationFrame(frame);
+  lastFrameAt = performance.now() / 1000;
+  requestAnimationFrame(runFrame);
 }

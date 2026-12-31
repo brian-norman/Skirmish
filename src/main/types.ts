@@ -114,7 +114,7 @@ export interface CameraMotion {
   /** The mouse wheel zooms in smoothly. */
   wheelZoom: WheelZoom | null;
   /** A new war opens on the whole map, then flies home. Moving the map yourself ends that; giving an order only puts it off. */
-  opening: Intro | null;
+  opening: Opening | null;
 }
 /** What the player is doing on the map, with fingers, mouse and keys. */
 export interface Hand {
@@ -155,7 +155,7 @@ export interface OnlineView {
   cut?: boolean;
 }
 /** The look at the whole map that a new war begins with, and the flight home. */
-export interface Intro {
+export interface Opening {
   /** When to leave. */
   till: number;
   /** Where the flight began, or null before it does. */
