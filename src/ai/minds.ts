@@ -3,7 +3,7 @@ import type { Mind, MindName } from './types.ts';
 
 // Campaign characters, foes and friends, have a mind of their own: these are laid over the level. One object that everyone shares, and that the
 // instruments and the tests add minds to.
-const MINDS: Record<MindName, Mind> & Record<string, Mind | undefined> = {
+export const MINDS: Record<MindName, Mind> & Record<string, Mind | undefined> = {
   mason: { guard: 10, stay: true, posts: 2, loot: 0, lurk: 0, want: { wall: 1.4, castle: 0.8 } },
   magpie: {
     guard: 6,
@@ -29,5 +29,3 @@ const MINDS: Record<MindName, Mind> & Record<string, Mind | undefined> = {
   // The rival in the first war (coach.ts), who only comes when sent
   novice: { guard: 14, stay: true, posts: 2, loot: 0.3, lurk: 0, want: { castle: -0.6 } },
 };
-
-export { MINDS };

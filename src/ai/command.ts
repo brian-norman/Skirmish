@@ -1,17 +1,17 @@
 // The orders that the computer gives its troops each time it thinks, the most urgent first.
 import * as Sim from '../sim.ts';
 import { ally, rnd, RULES } from '../sim.ts';
-import { follow, march } from './attacks.ts';
-import { wagon } from './crates.ts';
-import { hyp, nearest } from './places.ts';
-import { raid } from './temper-orders.ts';
+import { followUpAttacks, setOut } from './attacks.ts';
+import { goForWagon } from './crates.ts';
+import { lengthOf, nearestCircle } from './places.ts';
+import { raidOutposts } from './temper-orders.ts';
 import type { Drop, Player, PlayerId, State, Struct, Troop } from '../sim/types.ts';
 import type { Brain, Knowledge } from './types.ts';
 
-function command(s: State, p: Player, L: Brain) {
+export function giveOrders(s: State, p: Player, L: Brain) {
   const seen = s.troops.filter((t) => !Sim.hidden(s, t, p.id));
   const near = (x: number, y: number, r: number, f: (t: Troop) => boolean) =>
-    seen.filter((t) => f(t) && hyp(t.x - x, t.y - y) < r);
+    seen.filter((t) => f(t) && lengthOf(t.x - x, t.y - y) < r);
   const foe = (t: { o: PlayerId }) => !ally(s, t.o, p.id);
   const mine = s.structs.filter((b) => b.o === p.id);
   const others = s.structs.filter(foe);
@@ -31,13 +31,16 @@ function command(s: State, p: Player, L: Brain) {
   const steep = (b: Struct) =>
     (s.structs.some(
       (c) =>
-        c.k === 'castle' && c.o >= 0 && ally(s, c.o, b.o) && hyp(c.x - b.x, c.y - b.y) < RULES.castle.aura,
+        c.k === 'castle' &&
+        c.o >= 0 &&
+        ally(s, c.o, b.o) &&
+        lengthOf(c.x - b.x, c.y - b.y) < RULES.castle.aura,
     ) ||
     (b.k === 'base' && b.o >= 0 && s.players[b.o].stand) ||
     Sim.height(s, b.x, b.y) > 0
       ? 1.5
       : 1) * (siege ? 0.75 : 1);
-  const sent = p.plans?.length ? follow(s, p, L, mine, foes) : null;
+  const sent = p.plans?.length ? followUpAttacks(s, p, L, mine, foes) : null;
   if (L.grudge > 1) {
     for (const id of p.had || []) {
       const b = s.structs.find((b) => b.id === id);
@@ -51,26 +54,26 @@ function command(s: State, p: Player, L: Brain) {
       t.o === p.id &&
       !t.moving &&
       !sent?.has(t.id) &&
-      !others.some((b) => b.capBy === p.id && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) &&
-      !s.drops.some((d) => hyp(d.x - t.x, d.y - t.y) < Sim.ringOf(d)),
+      !others.some((b) => b.capBy === p.id && lengthOf(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) &&
+      !s.drops.some((d) => lengthOf(d.x - t.x, d.y - t.y) < Sim.ringOf(d)),
   );
   if (rnd(s) < 0.9) free = free.filter((t) => t.land !== Sim.WOOD); // whoever lies in wait stays there a while
   const closest = (x: number, y: number, n: number) => {
-    free.sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y));
+    free.sort((a, b) => lengthOf(a.x - x, a.y - y) - lengthOf(b.x - x, b.y - y));
     return free.splice(0, n).map((t) => t.id);
   };
 
-  const bound = (t: Troop, x: number, y: number, r: number) => t.moving && hyp(t.tx - x, t.ty - y) < r; // on the way there
+  const bound = (t: Troop, x: number, y: number, r: number) => t.moving && lengthOf(t.tx - x, t.ty - y) < r; // on the way there
   for (const b of mine) {
     if (L.shy && b.k !== 'base') continue;
     const n = foes(b.x, b.y, 190);
     if (!n) continue;
     const here = s.troops.filter(
-      (t) => t.o === p.id && (hyp(t.x - b.x, t.y - b.y) < 90 || (L.tally && bound(t, b.x, b.y, 90))),
+      (t) => t.o === p.id && (lengthOf(t.x - b.x, t.y - b.y) < 90 || (L.tally && bound(t, b.x, b.y, 90))),
     ).length;
     const need = Math.ceil(n * (L.alarm || 1.4)) + 2 - here;
     if (need > 0) Sim.order(s, p.id, closest(b.x, b.y, need + (b.k === 'base' ? 6 : 0)), b.x, b.y);
-    else free = free.filter((t) => hyp(t.x - b.x, t.y - b.y) > 90);
+    else free = free.filter((t) => lengthOf(t.x - b.x, t.y - b.y) > 90);
   }
   // A teammate whose base is in trouble gets whatever help their own people there lack.
   if (s.teams) {
@@ -82,7 +85,7 @@ function command(s: State, p: Player, L: Brain) {
           n &&
           need > 0 &&
           free.length >= L.guard + 4 &&
-          !s.troops.some((t) => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 90)
+          !s.troops.some((t) => t.o === p.id && t.moving && lengthOf(t.tx - b.x, t.ty - b.y) < 90)
         ) {
           Sim.order(s, p.id, closest(b.x, b.y, Math.min(need, free.length - L.guard)), b.x, b.y);
         }
@@ -91,7 +94,9 @@ function command(s: State, p: Player, L: Brain) {
   }
   const rush = (d: Drop, r: number) => {
     let n = 0;
-    for (const t of theirs) if (hyp(t.x - d.x, t.y - d.y) < r || (L.tally && bound(t, d.x, d.y, 90))) n++;
+    for (const t of theirs) {
+      if (lengthOf(t.x - d.x, t.y - d.y) < r || (L.tally && bound(t, d.x, d.y, 90))) n++;
+    }
     return n;
   }; // rivals at a crate
   L.first?.(s, p, L, {
@@ -111,7 +116,9 @@ function command(s: State, p: Player, L: Brain) {
       if (d.own === p.id) continue;
       if (d.k === 'siege') {
         // whoever gets this one probably wins, so send half of everyone, and more if that is not enough
-        const there = s.troops.filter((t) => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d)).length;
+        const there = s.troops.filter(
+          (t) => !foe(t) && lengthOf(t.tx - d.x, t.ty - d.y) < Sim.ringOf(d),
+        ).length;
         const need = Math.ceil(rush(d, 220) * 1.2) + 10 - there;
         if (need > 0 && free.length >= (L.tally ? need : Math.min(need, 8)) && rnd(s) < L.loot) {
           Sim.order(s, p.id, closest(d.x, d.y, Math.max(need, Math.ceil(free.length / 2))), d.x, d.y);
@@ -119,13 +126,17 @@ function command(s: State, p: Player, L: Brain) {
         continue;
       }
       if (d.k === 'wagon') {
-        wagon(s, p, L, d, { free, rush, closest, foe });
+        goForWagon(s, p, L, d, { free, rush, closest, foe });
         continue;
       }
-      if (rnd(s) > L.loot || s.troops.some((t) => !foe(t) && hyp(t.tx - d.x, t.ty - d.y) < 60)) continue;
+      if (rnd(s) > L.loot || s.troops.some((t) => !foe(t) && lengthOf(t.tx - d.x, t.ty - d.y) < 60)) continue;
       const need = Math.ceil(rush(d, 160) * Math.min(1.2, L.nerve)) + 5;
-      const squad = [...free].sort((a, b) => hyp(a.x - d.x, a.y - d.y) - hyp(b.x - d.x, b.y - d.y));
-      if (free.length >= need && squad.length && hyp(squad[0].x - d.x, squad[0].y - d.y) < (L.reach || 900)) {
+      const squad = [...free].sort((a, b) => lengthOf(a.x - d.x, a.y - d.y) - lengthOf(b.x - d.x, b.y - d.y));
+      if (
+        free.length >= need &&
+        squad.length &&
+        lengthOf(squad[0].x - d.x, squad[0].y - d.y) < (L.reach || 900)
+      ) {
         Sim.order(s, p.id, closest(d.x, d.y, need + 2), d.x, d.y);
       }
     }
@@ -138,7 +149,7 @@ function command(s: State, p: Player, L: Brain) {
   if (L.keep && rivals.some((q) => !ally(s, q.id, rivals[0].id))) {
     for (const b of mine) {
       if (b.k !== 'base') {
-        const at = (t: Troop) => hyp(t.tx - b.x, t.ty - b.y) < 90;
+        const at = (t: Troop) => lengthOf(t.tx - b.x, t.ty - b.y) < 90;
         let spare = s.troops.filter((t) => t.o === p.id && at(t)).length - L.keep;
         if (spare < 0) Sim.order(s, p.id, closest(b.x, b.y, -spare), b.x, b.y);
         free = free.filter((t) => !at(t) || spare-- > 0);
@@ -160,13 +171,13 @@ function command(s: State, p: Player, L: Brain) {
     },
   };
   L.act?.(s, p, L, k);
-  if (L.raids && s.final === null) raid(s, p, L, k); // but not in the endgame, or wars may never end: it is time for the bases
+  if (L.raids && s.final === null) raidOutposts(s, p, L, k); // but not in the endgame, or wars may never end: it is time for the bases
   if (free.length < 4) return;
 
   if (L.lurk && free.length >= 14 && s.woods.length && rnd(s) < L.lurk) {
     // lie in wait in the trees nearest home
-    const w = nearest(
-      s.woods.filter((w) => !s.troops.some((t) => t.o === p.id && hyp(t.tx - w[0], t.ty - w[1]) < 90)),
+    const w = nearestCircle(
+      s.woods.filter((w) => !s.troops.some((t) => t.o === p.id && lengthOf(t.tx - w[0], t.ty - w[1]) < 90)),
       mine,
       420,
     );
@@ -191,7 +202,7 @@ function command(s: State, p: Player, L: Brain) {
     const going = s.troops.filter((t) => t.o === p.id && t.moving);
     for (const b of others) {
       if (b.o >= 0 && s.t < L.firstRaid * RULES.daySeconds) continue;
-      if (going.some((t) => hyp(t.tx - b.x, t.ty - b.y) < 60)) continue;
+      if (going.some((t) => lengthOf(t.tx - b.x, t.ty - b.y) < 60)) continue;
       if (b.o < 0 && b.capBy >= 0 && b.capBy !== p.id && ally(s, b.capBy, p.id)) continue; // a teammate is already taking it
       if (b.o >= 0 && power[p.id] < crowded && s.final === null && !siege) continue;
       const def = foes(b.x, b.y, 170);
@@ -212,7 +223,7 @@ function command(s: State, p: Player, L: Brain) {
         (b.o >= 0 && b.o === p.grudge ? L.grudge : 1);
       const q =
         (worth * (b.o === giant ? 1.8 : 1) * (0.7 + rnd(s) * 0.6)) /
-        (hyp(b.x - cx, b.y - cy) + 260) /
+        (lengthOf(b.x - cx, b.y - cy) + 260) /
         (1 + def * 0.04 * (L.sly || 1));
       if (q > score) {
         score = q;
@@ -220,8 +231,6 @@ function command(s: State, p: Player, L: Brain) {
       }
     }
     if (!best) break;
-    march(s, p, L, best.b, closest(best.b.x, best.b.y, Math.ceil(best.n)));
+    setOut(s, p, L, best.b, closest(best.b.x, best.b.y, Math.ceil(best.n)));
   }
 }
-
-export { command };

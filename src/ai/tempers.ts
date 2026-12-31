@@ -1,12 +1,12 @@
 // The ways to play that rivals in an ordinary war are dealt.
-import { loot } from './crates.ts';
-import { advance, camp, ring } from './temper-buildings.ts';
-import { muster, prowl } from './temper-orders.ts';
+import { rushForCrates } from './crates.ts';
+import { pushCastlesForward, buildCamp, wallInOutposts } from './temper-buildings.ts';
+import { gatherAtCamp, strikeFromForests } from './temper-orders.ts';
 import type { Temper, TemperName } from './types.ts';
 
 // Who the rivals in an ordinary war are. Everyone at a table is somebody else, so no two wars have the same cast. test/wars/cast.test.ts checks that
 // each really plays the way it says, and wins its share.
-const TEMPERS: Record<TemperName, Temper> & Record<string, Temper | undefined> = {
+export const TEMPERS: Record<TemperName, Temper> & Record<string, Temper | undefined> = {
   raider: {
     is: 'a raider',
     way: 'Steals land with small squads, several at once, and never stays to defend it',
@@ -34,8 +34,8 @@ const TEMPERS: Record<TemperName, Temper> & Record<string, Temper | undefined> =
     near: 340,
     haul: 0,
     rob: 0,
-    lay: camp,
-    act: muster,
+    lay: buildCamp,
+    act: gatherAtCamp,
   },
   builder: {
     is: 'a builder',
@@ -59,7 +59,7 @@ const TEMPERS: Record<TemperName, Temper> & Record<string, Temper | undefined> =
     saves: ['wall'],
     haul: 0,
     rob: 0,
-    lay: ring,
+    lay: wallInOutposts,
   },
   prowler: {
     is: 'a prowler',
@@ -69,7 +69,7 @@ const TEMPERS: Record<TemperName, Temper> & Record<string, Temper | undefined> =
     lurk: 0,
     haul: 0,
     rob: 1.6,
-    act: prowl,
+    act: strikeFromForests,
   },
   engineer: {
     is: 'an engineer',
@@ -81,15 +81,13 @@ const TEMPERS: Record<TemperName, Temper> & Record<string, Temper | undefined> =
     saves: ['castle'],
     haul: 0,
     rob: 0,
-    lay: advance,
+    lay: pushCastlesForward,
   },
   looter: {
     is: 'a looter',
     way: 'Drops everything to be first at a crate, and in force',
     guard: 0.4,
     loot: 0,
-    first: loot,
+    first: rushForCrates,
   },
 };
-
-export { TEMPERS };

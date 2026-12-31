@@ -7,14 +7,14 @@ import type { Piece, Player, State } from '../sim/types.ts';
 import type { Brain, Temper } from './types.ts';
 
 // Deal a temper to a computer that has none (nor a mind, but for a whole level as a mind, as the lab has), one nobody else has if there is any left.
-function cast(s: State, p: Player) {
+export function dealTemper(s: State, p: Player) {
   if ((p.mind && !MINDS[p.mind]?.temper) || Object.hasOwn(TEMPERS, p.temper!)) return; // no temper is not in there either
   const all = Object.keys(TEMPERS);
   const left = all.filter((k) => !s.players.some((q) => q.temper === k));
   const from = left.length ? left : all;
   p.temper = from[Math.floor(rnd(s) * from.length)];
 }
-function tempered(V: Brain, T: Temper): Brain {
+export function withTemper(V: Brain, T: Temper): Brain {
   const L = {
     ...V,
     likes: T.likes,
@@ -42,7 +42,7 @@ function tempered(V: Brain, T: Temper): Brain {
 }
 
 // How sharp a campaign foe is: 1 thinks like normal, 1.3 like hard, 0.7 like easy, and anything between
-function honed(L: Brain, k: number): Brain {
+export function withSharpness(L: Brain, k: number): Brain {
   const { easy, hard } = LEVELS;
   const normal = { ...LEVELS.normal, ...LEVELS.normal.mission };
   const w = Math.max(-1, Math.min(1, (k - 1) / 0.3));
@@ -51,5 +51,3 @@ function honed(L: Brain, k: number): Brain {
   for (const n of ['think', 'aim', 'crowd'] as const) o[n] = normal[n] + (to[n] - normal[n]) * Math.abs(w);
   return o;
 }
-
-export { cast, tempered, honed };

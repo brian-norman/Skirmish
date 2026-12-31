@@ -2,7 +2,7 @@
 import type { Level, LevelName } from './types.ts';
 
 // What each setting means is in ai/types.ts: `LevelSettings`, `Mind` and `Temper`.
-const PLAIN = {
+const WITHOUT_TRICKS = {
   wing: 0,
   flee: 0,
   fronts: 1,
@@ -12,9 +12,9 @@ const PLAIN = {
   reach: 900,
   temper: false,
 };
-const FOES = { think: 2.6, nerve: 1.5, guard: 7, firstRaid: 0.6, share: 0.75, posts: undefined }; // the campaign sets its difficulty with `push`, against rivals this sharp
+const CAMPAIGN_FOES = { think: 2.6, nerve: 1.5, guard: 7, firstRaid: 0.6, share: 0.75, posts: undefined }; // the campaign sets its difficulty with `push`, against rivals this sharp
 // How the computer plays at each level. One object that everyone shares, and that the instruments change in place.
-const LEVELS: Record<LevelName, Level> & Record<string, Level> = {
+export const LEVELS: Record<LevelName, Level> & Record<string, Level> = {
   easy: {
     think: 6,
     nerve: 3,
@@ -25,10 +25,10 @@ const LEVELS: Record<LevelName, Level> & Record<string, Level> = {
     loot: 0.3,
     aim: 0.25,
     crowd: 14,
-    ...PLAIN,
+    ...WITHOUT_TRICKS,
     grudge: 1.3,
     temper: true,
-    mission: PLAIN,
+    mission: WITHOUT_TRICKS,
   }, // cautious, and never builds much
   normal: {
     think: 3.6,
@@ -46,8 +46,8 @@ const LEVELS: Record<LevelName, Level> & Record<string, Level> = {
     fronts: 1,
     grudge: 1.5,
     temper: true,
-    mission: { ...PLAIN, ...FOES },
-    real: FOES,
+    mission: { ...WITHOUT_TRICKS, ...CAMPAIGN_FOES },
+    real: CAMPAIGN_FOES,
   }, // halfway between the other two, for a person
   hard: {
     think: 1.2,
@@ -71,8 +71,6 @@ const LEVELS: Record<LevelName, Level> & Record<string, Level> = {
     reach: 450,
     grudge: 1.3,
     temper: true,
-    mission: { ...PLAIN, keep: 0, fort: false },
+    mission: { ...WITHOUT_TRICKS, keep: 0, fort: false },
   },
 };
-
-export { LEVELS };

@@ -1,17 +1,17 @@
 // Orders that only some tempers give: the squads of the raider, the camp of the warlord and the ambushes of the prowler.
 import * as Sim from '../sim.ts';
 import { ally, RULES } from '../sim.ts';
-import { march } from './attacks.ts';
-import { hyp, nearestRival, nearestTo } from './places.ts';
+import { setOut } from './attacks.ts';
+import { lengthOf, nearestRivalBase, nearestTo } from './places.ts';
 import type { Player, Point, State, Struct, Troop } from '../sim/types.ts';
 import type { Brain, Knowledge } from './types.ts';
 
 // The raider sends a squad to every rival outpost hardly anyone is watching, the nearest first, as many at a time as `raids` says
-function raid(s: State, p: Player, L: Brain, k: Knowledge) {
+export function raidOutposts(s: State, p: Player, L: Brain, k: Knowledge) {
   if (s.t < L.firstRaid * RULES.daySeconds) return;
   const far = (b: Struct) => {
     const m = nearestTo(k.mine, b.x, b.y)!; // whoever is in the war has a base
-    return hyp(m.x - b.x, m.y - b.y);
+    return lengthOf(m.x - b.x, m.y - b.y);
   };
   const soft = k.others
     .filter((b) => b.o >= 0 && b.k !== 'base')
@@ -23,17 +23,17 @@ function raid(s: State, p: Player, L: Brain, k: Knowledge) {
     if (out++ >= L.raids!) return; // asked only of those who have it
     const squad = Math.ceil(n * 1.3) + 4;
     if (k.free.length < squad) return;
-    if (!s.troops.some((t) => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 60)) {
-      march(s, p, L, b, k.closest(b.x, b.y, squad));
+    if (!s.troops.some((t) => t.o === p.id && t.moving && lengthOf(t.tx - b.x, t.ty - b.y) < 60)) {
+      setOut(s, p, L, b, k.closest(b.x, b.y, squad));
     }
   }
 }
 
 // The warlord keeps half its army at the camp, and storms the base next to it with everyone once it has twice what that takes. Against a last rival waiting only helps the other
-function muster(s: State, p: Player, L: Brain, k: Knowledge) {
+export function gatherAtCamp(s: State, p: Player, L: Brain, k: Knowledge) {
   if (s.structs.filter((b) => b.k === 'base' && !ally(s, b.o, p.id)).length < 2) return;
   const home = k.mine.find((b) => b.k === 'base') || k.mine[0];
-  const goal = nearestRival(s, p, home.x, home.y);
+  const goal = nearestRivalBase(s, p, home.x, home.y);
   const at =
     goal &&
     nearestTo(
@@ -41,11 +41,11 @@ function muster(s: State, p: Player, L: Brain, k: Knowledge) {
       goal.x,
       goal.y,
     );
-  if (!at || hyp(at.x - goal.x, at.y - goal.y) > 560) return;
+  if (!at || lengthOf(at.x - goal.x, at.y - goal.y) > 560) return;
   const n = k.free.length;
-  const away = (t: Troop) => hyp(t.x - at.x, t.y - at.y) > 130;
+  const away = (t: Troop) => lengthOf(t.x - at.x, t.y - at.y) > 130;
   if (n >= k.need(goal) * 2) {
-    march(s, p, L, goal, k.closest(goal.x, goal.y, n));
+    setOut(s, p, L, goal, k.closest(goal.x, goal.y, n));
     return;
   }
   if (k.free.filter(away).length < 4) return;
@@ -60,16 +60,16 @@ function muster(s: State, p: Player, L: Brain, k: Knowledge) {
 }
 
 // The prowler goes from forest to forest: whoever passes one is ambushed, and it sets out from under the trees once there are enough for something near
-function prowl(s: State, p: Player, L: Brain, k: Knowledge) {
+export function strikeFromForests(s: State, p: Player, L: Brain, k: Knowledge) {
   if (!s.woods.length) return;
   const men = s.troops.filter((t) => t.o === p.id && !t.moving && t.land === Sim.WOOD);
   let best: Point | null = null;
   let near = 1e9;
   for (const [x, y, r] of s.woods) {
-    const hid = men.filter((t) => hyp(t.x - x, t.y - y) < r + 30);
+    const hid = men.filter((t) => lengthOf(t.x - x, t.y - y) < r + 30);
     if (hid.length < 5) continue;
     const pass = s.troops.find(
-      (t) => k.foe(t) && t.moving && hyp(t.x - x, t.y - y) < r + 110 && !Sim.hidden(s, t, p.id),
+      (t) => k.foe(t) && t.moving && lengthOf(t.x - x, t.y - y) < r + 110 && !Sim.hidden(s, t, p.id),
     );
     if (pass && hid.length >= k.foes(pass.x, pass.y, 70)) {
       Sim.order(
@@ -82,12 +82,12 @@ function prowl(s: State, p: Player, L: Brain, k: Knowledge) {
       return;
     }
     const b = nearestTo(
-      k.others.filter((b) => hyp(b.x - x, b.y - y) < 430 && hid.length >= k.need(b)),
+      k.others.filter((b) => lengthOf(b.x - x, b.y - y) < 430 && hid.length >= k.need(b)),
       x,
       y,
     );
     if (b) {
-      march(
+      setOut(
         s,
         p,
         L,
@@ -99,10 +99,10 @@ function prowl(s: State, p: Player, L: Brain, k: Knowledge) {
   }
   for (const [x, y] of s.woods) {
     for (const b of k.others) {
-      const q = hyp(b.x - x, b.y - y);
+      const q = lengthOf(b.x - x, b.y - y);
       if (q > 330 || b.o < 0) continue;
       const m = nearestTo(k.mine, x, y)!; // its base at least
-      const d = q + hyp(m.x - x, m.y - y) * 0.6;
+      const d = q + lengthOf(m.x - x, m.y - y) * 0.6;
       if (d < near) {
         near = d;
         best = [x, y];
@@ -113,5 +113,3 @@ function prowl(s: State, p: Player, L: Brain, k: Knowledge) {
     Sim.order(s, p.id, k.closest(best[0], best[1], Math.ceil(k.free.length * 0.7)), best[0], best[1]);
   }
 }
-
-export { raid, muster, prowl };

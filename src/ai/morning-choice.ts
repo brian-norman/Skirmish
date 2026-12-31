@@ -4,7 +4,7 @@ import { rnd } from '../sim.ts';
 import type { Piece, Player, State } from '../sim/types.ts';
 import type { Brain } from './types.ts';
 
-function pick(s: State, p: Player, L: Brain) {
+export function chooseMorningPiece(s: State, p: Player, L: Brain) {
   const have = (k: Piece) => s.structs.filter((b) => b.o === p.id && b.k === k).length;
   const want = {
     barracks: 3 - have('barracks') * 0.35,
@@ -16,5 +16,3 @@ function pick(s: State, p: Player, L: Brain) {
   const [a, b] = p.offer!; // `step` has seen it
   Sim.choose(s, p.id, want[a] + rnd(s) >= want[b] + rnd(s) ? 0 : 1);
 }
-
-export { pick };

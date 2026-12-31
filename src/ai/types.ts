@@ -25,7 +25,7 @@ export type MindName = CharacterId | 'novice';
 export type TemperName = 'raider' | 'warlord' | 'builder' | 'warden' | 'prowler' | 'engineer' | 'looter';
 
 /**
- * How much more than usual somebody fancies each piece in the morning, below 0 for less. The usual is from about 1 to 3 (`pick`), and chance
+ * How much more than usual somebody fancies each piece in the morning, below 0 for less. The usual is from about 1 to 3 (`chooseMorningPiece`), and chance
  * adds up to 1.
  */
 export type Taste = Partial<Inventory>;
@@ -74,7 +74,7 @@ export interface LevelSettings {
   temper: boolean;
   /** How many stay at every outpost while there are three sides or more. Missing means none. */
   keep?: number;
-  /** It builds around its castles, with judgement (`fort`). */
+  /** It builds around its castles, with judgement (`buildAroundCastles`). */
   fort?: boolean;
   /** What it fancies more of in the morning. */
   want?: Taste;
@@ -168,7 +168,7 @@ export interface Place {
   y: number;
 }
 
-/** Its free hands, and who they are up against, each time it thinks. `command` makes it. */
+/** Its free hands, and who they are up against, each time it thinks. `giveOrders` makes it. */
 export interface Hands {
   /** Its troops with nothing better to do. The list gets shorter as they are given orders. */
   readonly free: Troop[];
