@@ -201,20 +201,25 @@ async function whereTheyWere(contexts: BrowserContext[]) {
 }
 
 interface OnlineFixtures {
-  // The address of the real Worker, without a slash at the end.
-  relay: string;
   // Seats people at a server, given its address and what room.ts made of it, or null for a real one.
   tableAt: (home: string, rooms: Rooms | null) => Table;
 }
 
-export const test = base.extend<OnlineFixtures>({
-  // A relay for each test, because one address may only open 40 connections a minute.
-  // oxlint-disable-next-line no-empty-pattern
-  relay: async ({}, use) => {
-    const worker = await startWorker();
-    await use(worker.site);
-    await worker.stop();
-  },
+interface OnlineWorkerFixtures {
+  // The address of the real Worker, without a slash at the end. Shared across a worker's tests to avoid restarting Wrangler every time.
+  relay: string;
+}
+
+export const test = base.extend<OnlineFixtures, OnlineWorkerFixtures>({
+  relay: [
+    // oxlint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const worker = await startWorker();
+      await use(worker.site);
+      await worker.stop();
+    },
+    { scope: 'worker' },
+  ],
   tableAt: async ({ browser, picture }, use, testInfo) => {
     const tables: Table[] = [];
     await use((home, rooms) => {

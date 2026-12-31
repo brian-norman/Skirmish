@@ -6,19 +6,19 @@ import { serve } from '../../support/serve.ts';
 import { cases, type CaseName } from './cases/all.ts';
 import { PHONE_SIZE, test, untilInRoom, untilServerAnswers } from './table.ts';
 
-// The cases that matter most here.
+// The cases that matter most here, longest first so they start early.
 const CASES: CaseName[] = [
-  'codes',
-  'blip',
-  'war',
-  'hostLeaves',
   'morning',
+  'asleep',
   'dropout',
   'reload',
-  'alone',
-  'asleep',
+  'war',
   'eight',
+  'codes',
   'rematch',
+  'hostLeaves',
+  'blip',
+  'alone',
 ];
 
 async function openPhone(browser: Browser, address: string) {
@@ -81,9 +81,9 @@ async function openWithoutARelay(browser: Browser) {
   await alone.stop();
 }
 
+for (const name of CASES) test(name, ({ relay, tableAt }) => cases[name](tableAt(`${relay}/`, null)));
+
 test('screens', async ({ relay, browser, picture }) => {
   await test.step('an invitation by link', () => followInvitation(relay, browser, picture));
   await test.step('a copy of the game without a relay', () => openWithoutARelay(browser));
 });
-
-for (const name of CASES) test(name, ({ relay, tableAt }) => cases[name](tableAt(`${relay}/`, null)));

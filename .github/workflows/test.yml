@@ -4,11 +4,15 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
 
 jobs:
-  # What npm run check does, in three parts side by side.
+  # What npm run check does, split into parallel jobs so CI finishes in a couple of minutes.
   static:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -25,7 +29,7 @@ jobs:
 
   unit:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -33,11 +37,50 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run test:unit
+      - run: npx vitest run --project unit --project server
 
+  wars:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: missions
+            files: test/wars/missions.test.ts
+          - name: golden
+            files: test/wars/golden.test.ts
+          - name: cast-and-worlds
+            files: test/wars/cast.test.ts test/wars/worlds.test.ts
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run ${{ matrix.files }}
+
+  # Chromium-only page tests, sharded across runners so none wait on Firefox or WebKit deps.
   pages:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: solo-1
+            args: --project real-time --project solo --shard=1/2
+          - name: solo-2
+            args: --project real-time --project solo --shard=2/2
+          - name: rooms-1
+            args: --project rooms --shard=1/2
+          - name: rooms-2
+            args: --project rooms --shard=2/2
+          - name: relay-1
+            args: --project relay --shard=1/2
+          - name: relay-2
+            args: --project relay --shard=2/2
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -45,18 +88,42 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The browsers belong to one version of Playwright, which the lock file names.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      # Downloads what the cache does not have, and what the browsers need from the system, which is never in it.
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:pages
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test ${{ matrix.args }}
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
-          name: page-tests
+          name: page-tests-${{ matrix.name }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+
+  # Cross-engine determinism check: the only job that installs Firefox and WebKit.
+  engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-all-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright test --project chromium --project firefox --project webkit
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: page-tests-engines
           path: |
             playwright-report/
             test-results/

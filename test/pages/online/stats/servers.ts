@@ -24,16 +24,15 @@ interface Database {
   prepare(sql: string): { all<Found>(): Promise<{ results: Found[] }> };
 }
 
-// The settings of wrangler.jsonc for a file in another folder, without its database.
+// The settings of wrangler.jsonc for a file in another folder, without its database or build command (dist/ is built once up front).
 function settingsFrom(more: Unstable_RawConfig): Unstable_RawConfig {
-  const { previews, $schema, d1_databases, ...rest } = readSettings({
+  const { previews, $schema, d1_databases, build, ...rest } = readSettings({
     config: inRoot('wrangler.jsonc'),
   }).rawConfig;
-  const { build, assets, main } = rest;
+  const { assets, main } = rest;
   return {
     ...rest,
     main: inRoot(main!),
-    build: { ...build, watch_dir: [build!.watch_dir!].flat().map(inRoot) },
     assets: { ...assets, directory: inRoot(assets!.directory!) },
     ...more,
   };

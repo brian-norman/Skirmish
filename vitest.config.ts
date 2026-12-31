@@ -11,13 +11,23 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        // The rules, and whole wars on every core.
-        test: { name: 'rules', include: ['test/{unit,wars}/**/*.test.ts'], sequence: { groupOrder: 0 } },
+        // One part of the game at a time, and staged fights and maps, across all cores.
+        test: { name: 'unit', include: ['test/unit/**/*.test.ts'], sequence: { groupOrder: 0 } },
+      },
+      {
+        extends: true,
+        // Whole wars and world snapshots: each file spreads its work across every core via farm.ts, so one file runs at a time.
+        test: {
+          name: 'wars',
+          include: ['test/wars/*.test.ts'],
+          fileParallelism: false,
+          sequence: { groupOrder: 1 },
+        },
       },
       {
         extends: true,
         // The real Worker, whose turns are timed. So it starts when the wars are over.
-        test: { name: 'server', include: ['test/server/*.test.ts'], sequence: { groupOrder: 1 } },
+        test: { name: 'server', include: ['test/server/*.test.ts'], sequence: { groupOrder: 2 } },
       },
     ],
     coverage: {

@@ -133,19 +133,22 @@ async function playAMission(visitor: Visitor) {
 }
 
 async function playOnOtherDevices(openGame: OpenGame) {
-  for (const [name, kind] of [
+  const checks = [
     ['iPhone 13', 'phone'],
     ['iPhone 13 landscape', 'phone'],
     ['iPad Mini', 'tablet'],
-  ]) {
-    const { defaultBrowserType, ...device } = devices[name];
-    const visitor = await openGame({ device });
-    await startSingleWar(visitor.page);
-    await pause(500);
-    const [row] = await visitor.rows();
-    expect.soft(row?.device, `${name} says ${kind} (${row?.device})`).toBe(kind);
-    await visitor.page.close();
-  }
+  ] as const;
+  await Promise.all(
+    checks.map(async ([name, kind]) => {
+      const { defaultBrowserType, ...device } = devices[name];
+      const visitor = await openGame({ device });
+      await startSingleWar(visitor.page);
+      await pause(500);
+      const [row] = await visitor.rows();
+      expect.soft(row?.device, `${name} says ${kind} (${row?.device})`).toBe(kind);
+      await visitor.page.close();
+    }),
+  );
 }
 
 // One opens a room, and the other follows the link to it.

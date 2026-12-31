@@ -9,28 +9,28 @@ import { codes, door } from './rooms.ts';
 import { coop, teams } from './teams.ts';
 import { concede, eight, morning, war } from './war.ts';
 
-// By the name of its test, in the order in which they are played: the longest are not left for last.
+// By the name of its test, longest first so they start early and do not form a tail.
 export const cases = {
-  codes,
-  door,
-  hostBack,
   morning,
+  asleep,
+  dropout,
+  reload,
+  war,
+  codes,
+  concede,
+  eight,
+  rematch,
+  glance,
   hostLeaves,
   faults,
-  restart,
-  drift,
   blip,
-  dropout,
-  asleep,
-  glance,
-  reload,
-  alone,
-  eight,
-  teams,
-  concede,
-  rematch,
+  door,
   coop,
-  war,
+  teams,
+  drift,
+  restart,
+  hostBack,
+  alone,
 } satisfies Record<string, (table: Table) => Promise<void>>;
 
 export type CaseName = keyof typeof cases;

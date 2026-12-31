@@ -112,7 +112,9 @@ const SCENES: Record<string, Scene> = {
 };
 
 test('whole scenes', async ({ music }) => {
-  for (const [name, scene] of Object.entries(SCENES)) await music.hear(name, scene, 30);
+  await inLanes(Object.entries(SCENES), async ([name, scene]) => {
+    await music.hear(name, scene, 30);
+  });
 });
 
 test('a week has several pieces', async ({ music }) => {
@@ -123,10 +125,14 @@ test('a week has several pieces', async ({ music }) => {
 test('every piece, quiet and loud', async ({ music }) => {
   const songs = await music.page.evaluate(() => Object.keys(Songs.SONGS) as SongName[]);
   const loudnessOf: Record<string, number> = {};
-  await inLanes(songs, async (song) => {
-    await music.hear(`${song}, quiet`, { size: 0.2, heat: 0, day: 0, song }, 24);
-    const loud = await music.hear(`${song}, loud`, { size: 0.9, heat: 0.7, day: 0, song }, 24);
-    loudnessOf[song] = loud.loudness;
+  const tasks = songs.flatMap((song) => [
+    { song, loud: false },
+    { song, loud: true },
+  ]);
+  await inLanes(tasks, async ({ song, loud }) => {
+    const scene = loud ? { size: 0.9, heat: 0.7, day: 0, song } : { size: 0.2, heat: 0, day: 0, song };
+    const reading = await music.hear(`${song}, ${loud ? 'loud' : 'quiet'}`, scene, 24);
+    if (loud) loudnessOf[song] = reading.loudness;
   });
   const all = Object.values(loudnessOf);
   expect(

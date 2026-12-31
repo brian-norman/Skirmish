@@ -9,7 +9,7 @@ const cores = os.availableParallelism();
 const share = (part: number) => Math.max(1, Math.round(cores * part));
 
 const REAL_TIME = ['feel.test.ts', 'walls.test.ts'];
-const RELAY = ['online/relay.test.ts', 'online/stats.test.ts'];
+const RELAY = ['online/stats.test.ts', 'online/relay.test.ts'];
 const ROOMS = 'online/net.test.ts';
 const ENGINES = 'engines.test.ts';
 const inCI = Boolean(process.env.CI);
@@ -24,7 +24,7 @@ export default defineConfig({
   forbidOnly: inCI,
   // Here a test that fails now and then should be noticed. There, whoever shares the machine may have been busy.
   retries: inCI ? 1 : 0,
-  // Most tests wait more than they work, but a page that comes too late for a deadline fails.
+  // Keep total workers within available cores so real-time touch tests (feel, walls) are never starved.
   workers: share(1),
   // Longer than any test takes on a busy computer. What a test waits for has shorter limits of its own.
   timeout: 5 * 60e3,
@@ -37,16 +37,21 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'on-first-retry',
   },
-  // In the order in which they start, those with the longest tests early.
+  // In the order in which they start, those with the longest real-time waits early.
+  // In CI each project group has its own runner; locally they share one machine, so each caps its slice so solo starts early too.
   projects: [
     // How long a touch takes tells a tap from a hold, so here time runs at its real pace, and one test at a time.
     { name: 'real-time', testMatch: REAL_TIME, workers: 1 },
-    // Online wars on the real Worker, of which every test starts one, and what it keeps for the statistics.
-    { name: 'relay', testMatch: RELAY, workers: share(0.6) },
+    // Online wars on the real Worker, and what it keeps for the statistics.
+    { name: 'relay', testMatch: RELAY, workers: inCI ? share(1) : share(0.35) },
+    // Online wars with the server in the test. Their pages draw few frames and wait on real clocks.
+    { name: 'rooms', testMatch: ROOMS, workers: inCI ? share(1) : share(0.4) },
     // One player, whose time runs faster (warp.ts). These use all of a core that they can get.
-    { name: 'solo', testIgnore: [...REAL_TIME, ...RELAY, ROOMS, ENGINES], workers: share(0.5) },
-    // Online wars with the server in the test. Their pages draw few frames, so a core is enough for two.
-    { name: 'rooms', testMatch: ROOMS, workers: share(0.8) },
+    {
+      name: 'solo',
+      testIgnore: [...REAL_TIME, ...RELAY, ROOMS, ENGINES],
+      workers: inCI ? share(0.75) : share(0.45),
+    },
     // The same wars in every browser. One that is not installed is skipped.
     ...(['chromium', 'firefox', 'webkit'] as const).map((browserName) => ({
       name: browserName,

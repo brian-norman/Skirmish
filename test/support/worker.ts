@@ -4,11 +4,14 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { experimental_readRawConfig as readSettings, type Unstable_RawConfig } from 'wrangler';
+import { builtGame } from './serve.ts';
 
 const ROOT = path.join(import.meta.dirname, '../..');
 const WRANGLER = path.join(ROOT, 'node_modules/wrangler/bin/wrangler.js');
 const LONGEST_START = 30_000;
-const LOOK_EVERY = 500;
+const LOOK_EVERY = 100;
+const inRoot = (file: string) => path.join(ROOT, file);
 
 interface Options {
   // Other settings than wrangler.jsonc.
@@ -39,11 +42,25 @@ const answers = (site: string) =>
     () => false,
   );
 
-async function spawnWrangler(port: number, data: string, file?: string) {
-  const settings = file ? ['-c', file] : [];
+// The settings of wrangler.jsonc without its build command, because tests build dist/ once up front.
+function configWithoutBuild(folder: string): string {
+  const { previews, $schema, build, ...rest } = readSettings({
+    config: inRoot('wrangler.jsonc'),
+  }).rawConfig;
+  const config: Unstable_RawConfig = {
+    ...rest,
+    main: inRoot(rest.main!),
+    assets: { ...rest.assets, directory: inRoot(rest.assets!.directory!) },
+  };
+  const file = path.join(folder, 'wrangler.json');
+  fs.writeFileSync(file, JSON.stringify(config));
+  return file;
+}
+
+async function spawnWrangler(port: number, data: string, file: string) {
   const ports = ['--ip', '127.0.0.1', '--port', String(port), '--inspector-port', String(await freePort())];
   const rest = ['--show-interactive-dev-session=false', '--persist-to', data];
-  return cp.spawn(process.execPath, [WRANGLER, 'dev', ...settings, ...ports, ...rest], {
+  return cp.spawn(process.execPath, [WRANGLER, 'dev', '-c', file, ...ports, ...rest], {
     cwd: ROOT,
     env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -52,10 +69,12 @@ async function spawnWrangler(port: number, data: string, file?: string) {
 
 // Resolves once it answers.
 export async function startWorker({ file, dir }: Options = {}): Promise<RunningWorker> {
+  await builtGame();
   const port = await freePort();
   const site = `http://127.0.0.1:${port}`;
   const data = dir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-worker-'));
-  const wrangler = await spawnWrangler(port, data, file);
+  const settings = file ?? configWithoutBuild(data);
+  const wrangler = await spawnWrangler(port, data, settings);
   const gone = new Promise((resolve) => wrangler.on('close', resolve));
   const kill = () => wrangler.kill();
   process.on('exit', kill);
