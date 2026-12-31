@@ -1,82 +1,98 @@
 // Something about to be built, and why it cannot be.
 import { RULES } from '../../sim.ts';
+import type { Point } from '../../sim/types.ts';
 import { TAU } from '../maths.ts';
 import { drawPiece } from '../pieces/piece.ts';
 import { drawContents } from '../pieces/crates.ts';
 import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
+import type { PieceGhost, PlannedWall } from '../types.ts';
+
+/** How far above the finger the words are, in pixels. */
+const WORDS_ABOVE = 48;
 
 /** Something about to be built, and with walls in hand the ends that they could join. */
 export function drawGhost(stage: Stage) {
-  const { g, view, palette: P, colourOf: C, isOnScreen: on } = stage;
-  const { z } = view.cam;
-  const G = view.ghost;
-  if (G && G.k !== 'wall' && G.x !== undefined) {
-    const R: { r: number; aura?: number; attackRadius?: number } = RULES[G.k];
-    const c = G.why ? P.no : C(view.me!);
-    if (G.k === 'strike') {
-      g.globalAlpha = 0.22;
-      g.fillStyle = c;
-      g.beginPath();
-      g.arc(G.x, G.y, R.r, 0, TAU);
-      g.fill();
-      g.globalAlpha = 1;
-      g.strokeStyle = c;
-      g.lineWidth = 4;
-      g.stroke();
-      drawContents(g, 'aim', G.x, G.y, 26, c);
-    } else {
-      g.globalAlpha = 0.14;
-      g.fillStyle = c;
-      g.beginPath();
-      g.arc(G.x, G.y, R.aura || R.attackRadius!, 0, TAU);
-      g.fill();
-      g.globalAlpha = G.why ? 0.45 : 0.9;
-      drawPiece(g, G.k, G.x, G.y, G.why ? P.none : c, P);
-      g.globalAlpha = 1;
-    }
-  }
-  if (G && G.k === 'wall' && G.plan) {
-    for (const w of G.plan) {
-      g.globalAlpha = w.why ? 0.5 : 0.85;
-      g.strokeStyle = w.why ? P.no : C(view.me!);
-      g.lineWidth = w.why ? 3 : 8;
-      g.beginPath();
-      g.moveTo(w.x1, w.y1);
-      g.lineTo(w.x2, w.y2);
-      g.stroke();
-      g.globalAlpha = 1;
-    }
-  }
-  // With walls in hand: a dot on every loose end, and a ring where the line joins
-  if (view.ends) {
-    for (const [x, y] of view.ends) {
-      if (on(x, y, 10)) {
-        g.beginPath();
-        g.arc(x, y, Math.max(6, 5 / z), 0, TAU);
-        g.fillStyle = P.land;
-        g.fill();
-        g.strokeStyle = C(view.me!);
-        g.lineWidth = Math.max(2.5, 2 / z);
-        g.stroke();
-      }
-    }
-  }
-  if (G && G.k === 'wall') {
-    for (const [x, y] of G.joins || []) {
-      g.beginPath();
-      g.arc(x, y, Math.max(13, 11 / z), 0, TAU);
-      g.strokeStyle = P.ink;
-      g.lineWidth = Math.max(3, 2.5 / z);
-      g.stroke();
-    }
-  }
+  const { ghost, ends } = stage.view;
+  if (ghost?.k === 'strike') drawTarget(stage, ghost);
+  else if (ghost && ghost.k !== 'wall') drawPieceInHand(stage, ghost, ghost.k);
+  if (ghost?.k === 'wall') for (const wall of ghost.plan) drawPlannedWall(stage, wall);
+  for (const end of ends || []) drawLooseEnd(stage, end);
+  if (ghost?.k === 'wall') for (const joint of ghost.joins) drawJoint(stage, joint);
+}
+
+/** Where an airstrike would land, and all that it would hit. */
+function drawTarget({ g, view, palette, colourOf }: Stage, { x, y, why }: PieceGhost) {
+  const colour = why ? palette.no : colourOf(view.me!);
+  g.globalAlpha = 0.22;
+  g.fillStyle = colour;
+  g.beginPath();
+  g.arc(x, y, RULES.strike.r, 0, TAU);
+  g.fill();
+  g.globalAlpha = 1;
+  g.strokeStyle = colour;
+  g.lineWidth = 4;
+  g.stroke();
+  drawContents(g, 'aim', x, y, 26, colour);
+}
+
+/** A building in hand, on the ground that it would do something for: a castle's reach, or how near one must be to take it. */
+function drawPieceInHand(
+  { g, view, palette, colourOf }: Stage,
+  { x, y, why }: PieceGhost,
+  kind: 'barracks' | 'castle',
+) {
+  const rules: { aura?: number; attackRadius: number } = RULES[kind];
+  const colour = why ? palette.no : colourOf(view.me!);
+  g.globalAlpha = 0.14;
+  g.fillStyle = colour;
+  g.beginPath();
+  g.arc(x, y, rules.aura || rules.attackRadius, 0, TAU);
+  g.fill();
+  g.globalAlpha = why ? 0.45 : 0.9;
+  drawPiece(g, kind, x, y, why ? palette.none : colour, palette);
+  g.globalAlpha = 1;
+}
+
+/** One piece of a line of walls in hand, thin where it cannot be. */
+function drawPlannedWall({ g, view, palette, colourOf }: Stage, wall: Readonly<PlannedWall>) {
+  g.globalAlpha = wall.why ? 0.5 : 0.85;
+  g.strokeStyle = wall.why ? palette.no : colourOf(view.me!);
+  g.lineWidth = wall.why ? 3 : 8;
+  g.beginPath();
+  g.moveTo(wall.x1, wall.y1);
+  g.lineTo(wall.x2, wall.y2);
+  g.stroke();
+  g.globalAlpha = 1;
+}
+
+/** With walls in hand: a dot on a loose end, with a radius of at least 5 pixels on the screen. */
+function drawLooseEnd({ g, view, palette, colourOf, isOnScreen }: Stage, [x, y]: Readonly<Point>) {
+  const { z: zoom } = view.cam;
+  if (!isOnScreen(x, y, 10)) return;
+  g.beginPath();
+  g.arc(x, y, Math.max(6, 5 / zoom), 0, TAU);
+  g.fillStyle = palette.land;
+  g.fill();
+  g.strokeStyle = colourOf(view.me!);
+  g.lineWidth = Math.max(2.5, 2 / zoom);
+  g.stroke();
+}
+
+/** A ring where the line joins a wall that stands. */
+function drawJoint({ g, view, palette }: Stage, [x, y]: Readonly<Point>) {
+  const { z: zoom } = view.cam;
+  g.beginPath();
+  g.arc(x, y, Math.max(13, 11 / zoom), 0, TAU);
+  g.strokeStyle = palette.ink;
+  g.lineWidth = Math.max(3, 2.5 / zoom);
+  g.stroke();
 }
 
 /** Why it cannot be built there, in words over the finger. */
 export function drawGhostRefusal(stage: Stage) {
-  const { g, palette: P, view } = stage;
-  const { W } = view;
-  const G = view.ghost;
-  if (G && G.why && G.sx !== undefined) drawLabel(g, G.why, G.sx, G.sy - 48, P.no, '#fff', W);
+  const { g, view, palette } = stage;
+  const { ghost } = view;
+  if (!ghost?.why || ghost.sx === undefined) return;
+  drawLabel(g, ghost.why, ghost.sx, ghost.sy - WORDS_ABOVE, palette.no, '#fff', view.W);
 }
