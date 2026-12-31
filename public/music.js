@@ -196,6 +196,10 @@ function engine(ctx, seed = 1) {
     recruit(t, p, v, w, k) { const f = hz(now.note(2 + k % 3) + 12); glideTo(osc('sine', f, t, 0.004, 0.075 * v, 0.09, out(p, w, 0)), f * 0.8, f, t, 0.05); },
     falling(t, p, v, w, d) { const e = Math.max(0.3, d), o = out(p, 0.35, 0), g = node('Gain', { gain: 0 }, o), x = node('Oscillator', { type: 'sine' }, g); x.frequency.setValueAtTime(2100, t); x.frequency.exponentialRampToValueAtTime(480, t + e); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07 * v, t + e * 0.9); g.gain.linearRampToValueAtTime(0, t + e); x.start(t); x.stop(t + e + 0.02); free(x, g); swell(t, 0.05 * v, e * 0.95, 0.05, p, 2600, 700, 0.3, 2); },
     boom(t, p, v, w) { glideTo(osc('sine', 120, t, 0.002, 0.62 * v, 0.75, out(p, 0.4, 0)), 135, 32, t, 0.35); kick(t, 0.4 * v); tick(t, 0.5 * v, p, 260, 0.9, 0.5, 0.7); tick(t, 0.28 * v, p, 1300, 0.28, 0.5, 0.6); for (let i = 0; i < 9; i++) tick(t + 0.22 + rnd() * 0.75, 0.07 * v * rnd(), Math.max(-1, Math.min(1, p + rnd() * 0.8 - 0.4)), 700 + rnd() * 1800, 0.05, 0.4, 3); }, // and bits come down
+    cannon(t, p, v, w) { glideTo(osc('sine', 150, t, 0.001, 0.42 * v, 0.3, out(p, w, 0)), 170, 42, t, 0.16); tick(t, 0.36 * v, p, 520, 0.16, w); tick(t + 0.16, 0.2 * v, p, 300, 0.22, w); }, // the shot, and where it lands
+    clank(t, p, v, w) { v *= 1.6; const f = 620 + rnd() * 260; osc('square', f, t, 0.001, 0.022 * v, 0.05, out(p, w, 0)); osc('sine', f * 2.76, t, 0.001, 0.045 * v, 0.2, out(p, w, 0)); tick(t, 0.08 * v, p, 2400, 0.03, w); }, // a blow on its armour
+    rumble(t, p, v, w) { for (let i = 0; i < 8; i++) { osc('triangle', 46 + (i % 2) * 5, t + i * 0.09, 0.02, 0.24 * v, 0.1, out(p, w, 0)); tick(t + i * 0.09, 0.1 * v, p, 700 + (i % 2) * 300, 0.03, w, 3); } }, // tracks
+    wreck(t, p, v, w) { glideTo(osc('sine', 110, t, 0.002, 0.45 * v, 0.6, out(p, 0.4, 0)), 125, 34, t, 0.3); tick(t, 0.4 * v, p, 420, 0.5, 0.4); for (let i = 0; i < 5; i++) { const d = 0.12 + i * 0.13 + rnd() * 0.05; osc('sine', 900 + rnd() * 900, t + d, 0.001, 0.07 * v * (1 - i * 0.15), 0.18, out(p, 0.4, 0)); tick(t + d, 0.1 * v, p, 1700, 0.04, 0.4, 3); } }, // and its plates come down
     chute(t, p, v, w) { v *= 2.2; for (let i = 0; i < 9; i++) tick(t + i * 0.085, 0.05 * v * (1 - i * 0.07), p, 900 + (i % 2) * 350, 0.06, 0.4); swell(t, 0.05 * v, 0.25, 0.7, p, 1500, 500, 0.4); },
     land(t, p, v, w) { wood(t, 150, 0.3 * v, p, 0.3); tick(t, 0.2 * v, p, 330, 0.12, 0.3); wood(t + 0.11, 210, 0.13 * v, p, 0.3); wood(t + 0.17, 180, 0.07 * v, p, 0.3); },
     crack(t, p, v, w) { for (let i = 0; i < 4; i++) tick(t + i * 0.022, 0.14 * v, p, 900 + i * 500, 0.03, w, 4); wood(t + 0.09, 240, 0.2 * v, p, 0.3); },
@@ -211,7 +215,7 @@ function engine(ctx, seed = 1) {
     gather: (t, k) => osc('sine', hz(62 + key + (P?.major ? SUNNY : SCALE)[k % 5] + 12 * Math.min(2, Math.floor(k / 5))), t, 0.002, 0.07, 0.07, out(0, 0.05, 0)),
     release: t => glideTo(osc('sine', 400, t, 0.002, 0.06, 0.1, out(0, 0.05, 0)), hz(74 + key), hz(62 + key), t, 0.08),
     send: (t, k) => { glideTo(osc('triangle', 300, t, 0.004, 0.13, 0.13, out(0, 0.1, 0)), 260, 620, t, 0.1); tick(t, 0.08, 0, 2200, 0.09); for (let i = 0; i < Math.min(5, k / 8); i++) tick(t + 0.05 + i * 0.045, 0.1, (i % 3 - 1) * 0.25, 380 + i * 30, 0.06); }, // the more there are, the more feet
-    place: (t, k) => { glideTo(osc('sine', 170, t, 0.002, 0.34, 0.14, out(0, 0.1, 0)), k === 'castle' ? 140 : 190, k === 'castle' ? 48 : 70, t, 0.08); tick(t, 0.16, 0, 1500, 0.05); if (k === 'castle') { tick(t + 0.09, 0.16, 0, 420, 0.22, 0.3); wood(t + 0.1, 130, 0.22, 0); } else if (k === 'barracks') for (let i = 0; i < 2; i++) wood(t + 0.1 + i * 0.1, 520 + i * 60, 0.14, 0.25); },
+    place: (t, k) => { if (k === 'tank') { for (let i = 0; i < 6; i++) tick(t + i * 0.05, 0.14, 0, 420 + (i % 2) * 260, 0.04, 0.1, 3); } glideTo(osc('sine', 170, t, 0.002, 0.34, 0.14, out(0, 0.1, 0)), k === 'castle' ? 140 : 190, k === 'castle' ? 48 : 70, t, 0.08); tick(t, 0.16, 0, 1500, 0.05); if (k === 'castle') { tick(t + 0.09, 0.16, 0, 420, 0.22, 0.3); wood(t + 0.1, 130, 0.22, 0); } else if (k === 'barracks') for (let i = 0; i < 2; i++) wood(t + 0.1 + i * 0.1, 520 + i * 60, 0.14, 0.25); },
     bricks: (t, k) => { for (let i = 0; i < Math.min(8, k); i++) { tick(t + i * 0.055, 0.17, (i % 3 - 1) * 0.25, 1500 + (i % 3) * 260, 0.04, 0.15, 3); osc('sine', 170 + (i % 3) * 22, t + i * 0.055, 0.002, 0.14, 0.07, out(0, 0.1, 0)); } }, // one knock for each piece
     card: (t, k) => { tick(t, 0.1, 0, 1900, 0.07); each([0, 2, 4], (i, j) => mallet(t + 0.05 + j * 0.06, now.note(i + (k || 0)) + 12, 0.11, j * 0.25 - 0.25)); },
     button: t => tick(t, 0.13, 0, 2600, 0.03),
@@ -249,7 +253,7 @@ function set(v) { on = v; if (on) wake(); else { ctx?.suspend(); try { navigator
 
 // ---- listening to the war ---------------------------------------------------------
 // Reads the state and its events, never changes them. `ear` remembers what was true a moment ago.
-let ear = null; const HUSH = { clash: 0.07, fallen: 0.09, chip: 0.06, creak: 1.1, crumble: 0.12, recruit: 0.45, turn: 0.05, raised: 0.4, alarm: 5, boom: 0.08, falling: 0.1 }; // seconds before the same noise again
+let ear = null; const HUSH = { clash: 0.07, fallen: 0.09, chip: 0.06, creak: 1.1, crumble: 0.12, recruit: 0.45, turn: 0.05, raised: 0.4, alarm: 5, boom: 0.08, falling: 0.1, cannon: 0.09, clank: 0.16, rumble: 0.5 }; // seconds before the same noise again
 const listen = s => ({ s, last: {}, dial: new Map(), landed: new Set(s.drops.filter(d => s.t >= d.at).map(d => d.id)), hour: hourOf(s), band: !!s.mission?.band?.length, next: 0, near: {} });
 const hourOf = s => s.t / Sim.RULES.daySeconds % 1 * 24;
 function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, speed = 1 } = {}) {
@@ -269,6 +273,10 @@ function feed(s, me, { calm = false, dt = 0.016, cam = null, W = 1000, H = 700, 
     else if (e.k === 'turn') noise('turn', e.x, e.y);
     else if (e.k === 'aim') noise('falling', e.x, e.y, { k: Sim.RULES.strike.delay / (speed || 1), loud: 1.2 });
     else if (e.k === 'boom') { noise('boom', e.x, e.y); play('accent', 'boom'); }
+    else if (e.k === 'fire') noise('cannon', e.x, e.y);
+    else if (e.k === 'dent') { if (e.how !== 'boom') noise('clank', e.x, e.y); }
+    else if (e.k === 'tank') noise('rumble', e.x, e.y, { loud: own(e.o) ? 1.5 : 1 });
+    else if (e.k === 'wreck') noise('wreck', e.x, e.y, { loud: 1.2 });
     else if (e.k === 'final') play('accent', 'final');
     else if (e.k === 'spent') play('accent', 'spent');
     else if (e.k === 'haul') { noise('creak', e.x, e.y, { loud: 1.3 }); if (own(e.o)) play('accent', 'send', 20); else if (own(e.was)) play('accent', 'robbed', ''); }

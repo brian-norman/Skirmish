@@ -15,12 +15,13 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto'), { Worker, isMainThread, parentPort } = require('worker_threads');
 const M = require('./metrics.js'), P = require('./strategies.js'), HOME = path.join(__dirname, '.lab'), CAP = 25, FORM = 2; // FORM: raise it when the records change
 const WARS = { 2: 96, 3: 60, 4: 48, 5: 36, 6: 24, 7: 16, 8: 12 };
+const CARDS = ['barracks', 'castle', 'wall', 'strike', 'tank'];
 // Ways to play, laid over the normal computer. One of each sits at every table, in turn on every seat.
 const SUITES = {
   skill: { seats: (n, g) => Array.from({ length: n }, (_, i) => i === g % n ? 'hard' : null) },
   styles: { n: 4, seats: (n, g) => Array.from({ length: n }, (_, i) => ['rusher', 'turtle', 'builder', 'scavenger'][(i + g) % 4]) },
   strategies: {}, // who sits where is in `tables`
-  cards: { n: 4, seats: (n, g) => Array.from({ length: n }, (_, i) => ['barracks', 'castle', 'wall', 'strike'][(i + g) % 4]) },
+  cards: { n: 4, seats: (n, g) => Array.from({ length: n }, (_, i) => CARDS[(i + g) % CARDS.length]) },
 };
 const minds = AI => ({
   hard: AI.LEVELS.hard,
@@ -28,7 +29,7 @@ const minds = AI => ({
   turtle: { firstRaid: 4, nerve: 3, guard: 18, loot: 0.3, want: { castle: 0.9, wall: 0.9 } }, // sits behind walls
   builder: { firstRaid: 2, nerve: 1.8, guard: 7, loot: 0.3, want: { barracks: 2 } },  // grows first, fights later
   scavenger: { nerve: 1.8, guard: 4, loot: 1, want: { strike: 1 } },               // lives off crates
-  ...Object.fromEntries(['barracks', 'castle', 'wall', 'strike'].map(k => [k, { want: { [k]: 9 } }])), // always takes this card when it is dealt
+  ...Object.fromEntries(CARDS.map(k => [k, { want: { [k]: 9 } }])), // always takes this card when it is dealt
 });
 
 // ---- playing one war ---------------------------------------------------------
@@ -120,7 +121,7 @@ function versus(A, B, { n, level }, names) {
 }
 // Suites that pit ways of playing against each other. 1.0 is an even share of the wins.
 // Better play should win more, not always. Sitting still must be the worst style, but not a hopeless one, and every card a real choice.
-const FAIR = { skill: { hard: [1.3, 2.5] }, styles: { rusher: [0.6, 1.5], turtle: [0.2, 0.9], builder: [0.6, 1.5], scavenger: [0.6, 1.5] }, cards: { barracks: [0.6, 1.5], castle: [0.6, 1.5], wall: [0.6, 1.5], strike: [0.6, 1.5] } };
+const FAIR = { skill: { hard: [1.3, 2.5] }, styles: { rusher: [0.6, 1.5], turtle: [0.2, 0.9], builder: [0.6, 1.5], scavenger: [0.6, 1.5] }, cards: { barracks: [0.6, 1.5], castle: [0.6, 1.5], wall: [0.6, 1.5], strike: [0.6, 1.5], tank: [0.6, 1.5] } };
 const fairOf = (suite, n) => suite === 'skill' && n < 4 ? { hard: n < 3 ? [1.2, 1.6] : [1.25, 2.1] } : FAIR[suite];
 function contest(R, { n, level, suite }, name) {
   console.log(`\n${suite}, ${n} players, ${level}, ${R.length} wars, ${name}${' '.repeat(6)}wins   could be     aim (an even share is ${(100 / n).toFixed(0)}%)`); const done = R.filter(r => r.over !== null);
@@ -182,7 +183,7 @@ async function real(rows, { level = 'normal' }) {
     line('Dead air', R.map(r => 100 * r.q.quiet / r.q.seconds), '%', want('quiet')); line('Hopeless (lost)', lost.map(([, q]) => q.lost[0]), 's', want('lost')); if (n > 2) line('Out before Day 4', R.map(r => 100 * (!r.q.won && r.q.seconds < 3 * M.DAY)), '%', want('early'));
     line('Won', R.map(r => 100 * r.q.won), '%'); line('Conceded', R.map(r => 100 * r.q.gave), '%'); line('Left unfinished', all.map(q => 100 * (q.ended === null)), '%'); line('Day they left on', left.map(q => q.seconds / M.DAY + 1), '', null, a => M.at(a, 0.5));
     const took = {}; for (const r of R) for (const p of (r.q.picks || '').match(/../g) || []) for (const [i, k] of [...p].entries()) { const c = took[k] ||= [0, 0]; c[1]++; c[0] += !i; } // how often a card is taken when offered
-    console.log(`        cards taken when offered: ${Object.entries({ b: 'barracks', c: 'castle', w: 'walls', s: 'airstrike' }).map(([k, name]) => `${name} ${took[k] ? Math.round(100 * took[k][0] / took[k][1]) + '%' : '-'}`).join(', ')}`);
+    console.log(`        cards taken when offered: ${Object.entries({ b: 'barracks', c: 'castle', w: 'walls', s: 'airstrike', t: 'tank' }).map(([k, name]) => `${name} ${took[k] ? Math.round(100 * took[k][0] / took[k][1]) + '%' : '-'}`).join(', ')}`);
   }
   if (!rows.length) console.log(`no real solo wars on ${level} with the newer numbers in that file`);
 }

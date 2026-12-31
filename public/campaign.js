@@ -1,5 +1,5 @@
 'use strict';
-// The campaign: one story in twenty missions, played in order, with six characters who turn out to be friends or enemies.
+// The campaign: one story in twenty-one missions, played in order, with six characters who turn out to be friends or enemies.
 // A mission is an ordinary solo war on a hand-made map with s.mission set. Its progress lives there as plain data, so
 // saving works; the functions here are found again by its id. Players: you, the foe, then any friends (`pals`) on your team, or others out for themselves (`rivals`).
 (root => {
@@ -32,7 +32,7 @@ const SPARE = 7, CAST = {
   post: { name: 'The Postmaster', short: 'Post', color: 1, trait: { hauls: true }, temper: 'looter', lore: [
     ['', 'neighbour', 'Sends the Duchess\'s letters back every week. No stamp, no post.'], ['parcels', 'neighbour', 'Knows whose wax that is. Reads only the outside.'], ['siege', 'neighbour', 'Brought your eviction. Was sorry. It did have a stamp.'], ['mail', 'friend', 'Sent back six years of invitations. Never asked where the stamps went.'], ['masterpiece', 'friend', 'Has bought one stamp. It took a while to choose.'], ['friday', 'friend', 'Wrote back to the Duchess. Said yes.']] },
   major: { name: 'The Major', short: 'Major', color: 3, trait: {}, temper: 'warlord', lore: [
-    ['', 'friend', 'Thirty years in her army. Has lost one medal and every map.'], ['bridge', 'foe', 'Is evicting you. Keeps getting the wrong house.'], ['parade', 'foe', 'Was sacked by the Duchess. By letter.'], ['medal', 'friend', 'Found the medal. Lost the map again.'], ['masterpiece', 'friend', 'Leads a parade every Tuesday. It goes round and round.']] },
+    ['', 'friend', 'Thirty years in her army. Has lost one medal and every map.'], ['bridge', 'foe', 'Is evicting you. Keeps getting the wrong house.'], ['parade', 'foe', 'Was sacked by the Duchess. By letter.'], ['medal', 'friend', 'Found the medal. Lost the map again.'], ['overdue', 'friend', 'Took a tank back, thirty years late. Is paying the fine.'], ['masterpiece', 'friend', 'Leads a parade every Tuesday. It goes round and round.']] },
 };
 // What any two of them say to each other when they meet on a map: one exchange a mission, drawn by chance, so another go may bring
 // another. The names are in alphabetical order. Rare pairs are the fun of it.
@@ -246,6 +246,7 @@ const PARCELS = 4, DROPS = [[610, 570], [1010, 560], [520, 250], [1010, 900], [6
 const REIGN = 2; // days with the paper crown
 const COACHES = [12, 23, 34, 45, 56, 67, 78, 89, 100, 111].map(h => h / 24), DEPOTS = [[80, 330], [700, 80], [1240, 1210]], ROBBED = 5, SAFE = 4;
 const MANOR = [[540, 830], [500, 560], [860, 900], [800, 590], [640, 250], [1210, 700], [1040, 330], [1260, 1010], [1580, 760]], MANORS = 6, SUNDAY = 6;
+const TOLLS = [[610, 690], [930, 500], [1230, 330]], GARAGE = [1520, 210], DUE = 6; // where the road to the garage is barred, and the Sunday the tank is due
 const LOCKS = [[1180, 575], [1180, 245], [1180, 905]], RUST = 7;
 const SPIRE = 3, RAZE = 2.5, STORM = [16, 32, 40, 56, 64, 80, 88, 104, 112, 128, 136, 152, 160].map(h => h / 24);
 const SQUAD = 20, ROAD = [[1500, 330], [1230, 420], [950, 300], [700, 520], [480, 760], [240, 850]], HUNT = [58, 68, 80, 94, 108, 122, 136, 150, 164, 178].map(h => h / 24);
@@ -635,6 +636,28 @@ const MISSIONS = [
     goal: s => { const M = s.mission, n = s.troops.reduce((k, t) => k + (t.o === PAL + 1), 0); return { text: M.wait ? 'Clear the road for the Major' : 'Walk the Major home', k: M.leg / ROAD.length, foe: 1 - n / SQUAD, foeText: `${plural(n, 'troop')} left with the Major` }; },
     marks: s => [...s.mission.at ? [{ at: s.mission.at, r: 50 }] : [], { at: ROAD[s.mission.leg], r: 30 }],
     won: ['major', 'My medal! It was in my pocket all along!', 'glad'], prize: 'The Major joins you. Your troops now need a shorter run-up to charge.' },
+
+  { id: 'overdue', push: 0.65, star: 'major', from: 'major', foe: 'duchess', pals: ['major'], name: 'Overdue', task: 'Drive the tank to its garage before Sunday', piece: 'tank', look: looks(['garage', [GARAGE]]),
+    quote: 'I borrowed a tank once. It is due back on Sunday. A Sunday thirty years ago.',
+    how: 'It is slow, but shells whoever fights your troops, and any wall in its way. If it is wrecked, all is lost.',
+    tip: 'Never let the tank roll alone. Send troops just ahead, stop it within range of the fight, and roll on once it is quiet.',
+    build(color, seed, push) {
+      const s = start('overdue', 1720, 1080, color, seed, push); s.hills = [[760, 760, 90], [1080, 230, 85]]; s.woods = [...grove(480, 440, 50), ...grove(1080, 640, 52), ...grove(820, 200, 45), ...grove(620, 960, 42)];
+      base(s, ME, 220, 860, 24); base(s, PAL, 260, 320, 12); base(s, FOE, 1500, 830, 24 * push); posts(s, -1, [[430, 1000], [440, 640]]);
+      TOLLS.forEach(([x, y], i) => { posts(s, FOE, [[x, y]], (9 + i * 3) * push); wall(s, FOE, arc(x, y, 92, 80, 230)); }); Sim.addStruct(s, 'castle', FOE, TOLLS[2][0] + 30, TOLLS[2][1] + 75); posts(s, FOE, [GARAGE], 8 * push);
+      Object.assign(s.players[ME].inv, { tank: 1, castle: 1 }); return s;
+    },
+    step(s, dt, push) {
+      const M = s.mission, t = s.troops.find(t => t.o === ME && t.hp), at = t && hyp(t.x - GARAGE[0], t.y - GARAGE[1]); if (t) { M.at = [Math.round(t.x), Math.round(t.y)]; M.hp = t.hp; } else if (!s.players[ME].inv.tank) return end(s, false, 'The tank is in pieces. The Major asks which piece is due back.');
+      tell(s, 'hello', 'major', 'It is in your tray! Mind the paint!', 'glad'); if (s.t > 9) tell(s, 'fine', 'post', 'There is a fine. With thirty years of interest.'); if (t) tell(s, 'off', 'major', 'Off it goes! Which one is the brake?', 'glad'); if (t && s.ev.some(e => e.k === 'fire')) tell(s, 'bang', 'duchess', 'Was that thunder, dears? My washing is out.');
+      if (M.hp < 40) tell(s, 'dent', 'major', 'That scratch was there before!', 'cross'); if (at < 700) tell(s, 'lawn', 'duchess', 'You are parked on my roses, dear.'); if (at < 330) tell(s, 'near', 'major', 'I can see the garage! Or a shed!', 'glad'); if (s.day === DUE - 1) once(s, 'last', () => say(s, 'Saturday. The garage closes tonight', FOE, true));
+      const i = M.sent || 0; if (s.t / DAY >= 0.9 + i * 0.45) { M.sent = i + 1; const from = s.next, to = M.at || [220, 860]; crowd(s, FOE, (5 + i * 2) * push, 1400, 700); Sim.order(s, FOE, s.troops.filter(t => t.id >= from).map(t => t.id), ...to); say(s, t ? 'The Duchess sends someone after the tank' : 'The Duchess sends someone to your house', FOE, i === 0); }
+      raid(s, () => { const h = home(s, PAL), [q] = TOLLS.filter(p => !ours(s, p)); return h && q && s.day > 0 && { n: 6 + s.day * 3, x: q[0], y: q[1], meet: [q[0] - 210, q[1] - 60] }; }, { o: PAL });
+      if (at < 85) end(s, true); else if (s.day >= DUE) end(s, false, 'Sunday. The garage is shut, and the fine has doubled.');
+    },
+    goal: s => { const M = s.mission, d = DUE - s.t / DAY, far = p => hyp(p[0] - GARAGE[0], p[1] - GARAGE[1]); return { text: M.at ? 'Drive the tank to its garage' : 'Bring the tank out of your base', k: M.at ? Math.max(0, 1 - far(M.at) / far([220, 860])) : 0, foe: 1 - (M.hp ?? RULES.tank.hp) / RULES.tank.hp, foeText: `The garage closes ${d < 1 ? 'tonight' : 'in ' + left(d)}` }; },
+    marks: s => [...s.t < 10 ? [{ at: GARAGE, r: 56 }] : [], ...named(s, [GARAGE], 'Garage', 44)],
+    won: ['major', 'Returned! They only asked about the scratches.', 'glad'] },
 
   { id: 'crowning', push: 0.75, star: 'duchess', from: 'major', foe: 'duchess', pals: ['magpie', 'major'], name: 'Long live the Duchess', task: `Hold ${MANORS} of her ${MANOR.length} manors before Sunday`, piece: 'manor', look: looks(['manor', MANOR]),
     quote: 'They crown her on Sunday, in real gold! I was to hold the cushion.',

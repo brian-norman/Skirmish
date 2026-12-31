@@ -17,6 +17,7 @@ const WIN = {
   hammer: yours([1180, 575], [1180, 245], [1180, 905]),
   tower: () => { __game.s.mission.held = 3; },
   medal: () => { const s = __game.s; s.troops = s.troops.filter(t => t.o !== 1); s.mission.leg = 5; for (const t of s.troops) if (t.o === 3) { t.x = t.px = t.tx = 300; t.y = t.py = t.ty = 850; } },
+  overdue: () => { const s = __game.s, t = s.troops.find(t => t.hp && t.o === 0) || Sim.addTank(s, 0, 0, 0); s.troops = s.troops.filter(q => q.o !== 1); s.players[0].inv.tank = 0; t.x = t.px = t.tx = 1490; t.y = t.py = t.ty = 250; t.moving = false; },
   hill: () => { const s = __game.s, z = s.mission.zone; s.troops = s.troops.filter(t => t.o === 0); s.troops.forEach((t, i) => { t.x = t.px = t.tx = z.x + i % 4 * 13; t.y = t.py = t.ty = z.y + (i >> 2) * 13; t.moving = false; }); s.mission.held = 3.97; },
   honey: () => { const s = __game.s; s.structs.filter(b => b.o === 1 && b.k === 'barracks').slice(0, 4).forEach(b => { b.o = 0; }); },
   bridge: () => { for (const b of __game.s.structs) if (b.x === 700 || b.x === 1015) b.o = 0; },
@@ -36,7 +37,7 @@ async function run(b, tag, opts) {
   await get(() => { const s = Campaign.build('crates'); s.mission.id = 'hoard'; localStorage.setItem('skirmish.mission', JSON.stringify({ s, level: 'easy' })); localStorage.setItem('skirmish.v1', JSON.stringify({ keep: 1, s: { day: 6 } })); localStorage.setItem('skirmish.campaign', JSON.stringify({ hoard: { level: 'easy', day: 3 } })); });
   for (const f of ["s.mission.id = 'hoard'", "s.players[1].mind = 'nobody'", "s.structs[0].k = 'nothing'"]) { await get(f => { const s = Campaign.build('crates'); Function('s', f)(s); localStorage.setItem('skirmish.mission', JSON.stringify({ s, level: 'easy' })); }, f); await p.reload(); await p.waitForTimeout(300); T(`a mission left with ${f} is passed over`, !/Continue/.test(await p.textContent('#campaignBtn'))); }
   await p.click('#campaignBtn'); await p.waitForTimeout(200); await shot('1list');
-  T('Start is in sight', await hit('#cpGo') && /^Start$/.test(await p.textContent('#cpGo'))); T('twenty missions, only the first open', await get(() => [...document.querySelectorAll('#cpList button')].map(x => +x.disabled).join('')) === '0' + '1'.repeat(19)); T('it says which chapter this is', /^Small favours, 1 of 20$/.test(await p.textContent('#cpNo')));
+  T('Start is in sight', await hit('#cpGo') && /^Start$/.test(await p.textContent('#cpGo'))); T('twenty-one missions, only the first open', await get(() => [...document.querySelectorAll('#cpList button')].map(x => +x.disabled).join('')) === '0' + '1'.repeat(20)); T('it says which chapter this is', /^Small favours, 1 of 21$/.test(await p.textContent('#cpNo')));
   T('no difficulty to choose', !/Difficulty/.test(await p.textContent('#campaign'))); T('nobody ahead is given away', await p.locator('#cpList svg').count() === 1 && await p.locator('#cpCast button').count() === 2 && !/Major|Mason/.test(await p.textContent('#campaign')));
   await p.click('#cpCast button >> nth=0'); T('a face has a word about them', await p.isVisible('#cpLore') && /house/.test(await p.textContent('#cpLore')));
   const ids = await get(() => Campaign.MISSIONS.map(m => m.id));
@@ -73,12 +74,12 @@ async function run(b, tag, opts) {
       T('she is on your side', await get(() => Sim.ally(__game.s, 0, 3) && __game.s.players[3].mind === 'duchess')); await get(WIN.bridge); T('her army comes out of the trees, and is not yours', await near(() => { const s = __game.s; return s.mission.turned && !Sim.ally(s, 0, 3) && !Sim.ally(s, 0, 2) && Sim.ally(s, 2, 3) && Sim.troopCount(s, 3) > 40; })); await p.waitForTimeout(1500); await shot('bridge-army');
       T('the twelve she lent you go back to her', await near(() => __game.s.mission.said.includes('back') && Sim.troopCount(__game.s, 0) < 20)); await p.waitForTimeout(500); await shot('bridge-guard'); }
     await p.waitForTimeout(300); await shot(`${i + 1}${id}`); await get(WIN[id]); await ended(); await shot(`${i + 1}${id}-won`);
-    T(`${id} is won, and they have the last word`, /“.+”/.test(await p.textContent('#endText')) && clean(await p.innerHTML('#endFace')) && (i < 19 ? /Next mission/ : /Campaign/).test(await p.textContent('#again')) && await hit('#again'));
+    T(`${id} is won, and they have the last word`, /“.+”/.test(await p.textContent('#endText')) && clean(await p.innerHTML('#endFace')) && (i < 20 ? /Next mission/ : /Campaign/).test(await p.textContent('#again')) && await hit('#again'));
     if (id === 'bridge') T('the Duchess shows her colours', /Duchess/.test(await p.textContent('#endText')) && await get(() => Campaign.people(JSON.parse(localStorage.getItem('skirmish.campaign'))).find(c => c.id === 'duchess').side) === 'foe');
     if (['siege', 'tower', 'orchard', 'mail', 'medal', 'masterpiece', 'friday'].includes(id)) T(`${id} has a prize`, (await p.textContent('#endPrize')).length > 20);
-    await p.click('#again'); await p.waitForTimeout(200); if (i < 19) T('on to the next', await get(id => document.querySelector('#cpList [aria-pressed=true]').dataset.id === id, ids[i + 1]));
+    await p.click('#again'); await p.waitForTimeout(200); if (i < 20) T('on to the next', await get(id => document.querySelector('#cpList [aria-pressed=true]').dataset.id === id, ids[i + 1]));
   }
-  T('all of them are done, and all six are met', await p.locator('#cpList .done').count() === 20 && await p.locator('#cpCast button').count() === 6); await shot('done');
+  T('all of them are done, and all six are met', await p.locator('#cpList .done').count() === 21 && await p.locator('#cpCast button').count() === 6); await shot('done');
   T('every pair has something to say', await get(() => { const c = Object.keys(Campaign.CAST).sort(); return c.every((a, i) => c.slice(i + 1).every(b => Campaign.BANTER[a + '+' + b]?.length > 1)); }));
   T('nobody goes on for long', await get(() => Object.values(Campaign.BANTER).flat(2).every(l => l[1].split(' ').length <= 9)));
   T('they are met one at a time', await get(() => { const met = Campaign.MISSIONS.map((m, i) => Campaign.people(Object.fromEntries(Campaign.MISSIONS.slice(0, i).map(m => [m.id, 1]))).length); return met.every((n, i) => !i || n - met[i - 1] <= 1) && met[8] === 6 && met[7] === 5; }));

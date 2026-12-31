@@ -29,6 +29,7 @@ Motion that is only for show is keyed by object or id.
 
 - The look of a piece is one entry in `PIECES`, used by the map, the tray and the morning cards.
 - It must read at 20 px, in every player colour and at night, and not look like a troop (a dot) or a tree (a small triangle).
+- A tank is the one piece that moves: the card and the tray show it from the side (`PIECES`), the map from above (`tank`). Its ring is exactly `RULES.tank.range`, always shown, as players place it by that.
 - `site` draws a tower going up. Teammates' things are edged in your colour (`mate`).
 
 ## Names online

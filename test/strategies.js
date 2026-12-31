@@ -36,6 +36,16 @@ const CATALOG = [
     plan(k) { if (!k.me.inv.strike) return; const hands = k.hands(4); let best = null, most = 0;
       for (const b of [...k.bases(), ...k.outposts(false)]) { const n = k.guards(b), score = n * (b.k === 'base' ? 1.5 : 1) - k.far(b) / 200; if (n >= 7 && hands.length >= n * 0.8 + 4 && score > most) { most = score; best = b; } }
       if (!best) return; const crowd = k.crowd(best, 170); if (!crowd) return; k.drop(crowd); k.send(hands, best, 999); } },
+  { id: 'gunner', words: 'Takes every tank, and walks in behind its shells', uses: ['tank'], shows: 'tanks',
+    mind: { guard: 4, want: { tank: 4 } },
+    plan(k) { const hands = k.hands(4); for (const t of k.tanks()) { if (t.moving) continue; const b = [...k.bases(), ...k.outposts(false)].filter(b => k.dist(b, t) < k.R.tank.range).sort((a, b) => k.dist(a, t) - k.dist(b, t))[0]; if (b && !k.going(b, 70, 6) && hands.length >= k.need(b, 0.8)) k.send(hands, b, k.need(b, 1.4)); } } },
+  { id: 'bastion', words: 'Rolls a tank up to a rival, and builds a castle over it so that it rarely misses', uses: ['tank', 'castle'], shows: 'tanks',
+    mind: { guard: 4, want: { tank: 3.4, castle: 1.4 } }, keeps: ['castle'],
+    plan(k) { if (!k.me.inv.castle) return; const post = k.tanks().filter(t => !t.moving && k.threat(t) < 420 && !k.mine('castle').some(c => k.dist(c, t) < k.R.castle.aura)).sort((a, b) => k.threat(a) - k.threat(b))[0]; if (post) return void k.build('castle', post, 80);
+      if (k.me.inv.castle > 1 || !k.tanks().length) { const b = k.mine().filter(b => !k.mine('castle').some(c => k.dist(b, c) < k.R.castle.aura)).sort((a, b) => k.threat(a) - k.threat(b))[0]; if (b) k.build('castle', b, 110); } } },
+  { id: 'palisade', words: 'Parks a tank within reach of a rival, walls it in, and shoots over the walls', uses: ['tank', 'wall'], shows: 'tanks',
+    mind: { guard: 4, want: { tank: 3.4, wall: 1.4 } }, keeps: ['wall'],
+    plan(k) { const post = k.tanks().filter(t => !t.moving && k.threat(t) < 420 && k.ringed(t, 46) < 5).sort((a, b) => k.threat(a) - k.threat(b))[0]; if (post) { if (k.me.inv.wall >= 6) k.ring(post, 46); } else if (k.me.inv.wall >= 20) k.ring(k.mine('barracks').filter(b => k.ringed(b) < 7).sort((a, b) => k.threat(a) - k.threat(b))[0], 58); } },
   { id: 'scavenger', words: 'First at every crate, and in force', uses: ['supply'], shows: 'crates',
     mind: { nerve: 1.8, guard: 4, loot: 1, want: { strike: 1 } },
     plan(k) { const hands = k.hands(3); for (const d of k.s.drops) if (d.k !== 'siege' && !k.going(d, 60, 6)) k.send(hands, d, Math.ceil(k.rivals(d, 160) * 1.3) + 7, true); } },
@@ -95,35 +105,36 @@ function kit(Sim, s, me) {
     outposts: (grey = true) => s.structs.filter(b => b.k !== 'base' && (b.o >= 0 ? foe(b.o) : grey)),
     home: p => k.mine().sort((a, b) => dist(a, p) - dist(b, p))[0], far: p => { let d = 1e9; for (const b of s.structs) if (b.o === me.id) d = Math.min(d, dist(b, p)); return d; }, // from our nearest building, as the crow flies
     walk: b => { if (!walks.has(b.id)) { const h = k.mine('base')[0] || b; walks.set(b.id, Sim.quickest(s, h.x, h.y, b.x, b.y).cost); } return walks.get(b.id); }, // from our base, round the water
-    rivals: (p, r) => s.troops.reduce((n, t) => n + (foe(t.o) && dist(t, p) < r && !Sim.hidden(s, t, me.id)), 0), guards: b => k.rivals(b, 170),
+    tanks: () => s.troops.filter(t => t.hp && t.o === me.id),
+    rivals: (p, r) => s.troops.reduce((n, t) => n + (foe(t.o) && dist(t, p) < r && !Sim.hidden(s, t, me.id) ? t.hp ? 6 : 1 : 0), 0), guards: b => k.rivals(b, 170),
     need: (b, nerve) => Math.ceil(k.guards(b) * nerve * (s.structs.some(c => c.k === 'castle' && c.o >= 0 && foe(c.o) && dist(c, b) < R.castle.aura) ? 1.4 : 1)) + 4 + (b.k === 'base' && b.o >= 0 && !k.sieging() ? 4 : 0),
     weakest: outposts => [...k.bases(), ...outposts ? k.outposts(false) : []].sort((a, b) => k.guards(a) * 25 + k.far(a) - k.guards(b) * 25 - k.far(b))[0],
     wagons: () => s.drops.filter(d => d.k === 'wagon'), friends: (p, r) => s.troops.reduce((n, t) => n + (!foe(t.o) && !t.moving && dist(t, p) < r), 0),
     meet: d => { let q = d; if (d.capBy >= 0 && s.t >= d.at) for (let i = 0; i < 3; i++) q = Sim.whither(d, k.far(q) / R.troop.speed); return { x: q.x, y: q.y }; }, // where a wagon will be by the time we get there
     threat: p => Math.min(1e9, ...k.bases().map(b => dist(b, p))), sieging: () => Sim.sieging(s, me.id), full: () => Sim.troopCount(s, me.id) >= Sim.housing(s, me.id) * 0.9,
-    // Troops with nothing to do, less a guard of n for each base of ours. Whoever is capturing, opening a crate or, unless `hidden`, lying in the woods, is busy.
+    // Troops with nothing to do (tanks are led by the computer, see `armour` in ai.js), less a guard of n for each base of ours. Whoever is capturing, opening a crate or, unless `hidden`, lying in the woods, is busy.
     hands(n, hidden = true) {
-      let free = s.troops.filter(t => t.o === me.id && !t.moving && (hidden || t.land !== Sim.WOOD) && !s.structs.some(b => b.capBy === me.id && dist(b, t) < R[b.k].attackRadius) && !s.drops.some(d => dist(d, t) < Sim.ringOf(d)));
+      let free = s.troops.filter(t => t.o === me.id && !t.hp && !t.moving && (hidden || t.land !== Sim.WOOD) && !s.structs.some(b => b.capBy === me.id && dist(b, t) < R[b.k].attackRadius) && !s.drops.some(d => dist(d, t) < Sim.ringOf(d)));
       for (const b of k.mine('base')) { const stay = new Set([...free].sort((p, q) => dist(p, b) - dist(q, b)).slice(0, Math.max(n, k.rivals(b, 190) ? k.rivals(b, 190) + 3 : 0))); free = free.filter(t => !stay.has(t)); } return free; },
     going: (p, r = 70, n = 1) => s.troops.reduce((m, t) => m + (t.o === me.id && t.moving && Math.sqrt((t.tx - p.x) ** 2 + (t.ty - p.y) ** 2) < r), 0) >= n || s.structs.some(b => b.id === p.id && b.capBy === me.id),
     // The n nearest of these go there. whole: all n or nobody. least: not worth it for fewer.
     send(list, p, n, whole = false, least = 1) { if (whole && list.length < n || list.length < least) return 0; list.sort((a, b) => dist(a, p) - dist(b, p)); const go = list.splice(0, n); if (go.length) Sim.order(s, me.id, go.map(t => t.id), p.x, p.y); return go.length; },
     build(kind, p, wide) { for (let i = 0; i < 12 && me.inv[kind] > 0; i++) { const a = k.rnd() * 6.283, r = wide * i / 12; if (Sim.place(s, me.id, kind, p.x + Sim.cos(a) * r, p.y + Sim.sin(a) * r)) return true; } return false; },
-    crowd(p, r) { let best = null, most = 3; const all = s.troops.filter(t => dist(t, p) < r + R.strike.r && !Sim.hidden(s, t, me.id)); for (const f of all) if (foe(f.o) && dist(f, p) < r) { let n = 0; for (const t of all) if (dist(t, f) < R.strike.r) n += foe(t.o) ? 1 : -2; if (n > most) { most = n; best = { x: f.x, y: f.y }; } } return best; },
+    crowd(p, r) { let best = null, most = 3; const all = s.troops.filter(t => dist(t, p) < r + R.strike.r && !Sim.hidden(s, t, me.id)); for (const f of all) if (foe(f.o) && dist(f, p) < r) { let n = 0; for (const t of all) if (dist(t, f) < R.strike.r) n += (t.hp ? 6 : 1) * (foe(t.o) ? 1 : -2); if (n > most) { most = n; best = { x: f.x, y: f.y }; } } return best; },
     drop: p => Sim.place(s, me.id, 'strike', p.x, p.y),
-    ringed: b => s.walls.reduce((n, w) => n + (w.o === me.id && Math.abs(dist({ x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2 }, b) - 58) < 14), 0),
+    ringed: (b, r = 58) => s.walls.reduce((n, w) => n + (w.o === me.id && Math.abs(dist({ x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2 }, b) - r) < 14), 0),
     ring(b, r) { if (!b) return; const n = Math.ceil(6.2832 * r / R.wall.length), at = i => [b.x + Sim.cos(i * 6.28318 / n) * r, b.y + Sim.sin(i * 6.28318 / n) * r]; for (let i = 0; i < n; i++) { const [x1, y1] = at(i), [x2, y2] = at(i + 1); Sim.placeWall(s, me.id, { x1, y1, x2, y2 }); } },
   }; return k;
 }
 
 // ---- what somebody really did -----------------------------------------------------
 // Seen from outside, so it also shows whether a script does what its words say, and which two plans are really one.
-const TRAITS = { first: 'min to 1st attack', abroad: '% away from home', barracks: 'barracks/day', castles: 'castles/day', walls: 'walls/day', strikes: 'strikes/day', crates: 'crates and wagons/day', wagons: 'wagons brought home/day', robbed: 'wagons robbed/day', greys: 'greys in 2 days', outposts: 'outposts/day', bases: 'bases taken', crowned: 'rewards per day of a rival\'s crown', woods: '% in woods', sieges: 'siege crates per endgame', fronts: 'attacks at once' };
+const TRAITS = { first: 'min to 1st attack', abroad: '% away from home', barracks: 'barracks/day', castles: 'castles/day', walls: 'walls/day', strikes: 'strikes/day', tanks: 'tanks/day', crates: 'crates and wagons/day', wagons: 'wagons brought home/day', robbed: 'wagons robbed/day', greys: 'greys in 2 days', outposts: 'outposts/day', bases: 'bases taken', crowned: 'rewards per day of a rival\'s crown', woods: '% in woods', sieges: 'siege crates per endgame', fronts: 'attacks at once' };
 function watcher(Sim, s) {
-  const did = s.players.map(() => ({ first: null, abroad: 0, woods: 0, seen: 0, barracks: 0, castles: 0, walls: 0, strikes: 0, crates: 0, wagons: 0, robbed: 0, greys: 0, outposts: 0, bases: 0, crowned: 0, sieges: 0, king: 0, fronts: 0 })), dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2); let last = s.next;
+  const did = s.players.map(() => ({ first: null, abroad: 0, woods: 0, seen: 0, barracks: 0, castles: 0, walls: 0, strikes: 0, tanks: 0, crates: 0, wagons: 0, robbed: 0, greys: 0, outposts: 0, bases: 0, crowned: 0, sieges: 0, king: 0, fronts: 0 })), dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2); let last = s.next;
   return {
     event(e) { // before the list is emptied
-      if (e.k === 'aim') did[e.o].strikes++; else if (e.k === 'open') { did[e.o][e.kind === 'siege' ? 'sieges' : 'crates']++; if (e.kind === 'wagon') did[e.o].wagons++; } else if (e.k === 'haul') { if (e.was >= 0 && !Sim.ally(s, e.was, e.o)) did[e.o].robbed++; }
+      if (e.k === 'aim') did[e.o].strikes++; else if (e.k === 'tank') did[e.o].tanks++; else if (e.k === 'open') { did[e.o][e.kind === 'siege' ? 'sieges' : 'crates']++; if (e.kind === 'wagon') did[e.o].wagons++; } else if (e.k === 'haul') { if (e.was >= 0 && !Sim.ally(s, e.was, e.o)) did[e.o].robbed++; }
       else if (e.k === 'build') { const b = s.structs.find(b => b.x === e.x && b.y === e.y); if (b) did[e.o][b.k === 'castle' ? 'castles' : 'barracks']++; }
       else if (e.k === 'take') { const d = did[e.o]; if (e.b === 'base') d.bases++; else if (e.was < 0) d.greys += s.t < 90; else d.outposts++; if (e.prize) d.crowned++; } },
     look() { // every few seconds
