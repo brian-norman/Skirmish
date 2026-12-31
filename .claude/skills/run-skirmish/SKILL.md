@@ -41,11 +41,11 @@ Flags: `--phone` (iPhone 13, touch), `--dark`, `--calm` (reduced motion), `--roo
 | Command | What it does |
 | --- | --- |
 | `play [rivals] [easy\|normal\|hard] [seed]` | Starts a war from the menu. With a seed the map is the same every time |
-| `mission [crates\|posts\|tea\|hill\|stones\|honey\|parcels\|king\|bridge\|siege\|pantry\|tower\|orchard\|mail\|parade\|medal\|crowning\|hammer\|masterpiece\|friday] [level] [seed]` | Starts a campaign mission directly, locked or not |
+| `mission [crates\|posts\|tea\|hill\|stones\|honey\|parcels\|king\|bridge\|siege\|pantry\|tower\|orchard\|mail\|parade\|medal\|overdue\|crowning\|hammer\|masterpiece\|friday] [level] [seed]` | Starts a campaign mission directly, locked or not |
 | `hold SPOT [seconds]` | Press and hold to gather troops; prints how many |
 | `tap SPOT` | Sends the selected troops, or picks up a bunch if none are selected |
 | `drag SPOT SPOT` | Pans the map, or draws one line of walls after `click #t-wall` (click it again for the next) |
-| `build barracks\|castle\|strike [SPOT]` | Drags the piece out of the tray. Without a spot it takes the nearest legal ground |
+| `build barracks\|castle\|strike\|tank [SPOT]` | Drags the piece out of the tray. Without a spot it takes the nearest legal ground |
 | `look SPOT [zoom]` | Moves the camera; spots must be on screen before you touch them |
 | `skip SECONDS` | Runs the war ahead at once. A day is 45 s; mornings take the first card |
 | `state` | Day, tray, and everyone's troops and buildings |

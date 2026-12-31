@@ -23,6 +23,7 @@ function absorb(s, view) {
   for (const e of s.ev) {
     if (!view.calm) {
       if (e.k === 'duel') { lunge.set(e.a[3], [now, e.ux, e.uy]); lunge.set(e.b[3], [now, -e.ux, -e.uy]); }
+      else if (e.k === 'fire') { const d = Math.hypot(e.u - e.x, e.v - e.y) || 1; lunge.set(e.id, [now, (e.x - e.u) / d, (e.y - e.v) / d]); }
       else if (e.k === 'hit') rattle.set(e.id, now); else if (e.k === 'spawn') beat.set(e.id, now);
     }
     if (e.k === 'duel') { // one pair of dice to a patch of ground, or a melee vanishes under them. Of those rolled at once, golden ones are shown first
@@ -33,14 +34,17 @@ function absorb(s, view) {
     else if (e.k === 'take' || e.k === 'break' || e.k === 'build') fx.push({ ...e, t: now, d: e.k === 'take' ? 0.9 : 0.5 });
     else if (e.k === 'stand' && e.on) fx.push({ ...e, t: now, d: 1 });
     else if (e.k === 'boom' || e.k === 'open') fx.push({ ...e, t: now, d: e.k === 'boom' ? 0.8 : 1.6 });
+    else if (e.k === 'fire') fx.push({ ...e, t: now, d: 0.55 });
+    else if (e.k === 'dent') { if (fx.length < 200) fx.push({ ...e, t: now, d: 0.25 }); }
+    else if (e.k === 'wreck' || e.k === 'tank') fx.push({ ...e, t: now, d: e.k === 'wreck' ? 4 : 0.9 });
     else if (e.k === 'turn') fx.push({ ...e, t: now, d: 0.7 });
     else if (e.k === 'out') fx.push({ ...e, o: e.by, t: now, d: 1.5 });
     // Weight: how hard the ground shakes, less when it is somebody else's trouble off screen.
     if (view.me === null && !view.eye || view.calm || e.x === undefined) continue;
     const seen = Math.abs(e.x - view.cam.x) < view.W / 2 / view.cam.z + 80 && Math.abs(e.y - view.cam.y) < view.H / 2 / view.cam.z + 80, mine = e.o === view.me || e.was === view.me;
-    const hit = e.k === 'out' ? 16 : e.k === 'boom' ? 11 : e.k === 'take' && e.b === 'base' ? 12 : e.k === 'take' && mine ? 4 : e.k === 'break' ? 2 : 0;
+    const hit = e.k === 'out' ? 16 : e.k === 'boom' ? 11 : e.k === 'wreck' ? 9 : e.k === 'fire' ? 1.5 : e.k === 'take' && e.b === 'base' ? 12 : e.k === 'take' && mine ? 4 : e.k === 'break' ? 2 : 0;
     if (hit) quake = Math.min(18, Math.max(quake, hit * (seen ? 1 : 0.25)));
-    if (e.k === 'take' && e.b === 'base' && seen || e.k === 'out') burst(e, e.k === 'out' ? 54 : 30, now);
+    if (e.k === 'take' && e.b === 'base' && seen || e.k === 'out') burst(e, e.k === 'out' ? 54 : 30, now); else if (e.k === 'wreck' && seen) burst(e, 18, now);
   }
 }
 let quake = 0, was = 0;
@@ -58,6 +62,7 @@ const PIECES = {
   barracks: { body: 'M-23 15V-4L0 -17L23 -4V15Z', gap: 'M-17 12V4A4 4 0 0 1 -9 4V12ZM-4 12V4A4 4 0 0 1 4 4V12ZM9 12V4A4 4 0 0 1 17 4V12Z' }, // a long hall with three doors
   castle:   { body: 'M-19 18V-18H-14.5V-8.5H-2.2V-18H2.2V-8.5H14.5V-18H19V18Z', gap: 'M-6.5 15V7A6.5 6.5 0 0 1 6.5 7V15Z' },
   wall:     { body: 'M-22 -13H22V13H-22Z', line: 'M-22 0H22M-7 -13V0M9 -13V0M-14 0V13M1 0V13M15 0V13' },
+  tank:     { body: 'M-17 5H15A7.5 7.5 0 0 1 15 20H-17A7.5 7.5 0 0 1 -17 5ZM-20 5V-3H-13V-9Q-13 -14 -8 -14H4Q7 -14 8.5 -12H26V-3H16L20 5Z', gap: 'M-17.5 12.5A3 3 0 1 1 -11.5 12.5A3 3 0 1 1 -17.5 12.5ZM-4 12.5A3 3 0 1 1 2 12.5A3 3 0 1 1 -4 12.5ZM9.5 12.5A3 3 0 1 1 15.5 12.5A3 3 0 1 1 9.5 12.5Z' }, // from the side: on the map it is seen from above, see `tank`
   strike:   { body: 'M0 -10L-10 -14V-24L0 -19L10 -24V-14ZM0 22C-6 22 -11 12 -11 4C-11 -4 -7 -11 0 -11C7 -11 11 -4 11 4C11 12 6 22 0 22Z', shine: 'M-5 4Q-5 -1 -2.5 -4', turn: 35 }, // a falling bomb
   // Places and things of the campaign (`look` in campaign.js says what wears which, or shows it beside a task). `size` is how much bigger they are on the map, `label` where the contents are drawn.
   post:     { size: 1.3, body: 'M-15 19V1H-22L0 -21L5 -16V-22H12V-9L22 1H15V19Z', gap: 'M-6.5 16V5A6.5 6.5 0 0 1 6.5 5V16Z', line: 'M2.5 9V10' }, // a cottage that is mostly door
@@ -68,6 +73,7 @@ const PIECES = {
   tower:    { size: 1.7, body: 'M-13 20L-9.5 -10H-14V-23H-8V-18.5H-3V-23H3V-18.5H8V-23H14V-10H9.5L13 20Z', gap: 'M-4 17V11A4 4 0 0 1 4 11V17ZM-2 1V-4A2 2 0 0 1 2 -4V1Z' },
   manor:    { size: 1.35, body: 'M-25 19V0L-16.5 -11L-9.5 -2V-11L0 -22L9.5 -11V-2L16.5 -11L25 0V19Z', gap: 'M-4 16V9A4 4 0 0 1 4 9V16ZM-3 -3V-10H3V-3ZM-19 11V4H-14V11ZM14 11V4H19V11Z' },
   gate:     { size: 1.7, body: 'M-25 20V-21H-20.5V-15.5H-15.5V-21H-11V-9H11V-21H15.5V-15.5H20.5V-21H25V20Z', gap: 'M-7.5 17V4A7.5 7.5 0 0 1 7.5 4V17Z', line: 'M-2.6 -2V17M2.6 -2V17M-7 4H7M-7 10.5H7' }, // with its portcullis down
+  garage:   { size: 1.6, body: 'M-24 20V-8Q0 -30 24 -8V20Z', gap: 'M-15 17V-3H15V17Z', line: 'M-15 4H15M-15 10.5H15' }, // a round roof over a roller door
   coach:    { size: 1.55, body: 'M-19 -13Q-19 -19 -13 -19H13Q19 -19 19 -13V6H23V11H-23V6H-19ZM-18 16A5 5 0 1 1 -8 16A5 5 0 1 1 -18 16ZM8 16A5 5 0 1 1 18 16A5 5 0 1 1 8 16Z', gap: 'M-13 -13H13V3H-13Z', line: 'M-13 -13L0 -4L13 -13' }, // the mail
   crown:    { body: 'M-19 14L-23 -11L-11 -1L0 -18L11 -1L23 -11L19 14Z', line: 'M-18 7H18' }, // this and the wagon are only shown beside a task
   // The tricks for a whole war (PERKS in main.js), of which the wagon below is another
@@ -117,6 +123,15 @@ function building(g, k, x, y, fill, P, scale = 1) {
   g.save(); g.translate(x, y); g.scale(scale, scale); g.lineJoin = g.lineCap = 'round';
   g.fillStyle = fill; g.fill(body); g.lineWidth = 6 / n; g.strokeStyle = P.ink; g.stroke(body);
   g.fillStyle = P.paper; g.fill(gap); g.lineWidth = 4 / n; g.stroke(line); g.restore();
+}
+// A tank on the map: tracks along its sides, and a gun that turns by itself. An arc round it shows what is left once it has been hit.
+function tank(g, x, y, a, aim, k, fill, edge, P) {
+  g.save(); g.translate(x, y); g.scale(k, k); g.save(); g.rotate(a); g.lineJoin = 'round';
+  if (edge) { g.strokeStyle = edge; g.lineWidth = 11; g.beginPath(); g.roundRect(-15, -13, 30, 26, 4); g.stroke(); }
+  g.fillStyle = P.ink; g.beginPath(); g.roundRect(-17, -14.5, 34, 29, 5); g.fill(); g.strokeStyle = P.paper; g.lineWidth = 1.6; g.globalAlpha *= 0.55; g.beginPath(); for (let i = -12; i <= 12; i += 6) { g.moveTo(i, -13); g.lineTo(i, -10); g.moveTo(i, 10); g.lineTo(i, 13); } g.stroke(); g.globalAlpha /= 0.55;
+  g.fillStyle = fill; g.beginPath(); g.roundRect(-14, -8.5, 28, 17, 2.5); g.fill(); g.restore();
+  g.rotate(aim); g.strokeStyle = P.ink; g.lineWidth = 8; g.lineCap = 'butt'; g.beginPath(); g.moveTo(0, 0); g.lineTo(25, 0); g.stroke(); g.fillStyle = P.ink; g.beginPath(); g.arc(0, 0, 9.5, 0, TAU); g.fill();
+  g.fillStyle = g.strokeStyle = fill; g.lineWidth = 3; g.beginPath(); g.moveTo(5, 0); g.lineTo(23, 0); g.stroke(); g.beginPath(); g.arc(0, 0, 6.5, 0, TAU); g.fill(); g.restore();
 }
 // A tower going up inside its scaffolding. k: how much of it stands
 function site(g, { at: [x, y], k }, fill, P) {
@@ -407,12 +422,12 @@ function draw(g, s, view) {
 
   // Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
   // Rivals in a forest are left out until one of ours is close. Someone already beaten sees everything, and a screen that only watches all but an ambush (lurk).
-  const spy = view.me !== null && s.over === null && s.players[view.me].alive, L = view.lerp, sides = s.players.map(() => []), troops = [];
+  const spy = view.me !== null && s.over === null && s.players[view.me].alive, L = view.lerp, sides = s.players.map(() => []), troops = [], tanks = [];
   for (const t of s.troops) {
     let x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L; if (!on(x, y, 30)) { age(t, now); continue; } if (spy && Sim.hidden(s, t, view.me) || view.lurk?.has(t.id)) continue;
     const l = lunge.size && lunge.get(t.id); if (l) { const u = (now - l[0]) / 0.26, push = u < 0.35 ? 6 * u / 0.35 : 6 * (1 - u) / 0.65; x += push * l[1]; y += push * l[2]; }
     let r = 1; if (!view.calm) { const a = age(t, now), h = now - (hops.get(t) ?? -9); r = (a < 0.28 ? Math.max(0.05, back(a / 0.28)) : 1) * (h > 0 && h < 0.24 ? 1 + 0.38 * Math.sin(h / 0.24 * Math.PI) : 1); }
-    const q = { t, x, y, r }; troops.push(q); sides[t.o].push(q);
+    const q = { t, x, y, r }; if (t.hp) { tanks.push(q); continue; } troops.push(q); sides[t.o].push(q);
   }
   const discs = (list, r, c) => { g.fillStyle = c; for (const q of list) { g.beginPath(); g.arc(q.x, q.y, r * q.r, 0, TAU); g.fill(); } };
   if (view.sel.size) discs(troops.filter(q => view.sel.has(q.t.id)), 9, P.ink);
@@ -425,6 +440,22 @@ function draw(g, s, view) {
   }
   for (const p of s.players) discs(sides[p.id], 6.4, C(p.id));
   if (z > 0.55) { g.fillStyle = '#fff'; for (const { t, x, y } of troops) { g.beginPath(); g.arc(x + Math.cos(t.a) * 2.9, y + Math.sin(t.a) * 2.9, 1.9, 0, TAU); g.fill(); } }
+
+  // How far a tank reaches is always on the map, so that it can be parked behind the fight, or kept clear of. Where yours is going, or would go if you let go now, stands a pale copy
+  // of it with the reach it will have there, and its gun on the nearest rival. Nothing here may look like a sight: a player picks a place, never a target.
+  const gun = (x, y, c, line, fill, w = 3) => { const R = RULES.tank.range; if (!on(x, y, R)) return; g.beginPath(); g.arc(x, y, R, 0, TAU); if (fill) { g.globalAlpha = fill; g.fillStyle = c; g.fill(); } g.globalAlpha = line; g.strokeStyle = c; g.lineWidth = w; g.setLineDash([3, 10]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; };
+  const post = (x, y, from, way, strong) => { const c = C(view.me), R = RULES.tank.range, k = Math.max(1, Math.min(1.7, 0.5 / z)), p = way[way.length - 1], turn = Math.atan2(y - p[1], x - p[0]); let near = null, d = R;
+    g.strokeStyle = c; g.globalAlpha = strong ? 0.8 : 0.5; g.lineWidth = 4 * Math.max(1, 0.6 / z); g.setLineDash([12, 10]); g.beginPath(); g.moveTo(from[0], from[1]); for (const q of way.slice(1)) g.lineTo(q[0], q[1]); g.lineTo(x, y); g.stroke(); g.setLineDash([]); gun(x, y, c, strong ? 1 : 0.75, strong ? 0.16 : 0.08, strong ? 5 : 3);
+    for (const q of [...troops, ...tanks]) { if (Sim.ally(s, q.t.o, view.me)) continue; const e = Math.hypot(q.t.x - x, q.t.y - y); if (e >= R) continue; if (e < d) { d = e; near = q; } if (strong) { g.strokeStyle = P.ink; g.lineWidth = 2.5; g.beginPath(); g.arc(q.x, q.y, q.t.hp ? 25 : 10.5, 0, TAU); g.stroke(); } }
+    g.globalAlpha = strong ? 0.8 : 0.5; tank(g, x, y, turn, near ? Math.atan2(near.y - y, near.x - x) : turn, k, c, strong ? P.paper : null, P); g.globalAlpha = 1; };
+  for (const t of s.troops) { if (!t.hp || spy && Sim.hidden(s, t, view.me) || view.lurk?.has(t.id)) continue; const x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L, own = t.o === view.me || mate(t.o), sel = view.sel.has(t.id), off = t.o === view.me && (t.moving || sel && view.park);
+    gun(x, y, C(t.o), off ? 0.3 : sel ? 0.9 : own ? 0.55 : 0.4, off || !own ? 0 : sel ? 0.1 : 0.05, sel && !off ? 4 : 3);
+    if (t.o !== view.me) continue; if (sel && view.park) post(view.park.x, view.park.y, [x, y], [[x, y]], true); else if (t.moving) post(t.tx, t.ty, [x, y], [[x, y], ...(t.wp || [])], false); }
+  for (const { t, x, y, r } of tanks) {
+    const full = RULES.tank.hp, sel = view.sel.has(t.id), power = Sim.sieging(s, t.o), k = r * Math.max(1, Math.min(1.7, 0.5 / z)); g.globalAlpha = 1;
+    g.fillStyle = '#000'; g.globalAlpha = P.shade * 1.3; g.save(); g.translate(x + 4, y + 6); g.rotate(t.a); g.beginPath(); g.roundRect(-17 * k, -14.5 * k, 34 * k, 29 * k, 5); g.fill(); g.restore(); g.globalAlpha = 1;
+    tank(g, x, y, t.a, t.aim, k, C(t.o), sel ? P.ink : power ? GOLD : mate(t.o) ? C(view.me) : null, P); if (sel) tank(g, x, y, t.a, t.aim, k * 0.97, C(t.o), P.paper, P);
+    if (t.hp < full) { g.lineCap = 'butt'; for (const [w, c] of [[8, P.ink], [4, t.hp < full * 0.34 ? P.no : P.paper]]) { g.strokeStyle = c; g.lineWidth = w; const e = w === 8 ? 0.06 : 0; g.beginPath(); g.arc(x, y, 27 * k, -TAU / 4 - e, -TAU / 4 + TAU * t.hp / full + e); g.stroke(); } g.lineCap = 'round'; } }
 
   // Airstrikes on their way in, for everyone to see
   for (const m of s.bombs || []) { const u = Math.max(0, (m.at - s.t) / RULES.strike.delay), R = RULES.strike.r, c = C(m.o);
@@ -448,6 +479,13 @@ function draw(g, s, view) {
       [[e.a, -8, A], [e.b, 8, B]].forEach(([d, dx, L], i) => { const k = e.w === i ? 1 + win : 1; g.globalAlpha = e.w >= 0 && e.w !== i ? fade * 0.55 : fade; g.save(); g.translate(e.x + dx, y); g.scale(k, k); if (e.trump && e.w === i) { g.fillStyle = GOLD; g.strokeStyle = P.ink; g.lineWidth = 1.5; g.beginPath(); g.roundRect(-10.5, -10.5, 21, 21, 6); g.fill(); g.stroke(); } die(g, 0, 0, d[1], L.c, L.on); g.restore(); }); g.globalAlpha = fade;
     } else if (e.k === 'die') { g.globalAlpha = 1 - u; g.strokeStyle = C(e.o); g.lineWidth = 3 * (1 - u) + 0.5; g.beginPath(); g.arc(e.x, e.y, 6 + u * 11, 0, TAU); g.stroke(); }
     else if (e.k === 'hit') { g.globalAlpha = 0.5 * (1 - u); g.strokeStyle = P.ink; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, 9, 0, TAU); g.stroke(); }
+    else if (e.k === 'dent') { g.globalAlpha = 1 - u; g.strokeStyle = GOLD; g.lineWidth = 3; const a = e.id * 2.4 + e.t * 7; g.beginPath(); for (const i of [-0.5, 0, 0.5]) { g.moveTo(e.x + Math.cos(a + i) * 17, e.y + Math.sin(a + i) * 17); g.lineTo(e.x + Math.cos(a + i) * (20 + u * 10), e.y + Math.sin(a + i) * (20 + u * 10)); } g.stroke(); }
+    else if (e.k === 'fire') { const d = Math.hypot(e.u - e.x, e.v - e.y) || 1, ux = (e.u - e.x) / d, uy = (e.v - e.y) / d, R = RULES.tank.blast, m = Math.min(28, d * 0.6), fly = 0.2, q = 1 - (1 - Math.max(0, (u - fly) / (1 - fly))) ** 3; // a flash, a streak, and the ground it hits
+      if (u < 0.25) { g.globalAlpha = 1 - u * 4; g.fillStyle = GOLD; g.beginPath(); g.arc(e.x + ux * m, e.y + uy * m, 9, 0, TAU); g.fill(); }
+      if (u < 0.4) { const a = m + (d - m) * Math.max(0, u / fly - 0.6), b = m + (d - m) * Math.min(1, u / fly); g.globalAlpha = Math.min(1, (0.4 - u) * 5); g.strokeStyle = P.ink; g.lineWidth = 4; g.beginPath(); g.moveTo(e.x + ux * Math.min(a, b), e.y + uy * Math.min(a, b)); g.lineTo(e.x + ux * b, e.y + uy * b); g.stroke(); }
+      if (u > fly) { g.globalAlpha = (1 - q) * 0.7; g.fillStyle = C(e.o); g.beginPath(); g.arc(e.u, e.v, R * (0.5 + 0.5 * q), 0, TAU); g.fill(); g.globalAlpha = 1 - q; g.strokeStyle = P.ink; g.lineWidth = 5 * (1 - q) + 0.5; g.beginPath(); g.arc(e.u, e.v, R * (0.6 + 0.8 * q), 0, TAU); g.stroke(); } }
+    else if (e.k === 'wreck') { g.globalAlpha = Math.min(0.8, (1 - u) * 1.4); tank(g, e.x, e.y, e.id * 1.7, e.id * 1.7 + 0.9, 1, P.none, null, P); const b = u * e.d / 0.8; // what is left of it stays a moment
+      if (b < 1) { const q = 1 - (1 - b) ** 3; g.globalAlpha = 1 - b; g.fillStyle = C(e.o); g.beginPath(); g.arc(e.x, e.y, 18 + 44 * q, 0, TAU); g.fill(); g.strokeStyle = P.ink; g.lineWidth = 10 * (1 - b); g.beginPath(); g.arc(e.x, e.y, 24 + 80 * q, 0, TAU); g.stroke(); } }
     else if (e.k === 'bit') { const q = 1 - (1 - u) * (1 - u); g.globalAlpha = 1 - u; g.fillStyle = C(e.o); g.beginPath(); g.arc(e.x + e.vx * q * 0.7, e.y + e.vy * q * 0.7, e.r * (1 - u * 0.6), 0, TAU); g.fill(); }
     else if (e.k === 'turn') { g.globalAlpha = 1 - u; g.strokeStyle = C(e.o); g.lineWidth = 3; g.beginPath(); g.arc(e.x, e.y, 26 - 18 * u, 0, TAU); g.stroke(); }
     else if (e.k === 'boom') { const R = RULES.strike.r, q = 1 - (1 - u) ** 3; g.globalAlpha = (1 - u) * 0.75; g.fillStyle = C(e.o); g.beginPath(); g.arc(e.x, e.y, R * (0.4 + 0.75 * q), 0, TAU); g.fill();
@@ -472,10 +510,14 @@ function draw(g, s, view) {
     g.globalAlpha = 1;
   }
 
+  if (view.garage) for (const b of s.structs) if (b.k === 'base' && b.o === view.me) { // a tank in hand: these are the places it can leave from
+    const u = view.calm ? 0 : Math.sin(now * 5) * 4; for (const [w, c] of [[11, P.ink], [6, C(view.me)]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(b.x, b.y, 48 + u, 0, TAU); g.stroke(); } }
   // Something about to be built
   const G = view.ghost;
   if (G && G.k !== 'wall' && G.x !== undefined) {
     const R = RULES[G.k], c = G.why ? P.no : C(view.me);
+    if (G.k === 'tank') { const b = Sim.garage(s, view.me, G.x, G.y); if (b) { g.globalAlpha = 0.14; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, R.range, 0, TAU); g.fill(); } // how far it will reach
+      g.globalAlpha = G.why ? 0.45 : 0.95; building(g, 'tank', G.x, G.y - (b ? 46 : 6), G.why ? P.none : c, P); g.globalAlpha = 1; } else
     if (G.k === 'strike') { g.globalAlpha = 0.22; g.fillStyle = c; g.beginPath(); g.arc(G.x, G.y, R.r, 0, TAU); g.fill(); g.globalAlpha = 1; g.strokeStyle = c; g.lineWidth = 4; g.stroke(); prize(g, 'aim', G.x, G.y, 26, c); } else {
     g.globalAlpha = 0.14; g.fillStyle = c; g.beginPath(); g.arc(G.x, G.y, R.aura || R.attackRadius, 0, TAU); g.fill();
     g.globalAlpha = G.why ? 0.45 : 0.9; building(g, G.k, G.x, G.y, G.why ? P.none : c, P); g.globalAlpha = 1; }
@@ -495,7 +537,7 @@ function draw(g, s, view) {
   if (view.names) for (const p of s.players) { const name = view.names[p.id]; if (!name || p.id === view.me || !p.alive) continue;
     const homes = s.structs.filter(b => b.k === 'base' && b.o === p.id && on(b.x, b.y, 0)), k = W <= 640 ? 0.66 : Math.max(0.72, Math.min(1, z / 0.7)), at = (x, y) => { g.save(); g.translate(x, y); g.scale(k, k); label(g, name, 0, 0, LINES[p.color].c, LINES[p.color].on, 0); g.restore(); };
     for (const b of homes) at(sx(b.x), sy(b.y + RULES.base.r + 8) + 16 * k);
-    const q = homes.length ? null : bearer(p.id, sides[p.id].filter(q => on(q.x, q.y, 0))); if (q) at(sx(q.x), sy(q.y - 12) - 16 * k); }
+    const q = homes.length ? null : bearer(p.id, [...sides[p.id], ...tanks.filter(q => q.t.o === p.id)].filter(q => on(q.x, q.y, 0))); if (q) at(sx(q.x), sy(q.y - 12) - 16 * k); }
   if (G && G.why && G.sx !== undefined) label(g, G.why, G.sx, G.sy - 48, P.no, '#fff', W);
   const h = view.touch; // something under the finger from the first moment
   if (h && !view.gather) { const u = Math.min(1, (now - h.t) / 0.17); g.globalAlpha = 0.35 * u; g.strokeStyle = C(view.me); g.lineWidth = 4; g.beginPath(); g.arc(h.x, h.y, 44 - 28 * u, 0, TAU); g.stroke(); g.globalAlpha = 1; }

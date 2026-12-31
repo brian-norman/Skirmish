@@ -13,7 +13,7 @@ const hyp = (x, y) => Math.sqrt(x * x + y * y), clamp = (v, lo, hi) => Math.max(
 // ---- the scout ------------------------------------------------------------------
 const LAND = new Set(['river', 'woods', 'hills', 'bridges', 'coast', 'lakes']); // never changes, so the copy shares it, and with it all that sim.js has worked out about it
 function copy(to, s) { for (const k in s) to[k] = LAND.has(k) ? s[k] : k === 'ev' ? [] : JSON.parse(JSON.stringify(s[k])); return to; }
-const KEEP = new Set(['duel', 'die', 'break', 'take', 'out', 'over', 'boom', 'open', 'haul', 'turn']);
+const KEEP = new Set(['duel', 'die', 'break', 'take', 'out', 'over', 'boom', 'open', 'haul', 'turn', 'fire', 'wreck']);
 function scout(D, s, o) {
   if (s.over !== null) { D.ahead = []; return; }
   if (!D.trip) { if (o.now - D.back < REST) return; D.copy = copy(D.copy || {}, s); D.trip = []; D.left = AHEAD / STEP; }
@@ -35,9 +35,9 @@ function lurkers(s) {
 
 // ---- scenes ----------------------------------------------------------------------
 // What an event is worth. Small ones add up slowly, so that a great melee does not outshine the fall of a player; big ones count in full.
-const SMALL = { duel: 0.6, die: 1.2, hit: 0.1, break: 1.5, turn: 1.5, build: 0.4 };
-const big = e => e.k === 'out' ? 150 : e.k === 'over' ? 170 : e.k === 'boom' ? 28 : e.k === 'aim' ? 14 : e.k === 'haul' ? 9 : e.k === 'drop' ? e.kind === 'siege' ? 14 : 4 : e.k === 'open' ? { siege: 34, wagon: 18 }[e.kind] || 11 : e.k === 'take' ? e.b === 'base' ? 55 : e.was < 0 ? 5 : 15 : e.k === 'stand' ? 14 : 0;
-const sides = e => e.k === 'duel' ? [e.a[0], e.b[0]] : e.k === 'out' ? [e.by, e.who] : e.k === 'take' ? [e.o, e.was] : [e.o, e.from ?? -1];
+const SMALL = { duel: 0.6, die: 1.2, hit: 0.1, break: 1.5, turn: 1.5, build: 0.4, fire: 1.5, dent: 0.4 };
+const big = e => e.k === 'out' ? 150 : e.k === 'over' ? 170 : e.k === 'boom' ? 28 : e.k === 'wreck' ? 24 : e.k === 'tank' ? 10 : e.k === 'aim' ? 14 : e.k === 'haul' ? 9 : e.k === 'drop' ? e.kind === 'siege' ? 14 : 4 : e.k === 'open' ? { siege: 34, wagon: 18 }[e.kind] || 11 : e.k === 'take' ? e.b === 'base' ? 55 : e.was < 0 ? 5 : 15 : e.k === 'stand' ? 14 : 0;
+const sides = e => e.k === 'duel' ? [e.a[0], e.b[0]] : e.k === 'out' ? [e.by, e.who] : e.k === 'take' ? [e.o, e.was] : e.k === 'wreck' ? [e.o, e.by] : e.k === 'fire' ? [e.o, e.foe] : [e.o, e.from ?? -1];
 const homes = (s, o) => s.structs.reduce((n, b) => n + (b.k === 'base' && b.o === o), 0);
 function scenes(D, s, lurk) {
   const cells = new Map(), put = (x, y, small, large, who, r = 0) => { if (!Number.isFinite(x)) return; const k = Math.floor(x / CELL) * 1000 + Math.floor(y / CELL); let c = cells.get(k); if (!c) cells.set(k, c = { i: Math.floor(x / CELL), j: Math.floor(y / CELL), small: 0, large: 0, w: 0, x: 0, y: 0, r: 0, who: new Map() });
@@ -116,6 +116,8 @@ function listen(D, s, o) {
     else if (e.k === 'take' && e.b === 'base' && e.was >= 0) { if (s.players[e.was].alive) beat(D, 'base', 8, { a: e.o, b: e.was }); }
     else if (e.k === 'take') { if (e.prize) beat(D, 'prize', 5, { a: e.o, b: e.was, n: e.prize }); else if (inSight(D, o, e.x, e.y) && once(D, 'take', 9, o.now)) beat(D, e.was < 0 ? 'grey' : 'post', e.was < 0 ? 1 : 3, { a: e.o, b: e.was }); }
     else if (e.k === 'aim') beat(D, 'aim', 6, { a: e.o }); else if (e.k === 'boom') { if (dead > 3) beat(D, 'boom', 7, { a: e.o, n: dead }); }
+    else if (e.k === 'tank') { if (once(D, 'tank', 20, o.now)) beat(D, 'tank', 4, { a: e.o }); } else if (e.k === 'wreck') beat(D, 'wreck', 6, { a: e.o, b: e.by });
+    else if (e.k === 'fire') { if (e.n > 2 && inSight(D, o, e.u, e.v) && once(D, 'shell', 14, o.now)) beat(D, 'shell', 5, { a: e.o, n: e.n }); }
     else if (e.k === 'drop') { if (e.kind === 'siege') beat(D, 'siege', 6); else if (once(D, 'drop', 25, o.now)) beat(D, e.kind === 'wagon' ? 'wagon' : 'crate', 2); }
     else if (e.k === 'open') { if (e.kind === 'siege') beat(D, 'power', 7, { a: e.o }); else if (e.kind === 'turncoat' && e.n) beat(D, 'turncoat', 5, { a: e.o, b: e.from, n: e.n }); else if (e.kind === 'wagon') beat(D, 'home', 4, { a: e.o, n: e.n }); else if (inSight(D, o, e.x, e.y)) beat(D, 'open', 3, { a: e.o }); }
     else if (e.k === 'haul') { if (e.was >= 0 && !ally(s, e.was, e.o)) beat(D, 'robbed', 5, { a: e.o, b: e.was }); }

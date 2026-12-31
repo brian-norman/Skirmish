@@ -3,7 +3,7 @@
 // Without a STATS binding (previews, a copy with no database) reports are dropped. npm run dev uses a local database.
 // Columns added since the first version. A table from before gets them by itself, the first time a report needs one.
 //   gave: conceded. seconds: how long the war had run, in the game's own time. played: real seconds spent on it. quiet: seconds in lulls of 15 or more
-//   foes: rival sides still standing. map: shape,climate. picks: morning cards in pairs of letters, taken then left (b, c, w, s)
+//   foes: rival sides still standing. map: shape,climate. picks: morning cards in pairs of letters, taken then left (b, c, w, s, t)
 //   device: phone, tablet or desktop, as the browser sees itself (public/stats.js)
 //   tempers: who each rival was, in the order of the story: a temper, a campaign character or "person". beat: which of them took this person's base
 //   two: when a war of three or more came down to this person and one rival, seconds.own troops.troops of that rival
@@ -26,7 +26,7 @@ const id = v => typeof v === 'string' && /^[a-z0-9]{8,32}$/.test(v), int = (v, l
 
 function sofar(q) { // the part about how it went, or null if it makes no sense
   const text = (v, like) => typeof v === 'string' && like.test(v);
-  if (typeof q !== 'object' || ![q.seconds, q.played, q.quiet].every(v => int(v, 0, 1e6)) || !int(q.foes, 0, 7) || q.map != null && !text(q.map, /^[a-z]{1,12},[a-z]{1,12}$/) || !text(q.picks, /^([bcws]{2}){0,40}$/) || !text(q.story, /^[0-9a-z.,;]{0,3000}$/)) return null;
+  if (typeof q !== 'object' || ![q.seconds, q.played, q.quiet].every(v => int(v, 0, 1e6)) || !int(q.foes, 0, 7) || q.map != null && !text(q.map, /^[a-z]{1,12},[a-z]{1,12}$/) || !text(q.picks, /^([bcwst]{2}){0,40}$/) || !text(q.story, /^[0-9a-z.,;]{0,3000}$/)) return null;
   if (q.tempers != null && !text(q.tempers, /^[a-z]{1,12}(,[a-z]{1,12}){0,6}$/) || q.beat != null && !text(q.beat, /^[a-z]{1,12}$/) || q.two != null && !text(q.two, /^\d{1,6}\.\d{1,4}\.\d{1,4}$/) || q.acts != null && !int(q.acts, 0, 1e6) || q.stand != null && !text(q.stand, /^\d{1,4}\.\d{1,4}$/) || q.perk != null && !text(q.perk, /^[a-z]{1,12}(,[a-z]{1,12}){1,3}$/)) return null; // a page from before these were sent has none
   return [q.seconds, q.played, q.quiet, q.foes, q.map ?? null, q.picks, q.story];
 }

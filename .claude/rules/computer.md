@@ -14,6 +14,7 @@ The comments above `PLAIN`, `MINDS` and `TEMPERS` say what each setting does.
 
 - **Hard wins by judgement, never by extra troops.** It builds under its castles (`fort`), since an extra die turns an even fight into two to one.
 - **Thinking often is no advantage by itself.** Whatever `command` decides from who is *there*, and not from who is on the way, it orders again at every thought, so a faster thinker wastes more. `tally` is for that, and a new kind of order needs the same check.
+- **Tanks are led by `armour`,** one at a time and with an escort, and are never in `free`: sent along with an army they arrive long after it.
 - **Rules of the simulation that catch out orders:** meet a wagon where `Sim.whither` says it will be, never at `d.x`; ask `dryWay` before sending troops at something near; and never assume two sides are left in the endgame.
 
 ## Judging a change
