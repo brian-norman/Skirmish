@@ -6,9 +6,11 @@
 //   motion.ts, effect-list.ts    little movements that are only for show, and what fades on the map: when each began
 //   pieces/             drawing one piece, crate, die or label, wherever it goes. Their looks are in piece-looks.ts
 //   ground/             the ground, and the light and the night over it:
-//     tile-size.ts, scratch.ts    the tiles, and the canvases that are kept to work on
+//     tile-size.ts, tile-grid.ts, scratch.ts    how big the tiles are, where each goes, and the canvases that are kept to work on
+//     made-from.ts      whether what was worked out or painted still holds
 //     landforms.ts, countryside.ts, land.ts    hills, forests and the country round them
 //     outlines.ts, water.ts, bridge.ts    shores, water and what crosses it
+//     ground-kind.ts    what a piece of the ground holds, as most need far less work
 //     painter.ts        all of that together, for one piece of the ground
 //     sky.ts, lights.ts, castle-reach.ts, darkness.ts    the hour, what gives light, and night over a tile
 //     tiles.ts          keeping the tiles, and putting them on the screen

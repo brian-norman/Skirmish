@@ -1,3 +1,4 @@
+// The Postmaster's portrait.
 import type { Mood } from '../campaign/state.ts';
 import { dot, GOLD, INK, PAPER, path } from './drawing.ts';
 import type { Head } from './drawing.ts';

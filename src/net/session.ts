@@ -1,7 +1,7 @@
 // Where we are: which room, in which phase, and in which war. What the lobby needs besides is in lobby-state.ts.
 //
 // Whoever works on the war is given it, by one of the few who look here whether there is one: a word from the relay (relay-words.ts), a letter
-// (rescue.ts), the heartbeat (heartbeat.ts), or a call from main.ts (net.ts).
+// (rescue.ts), the heartbeat (heartbeat.ts), or a call from the page (net.ts).
 import type { PersonId, PresencePatch } from '../protocol.ts';
 import type { Peer, RelayApi, Room } from '../relay-client.ts';
 import { after } from './clock.ts';
@@ -27,6 +27,7 @@ interface Session {
   entry: number;
 }
 
+/** Where we are now. The files of net/ share it, and each field has only a few that write it. */
 export const session: Session = {
   status: 'idle',
   relay: null,
@@ -37,7 +38,7 @@ export const session: Session = {
   entry: 0,
 };
 
-/** Whom to tell. main.ts puts its own functions in the place of these. */
+/** Whom to tell. main/lobby.ts and main/online-war.ts put their own functions in the place of these. */
 export const callbacks: Callbacks = {
   change() {},
   start() {},

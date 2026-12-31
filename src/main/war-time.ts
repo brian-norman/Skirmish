@@ -11,11 +11,9 @@ import { $ } from './elements.ts';
 import { showMorning } from './morning.ts';
 import { updateOnlineWar } from './online-war.ts';
 import { learning, session, view } from './state.ts';
+import { TIP_TAKE } from './note-list.ts';
 import { finishTip } from './tips.ts';
 import { STEP_SECONDS } from './war.ts';
-
-/** The place of `TIPS` that is done by taking a building. */
-const TIP_TAKE = 3;
 
 /** A war alone holds its breath at big moments: for so many seconds, at this share of its speed. */
 const BREATH_SECONDS = 0.4;

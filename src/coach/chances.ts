@@ -66,6 +66,7 @@ export const isTheirBaseFalling = (s: State) =>
   s.structs.some((struct) => struct.k === 'base' && struct.o === FOE && struct.capBy === ME);
 /** A crate or wagon, but not the siege crate. */
 export const supplyCrate = (s: State) => s.drops.find((drop) => drop.k !== 'siege');
+/** The siege crate, if one is lying there or on its way down. */
 export const siegeCrate = (s: State) => s.drops.find((drop) => drop.k === 'siege');
 /** The grey building nearest to your base that nobody is taking. */
 export const nearestGrey = (s: State) =>
@@ -134,6 +135,7 @@ function lead(s: State) {
 
 // ---- what is in the tray -----------------------------------------------------------
 
+/** Whether you have one of these in the tray. */
 export const hasPiece = (piece: Piece) => (s: State) => s.players[ME].inv[piece] > 0;
 /** Whether you have put one on the map since the cue came up. */
 export const hasPlaced =

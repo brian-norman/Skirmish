@@ -23,6 +23,7 @@ function song(name: SongName): Song {
   return { ...sheet, chords: readChords(sheet.chords), tune: readTune(sheet.tune), name };
 }
 
+/** Every piece there is. */
 export const SONGS: Record<SongName, Song> = {
   march: song('march'),
   ride: song('ride'),

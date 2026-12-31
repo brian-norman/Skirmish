@@ -4,7 +4,7 @@ import type { MissionWar, PlayerId, Point, State } from '../../sim/types.ts';
 import { endMission } from '../ending.ts';
 import { lengthOf } from '../geometry.ts';
 import { weOwnBuildingAt } from '../holdings.ts';
-import { layFloodedRiver } from '../maps/flooded-river.ts';
+import { layFloodedRiver, MASON_BASE, PLAYER_BASE } from '../maps/flooded-river.ts';
 import { wallArc, addBarracks, addBase, addCrowd, addWalls } from '../maps/settlements.ts';
 import { blankMission } from '../maps/start.ts';
 import { once } from '../notes.ts';
@@ -28,8 +28,6 @@ const MAJOR = FIRST_PAL;
 const DUCHESS = FIRST_PAL + 1;
 
 const MAJOR_BASE: Point = [200, 330];
-const PLAYER_BASE: Point = [210, 720];
-const MASON_BASE: Point = [1490, 540];
 /** Two grey barracks on the player's side of the river. */
 const NORTH_BARRACKS: Point = [520, 220];
 const SOUTH_BARRACKS: Point = [470, 900];

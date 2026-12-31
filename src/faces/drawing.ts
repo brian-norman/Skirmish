@@ -15,6 +15,7 @@ export interface Head {
   draw(own: string, mood: Mood): string[];
 }
 
+/** The three colours that everybody has in their portrait: the lines, whatever is white, and whatever is gold. */
 export const INK = '#1d1d1b';
 export const PAPER = '#ffffff';
 export const GOLD = '#f5b50a';

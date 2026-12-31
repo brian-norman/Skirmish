@@ -2,7 +2,16 @@
 // Once a war begins it also keeps its clock, so that no player's phone has to.
 // It knows nothing about the game, stores nothing and logs nothing. (Anonymous numbers about wars go to stats.ts.)
 //
-// This file is where every request comes in. All that happens in a room is in room.ts, and the clock of a war in war.ts.
+// This file is where every request comes in. Each of the others runs only what stands above it:
+//   types.ts            what only the server has. What is said between it and the pages is in src/protocol.ts
+//   checks.ts           looking at values that can be anything
+//   requests.ts         what a request says before anything is done with it
+//   rate-limit.ts, messages.ts    how much one connection may send, and reading it
+//   claims.ts           who has the most of a war that was forgotten
+//   war.ts              the clock of one war
+//   room.ts             all that happens in one room
+//   stat-table.ts, stat-report.ts, stats.ts    the statistics: their table, checking a report, and storing it
+//   queries.sql         questions to ask that table
 import { connectionLimitKey, isFromOwnPage, roomCodeIn } from './requests.ts';
 import { answerReport } from './stats.ts';
 import type { Env } from './types.ts';
@@ -24,6 +33,7 @@ async function enterRoom(code: string, request: Request, env: Env, url: URL): Pr
   return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
 }
 
+/** The Worker itself. */
 export default {
   /** Cloudflare calls this for the paths in `run_worker_first` of wrangler.jsonc, and for those that are no file of the game. */
   async fetch(request, env) {

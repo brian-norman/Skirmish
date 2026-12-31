@@ -20,10 +20,10 @@ export interface Prefs {
   /** For a single war: how many rivals, and how well those play. */
   rivals: number;
   level: Level;
-  /** Which of `TIPS` comes next. 99 when they want no more. */
+  /** Which of `TIPS` comes next. `NO_MORE_TIPS` in storage.ts when they want no more. */
   tips: number;
   sound: boolean;
-  /** 1 after the basics of the first war, 2 after the practice map. */
+  /** What they have learnt: 0 at first, then `LEARNT_BASICS` and `LEARNT_ALL` in menu-choices.ts. */
   learnt: number;
   /** Wars started. */
   wars: number;
@@ -72,6 +72,7 @@ export interface Saves {
   /** The missions that are won, and on which day of the war each was. */
   'skirmish.campaign': Won;
 }
+/** The missions that are won, and when. */
 export type Won = { [Id in MissionId]?: { day: number } };
 
 // ---- what is going on ------------------------------------------------------------------
@@ -194,8 +195,8 @@ export interface CardOnScreen {
   since?: number;
   /** What it says. Missing before the first. */
   said?: string;
-  /** It only explains, so it stays until there was time to read it. 0 is no. */
-  plain?: boolean | number;
+  /** It only explains, so it stays until there was time to read it. */
+  plain?: boolean;
   /** For how many seconds it could be read so far. Missing until it says something. */
   had?: number;
   /** When `had` was last added to. */
@@ -285,4 +286,5 @@ export interface TrayPress extends Stroke, Drawing {
   sy?: undefined;
   mode?: undefined;
 }
+/** What a finger or the mouse went down on, for as long as it is down. */
 export type Press = MapPress | TrayPress;

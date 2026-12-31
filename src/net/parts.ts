@@ -15,4 +15,5 @@ interface Parts {
   Sim: Pick<typeof Sim, 'apply' | 'choose' | 'fit' | 'mark' | 'step'>;
 }
 
+/** What is played with, unless a test puts something else in its place. */
 export const parts: Parts = { AI, Relay, Sim };

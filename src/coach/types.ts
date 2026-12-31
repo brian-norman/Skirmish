@@ -5,7 +5,7 @@ import type { CoachedWar, CoachNotes, Inventory, Piece, Point } from '../sim/typ
 /** Something that a card points at on the map. */
 export type Mark = RingMark | LineMark;
 
-/** The lines that explain a thing the first time somebody meets it, by what they are about: the keys of `NOTES` in main.ts. */
+/** The lines that explain a thing the first time somebody meets it, by what they are about: the keys of `NOTES` in main/note-list.ts. */
 export type NoteId =
   | 'wood'
   | 'hill'
@@ -77,6 +77,7 @@ export interface Card {
   note?: NoteId;
 }
 
+/** The five basics, in the order in which they are taught. */
 export type BasicId = 'gather' | 'send' | 'hold' | 'build' | 'look';
 /** One of the five basics, which come first and in order. */
 export interface Basic extends Card {
@@ -107,6 +108,7 @@ export type PlaceCueId =
   | 'hill';
 /** The cues that point at a line. */
 export type LineCueId = 'raid';
+/** Every cue. */
 export type CueId = PlaceCueId | LineCueId;
 
 /** A prompt of the war itself, which comes up when there is something to use it on. */
@@ -139,7 +141,9 @@ interface WrittenCue<Id extends CueId, Spot extends NonNullable<CoachNotes['at']
   done(view: CueView<Spot>): boolean;
   say(view: CueView<Spot>): string;
 }
+/** A cue about one place. */
 export type PlaceCue = WrittenCue<PlaceCueId, Point>;
+/** A cue about a line from one place to another. */
 export type LineCue = WrittenCue<LineCueId, [Point, Point]>;
 
 /** What `build` can be told about the first war. */

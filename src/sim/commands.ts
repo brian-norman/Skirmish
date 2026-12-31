@@ -1,12 +1,12 @@
 // What players can do. The only way for a person, a computer or the network to change a war.
 import { emit } from './events.ts';
-import { cos, lengthOf, sin } from './exact-math.ts';
+import { cos, GOLDEN_ANGLE, lengthOf, sin } from './exact-math.ts';
 import { ashore } from './ground/deep-water.ts';
 import { setRoute } from './ground/ways.ts';
 import { concede } from './phases/knock-out.ts';
 import { blockedAt, offMap, structAt, wallBlockedAt } from './placement.ts';
 import { RULES } from './rules.ts';
-import { addStruct, addWall } from './things.ts';
+import { addStruct, addWall, FURTHEST } from './things.ts';
 import type {
   Bomb,
   OrderResult,
@@ -20,17 +20,12 @@ import type {
   Wall,
 } from './types.ts';
 
-/** `Troop.best` at the start of a stretch: further than any way, so that the first look at it finds it nearer. */
-const FURTHEST = 1e9;
-
 /** How near the edge of the map troops can be sent, in map units. */
 const EDGE = 8;
 /** How far from the rim of a building the first troops sent there stand, in map units. */
 const ROOM_ROUND_BUILDING = 10;
 /** The ground each troop takes up in the disc they fan out in: the square of its radius grows by this much with everyone in it. */
 const DISC_GROWTH = 58;
-/** From each troop to the next they turn by this much, in radians. It is the golden angle, by which seeds sit evenly in a sunflower. */
-const GOLDEN_ANGLE = 2.39996;
 
 /** No number that is sent may be larger than this. It is far more than the side of any map. */
 const LARGEST_NUMBER = 1e5;

@@ -1,9 +1,9 @@
+// The Beekeeper's portrait.
 import type { Mood } from '../campaign/state.ts';
 import { both, dot, GOLD, INK, PAPER, path, placed } from './drawing.ts';
 import type { Head, Side } from './drawing.ts';
-import { twinBrow, twinEye, twinMouth, TWINS_NOSE } from './features.ts';
+import { twinBrow, twinEye, twinMouth, TWINS_NOSE, TWINS_SKIN } from './features.ts';
 
-const SKIN = '#b5764f';
 const STRAW = '#ecd9a0';
 const HAIR = '#4a2a1c';
 const HAIR_SHINE = '#7d4c30';
@@ -22,10 +22,10 @@ const curls = both((side) => {
   return path(lock, HAIR, 8) + path(shine, 'none', 5, HAIR_SHINE);
 });
 const dress = (own: string) => path('M-104 134V124Q-98 98 -44 94H44Q98 98 104 124V134Z', own);
-const neck = path('M-18 62V94Q0 112 18 94V62Z', SKIN, 7);
-const face = path('M-48 -44V16Q-46 44 -26 64Q0 84 26 64Q46 44 48 16V-44Z', SKIN);
+const neck = path('M-18 62V94Q0 112 18 94V62Z', TWINS_SKIN, 7);
+const face = path('M-48 -44V16Q-46 44 -26 64Q0 84 26 64Q46 44 48 16V-44Z', TWINS_SKIN);
 const fringe = path('M-50 -14Q-46 -44 -10 -50H10Q46 -44 50 -14L52 -52H-52Z', HAIR, 6);
-const nose = path(TWINS_NOSE, SKIN, 5.5);
+const nose = path(TWINS_NOSE, TWINS_SKIN, 5.5);
 const hatCrown = path('M-54 -50Q-52 -120 0 -120Q52 -120 54 -50Z', STRAW);
 const hatBand = (own: string) => path('M-55 -56Q0 -78 55 -56L54 -80Q0 -100 -54 -80Z', own, 7);
 const hatBrim = path('M-104 -40Q0 -84 104 -40Q0 -26 -104 -40Z', STRAW);

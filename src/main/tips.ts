@@ -4,10 +4,8 @@ import type { NoteId } from '../coach/types.ts';
 import { $ } from './elements.ts';
 import { hintFor, isLeftToCoach, NOTES, notesOnSurroundings, withNote } from './note-list.ts';
 import { learning, messages, session, view } from './state.ts';
-import { PREFS_KEY, prefs, store } from './storage.ts';
+import { NO_MORE_TIPS, PREFS_KEY, prefs, store } from './storage.ts';
 
-/** `prefs.tips` for somebody who wants no more of them. */
-const NO_MORE_TIPS = 99;
 /** Before it was kept which notes were seen, `prefs.tips` counted them too. From here on it had been through them all. */
 const TIPS_WHEN_ALL_WERE_SEEN = 11;
 

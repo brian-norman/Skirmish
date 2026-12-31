@@ -21,7 +21,9 @@ import {
   slipInWords,
   usesTouch,
 } from './lesson-card.ts';
+import { LEARNT_BASICS } from './menu-choices.ts';
 import { showNews } from './news.ts';
+import { FIRST_TIMED_TIP } from './note-list.ts';
 import { pressLessonButton } from './practice.ts';
 import { camera, cameraMotion, hand, learning, session, view, viewport } from './state.ts';
 import { FIRST_WAR_KEY, PREFS_KEY, prefs, store } from './storage.ts';
@@ -45,11 +47,6 @@ const AROUND_MARK = 160;
 /** After so many seconds without a move of their own, the finger helps the learner: in the basics, and later. */
 const FINGER_WAITS_IN_BASICS = 1;
 const FINGER_WAITS_LATER = 5;
-
-/** `prefs.learnt` after the basics. */
-const LEARNT_BASICS = 1;
-/** The basics have shown what the tips before this one say. */
-const TIP_AFTER_BASICS = 4;
 
 /** Begins the first war. again: after a loss, straight to the war, as they know how to move troops by now. */
 export function beginFirstWar(again = false) {
@@ -269,7 +266,7 @@ function middleOf(element: Element): Point {
 /** Enough to play with: from here on it is a war like any other. told: the last card said how to win. */
 function finishBasics(s: CoachedWar, told: boolean) {
   prefs.learnt = Math.max(prefs.learnt, LEARNT_BASICS);
-  prefs.tips = Math.max(prefs.tips, TIP_AFTER_BASICS);
+  prefs.tips = Math.max(prefs.tips, FIRST_TIMED_TIP);
   store.set(PREFS_KEY, prefs);
   const [first] = Coach.BASICS;
   if (first.view) glideToShow(first.view(s));

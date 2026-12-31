@@ -53,6 +53,7 @@ export interface Sheet extends Arrangement {
 export type SongName =
   'march' | 'ride' | 'road' | 'ford' | 'watch' | 'drums' | 'mason' | 'mail' | 'waltz' | 'stand' | 'last';
 
+/** Every piece as it is written down. */
 export const SHEETS: Record<SongName, Sheet> = {
   // The theme of the game.
   march: {

@@ -9,6 +9,7 @@ import { giveCommand, roundToTenth } from './commands.ts';
 import { $ } from './elements.ts';
 import type { PieceButton } from './elements.ts';
 import { buzz } from './haptics.ts';
+import { TIP_BARRACKS } from './note-list.ts';
 import { KIT } from './pieces.ts';
 import { distance } from './places.ts';
 import { refuse } from './refusal.ts';
@@ -22,9 +23,6 @@ const LIFT_PX = 56;
 /** How long the hand feels it, in milliseconds. */
 const PLACED_BUZZ = 22;
 const TAKEN_BUZZ = 8;
-
-/** The place of `TIPS` that is done by putting down a barracks. */
-const TIP_BARRACKS = 2;
 
 /** A piece at this place on the screen, and whether it can stand there. */
 function ghostAt(kind: PieceGhost['k'], sx: number, sy: number): PieceGhost {

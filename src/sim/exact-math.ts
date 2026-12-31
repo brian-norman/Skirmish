@@ -6,6 +6,8 @@ export const lengthOf = (x: number, y: number) => Math.sqrt(x * x + y * y);
 
 /** A full turn, in radians. */
 export const TAU = Math.PI * 2;
+/** Radians from one troop of a crowd to the next, seen from the middle: the golden angle, by which the seeds of a sunflower sit evenly. */
+export const GOLDEN_ANGLE = 2.39996;
 
 /** A quarter of a turn, in radians. */
 const QUARTER_TURN = Math.PI / 2;

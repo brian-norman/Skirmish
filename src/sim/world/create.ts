@@ -3,7 +3,7 @@
 import { rnd } from '../chance.ts';
 import { cos, lengthOf, sin, TAU } from '../exact-math.ts';
 import { deep, shoreDist, shoresOf } from '../ground/deep-water.ts';
-import { quickest } from '../ground/ways.ts';
+import { NO_WAY, quickest } from '../ground/ways.ts';
 import { blockedAt } from '../placement.ts';
 import { teamOf } from '../players.ts';
 import { NOBODY, RULES } from '../rules.ts';
@@ -25,7 +25,7 @@ import { blank } from './blank.ts';
 import { CLIMATES, SHAPES } from './countries.ts';
 import { pointTowards } from './fields.ts';
 import { hillGrowth, lakeGrowth, placeForm, pondGrowth, woodGrowth } from './forms.ts';
-import { growForEveryone, growInRegion } from './growth.ts';
+import { growForEveryone, growInRegion, placeOnMap } from './growth.ts';
 import { LANDS } from './lands.ts';
 import { mould } from './mould.ts';
 import { lakeOutline, makeCoast } from './shores.ts';
@@ -57,8 +57,6 @@ const CASTLES_APART = 330;
 /** How far out from the middle the grey barracks stand, as a share of the width and height of the map. */
 const BARRACKS_FAR = 0.26;
 
-/** The cost of a way, as `quickest` gives it, from which on there is none. */
-const NO_WAY = 1e9;
 /** What is added to the seed for the map that replaces one on which somebody is cut off. */
 const OTHER_SEED = 7919;
 
@@ -288,12 +286,6 @@ function addNeutralNear(s: State, kind: 'barracks' | 'castle', [x, y]: Point, re
     }
   }
 }
-
-/** The place at `angle` from the middle of the map, `far` of the whole width and height away: 0.5 is at the edge. */
-const placeOnMap = (s: State, angle: number, far: number): Point => [
-  s.w / 2 + cos(angle) * s.w * far,
-  s.h / 2 + sin(angle) * s.h * far,
-];
 
 /** Is this in deep water, or less than `room` from it? */
 const isNearDeepWater = (s: State, [x, y]: Point, room: number) => deep(s, x, y) || shoreDist(s, x, y) < room;

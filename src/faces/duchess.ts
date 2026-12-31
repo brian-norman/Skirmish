@@ -1,3 +1,4 @@
+// The Duchess's portrait.
 import type { Mood } from '../campaign/state.ts';
 import { blush, both, dot, GOLD, PAPER, path } from './drawing.ts';
 import type { Head, Side } from './drawing.ts';

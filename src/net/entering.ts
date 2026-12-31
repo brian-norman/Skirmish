@@ -7,7 +7,7 @@ import { cleanName, isWholeNumber, wholeNumberOr } from './checks.ts';
 import { after, cancel, seconds, sleep } from './clock.ts';
 import type { Timer } from './clock.ts';
 import { isCopyOf, loadCopy } from './copy.ts';
-import { MODES, SEATS, VERSION } from './limits.ts';
+import { CODE_LENGTH, MODES, SEATS, VERSION } from './limits.ts';
 import { arrangeLobby, leadingHost, peopleChanged } from './lobby.ts';
 import { lobby } from './lobby-state.ts';
 import { parts } from './parts.ts';
@@ -20,7 +20,6 @@ import { newWar } from './war.ts';
 
 /** The letters of a room's code: none that is easily taken for another. */
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const CODE_LENGTH = 4;
 /** How many codes to try, if somebody has the first. */
 const CODES_TO_TRY = 6;
 /** How long to wait in a new room, in ms, for somebody who has its code already to show. */

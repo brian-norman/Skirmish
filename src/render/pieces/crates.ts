@@ -1,6 +1,6 @@
 // Drawing one crate, and the small pictures of what is in them.
 import type { DropKind } from '../../sim/types.ts';
-import { TAU } from '../maths.ts';
+import { FOUR_WAYS, TAU } from '../maths.ts';
 import { GOLD } from '../palette.ts';
 import type { CrateLook, Palette, Picture } from '../types.ts';
 import { PIECE_PATHS } from './inked-pieces.ts';
@@ -10,14 +10,6 @@ import { PIECES } from './piece-looks.ts';
 
 /** Dark ink that reads on gold and on white, by day and by night. */
 const DARK_INK = '#1d1d1b';
-
-/** The four ways out from a middle, for a cross hair. */
-const FOUR_WAYS = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-];
 
 /** Each picture, drawn 10 units to every side of (0, 0). The path is empty, and the colours and round lines of 2.6 are set. */
 const PICTURES: Record<Picture, (g: CanvasRenderingContext2D) => void> = {

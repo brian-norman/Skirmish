@@ -1,6 +1,10 @@
 // The river in flood, the map of `stones` and `bridge`. Changing it changes both.
-import type { State } from '../../sim/types.ts';
+import type { Point, State } from '../../sim/types.ts';
 import { grove } from './landscape.ts';
+
+/** The bases of the player and of the Mason, one on each side of the river. */
+export const PLAYER_BASE: Point = [210, 720];
+export const MASON_BASE: Point = [1490, 540];
 
 /**
  * Lays out the river, which can hardly be waded, its two bridges, the hills and the woods. The big bridge is the first in the list, and the

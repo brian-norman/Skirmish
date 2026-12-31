@@ -50,6 +50,7 @@ export interface LessonView extends LearnerView {
   paused: boolean;
 }
 
+/** The twelve steps. */
 export type StepId =
   | 'charge'
   | 'crown'
@@ -86,7 +87,7 @@ export interface Step {
   tray?: Piece;
   /** Points at the button Select all while nobody is selected. */
   all?: boolean;
-  /** The lines in `NOTES` (main.ts) that it makes needless. */
+  /** The lines in `NOTES` (main/note-list.ts) that it makes needless. */
   note?: NoteId | NoteId[];
   /** Taps on the map do nothing. */
   still?: boolean;

@@ -24,7 +24,7 @@ export const PIECES: Record<PieceName, PieceLook> = {
     shine: 'M-5 4Q-5 -1 -2.5 -4',
     turn: 35,
   }, // a falling bomb
-  // Places and things of the campaign (`look` in campaign.ts says what wears which, or shows it beside a task). `size` is how much bigger they are on the map, `label` where the contents are drawn.
+  // Places and things of the campaign (`look` of a mission in campaign/ says what wears which, or shows it beside a task). `size` is how much bigger they are on the map, `label` where the contents are drawn.
   post: {
     size: 1.3,
     body: 'M-15 19V1H-22L0 -21L5 -16V-22H12V-9L22 1H15V19Z',

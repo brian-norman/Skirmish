@@ -5,8 +5,8 @@ import type { Outline, State, Turn, Walker, Way, Waypoint, Ways } from '../types
 import { deep, dryWay, seaChartOf, shoreDist, shoresOf } from './deep-water.ts';
 import { riverCrossings } from './river.ts';
 
-/** What a way costs that there is not. */
-const NO_WAY = 1e9;
+/** What a way costs that there is not, as `quickest` gives it: this or more. */
+export const NO_WAY = 1e9;
 /** A way with one more turn has to be quicker by this much, so that rounding does not choose between ways that are alike. */
 const CLEARLY_QUICKER = 1e-6;
 

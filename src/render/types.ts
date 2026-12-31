@@ -24,11 +24,11 @@ export type { LineMark, Mark, RingMark, RoofMark } from '../marks.ts';
 // ---- what the page asks to be drawn ----------------------------------------------
 
 /**
- * How the player looks at the war, and what they are doing with their hands. main.ts keeps one and is the only one to write to it, and render.ts
+ * How the player looks at the war, and what they are doing with their hands. The page keeps one (main/state.ts) and is the only one to write to it, and render.ts
  * only reads it. A field marked `?` is missing until the first war begins, and most are null whenever there is nothing of the kind to show.
  */
 export interface View {
-  /** Which part of the map is on the screen. main.ts moves it for as long as the page is open. */
+  /** Which part of the map is on the screen. main/camera.ts moves it for as long as the page is open. */
   readonly cam: Camera;
   /** Whose eyes these are, or null for somebody who only watches (the war behind the menu), who sees everything and has nothing in hand. */
   me: PlayerId | null;
@@ -54,7 +54,7 @@ export interface View {
   /** With walls in hand: the ends of walls that a new one could join. */
   ends?: Point[] | null;
 
-  /** Places just tapped. main.ts takes them out after 0.7 seconds. */
+  /** Places just tapped. main/loop.ts takes them out once their rings have closed. */
   pings: Ping[];
   /** The way the last order sent troops, shown for half a second. */
   trail?: Trail | null;
@@ -68,7 +68,7 @@ export interface View {
   /** Online: what people are called, by seat. Empty for a computer. Null in any other war. */
   names?: readonly (string | null | undefined)[] | null;
 }
-/** A view with the size of the canvas, which is what `draw` takes. main.ts adds these for every frame. */
+/** A view with the size of the canvas, which is what `draw` takes. main/loop.ts adds these for every frame. */
 export interface Frame extends Readonly<View> {
   /** The width and height of the screen, in CSS pixels. */
   readonly W: number;
@@ -100,7 +100,7 @@ export interface Trail extends Ping {
 export interface Goal extends Ping {
   /** Its radius. */
   r: number;
-  /** Who was sent. Only main.ts asks, to see when they are there. */
+  /** Who was sent. Only main/loop.ts asks, to see when they are there. */
   ids: ReadonlySet<TroopId>;
 }
 /** A finger on the screen: where, in pixels of the screen, and since when. */
@@ -321,7 +321,7 @@ export interface LakeShores extends MadeFrom<Outline[]> {
 export interface Countryside {
   /** Everything it was made from. It is made again when one of these changes. */
   of: unknown[];
-  c: HTMLCanvasElement;
+  canvas: HTMLCanvasElement;
 }
 /** Where the ground takes after a forest, pond or hill: a circle, and the grid to add it to. */
 export type Halo = [x: number, y: number, radius: number, grid: Float32Array];
@@ -331,10 +331,10 @@ export interface Tiles {
   /** Pixels of the canvas to a map unit. */
   k: number;
   /** The zoom it was painted for, `Camera.z`, which says how much detail there is. */
-  z: number;
+  zoom: number;
   tiles: Map<number, HTMLCanvasElement>;
   /** The same tiles by night, and what lit each: `Lights.near` of then. */
-  lit: Map<number, { c: HTMLCanvasElement; h: number }>;
+  nightTiles: Map<number, { canvas: HTMLCanvasElement; seal: number }>;
   /** `Lights.seal` when all on the screen were last found to be right. Missing until then. */
   seal?: number;
 }
@@ -342,15 +342,15 @@ export interface Tiles {
 export interface PaintedGround {
   /** Everything it was painted from. All of it is painted afresh when one of these changes. */
   of: unknown[];
-  /** The whole map in one small picture: `q` pixels to a map unit, and `far` map units of what lies round it on every side. */
-  wide: { c: HTMLCanvasElement; q: number; far: number };
+  /** The whole map in one small picture: `scale` pixels to a map unit, and `margin` map units of what lies round it on every side. */
+  wide: { canvas: HTMLCanvasElement; scale: number; margin: number };
   /** The tiles for the zoom of now. */
   tiles: Tiles;
   /** Those of the zoom before, until the new ones cover the screen. */
   last: Tiles | null;
   /** The zoom at the last frame, and when it last changed. */
-  z: number;
-  moved: number;
+  zoom: number;
+  zoomedAt: number;
 }
 
 // ---- light -------------------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 // Portraits of the campaign's characters, in the style of the map: flat colours, one thick ink line, and a simple shape each
 // (the Magpie is a triangle, the Mason a square, the Beekeeper a dome, the Major a wide hat over a moustache, the Duchess an oval in long waves under a tiara, the Postmaster a letter box).
 // They know each other, and it shows: the twins share a nose, and the Magpie and the Duchess a pair of earrings.
-// Each has a file in faces/, with their picture as pieces of SVG. drawing.ts explains how to read those.
+// Each has a file in faces/, with their picture as pieces of SVG. drawing.ts explains how to read those, and features.ts has what several of them share.
 import type { CharacterId, Mood } from './campaign/state.ts';
 import { bees } from './faces/bees.ts';
 import type { Head } from './faces/drawing.ts';

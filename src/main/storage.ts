@@ -48,6 +48,9 @@ export const store = {
   },
 };
 
+/** `prefs.tips` for somebody who wants no more of them, or needs none. */
+export const NO_MORE_TIPS = 99;
+
 /** The player's settings. The lines below that say `??=`, and `wireTips`, add what an older version may have left out. */
 export const prefs = {
   color: 0,

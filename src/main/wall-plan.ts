@@ -63,15 +63,6 @@ const endsOf = (wall: Segment): [Point, Point] => [
 const distanceToWall = (wall: Segment, [x, y]: Point) =>
   Sim.segDist(x, y, wall.x1, wall.y1, wall.x2, wall.y2);
 
-/** The place on a wall that is nearest to this one. */
-function nearestPlaceOn(wall: Segment, [x, y]: Point): Point {
-  const dx = wall.x2 - wall.x1;
-  const dy = wall.y2 - wall.y1;
-  const along = (x - wall.x1) * dx + (y - wall.y1) * dy;
-  const share = Math.max(0, Math.min(1, along / (dx * dx + dy * dy || 1)));
-  return [wall.x1 + dx * share, wall.y1 + dy * share];
-}
-
 /** Walls that are as good as our own. */
 const friendlyWalls = (state: State, seat: PlayerId) =>
   state.walls.filter((wall) => Sim.ally(state, wall.o, seat));
@@ -107,7 +98,7 @@ function offersOf(walls: Wall[], wall: Wall, at: Point): Offer[] {
     wall,
     distance: distance(end, at) * (isLooseEnd(walls, wall, end) ? 1 : HANDICAP.takenEnd),
   }));
-  const halfway = nearestPlaceOn(wall, at);
+  const halfway = Sim.nearestPointOn(wall, at[0], at[1]);
   return [...ends, { place: halfway, wall, distance: distance(halfway, at) * HANDICAP.halfway }];
 }
 

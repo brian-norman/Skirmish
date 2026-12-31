@@ -177,6 +177,7 @@ const prying: NoiseMaker<Noises['prying']> = (desk, t, { pan }, parts) => {
   wood(desk, t + 0.07, 300 + parts * 45, 0.08, pan, 0.25);
 };
 
+/** How each noise is made. */
 export const NOISES: NoiseMakers = {
   clash,
   fallen,

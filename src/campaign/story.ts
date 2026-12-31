@@ -69,7 +69,7 @@ export const find = (id: string): MissionDefinition | undefined =>
 /** Whether this war is a mission. For the compiler: looking at `s.mission` by itself does not make a `State` a `MissionWar`. */
 export const isMissionWar = <War extends SeenWar>(s: War): s is War & { mission: Mission } => !!s.mission;
 
-/** The mission being played, or saved. main.ts opens no save whose mission is no more. */
+/** The mission being played, or saved. `usableMission` in main/save-format.ts lets no save through whose mission is no more. */
 export const of = (s: Pick<MissionWar, 'mission'>): MissionDefinition => find(s.mission.id)!;
 
 /** The place of a mission in the story, from 0. */

@@ -501,7 +501,7 @@ body:has(:is(.veil, #rules):not([hidden])) :is(.foot, .news, .finger) {
   .foot:has(.lesson:not([hidden])) {
     left: calc(min(290px, 36vw) + 24px);
   }
-} /* a phone on its side: beside the map, not on it (aside in main.ts) */
+} /* a phone on its side: beside the map, not on it (`cardRoomAtSide` in main/camera.ts) */
 .lesson div {
   min-height: 44px;
   display: flex;

@@ -9,7 +9,7 @@ const ROOF = 32;
 
 /**
  * Makes a mission's `look`: whatever stands exactly on one of the spots wears the costume listed with them. What a mission calls by a name
- * of its own also looks like it: costumes are pieces in render.ts.
+ * of its own also looks like it: costumes are pieces in render/pieces/piece-looks.ts.
  */
 export const costumesAt =
   (...wardrobe: [costume: Costume, spots: Spot[]][]) =>

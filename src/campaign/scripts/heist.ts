@@ -2,7 +2,8 @@
 import * as Sim from '../../sim.ts';
 import { ally, RULES } from '../../sim.ts';
 import type { Drop, PlayerId, State, Struct, Troop } from '../../sim/types.ts';
-import { lengthOf } from '../geometry.ts';
+import { distance, lengthOf } from '../geometry.ts';
+import type { Place } from '../geometry.ts';
 import { baseOf } from '../holdings.ts';
 import type { HeistOptions } from '../types.ts';
 
@@ -23,9 +24,6 @@ const MARGIN_WHEN_OURS = 3;
 const MARGIN = 6;
 /** Longer than any map. */
 const FURTHEST = 1e9;
-
-type Place = Pick<Troop, 'x' | 'y'>;
-const distance = (a: Place, b: Place) => lengthOf(a.x - b.x, a.y - b.y);
 
 /**
  * Wagons: a band goes for any that nobody of theirs is walking home, to where it will be by the time they get there, but only if they would

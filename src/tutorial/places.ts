@@ -76,6 +76,7 @@ const placesLying = (): Places => ({
 
 /** The barracks in the rival camp, which the first step puts there: so far above its middle. */
 export const CAMP_BARRACKS_ABOVE = 34;
+/** The barracks itself. */
 export const campBarracks = (s: State): Struct =>
   s.structs.find(
     (struct) => struct.x === places.camp[0] && struct.y === places.camp[1] - CAMP_BARRACKS_ABOVE,

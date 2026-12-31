@@ -7,7 +7,7 @@ export type Rules = typeof RULES;
 /** The numbers the game is balanced by. One object that everyone shares, and that tests change in place. */
 export const RULES = {
   daySeconds: 45, // one lap of the clock at normal speed
-  evening: 16, // from this hour to the new day it is night: a picture (render.ts), and bedtime for the Beekeeper (campaign.ts)
+  evening: 16, // from this hour to the new day it is night: a picture (render/ground/sky.ts), and bedtime for the Beekeeper (campaign/scripts/swarm.ts)
   battleTick: 0.5, // seconds between dice rolls
   startTroops: 12,
   startKit: { barracks: 1, castle: 0, wall: 6, strike: 0 },

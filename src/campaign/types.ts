@@ -39,7 +39,7 @@ export type Exchange = [Speech, Speech];
 
 // ---- what a mission shows ------------------------------------------------------------
 
-/** The campaign's own pieces: how a building or a crate looks that a mission has given a name. Each is an entry in `PIECES` of render.ts. */
+/** The campaign's own pieces: how a building or a crate looks that a mission has given a name. Each is an entry in `PIECES` of render/pieces/piece-looks.ts. */
 export type Costume =
   | 'post'
   | 'trolley'
@@ -104,7 +104,7 @@ export interface MissionDefinition<Id extends MissionId = MissionId> {
   name: string;
   /** What to do, in one line. */
   task: string;
-  /** The place or thing it is about, as a picture beside the task and the goal: an entry in `PIECES` of render.ts. */
+  /** The place or thing it is about, as a picture beside the task and the goal: an entry in `PIECES` of render/pieces/piece-looks.ts. */
   piece?: Costume | 'wagon' | 'crown';
   /** What whoever asks says beforehand. */
   quote: string;
@@ -131,7 +131,7 @@ export interface MissionDefinition<Id extends MissionId = MissionId> {
 /** Any one mission, knowing its own notes by its id. */
 export type AnyMission = { [Id in MissionId]: MissionDefinition<Id> }[MissionId];
 
-/** The missions that are won, by id. Anything that is not false, 0 or missing counts: main.ts saves the day on which each was. */
+/** The missions that are won, by id. Anything that is not false, 0 or missing counts: main/end-screen.ts saves the day on which each was. */
 export type Wins = Record<string, unknown>;
 /** How to set up a mission. */
 export interface BuildOptions {

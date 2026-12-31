@@ -18,6 +18,7 @@ export interface Progress extends Pick<Prefs, 'learnt' | 'wars'> {
   won: Won;
 }
 
+/** One way to play that the menu offers. */
 export interface Choice {
   id: ChoiceId;
   name: string;
@@ -32,8 +33,9 @@ export interface Choice {
 
 /** Somebody who has started this many wars has seen enough of them to do without the first war, even if they never finished it. */
 const NOVICE_WARS = 3;
-/** `Prefs.learnt` of somebody who has had the basics, and not yet the practice map. */
-const HAD_BASICS = 1;
+/** `Prefs.learnt` after the basics of the first war, and after the practice map. */
+export const LEARNT_BASICS = 1;
+export const LEARNT_ALL = 2;
 
 /** What the menu goes by, worked out from the progress. */
 interface Standing extends Progress {
@@ -116,7 +118,7 @@ function lessonChoice({ lesson, learnt, isNovice }: Standing): Choice {
     name: 'Practice tactics',
     more: 'Forests, hills, crates and more',
   } as const;
-  if (learnt === HAD_BASICS) return { ...practice, place: 'choice' };
+  if (learnt === LEARNT_BASICS) return { ...practice, place: 'choice' };
   return { ...practice, place: isNovice ? 'absent' : 'link' }; // the basics come first
 }
 

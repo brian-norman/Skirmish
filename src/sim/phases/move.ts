@@ -7,6 +7,7 @@ import { groundGridOf, height, steepness, WOOD } from '../ground/hills-and-woods
 import { inWater, RIVER_SQUARE, riverGridOf } from '../ground/river.ts';
 import { setRoute } from '../ground/ways.ts';
 import { RULES } from '../rules.ts';
+import { FURTHEST } from '../things.ts';
 import { fillCloseSquares, nearestRival } from '../troop-grid.ts';
 import type {
   Circle,
@@ -71,9 +72,6 @@ const GIVE_UP_AFTER = 1.2;
 const FORGET_ROUTE_AFTER = 3;
 /** Between two looks for a gap in a wall. */
 const GAP_PAUSE = 1.6;
-
-/** What `Troop.best` is at the start of a stretch: further than anywhere. */
-const FAR_AWAY = 1e9;
 
 /** What is asked about the map for everyone in every step, looked up once for all of them. */
 interface Lookups {
@@ -281,7 +279,7 @@ function passTurn(troop: Troop) {
   if (lengthOf(turns[0][0] - troop.x, turns[0][1] - troop.y) >= (turns[0][2] || AT_TURN)) return;
   if (turns.length > 1) turns.shift();
   else troop.wp = null;
-  troop.best = FAR_AWAY;
+  troop.best = FURTHEST;
   troop.stuck = 0;
 }
 
@@ -367,7 +365,7 @@ function checkHeadway(troop: Troop, distance: number, dt: number) {
   if (troop.stuck > FORGET_ROUTE_AFTER && troop.wp) {
     troop.wp = null;
     troop.stuck = 0;
-    troop.best = FAR_AWAY;
+    troop.best = FURTHEST;
   }
 }
 
@@ -443,7 +441,7 @@ function rescue(s: State, lookups: Lookups, place: number, troop: Troop) {
   lookups.troops.x[place] = troop.x;
   lookups.troops.y[place] = troop.y;
   lookups.jumped = true;
-  lookups.troops.reach = FAR_AWAY;
+  lookups.troops.reach = FURTHEST;
 }
 
 /** Sets FOOTING to a step along the shore instead of into the water. False when there is none. */

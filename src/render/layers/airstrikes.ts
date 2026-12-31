@@ -2,20 +2,14 @@
 import type { Seen } from '../../seen.ts';
 import { RULES } from '../../sim.ts';
 import type { Bomb } from '../../sim/types.ts';
-import { TAU } from '../maths.ts';
+import { FOUR_WAYS, TAU } from '../maths.ts';
 import type { Stage } from '../stage.ts';
 
 /** The ring that closes in on the target: how far beyond the blast it begins, and its radius when the bomb lands. */
 const RING_BEGINS_BEYOND = 60;
 const RING_ENDS_AT = 8;
 
-/** The four lines of the cross hair, as ways out from its middle, and where on them each begins and ends. */
-const FOUR_WAYS = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-];
+/** Where on its way out from the middle each of the four lines of the cross hair begins and ends. */
 const HAIR_FROM = 12;
 const HAIR_TO = 26;
 

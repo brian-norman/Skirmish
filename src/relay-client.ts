@@ -2,6 +2,7 @@
 // A phone's connection often dies without a word, so nothing here waits long: an open line that says nothing is dropped and dialled again.
 import { after, cancel, every, milliseconds } from './net/clock.ts';
 import type { Timer } from './net/clock.ts';
+import { CODE_LENGTH } from './net/limits.ts';
 import type {
   CloseCode,
   Hello,
@@ -58,7 +59,6 @@ export interface RelayApi {
 }
 export type { Room };
 
-const CODE_LENGTH = 4;
 /** `WebSocket.OPEN`. */
 const OPEN = 1;
 /** The largest presence that the relay takes, in bytes. */
@@ -118,7 +118,7 @@ class Room {
   readonly key: string;
   /** The last war that the relay told of. */
   war: WarNews | null = null;
-  /** net.ts: why it gave up on this room. */
+  /** Why the page gave up on this room. `quit` in net/session.ts writes it here. */
   why?: string;
 
   // ---- the connection ----

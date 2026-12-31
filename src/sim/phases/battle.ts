@@ -39,7 +39,7 @@ interface Fighter {
 }
 
 /**
- * Has this troop run far enough for its next blow to be a charge? `drill`, a trick from the campaign (`trait` and GIFTS in campaign.ts), shortens
+ * Has this troop run far enough for its next blow to be a charge? `drill`, a trick from the campaign (`trait` and `GIFTS` in campaign/cast.ts), shortens
  * the run-up. Both `!` are for the oldest saves, where these can be missing: comparing with undefined is false, as it should be.
  */
 export const charging = (s: State, troop: Troop): boolean =>

@@ -13,6 +13,7 @@ import { buzz } from './haptics.ts';
 import { noteSlip } from './lesson-card.ts';
 import { refuse } from './refusal.ts';
 import { camera, hand, learning, session, view, viewport } from './state.ts';
+import { TIP_GATHER, TIP_SEND } from './note-list.ts';
 import { finishTip } from './tips.ts';
 import type { MapPress } from './types.ts';
 
@@ -20,10 +21,6 @@ import type { MapPress } from './types.ts';
 const PICK_UP_BUZZ = 10;
 const SEND_BUZZ = 14;
 const TICK_BUZZ = 6;
-
-/** The places of `TIPS` that are done by this. */
-const TIP_GATHER = 0;
-const TIP_SEND = 1;
 
 /** How many troops it sounds like, whatever their number. */
 const SOUNDS_LIKE_ALL = 7;

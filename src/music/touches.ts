@@ -137,6 +137,7 @@ const dice: Tap<Touches['dice']> = (desk, t, number) => {
   playNoise(desk, t + 0.035, { volume: 0.035, pan: 0.25, ...bounce });
 };
 
+/** How each touch is made. */
 export const TOUCHES: Taps = {
   gather,
   release,

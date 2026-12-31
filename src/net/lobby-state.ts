@@ -35,6 +35,7 @@ interface Lobby {
   lastTold: string;
 }
 
+/** What we know of the lobby now. */
 export const lobby: Lobby = {
   isHost: false,
   hostId: null,

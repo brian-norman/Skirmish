@@ -44,7 +44,7 @@ export const LEVEL_CHOICES: RowChoice[] = [
 
 /** The face of a character, as SVG. near: only the head. mine: our colour, as some of them wear it. */
 export const faceSvg = (who: CharacterId, mood: Mood | null, near?: boolean, mine = prefs.color) =>
-  Faces.svg(who, LINES[Campaign.hue(who, mine)].c, mood!, near); // null is drawn like calm
+  Faces.svg(who, LINES[Campaign.hue(who, mine)].c, mood!, near); // `speak` always gives one. The Major's and the Postmaster's brows cannot be drawn without
 
 /** A new element with this text in it. */
 export const textElement = <Tag extends keyof HTMLElementTagNameMap>(

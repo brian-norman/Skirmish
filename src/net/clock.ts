@@ -1,6 +1,7 @@
 // The clock and the timers of online play, for net.ts and relay-client.ts. Everything that has to do with time goes through here, by the
 // browser's own functions as they are at that moment, so a test can put made-up ones in their place.
 
+/** What `setTimeout` gives, to call it off again. */
 export type Timer = ReturnType<typeof setTimeout>;
 
 const MS_PER_SECOND = 1000;

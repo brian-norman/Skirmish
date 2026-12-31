@@ -85,8 +85,8 @@ const tileCanvas = () => spareCanvases.pop() || newCanvas(TILE_SIZE, TILE_SIZE);
 
 /** Does away with the night pictures of these tiles. */
 const dropNightTiles = (set: Tiles) => {
-  for (const nightTile of set.lit.values()) keepCanvas(nightTile.c);
-  set.lit.clear();
+  for (const nightTile of set.nightTiles.values()) keepCanvas(nightTile.canvas);
+  set.nightTiles.clear();
 };
 
 /** Does away with all of these tiles. */
@@ -99,9 +99,9 @@ const dropTiles = (set?: Tiles | null) => {
 /** Tiles for this zoom, of which none are painted yet. */
 const noTiles = (scale: number, zoom: number): Tiles => ({
   k: scale,
-  z: zoom,
+  zoom,
   tiles: new Map(),
-  lit: new Map(),
+  nightTiles: new Map(),
 });
 
 /** Lays the ground on the screen, shaken by (shakeX, shakeY) pixels. True when night and castle reach are on it already. */
@@ -127,7 +127,7 @@ export function layGround(
   const startedAt = performance.now();
   const wanted = tilesToPaint(view, tiles, edge, isAtRest, isAfresh);
   const lights = night > 0 || soon ? lightsOf(s) : null; // nobody asks for them by day
-  if (!lights && tiles.lit.size) dropNightTiles(tiles);
+  if (!lights && tiles.nightTiles.size) dropNightTiles(tiles);
   for (const [i, j] of wanted) {
     paintTile(tiles, i, j, s, palette);
     if (lights) lightTile(tiles, i, j, s, frame, palette, lights);
@@ -143,12 +143,12 @@ export function layGround(
   const shown = ground.last || tiles;
   const gaps = missingTiles(view, shown, edge);
   if (gaps.length) {
-    if (!isAtRest && ground.wide.q > view.scale * WIDE_IS_SHARP_ENOUGH) {
+    if (!isAtRest && ground.wide.scale > view.scale * WIDE_IS_SHARP_ENOUGH) {
       layWide(g, ground.wide, view, colourBeyond(s, palette), 0, 0, view.width, view.height);
       return false;
     }
     layWithGaps(g, ground.wide, shown, gaps, view, colourBeyond(s, palette), edge);
-    if (shown !== tiles && frame.now - ground.moved > LONG_IN_COMING) layTiles(g, tiles, view, edge);
+    if (shown !== tiles && frame.now - ground.zoomedAt > LONG_IN_COMING) layTiles(g, tiles, view, edge);
     return false;
   }
   if (!lights || shown !== tiles || view.scale !== tiles.k || isMostlyAblaze(flashes, view)) {
@@ -215,11 +215,11 @@ function paintAfresh(
   dropTiles(painted?.last);
   painted = {
     of: sources,
-    wide: { c: canvas, q: scale, far: WIDE_MARGIN },
+    wide: { canvas, scale, margin: WIDE_MARGIN },
     tiles: noTiles(view.scale, cam.z),
     last: null,
-    z: cam.z,
-    moved: now,
+    zoom: cam.z,
+    zoomedAt: now,
   };
   return painted;
 }
@@ -229,11 +229,11 @@ function paintAfresh(
  * on the way in. Of the old ones and those before them, whichever cover the screen are kept to be shown until then. True when the camera is at rest.
  */
 function followZoom(ground: PaintedGround, view: GroundView, { cam, now }: Frame, edge: number): boolean {
-  if (ground.z !== cam.z) {
-    ground.z = cam.z;
-    ground.moved = now;
+  if (ground.zoom !== cam.z) {
+    ground.zoom = cam.z;
+    ground.zoomedAt = now;
   }
-  const isAtRest = now - ground.moved >= REST_SECONDS;
+  const isAtRest = now - ground.zoomedAt >= REST_SECONDS;
   const stretch = view.scale / ground.tiles.k;
   if (stretch === 1) return isAtRest;
   if (!isAtRest && stretch <= TOO_COARSE) return isAtRest;
@@ -275,7 +275,7 @@ function tilesToPaint(
 /** Paints one tile. */
 function paintTile(tiles: Tiles, i: number, j: number, s: SeenWar, palette: Palette) {
   const canvas = tileCanvas();
-  paintGround(canvas, s, palette, i * TILE_SIZE, j * TILE_SIZE, tiles.k, tiles.z);
+  paintGround(canvas, s, palette, i * TILE_SIZE, j * TILE_SIZE, tiles.k, tiles.zoom);
   tiles.tiles.set(tileKey(i, j), canvas);
 }
 
@@ -290,12 +290,12 @@ function lightTile(
   lights: Lights,
 ): boolean {
   const key = tileKey(i, j);
-  const old = tiles.lit.get(key);
+  const old = tiles.nightTiles.get(key);
   const seal = lights.near(i, j, tiles.k);
-  if (old?.h === seal) return false;
-  const canvas = old?.c || tileCanvas();
+  if (old?.seal === seal) return false;
+  const canvas = old?.canvas || tileCanvas();
   paintNightTile(canvas, tiles.tiles.get(key)!, s, frame, palette, i, j, tiles.k, lights);
-  tiles.lit.set(key, { c: canvas, h: seal });
+  tiles.nightTiles.set(key, { canvas, seal });
   return true;
 }
 
@@ -308,8 +308,8 @@ function dropFarTiles(view: GroundView, tiles: Tiles) {
     if (i >= left && i < right && j >= top && j < bottom) continue;
     tiles.tiles.delete(key);
     keepCanvas(canvas);
-    keepCanvas(tiles.lit.get(key)?.c);
-    tiles.lit.delete(key);
+    keepCanvas(tiles.nightTiles.get(key)?.canvas);
+    tiles.nightTiles.delete(key);
   }
 }
 
@@ -332,7 +332,7 @@ function layTiles(g: CanvasRenderingContext2D, tiles: Tiles, view: GroundView, e
  */
 function layWide(
   g: CanvasRenderingContext2D,
-  { c: picture, q: pictureScale, far }: PaintedGround['wide'],
+  { canvas: picture, scale: pictureScale, margin }: PaintedGround['wide'],
   view: GroundView,
   beyond: string,
   x: number,
@@ -341,8 +341,8 @@ function layWide(
   height: number,
 ) {
   const shrink = pictureScale / view.scale;
-  const pictureLeft = view.mapLeft - far * view.scale;
-  const pictureTop = view.mapTop - far * view.scale;
+  const pictureLeft = view.mapLeft - margin * view.scale;
+  const pictureTop = view.mapTop - margin * view.scale;
   const left = Math.max(x, pictureLeft);
   const top = Math.max(y, pictureTop);
   const shownWidth = Math.min(x + width, pictureLeft + picture.width / shrink) - left;
@@ -440,7 +440,7 @@ function layNight(
   }
   g.globalAlpha = night;
   for (const [i, j] of inView) {
-    g.drawImage(tiles.lit.get(tileKey(i, j))!.c, ...placeOfTile(view, tiles, i, j));
+    g.drawImage(tiles.nightTiles.get(tileKey(i, j))!.canvas, ...placeOfTile(view, tiles, i, j));
   }
   g.globalAlpha = 1;
   for (const flash of flashes) layFlash(g, s, frame, palette, view, tiles, inView, flash, night);
@@ -462,14 +462,14 @@ function lightTiles(
   const hasChanged = tiles.seal !== lights.seal;
   let made = 0;
   for (const [i, j] of inView) {
-    const isDue = tiles.lit.has(tileKey(i, j))
+    const isDue = tiles.nightTiles.has(tileKey(i, j))
       ? hasChanged && made < MOST_RELIT
       : isNight || made < MOST_LIT_AHEAD;
     if (isDue && lightTile(tiles, i, j, s, frame, palette, lights)) made++;
   }
   if (
     hasChanged &&
-    inView.every(([i, j]) => tiles.lit.get(tileKey(i, j))?.h === lights.near(i, j, tiles.k))
+    inView.every(([i, j]) => tiles.nightTiles.get(tileKey(i, j))?.seal === lights.near(i, j, tiles.k))
   ) {
     tiles.seal = lights.seal;
   }

@@ -28,6 +28,16 @@ export function dropCrate(s: State, kind: DropKind, [x, y]: Spot, own?: PlayerId
   return drop;
 }
 
+/** Any of these spots that is at least `apart` from every crate and wagon, and not `last`, where one fell before. One random draw. */
+export function randomSpot(s: State, spots: Point[], apart: number, last?: Point): Point {
+  const free = spots.filter(
+    ([x, y]) =>
+      !s.drops.some((drop) => lengthOf(drop.x - x, drop.y - y) < apart) &&
+      (x !== last?.[0] || y !== last?.[1]),
+  );
+  return free[Math.floor(Sim.rnd(s) * free.length)];
+}
+
 /**
  * A band of `size` runs off with part of the hoard, round and round the places in `lap` until somebody catches them. False once nobody of
  * the band is left.

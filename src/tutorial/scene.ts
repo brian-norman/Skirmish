@@ -28,6 +28,7 @@ export const rivalsAway = (s: State): Troop[] =>
   s.troops.filter(
     (troop) => troop.o === RED && lengthOf(troop.tx - places.foe[0], troop.ty - places.foe[1]) > AT_HOME,
   );
+/** Is any rival out of their camp? */
 export const areRivalsAway = (s: State) => rivalsAway(s).length > 0;
 
 /** The top of the hill, and the highest step of it below that. */
@@ -120,6 +121,7 @@ export function dropCrate(s: State, kind: DropKind, [x, y]: Point) {
   s.ev.push({ k: 'drop', x, y, kind });
 }
 
+/** Gives the learner siege power for as long as a siege crate would. */
 export function giveSiegePower(s: State) {
   s.players[ME].siege = s.t + RULES.final.days * RULES.daySeconds;
 }

@@ -3,9 +3,10 @@ import type { Seen } from '../seen.ts';
 import type { StructId, Troop, TroopId, WallId } from '../sim/types.ts';
 import type { Lunge } from './types.ts';
 
-/** How long each movement lasts, in seconds. */
+/** How long the lunge of a troop and the rattle of a wall last, in seconds. */
 export const LUNGE_LASTS = 0.26;
 const RATTLE_LASTS = 0.16;
+/** The same for the beat of a building. */
 export const BEAT_LASTS = 0.3;
 
 /** Seconds between one troop's hop and the next one's, and the longest that any waits. */

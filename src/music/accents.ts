@@ -5,6 +5,7 @@ import * as supplies from './accents/supplies.ts';
 import * as war from './accents/war.ts';
 import type { Answers } from './types.ts';
 
+/** How each accent is played. */
 export const ACCENTS: Answers = {
   begin: war.begin,
   rise: holdings.rise,
