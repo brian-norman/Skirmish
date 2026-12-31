@@ -1,5 +1,6 @@
 // What the page says about rooms and online wars, in words. Nothing here touches the page.
 import type { Why } from '../net.ts';
+import { listInWords } from './player-names.ts';
 
 /** Why it did not work out, for each `Why` of net.ts and what else can go wrong. */
 export const REASONS: Record<Exclude<Why, 'left' | 'none'> | 'wait' | 'nowhere', string> &
@@ -31,8 +32,7 @@ export const whyOut = (why: Why): string => REASONS[why] || REASONS.gone;
 /** Who wants to play again, by their names. Empty when nobody does. */
 export function rematchRequests(names: string[]): string {
   if (!names.length) return '';
-  if (names.length === 1) return `${names[0]} wants a rematch`;
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)} want a rematch`;
+  return `${listInWords(names)} ${names.length === 1 ? 'wants' : 'want'} a rematch`;
 }
 
 /** A connection that is lost for this many seconds is worth a line. Shorter, nobody has noticed. */

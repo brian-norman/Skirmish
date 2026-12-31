@@ -86,7 +86,7 @@ function forgetGoal() {
 }
 
 /** Nothing stays in hand that has run out, and nothing is shown on the map without it. */
-function emptyHand() {
+function dropWhatRanOut() {
   if (hand.tool && !session.state.players[session.mySeat].inv[hand.tool]) hand.tool = null;
   if (!hand.tool && !hand.press) view.ghost = null;
 }
@@ -175,7 +175,7 @@ function updateWarScreen(seconds: number) {
   updateHud();
   if (session.state.mission) updateGoal();
   updateCard();
-  emptyHand();
+  dropWhatRanOut();
   lookAround();
   moveHintsOn();
   if (isEndDue()) showEnd(weHaveWon());

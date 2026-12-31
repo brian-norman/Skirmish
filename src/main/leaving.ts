@@ -2,18 +2,15 @@
 import { Stats } from '../stats.ts';
 import { isMapFrozen } from './commands.ts';
 import { $ } from './elements.ts';
+import { forgetAllThatIsDown } from './empty-hand.ts';
 import { saveWar } from './saves.ts';
-import { hand, session, view } from './state.ts';
+import { session } from './state.ts';
 import { unpause, setSpeed } from './war-menu.ts';
 import { returnToMenu } from './war.ts';
 
 /** Leaving the page pauses a solo war, and says so when you come back. The morning and end screens already wait. */
 function pauseForAbsence() {
-  hand.press = null;
-  hand.fingers.clear();
-  hand.pinch = null;
-  view.gather = view.ghost = null;
-  hand.panKeysDown.clear();
+  forgetAllThatIsDown();
   setSpeed(0);
   $('paused').hidden = false;
   $('unpause').focus({ preventScroll: true });

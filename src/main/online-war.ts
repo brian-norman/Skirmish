@@ -7,6 +7,7 @@ import { LINES } from '../render.ts';
 import * as Sim from '../sim.ts';
 import type { PlayerId } from '../sim/types.ts';
 import { $ } from './elements.ts';
+import { emptyHand, forgetFinger } from './empty-hand.ts';
 import { updateHud } from './hud.ts';
 import { updateRoom } from './lobby.ts';
 import { showMorning } from './morning.ts';
@@ -16,7 +17,7 @@ import { coloursFor } from './player-colours.ts';
 import { nameOf, teamInWords } from './players.ts';
 import { toggleRules } from './rules-page.ts';
 import { roomToRejoin, saveWar } from './saves.ts';
-import { hand, session, view } from './state.ts';
+import { session, view } from './state.ts';
 import { HOST_KEY, store } from './storage.ts';
 import { queueNote } from './tips.ts';
 import { beginWar, countWar, introduceRivals, openOnWholeMap } from './war.ts';
@@ -61,8 +62,7 @@ function updateAwayPage(secondsLost: number) {
   $('away').hidden = !isLong;
   if (isLong) {
     toggleRules(false);
-    hand.press = null;
-    view.gather = view.ghost = null;
+    forgetFinger();
   } else if (!secondsLost && session.state.players[session.mySeat].alive) {
     showNews('You are back in the war', session.mySeat);
   }
@@ -129,9 +129,7 @@ const showCutOff: Callbacks['lost'] = (why, was) => {
   }
   const isElsewhere = why === 'moved';
   session.endShown = true;
-  hand.tool = null;
-  view.gather = view.ghost = null;
-  hand.press = null;
+  emptyHand();
   $('end').dataset.net = '1';
   $('again').textContent = isElsewhere ? 'Play here' : 'Rejoin';
   $('endTitle').textContent = isElsewhere ? 'You left this tab' : 'You were cut off';
@@ -157,8 +155,8 @@ const showWarAsItStands: Callbacks['back'] = ({ state, seat, level, seats: peopl
   }
   session.state = state;
   view.sel = new Set();
-  view.trail = view.goal = view.gather = view.ghost = null;
-  hand.press = hand.tool = null;
+  view.trail = view.goal = null;
+  emptyHand();
   Render.clear();
   $('dawn').hidden = true;
   updateHud(true); // `updateMorning` shows the cards again if there is still a choice to make
