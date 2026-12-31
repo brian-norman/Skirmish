@@ -7,7 +7,7 @@
 //   touch   the player's own hand, at once and dry
 //   air     wind, water, birds and crickets, which follow the camera and the clock
 //
-// This is all that the rest of the game sees of it. Where things are, in music/. Each file uses only what stands above it, and none go round in a circle:
+// This is all that the rest of the game sees of it. Where things are, in music/. Each file runs only what stands above it:
 //   types.ts            the names of all sounds, and what the rest works with
 //   chance.ts, pitch.ts, samples.ts    chance, notes and noise as numbers
 //   graph.ts, envelope.ts    the parts of the audio graph, and how loud a sound is from beginning to end

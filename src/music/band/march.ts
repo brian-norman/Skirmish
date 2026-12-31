@@ -19,6 +19,7 @@ const LOW_STRINGS_FROM = 0.15;
 /** An urgent piece never has less drive than this. A share. */
 const URGENCY = 0.5;
 
+/** Left, right. In a battle one more, on the way to the next. */
 function playTimpani(desk: Desk, { t, inBar, piece, root, heat, force }: Now): void {
   const sign = piece.timp[inBar];
   if (sign !== '.') {
