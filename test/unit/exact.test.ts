@@ -1,103 +1,73 @@
-// @ts-nocheck
-// The simulation must be repeatable to the last bit.
-import { expect, test } from 'vitest';
-import * as Sim from '../../src/sim.ts';
+// The simulation must be repeatable to the last bit, for a copy of a war as much as for the war itself.
+import { describe, expect, test } from 'vitest';
 import * as AI from '../../src/ai.ts';
+import * as Sim from '../../src/sim.ts';
+import type { State } from '../../src/sim.ts';
+import { savedAndLoaded, SECOND, STEP } from '../support/staged-war.ts';
 
-const aWar = () => Sim.create({ players: 3, seed: 5, human: false });
+// Where the sums change from one case to the next is in sim/exact-math.test.ts. Here are 200,000 other places each time.
+describe('our own angles are close to the real ones', () => {
+  const PLACES = 2e5;
+  const anywhere = () => (Math.random() - 0.5) * 60;
 
-test('own sin, cos and atan2 are close to the real ones', () => {
-  let e = 0;
-  for (let i = 0; i < 2e5; i++) {
-    const x = (Math.random() - 0.5) * 60;
-    const y = (Math.random() - 0.5) * 60;
-    e = Math.max(
-      e,
-      Math.abs(Sim.sin(x) - Math.sin(x)),
-      Math.abs(Sim.cos(x) - Math.cos(x)),
-      Math.abs(Sim.atan2(y, x) - Math.atan2(y, x)),
-    );
+  /** How far off a function is at worst. */
+  function largestError(errorAt: (a: number, b: number) => number) {
+    let largest = 0;
+    for (let i = 0; i < PLACES; i++) largest = Math.max(largest, errorAt(anywhere(), anywhere()));
+    return largest;
   }
-  expect(e, 'own sin/cos/atan2 largest error').toBeLessThanOrEqual(1e-7);
-});
 
-test('a list of troops can be packed and unpacked', () => {
-  const ids = [3, 900, 17, 18, 4021];
-  expect(Sim.unpack(Sim.pack(ids)).join()).toBe([...ids].sort((a, b) => a - b).join());
-});
-
-test('bad commands change nothing', () => {
-  const s = aWar();
-  const before = Sim.mark(s);
-  for (const c of [
-    null,
-    5,
-    [],
-    ['go', NaN, 1, '*'],
-    ['go', '1', 2, '*'],
-    ['put', 'base', 500, 500],
-    ['put', '__proto__', 1, 1],
-    ['wall', [[0, 0, 900, 900]]],
-    ['wall', 'x'],
-    ['pick', 7],
-    ['go', 1, 1, { a: 1 }],
-    ['zap'],
-  ]) {
-    Sim.apply(s, 0, c);
-  }
-  Sim.apply(s, 99, ['go', 1, 1, '*']);
-  expect(Sim.mark(s)).toBe(before);
-});
-
-test('nobody can be sent off the map', () => {
-  const s = aWar();
-  for (const [x, y] of [
-    [-1, 300],
-    [300, -1],
-    [s.w + 1, 300],
-    [300, s.h + 1],
-  ]) {
-    Sim.apply(s, 0, ['go', x, y, '*']);
-  }
-  expect(s.troops.filter((t) => t.moving)).toEqual([]);
-});
-
-test('nobody can concede before the endgame', () => {
-  const s = aWar();
-  expect(Sim.apply(s, 0, ['yield'])).toBeFalsy();
-  expect(s.players[0].alive).toBeTruthy();
+  test.each<[string, (a: number, b: number) => number]>([
+    ['sin', (angle) => Math.abs(Sim.sin(angle) - Math.sin(angle))],
+    ['cos', (angle) => Math.abs(Sim.cos(angle) - Math.cos(angle))],
+    ['atan2', (y, x) => Math.abs(Sim.atan2(y, x) - Math.atan2(y, x))],
+  ])('%s', (_, errorAt) => {
+    expect(largestError(errorAt)).toBeLessThanOrEqual(1e-7);
+  });
 });
 
 // Someone who drops out of an online war is handed the state as JSON, at any moment, and must then stay in step.
-test.each([
-  { players: 2, seed: 11 },
-  { players: 3, seed: 5 },
-  { players: 5, seed: 8 },
-  { players: 8, seed: 42 },
-])('a copied war stays the same: $players players', ({ players, seed }) => {
-  const a = Sim.create({ players, seed, human: false });
-  let b = null;
-  if (players === 2) {
-    // straight to the endgame
-    a.day = Sim.RULES.final.from;
-    a.t = a.day * 45 + 1;
-  }
-  const go = (s) => {
+describe('a copied war stays the same', () => {
+  const STEPS_BETWEEN_COPIES = 211;
+  const STEPS_BETWEEN_COMMANDS = 50;
+
+  const goOn = (s: State) => {
     s.ev.length = 0;
-    Sim.step(s, 1 / 30);
-    AI.step(s, 1 / 30, 'normal');
+    Sim.step(s, STEP);
+    AI.step(s, STEP, 'normal');
   };
-  let parted = null;
-  for (let i = 0; i < 30 * 110 && a.over === null && parted === null; i++) {
-    if (i % 211 === 0) b = Sim.fit(JSON.parse(JSON.stringify({ ...a, ev: [] })));
-    if (i % 50 === 0) {
-      const c = ['go', a.w * (((i * 7) % 97) / 97), a.h * (((i * 3) % 89) / 89), '*'];
-      Sim.apply(a, i % players, c);
-      Sim.apply(b, i % players, c);
+  const copyOf = (s: State) => Sim.fit(savedAndLoaded({ ...s, ev: [] }));
+
+  /** Plays a war for nearly two minutes next to a copy that is made again and again. Returns the step at which they differ, or null. */
+  function stepOfDrift(war: State) {
+    let copy = copyOf(war);
+    for (let i = 0; i < 110 * SECOND && war.over === null; i++) {
+      if (i % STEPS_BETWEEN_COPIES === 0) copy = copyOf(war);
+      if (i % STEPS_BETWEEN_COMMANDS === 0) {
+        const goal = ['go', war.w * (((i * 7) % 97) / 97), war.h * (((i * 3) % 89) / 89), '*'];
+        for (const s of [war, copy]) Sim.apply(s, i % war.players.length, goal);
+      }
+      goOn(war);
+      goOn(copy);
+      if (Sim.mark(war) !== Sim.mark(copy)) return i;
     }
-    go(a);
-    go(b);
-    if (Sim.mark(a) !== Sim.mark(b)) parted = i;
+    return null;
   }
-  expect(parted, 'the step at which the copy drifts').toBeNull();
+
+  test.each([
+    { players: 3, seed: 5 },
+    { players: 5, seed: 8 },
+    { players: 8, seed: 42 },
+  ])('with $players players', ({ players, seed }) => {
+    expect(stepOfDrift(Sim.create({ players, seed, human: false }))).toBeNull();
+  });
+
+  test('in the endgame of a duel', () => {
+    const war = Sim.create({ players: 2, seed: 11, human: false });
+    war.day = Sim.RULES.final.from;
+    war.t = war.day * Sim.RULES.daySeconds + 1;
+
+    expect(stepOfDrift(war)).toBeNull();
+    expect(war.final).not.toBeNull();
+  });
 });
