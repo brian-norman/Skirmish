@@ -10,19 +10,21 @@ import os from 'node:os';
 const MARK = 'FARM';
 
 interface Options<Job, Result> {
-  // What the hands find in process.argv. As a rule the same as the script that asks.
+  /** What the hands find in process.argv. As a rule the same as the script that asks. */
   args?: string[];
   // For whoever does not want to wait for the last one.
   onResult?: (result: Result, job: Job) => void;
 }
 
-// Is this process one of the hands, there to work rather than to ask?
+/** Is this process one of the hands, there to work rather than to ask? */
 export const isHand = Boolean(process.env[MARK]);
 
+/** Does the jobs that are sent to this process, one after another. */
 export function work<Job, Result>(play: (job: Job) => Result) {
   process.on('message', (job: Job) => process.send?.(play(job) ?? null));
 }
 
+/** Gives out the jobs, and collects their results in the same order. */
 export function farm<Job, Result>(
   script: string,
   jobs: Job[],
