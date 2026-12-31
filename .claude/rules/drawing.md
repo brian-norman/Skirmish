@@ -13,6 +13,8 @@ paths:
 
 The header of `src/render.ts` maps the folder. Every layer of a frame gets a `Stage` (`src/render/stage.ts`) with what they share. Motion that is only for show is keyed by object or id (`src/render/motion.ts`).
 
+`src/render.ts` needs a browser as soon as it loads, so Node cannot load it. What must run there, such as the words of the page, takes its colours straight from `src/render/palette.ts`.
+
 `src/render/types.ts` says what drawing is given: `View` is what the page tells it, and nothing here writes to it. What the coach, the practice map or a mission points at is a `Mark` (`src/marks.ts`). `src/seen.ts` has the war as those see it who only look.
 
 **A change that should not show** is checked with `node tools/lab/pictures.ts origin/main`, which compares every pixel of a few dozen scenes.
