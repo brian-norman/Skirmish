@@ -5,7 +5,7 @@ import type { Card, LearnerView, SlipKind } from './types.ts';
  * What to say when something else happened than the learner meant. Nothing means carry on as before. The practice map uses it too, so `st` is a
  * card of either. `why`: what keeps a piece from standing there, for a `spot`.
  */
-function slip(
+export function slip(
   k: SlipKind,
   e: Pick<LearnerView, 'sel' | 'touch'>,
   st: Pick<Card, 'id' | 'tray' | 'all'>,
@@ -25,5 +25,3 @@ function slip(
   }
   return '';
 }
-
-export { slip };

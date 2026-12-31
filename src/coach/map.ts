@@ -6,19 +6,25 @@ import { FOE } from './finding.ts';
 import type { Circle, CoachedWar, Point } from '../sim/types.ts';
 import type { FirstWarOptions } from './types.ts';
 
-const WIDE = 1400;
-const HIGH = 1000; // lying down. Standing up, for a phone, it is turned so that you start at the bottom
+const MAP_LENGTH = 1400;
+const MAP_BREADTH = 1000; // lying down. Standing up, for a phone, it is turned so that you start at the bottom
 
 /** A new first war, on its own map. */
-function build({
+export function build({
   portrait = false,
   colors = [0, 1],
   seed = 1,
   again = false,
 }: FirstWarOptions = {}): CoachedWar {
   // again: they have played this one before, so go straight to the war
-  const on = (x: number, y: number): Point => (portrait ? [y, WIDE - x] : [x, y]);
-  const s = Sim.blank({ players: 2, w: portrait ? HIGH : WIDE, h: portrait ? WIDE : HIGH, seed, colors });
+  const on = (x: number, y: number): Point => (portrait ? [y, MAP_LENGTH - x] : [x, y]);
+  const s = Sim.blank({
+    players: 2,
+    w: portrait ? MAP_BREADTH : MAP_LENGTH,
+    h: portrait ? MAP_LENGTH : MAP_BREADTH,
+    seed,
+    colors,
+  });
   const G = RULES.gate;
   const turn = (Math.PI * 2) / G.segments;
   const post = on(540, 700);
@@ -69,5 +75,3 @@ function build({
   };
   return s as CoachedWar; // it has its `coach` since just now
 }
-
-export { build };
