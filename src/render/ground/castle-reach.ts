@@ -7,8 +7,10 @@ import { ownerColour } from '../palette.ts';
 import type { Box, Frame, Palette } from '../types.ts';
 import { traceShore } from './outlines.ts';
 
-const reachesShore = new WeakMap<object, boolean>(); // castles whose reach ends at the shore
-// Castle reach, on land only. Cutting it off at the shore is slow, so only where it gets there
+/** Whether a castle's reach goes as far as the shore, for each castle that has been drawn. */
+const reachesShore = new WeakMap<object, boolean>();
+
+/** The reach of every castle in a box of the map, on land only. Cutting it off at the shore is slow, so only where it gets there. */
 export function drawCastleReach(
   g: CanvasRenderingContext2D,
   s: SeenWar,

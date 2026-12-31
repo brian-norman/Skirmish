@@ -3,7 +3,7 @@ import { TAU } from '../maths.ts';
 import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
 
-// Tutorial pointers
+/** The rings and lines that point at something. */
 export function drawMarks(stage: Stage) {
   const { g, view, palette: P, colourOf: C } = stage;
   const { now } = view;
@@ -39,6 +39,8 @@ export function drawMarks(stage: Stage) {
     }
   }
 }
+
+/** The words above them, and the names on roofs. */
 export function drawMarkNames(stage: Stage) {
   const { g, view, palette: P, farScale: far, screenX: sx, screenY: sy } = stage;
   const { W } = view;

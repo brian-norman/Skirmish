@@ -2,6 +2,7 @@
 import type { PiecePaths } from '../types.ts';
 import { PIECES } from './piece-looks.ts';
 
+/** The paths of each piece in `PIECES`. */
 export const PIECE_PATHS: Record<string, PiecePaths> = Object.fromEntries(
   Object.entries(PIECES).map(([k, p]) => [
     k,

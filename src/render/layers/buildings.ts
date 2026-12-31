@@ -9,7 +9,7 @@ import { PIECE_PATHS } from '../pieces/inked-pieces.ts';
 import { PIECES } from '../pieces/piece-looks.ts';
 import type { Stage } from '../stage.ts';
 
-// Everything that stands on the ground throws a shadow, away from the light like the hills and trees
+/** Everything that stands on the ground throws a shadow, away from the light like the hills and trees. */
 export function drawBuildingShadows(stage: Stage) {
   const { g, s, palette: P, lookOf: look, pieceScale: big, isOnScreen: on } = stage;
   g.fillStyle = '#000';
@@ -27,11 +27,15 @@ export function drawBuildingShadows(stage: Stage) {
   }
   g.globalAlpha = 1;
 }
+
+/** The tower that somebody is putting up in a mission. */
 export function drawRisingTower(stage: Stage) {
   const { g, s, palette: P, colourOf: C } = stage;
   const rising = Campaign.isMissionWar(s) && Campaign.site(s);
   if (rising) drawTowerInScaffolding(g, rising, C(rising.o), P);
 }
+
+/** Every building, as it lands, swells or is taken, with the crown on whichever its wearer has. */
 export function drawBuildings(stage: Stage) {
   const {
     g,

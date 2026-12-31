@@ -5,7 +5,7 @@ import { drawContents } from '../pieces/crates.ts';
 import { PIECES } from '../pieces/piece-looks.ts';
 import type { Stage } from '../stage.ts';
 
-// Supply drops off screen
+/** Supply drops off screen: a small picture at the edge, with an arrow that way. */
 export function drawCrateDirections(stage: Stage) {
   const { g, s, view, palette: P, colourOf: C, screenX: sx, screenY: sy } = stage;
   const { W, H } = view;
@@ -38,7 +38,8 @@ export function drawCrateDirections(stage: Stage) {
     }
   }
 }
-// Your buildings, and teammates' bases, under attack off screen
+
+/** Your buildings, and teammates' bases, under attack off screen: each at the edge, with its dial. */
 export function drawAttackWarnings(stage: Stage) {
   const { g, s, view, palette: P, colourOf: C, lookOf: look, isMate: mate, screenX: sx, screenY: sy } = stage;
   const { W, H } = view;

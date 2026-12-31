@@ -3,7 +3,7 @@ import { RULES } from '../../sim.ts';
 import { TAU } from '../maths.ts';
 import type { Stage } from '../stage.ts';
 
-// A last stand: the ground where its troops roll an extra die
+/** A last stand: the ground where its troops roll an extra die. */
 export function drawLastStands(stage: Stage) {
   const { g, s, view, colourOf: C } = stage;
   const { now } = view;
@@ -34,7 +34,8 @@ export function drawLastStands(stage: Stage) {
     }
   }
 }
-// A mission's ground to hold: the arc shows how far along whoever stands there is
+
+/** A mission's ground to hold: the arc shows how far along whoever stands there is. */
 export function drawMissionZone(stage: Stage) {
   const { g, s, palette: P, colourOf: C } = stage;
   const Z = s.mission?.zone;
@@ -62,7 +63,8 @@ export function drawMissionZone(stage: Stage) {
     g.globalAlpha = 1;
   }
 }
-// Takeover dial: fills clockwise from twelve in the attacker's colour
+
+/** Takeover dial: fills clockwise from twelve in the attacker's colour. */
 export function drawTakeovers(stage: Stage) {
   const { g, s, colourOf: C } = stage;
   for (const b of s.structs) {

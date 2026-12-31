@@ -6,7 +6,10 @@ import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
 import type { ShownTroop } from '../types.ts';
 
-// Online, people's names in their colours: on their bases, or on their troops when no base of theirs is in sight. Computers have none.
+/**
+ * Online, people's names in their colours: on their bases, or on their troops when no base of theirs is in sight. Computers have none. `sides`: the
+ * troops that `drawTroops` drew, by player.
+ */
 export function drawNames(stage: Stage, sides: ShownTroop[][]) {
   const { g, s, view, isOnScreen: on, screenX: sx, screenY: sy } = stage;
   const { W } = view;
@@ -35,8 +38,14 @@ export function drawNames(stage: Stage, sides: ShownTroop[][]) {
     }
   }
 }
-// Which of a rival's troops carries their name: one with many others round it, and the same one for as long as it is in sight, so that the name does not jump about
+
+/** Which of a rival's troops carries their name. */
 export const nameBearers = new Map<PlayerId, TroopId>();
+
+/**
+ * That troop, out of those in sight: one with many others round it, and the same one for as long as it is in sight, so that the name does not jump
+ * about.
+ */
 function nameBearerOf(o: PlayerId, list: ShownTroop[]): ShownTroop | null {
   const old = list.find((q) => q.t.id === nameBearers.get(o));
   if (old) return old;

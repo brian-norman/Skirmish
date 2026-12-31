@@ -6,7 +6,7 @@ import { drawContents } from '../pieces/crates.ts';
 import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
 
-// Something about to be built
+/** Something about to be built, and with walls in hand the ends that they could join. */
 export function drawGhost(stage: Stage) {
   const { g, view, palette: P, colourOf: C, isOnScreen: on } = stage;
   const { z } = view.cam;
@@ -72,6 +72,8 @@ export function drawGhost(stage: Stage) {
     }
   }
 }
+
+/** Why it cannot be built there, in words over the finger. */
 export function drawGhostRefusal(stage: Stage) {
   const { g, palette: P, view } = stage;
   const { W } = view;

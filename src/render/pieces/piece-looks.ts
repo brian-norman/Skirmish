@@ -1,8 +1,10 @@
 // How every piece looks, as paths, and its picture for the menus.
 import type { PieceLook, PieceName } from '../types.ts';
 
-// The pieces, in map units around 0, 0. The body takes its owner's colour and a thick ink line, a gap shows paper through it,
-// and `line` is more ink. The map, the tray and the morning cards all draw from here. Walls on the map are plain lines.
+/**
+ * The pieces, in map units around 0, 0. The body takes its owner's colour and a thick ink line, a gap shows paper through it, and `line` is more ink.
+ * The map, the tray and the morning cards all draw from here. Walls on the map are plain lines.
+ */
 export const PIECES: Record<PieceName, PieceLook> = {
   base: {
     body: 'M29 0A29 29 0 1 1 -29 0A29 29 0 1 1 29 0Z',
@@ -96,6 +98,7 @@ export const PIECES: Record<PieceName, PieceLook> = {
     label: [0, -5.5, 5.8],
   }, // the same, on its way out
 };
+
 /** A piece as an SVG picture, for the menus. */
 export const icon = (k: PieceName): string => {
   const p = PIECES[k];

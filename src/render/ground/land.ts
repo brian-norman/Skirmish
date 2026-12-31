@@ -6,7 +6,10 @@ import type { Box, Palette, Terrace } from '../types.ts';
 import { paintCountryside } from './countryside.ts';
 import { FIR_PARTS, reliefOf, treesOf } from './landforms.ts';
 
-// `box` is the part of the map to draw: what lies outside it is left out.
+/**
+ * The country, hills and forests. `box` is the part of the map to draw: what lies outside it is left out. From far off (`z`) the small things cannot
+ * be seen, and are left out too.
+ */
 export function paintLand(
   g: CanvasRenderingContext2D,
   s: SeenWar,

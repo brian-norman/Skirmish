@@ -4,10 +4,14 @@ import type { Circle, Point } from '../../sim/types.ts';
 import { chanceAt } from '../maths.ts';
 import type { Relief, Terrace, Trees } from '../types.ts';
 
-// Forests and hills: overlapping circles drawn as one shape.
-// A hill is a stack of terraces seen a little from the south, one for each ring. The edge of a flat top is exactly where the rules put the
-// ring; the rock face below it is only drawn. Where everything stands is worked out once, and each piece of ground draws what lies in it.
+/** The hills that were last worked out. */
 let lastRelief: Relief | null = null;
+
+/**
+ * What is drawn of these hills. They are overlapping circles drawn as one shape: a stack of terraces seen a little from the south, one for each ring.
+ * The edge of a flat top is exactly where the rules put the ring; the rock face below it is only drawn. Where everything stands is worked out once,
+ * and each piece of ground draws what lies in it.
+ */
 export function reliefOf(hills: Circle[]): Relief {
   if (lastRelief?.of === hills && lastRelief.n === hills.length) return lastRelief;
   const K = RULES.hill.rings;
@@ -50,8 +54,11 @@ export function reliefOf(hills: Circle[]): Relief {
   }
   return (lastRelief = { of: hills, n: hills.length, steps, tufts });
 }
-// A forest lies flat, or it would pass for a hill: its height is in the firs, lit and shaded from the same side. Its edge is where the rules put it.
+
+/** The trees that were last worked out. */
 let lastTrees: Trees | null = null;
+
+/** A fir, as outlines round its foot. */
 export const FIR_PARTS: Record<'shade' | 'trunk' | 'lit' | 'dim', Point[]> = {
   shade: [
     [-5, 1],
@@ -80,6 +87,11 @@ export const FIR_PARTS: Record<'shade' | 'trunk' | 'lit' | 'dim', Point[]> = {
     [0, -1],
   ],
 };
+
+/**
+ * The trees of these forests. A forest lies flat, or it would pass for a hill: its height is in the firs, lit and shaded from the same side. Its edge
+ * is where the rules put it.
+ */
 export function treesOf(woods: Circle[]): Trees {
   if (lastTrees?.of === woods && lastTrees.n === woods.length) return lastTrees;
   const all: Trees['all'] = [];

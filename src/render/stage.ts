@@ -15,7 +15,10 @@ export interface Stage {
   s: SeenWar;
   view: Frame;
   palette: Palette;
-  /** The colour of a player's things, or of what nobody owns. */
+  /**
+   * The colour of a player's things, or of what nobody owns. The layers ask for that of `view.me!`: only somebody who plays has troops in hand, orders,
+   * walls or marks, and `me` is null for nobody who plays.
+   */
   colourOf: (o: PlayerId) => string;
   /** What a building or crate looks like: a piece of the campaign's, or its own kind. */
   lookOf: { (b: Seen<Struct>): Costume | StructKind; (b: Seen<Drop>): Costume | DropKind };
@@ -34,11 +37,13 @@ export interface Stage {
   screenX: (x: number) => number;
   screenY: (y: number) => number;
 }
-// Works out what the layers of this frame share. The shaking of the frame has to be settled by then, as more of the map can come into sight with it.
+
+/**
+ * Works out what the layers of this frame share. The shaking of the frame has to be settled by then, as more of the map can come into sight with it.
+ */
 export function setStage(g: CanvasRenderingContext2D, s: SeenWar, view: Frame, P: Palette): Stage {
   const { cam, W, H } = view;
   const { z } = cam;
-  // `C(view.me!)` below: only somebody who plays has troops in hand, orders, walls or marks, and `me` is null for nobody who plays
   const C = (o: PlayerId) => ownerColour(s, o, P);
   // What it looks like. A crate that looks like any other keeps its own kind, which is not in PIECES. A mission's `look` names a piece, or nothing.
   const look = <Kind extends string>(b: (Seen<Struct> | Seen<Drop>) & { readonly k: Kind }) =>

@@ -1,4 +1,10 @@
 // The ground on the screen: which tiles there are, when each is painted, and where it goes. All painted ground is kept here.
+//
+// The ground does not change, so it is painted in square tiles, a few milliseconds' worth to a frame, which move about with the camera. Under them
+// lies the whole map in one small picture (`wide`), so there is always something to see before a tile is ready. While zooming the tiles are
+// stretched, and `wide` shows what lies round them. New ones are painted when the camera comes to rest, or on the way in when the old ones are too
+// coarse; those (`last`) are shown until the new ones cover the screen. No spot is drawn twice in a frame if it can be helped: on a big screen that
+// is most of the work.
 import type { SeenWar } from '../../seen.ts';
 import type { Point } from '../../sim/types.ts';
 import type { Flash, Frame, Lights, Palette, PaintedGround, Sky, Tiles } from '../types.ts';
@@ -9,22 +15,32 @@ import { paintGround } from './painter.ts';
 import { flashCanvas, LIGHT_HOLE, LAMP_GLOW } from './scratch.ts';
 import { TILE_SIZE } from './tile-size.ts';
 
+/** All painted ground. Null before the first frame. */
 let painted: PaintedGround | null = null;
-const spareCanvases: HTMLCanvasElement[] = []; // tiles to be used again
+
+/** Canvases of tiles that are gone, to be used again. */
+const spareCanvases: HTMLCanvasElement[] = [];
+
+/** Puts a canvas with the spare ones, if there are not too many. */
 const keepCanvas = (c?: HTMLCanvasElement) => {
   if (c && spareCanvases.length < 64) spareCanvases.push(c);
 };
+
+/** Does away with the night pictures of these tiles. */
 const dropNightTiles = (set: Tiles) => {
   for (const l of set.lit.values()) keepCanvas(l.c);
   set.lit.clear();
 };
+
+/** Does away with all of these tiles. */
 const dropTiles = (set?: Tiles | null) => {
   if (set) {
     for (const c of set.tiles.values()) keepCanvas(c);
     dropNightTiles(set);
   }
 };
-// Lays the ground on the screen, shaken by (jx, jy) pixels. True when night and castle reach are on it already.
+
+/** Lays the ground on the screen, shaken by (jx, jy) pixels. True when night and castle reach are on it already. */
 export function layGround(
   g: CanvasRenderingContext2D,
   s: SeenWar,

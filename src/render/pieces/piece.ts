@@ -5,8 +5,8 @@ import type { Palette, PieceName } from '../types.ts';
 import { PIECE_PATHS } from './inked-pieces.ts';
 import { PIECES } from './piece-looks.ts';
 
+/** A crown in gold, so it reads on every colour. */
 export function drawCrown(g: CanvasRenderingContext2D, x: number, y: number, r: number, P: Palette) {
-  // gold, so it reads on every colour
   g.save();
   g.translate(x, y);
   g.scale(r / 10, r / 10);
@@ -27,6 +27,8 @@ export function drawCrown(g: CanvasRenderingContext2D, x: number, y: number, r: 
   g.fill();
   g.restore();
 }
+
+/** One piece. The campaign's own are bigger, with ink as thick as everyone's. */
 export function drawPiece(
   g: CanvasRenderingContext2D,
   k: PieceName,
@@ -38,7 +40,7 @@ export function drawPiece(
 ) {
   const { body, gap, line } = PIECE_PATHS[k];
   const n = PIECES[k].size || 1;
-  scale *= n; // bigger, with ink as thick as everyone's
+  scale *= n;
   g.save();
   g.translate(x, y);
   g.scale(scale, scale);
@@ -54,7 +56,8 @@ export function drawPiece(
   g.stroke(line);
   g.restore();
 }
-// A tower going up inside its scaffolding. k: how much of it stands
+
+/** A tower going up inside its scaffolding. `k`: how much of it stands. */
 export function drawTowerInScaffolding(
   g: CanvasRenderingContext2D,
   { at: [x, y], k }: Site,

@@ -4,7 +4,7 @@ import { overshoot } from '../maths.ts';
 import { ageOf, rattles } from '../motion.ts';
 import type { Stage } from '../stage.ts';
 
-// Rubble: walls that will stand again at dawn unless somebody is in the way
+/** Rubble: walls that will stand again at dawn unless somebody is in the way. */
 export function drawRubble(stage: Stage) {
   const { g, s, colourOf: C } = stage;
   for (const p of s.players) {
@@ -24,6 +24,8 @@ export function drawRubble(stage: Stage) {
     }
   }
 }
+
+/** The edge in your colour round teammates' walls, which go on top of it. */
 export function drawMateWalls(stage: Stage) {
   const { g, s, view, colourOf: C, isMate: mate } = stage;
   if (s.teams) {
@@ -39,7 +41,8 @@ export function drawMateWalls(stage: Stage) {
     g.stroke();
   }
 }
-// Walls: pale track, solid part shrinks with health
+
+/** Walls: pale track, solid part shrinks with health. */
 export function drawWalls(stage: Stage) {
   const { g, s, view, colourOf: C, isOnScreen: on } = stage;
   const { now } = view;

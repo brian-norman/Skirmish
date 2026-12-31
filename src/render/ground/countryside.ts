@@ -3,11 +3,17 @@ import type { SeenWar } from '../../seen.ts';
 import type { Circle } from '../../sim/types.ts';
 import type { Halo, Palette, Countryside } from '../types.ts';
 
-// The country round about takes after what is in it: greener towards forests and ponds, drier towards hills, so that regions can be told apart from far off.
-// Soft and pale, so that the edges that matter stay the ones you see. Being so soft, it is worked out once, small, and stretched: gradients in every tile are slow,
-// and the browser's own are speckled, which shows when stretched.
+/** The last one that was worked out. */
 let lastCountryside: Countryside | null = null;
+
+/** Map units to a pixel of that small picture. */
 const COUNTRYSIDE_CELL = 8;
+
+/**
+ * The country round about takes after what is in it: greener towards forests and ponds, drier towards hills, so that regions can be told apart from
+ * far off. Soft and pale, so that the edges that matter stay the ones you see. Being so soft, it is worked out once, small, and stretched: gradients
+ * in every tile are slow, and the browser's own are speckled, which shows when stretched.
+ */
 export function paintCountryside(g: CanvasRenderingContext2D, s: SeenWar, P: Palette) {
   const of = [P, s.woods, s.hills, s.lakes, s.woods.length, s.hills.length, s.lakes.length];
   if (!lastCountryside || of.some((v, i) => v !== lastCountryside!.of[i])) {

@@ -3,7 +3,7 @@ import type { SeenWar } from '../../seen.ts';
 import { RULES } from '../../sim.ts';
 import type { Sky } from '../types.ts';
 
-// The light: how deep the night is and how red the sky, 0 to 1. It is dark from hour RULES.evening until the new day.
+/** The light: how deep the night is and how red the sky, 0 to 1. It is dark from hour RULES.evening until the new day. */
 export const skyOf = (s: SeenWar): Sky => {
   const F = RULES.evening;
   const h = ((s.t / RULES.daySeconds) % 1) * 24;

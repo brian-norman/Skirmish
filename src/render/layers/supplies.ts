@@ -10,7 +10,7 @@ import { PIECES } from '../pieces/piece-looks.ts';
 import type { Stage } from '../stage.ts';
 import type { PieceName } from '../types.ts';
 
-// Supply drops on the ground: a ring to hold, with a dial like any other takeover
+/** Supply drops on the ground: a ring to hold, with a dial like any other takeover. */
 export function drawSupplyDrops(stage: Stage) {
   const { g, s, view, palette: P, colourOf: C, lookOf: look, farScale: far } = stage;
   const { now } = view;
@@ -78,6 +78,8 @@ export function drawSupplyDrops(stage: Stage) {
     }
   }
 }
+
+/** Crates under their parachutes, swaying a little. */
 export function drawFallingCrates(stage: Stage) {
   const { g, s, view, palette: P } = stage;
   const { now } = view;
@@ -88,7 +90,8 @@ export function drawFallingCrates(stage: Stage) {
     }
   }
 }
-// How long until a siege crate lands
+
+/** How long until a siege crate lands. */
 export function drawSiegeCountdowns(stage: Stage) {
   const { g, s, view, palette: P, screenX: sx, screenY: sy } = stage;
   const { W, H } = view;

@@ -4,7 +4,7 @@ import { TAU } from '../maths.ts';
 import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
 
-// Your last order: a streak from the troops to the spot, and a mark that stays until they get there
+/** Your last order: a streak from the troops to the spot, and a mark that stays until they get there. */
 export function drawLastOrder(stage: Stage) {
   const { g, view, colourOf: C } = stage;
   const { now } = view;
@@ -38,6 +38,8 @@ export function drawLastOrder(stage: Stage) {
     g.globalAlpha = 1;
   }
 }
+
+/** A ring that closes round each place just tapped. */
 export function drawPings(stage: Stage) {
   const { g, view, palette: P } = stage;
   const { now } = view;
@@ -54,10 +56,12 @@ export function drawPings(stage: Stage) {
     g.globalAlpha = 1;
   }
 }
+
+/** Something under the finger from the first moment. */
 export function drawTouch(stage: Stage) {
   const { g, view, colourOf: C } = stage;
   const { now } = view;
-  const h = view.touch; // something under the finger from the first moment
+  const h = view.touch;
   if (h && !view.gather) {
     const u = Math.min(1, (now - h.t) / 0.17);
     g.globalAlpha = 0.35 * u;
@@ -69,6 +73,8 @@ export function drawTouch(stage: Stage) {
     g.globalAlpha = 1;
   }
 }
+
+/** The ring that a finger held down draws round troops, and how many it has. */
 export function drawGatherRing(stage: Stage) {
   const { g, view, palette: P, colourOf: C } = stage;
   const { now } = view;

@@ -3,7 +3,7 @@ import type { SeenWar } from '../seen.ts';
 import type { PlayerId } from '../sim/types.ts';
 import type { Palette, PlayerColour } from './types.ts';
 
-// Player colours, in the flat inks of a transit map. `on` is the text colour that reads on top.
+/** Player colours, in the flat inks of a transit map. `on` is the text colour that reads on top. */
 export const LINES: PlayerColour[] = [
   { name: 'Blue', c: '#0b6fc4', on: '#fff' },
   { name: 'Red', c: '#d92b26', on: '#fff' },
@@ -14,6 +14,8 @@ export const LINES: PlayerColour[] = [
   { name: 'Orange', c: '#f07d00', on: '#1d1d1b' },
   { name: 'Turquoise', c: '#14b0bd', on: '#1d1d1b' },
 ];
+
+/** The map in light colours. */
 export const LIGHT_PALETTE: Palette = {
   land: '#f7f6f1',
   off: '#e6e4dc',
@@ -40,6 +42,8 @@ export const LIGHT_PALETTE: Palette = {
   tuft: '#b0a263',
   shade: 0.1,
 };
+
+/** The map in dark colours, for a device that asks for them (`View.night`). */
 export const DARK_PALETTE: Palette = {
   land: '#1c2226',
   off: '#12171a',
@@ -66,6 +70,10 @@ export const DARK_PALETTE: Palette = {
   tuft: '#6d6f52',
   shade: 0.3,
 };
+
+/** The crown, siege power, and dice that win for a reason. */
 export const GOLD = '#ffd34d';
+
+/** The colour of a player's things, or of what nobody owns. */
 export const ownerColour = (s: SeenWar, o: PlayerId, P: Palette) =>
   o < 0 ? P.none : LINES[s.players[o].color].c;

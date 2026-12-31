@@ -2,8 +2,8 @@
 import type { Point } from '../../sim/types.ts';
 import { TAU } from '../maths.ts';
 
+/** One little die that shows `n`, with pips in the colour `on`. */
 export function drawDie(g: CanvasRenderingContext2D, x: number, y: number, n: number, c: string, on: string) {
-  // one little die, with pips
   g.fillStyle = c;
   g.beginPath();
   g.roundRect(x - 7, y - 7, 14, 14, 3.4);

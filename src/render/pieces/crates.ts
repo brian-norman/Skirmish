@@ -6,7 +6,7 @@ import type { CrateLook, Palette, Picture } from '../types.ts';
 import { PIECE_PATHS } from './inked-pieces.ts';
 import { PIECES } from './piece-looks.ts';
 
-// What is in a crate, as a small picture. `aim` marks where an airstrike will land.
+/** What is in a crate, as a small picture. `aim` marks where an airstrike will land. */
 export function drawContents(
   g: CanvasRenderingContext2D,
   k: Picture,
@@ -98,6 +98,7 @@ export function drawContents(
   }
   g.restore();
 }
+
 /** The same picture by itself, for the rules page. */
 export const contents = (k: Picture): HTMLCanvasElement => {
   const c = document.createElement('canvas');
@@ -106,6 +107,8 @@ export const contents = (k: Picture): HTMLCanvasElement => {
   drawContents(g, k, 48, 48, 30, '#1d1d1b');
   return c;
 };
+
+/** A crate, under its parachute while it falls. `up`: 1 high in the air, 0 on the ground. */
 export function drawCrate(
   g: CanvasRenderingContext2D,
   d: CrateLook,
@@ -114,7 +117,6 @@ export function drawCrate(
   P: Palette,
   up: number,
 ) {
-  // up: 1 high in the air, 0 on the ground
   if (d.k === 'wagon' && !d.box) {
     drawCrate(g, { k: 'reinforce', box: true }, x, y - 5, P, up);
     g.fillStyle = P.paper;
@@ -175,6 +177,8 @@ export function drawCrate(
   g.stroke();
   drawContents(g, d.k, x, y, 9, d.k === 'siege' ? '#1d1d1b' : P.ink);
 }
+
+/** What a crate or wagon is called when somebody opens it. */
 export const CRATE_NAMES: Record<DropKind, string> = {
   wagon: 'Wagon home',
   siege: 'Siege power',

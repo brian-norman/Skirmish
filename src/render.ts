@@ -2,17 +2,25 @@
 //
 // Where things are, in render/. Each file uses only what stands above it or in its own folder, and none go round in a circle:
 //   types.ts            what the drawing is given, and what it is made of
-//   palette.ts, maths.ts    colours, and small sums
+//   maths.ts, palette.ts    small sums, and colours
 //   motion.ts, effect-list.ts    little movements that are only for show, and what fades on the map: when each began
-//   pieces/             drawing one piece, crate, die or label, wherever it goes
-//   ground/             what never moves: painting the ground a tile at a time, and the light and the night over it. Its order is in its files:
-//                       tile-size.ts, scratch.ts (the canvases kept to work on), what is painted, painter.ts, the light, and tiles.ts, which puts it on the screen
+//   pieces/             drawing one piece, crate, die or label, wherever it goes. Their looks are in piece-looks.ts
+//   ground/             the ground, and the light and the night over it:
+//     tile-size.ts, scratch.ts    the tiles, and the canvases that are kept to work on
+//     landforms.ts, countryside.ts, land.ts    hills, forests and the country round them
+//     outlines.ts, water.ts, bridge.ts    shores, water and what crosses it
+//     painter.ts        all of that together, for one piece of the ground
+//     sky.ts, lights.ts, castle-reach.ts, darkness.ts    the hour, what gives light, and night over a tile
+//     tiles.ts          keeping the tiles, and putting them on the screen
 //   stage.ts            what all layers of a frame share
-//   layers/             everything on the ground, a file for each kind of thing
+//   layers/             everything on top of the ground, a file for each kind of thing
 //   frame.ts            one frame: the ground, the light, and the layers in their order
+//
+// Node can load every file here that does not import one of the two below: all that only works things out, and most that only draws on a canvas it
+// is given.
 
-// These two make canvases and paths while they load, which only a page can. Nothing else does anything before it is called. They come first, in this order,
-// so that it does not depend on who imports what below.
+// These two make canvases and paths while they load, which only a page can. Nothing else does anything before it is called. They come first, in this
+// order, so that it does not depend on who imports what below.
 import './render/pieces/inked-pieces.ts';
 import './render/ground/scratch.ts';
 

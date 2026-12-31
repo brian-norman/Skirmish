@@ -5,11 +5,11 @@ import { LINES } from '../palette.ts';
 import { drawDie } from '../pieces/dice.ts';
 import type { Stage } from '../stage.ts';
 
+/** The tutorial's slow fight: two troops, with dice big enough to read. */
 export function drawPracticeDuel(stage: Stage) {
   const { g, s, view, palette: P, screenX: sx, screenY: sy } = stage;
   const { now } = view;
   if (view.duel) {
-    // the tutorial's slow fight: two troops, with dice big enough to read
     const d = view.duel;
     const R = Lesson.ROLL;
     const since = d.t - Lesson.WAIT;

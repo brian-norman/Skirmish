@@ -4,9 +4,10 @@ import { TAU } from './maths.ts';
 import { beats, lunges, motion, rattles } from './motion.ts';
 import type { Effect, Frame } from './types.ts';
 
-// What is fading on the map just now. The newest are at the end.
+/** What is fading on the map just now. The newest are at the end. */
 export const effects: Effect[] = [];
-// Takes this frame's events in, as effects, little movements and shaking.
+
+/** Takes this frame's events in, as effects, little movements and shaking. Call it once a frame, or everything happens twice. */
 export function takeInEvents(s: SeenWar, view: Frame) {
   const now = view.now;
   for (const e of s.ev) {
@@ -62,7 +63,8 @@ export function takeInEvents(s: SeenWar, view: Frame) {
     }
   }
 }
-// `n` bits fly off where a building was taken or somebody is out
+
+/** `n` bits fly off where a building was taken or somebody is out. */
 function throwBits(e: Extract<SeenEvent, { k: 'take' | 'out' }>, n: number, now: number) {
   for (let i = 0; i < n && effects.length < 420; i++) {
     const a = Math.random() * TAU;

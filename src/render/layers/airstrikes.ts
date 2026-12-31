@@ -3,7 +3,7 @@ import { RULES } from '../../sim.ts';
 import { TAU } from '../maths.ts';
 import type { Stage } from '../stage.ts';
 
-// Airstrikes on their way in, for everyone to see
+/** Airstrikes on their way in, for everyone to see. */
 export function drawAirstrikes(stage: Stage) {
   const { g, s, colourOf: C } = stage;
   for (const m of s.bombs || []) {

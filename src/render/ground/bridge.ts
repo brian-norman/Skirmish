@@ -3,8 +3,8 @@ import { RULES } from '../../sim.ts';
 import type { Bridge } from '../../sim/types.ts';
 import type { Palette } from '../types.ts';
 
+/** Planks on beams, a little above the water. */
 export function paintBridge(g: CanvasRenderingContext2D, [x, y, ux, uy]: Bridge, P: Palette) {
-  // planks on beams, a little above the water
   const { half: h, wide: w } = RULES.bridge;
   const put = (dx: number, dy: number, f: () => void) => {
     g.save();

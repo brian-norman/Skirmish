@@ -8,7 +8,7 @@ import { drawDie } from '../pieces/dice.ts';
 import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
 
-// Effects
+/** Every effect that is not over yet. Takes those that are over off the list. */
 export function drawEffects(stage: Stage) {
   const { g, s, view, palette: P, colourOf: C, isOnScreen: on } = stage;
   const { now } = view;

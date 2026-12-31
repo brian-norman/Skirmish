@@ -1,4 +1,5 @@
-// Laying the night over the ground, tile by tile or over the whole screen.
+// Laying the night over the ground, tile by tile or over the whole screen. It lies over the ground only, so troops and buildings keep their colours.
+// Buildings somebody owns, crates and explosions give light.
 import type { SeenWar } from '../../seen.ts';
 import type { Circle } from '../../sim/types.ts';
 import type { Flash, Frame, Lights, Palette } from '../types.ts';
@@ -7,8 +8,7 @@ import { lightsOf } from './lights.ts';
 import { tileGloom, LIGHT_HOLE, LAMP_GLOW, screenGloom } from './scratch.ts';
 import { GLOOM_CELL, TILE_SIZE } from './tile-size.ts';
 
-// Night lies over the ground only, so troops and buildings keep their colours. Buildings somebody owns, crates and explosions give light.
-// Darkness with lamps in it on a small picture, as soft edges need few pixels. lamps: [x, y, r] in its own pixels
+/** Darkness with lamps in it on a small picture, as soft edges need few pixels. `lamps`: [x, y, r] in its own pixels. `dark`: over dark colours. */
 function paintDarkness(
   c: CanvasRenderingContext2D,
   w: number,
@@ -29,6 +29,11 @@ function paintDarkness(
   c.globalAlpha = night * (dark ? 0.47 : 0.9);
   for (const [x, y, r] of lamps) c.drawImage(LAMP_GLOW, x - r, y - r, r * 2, r * 2);
 }
+
+/**
+ * A tile as it looks in the middle of the night, on canvas `c`: `pic` is the plain one, (i, j) which it is, and `k` its pixels to a map unit. At dusk
+ * and dawn it is laid over the plain one, more or less of it. The darkness is a pixel wider all round, or the tiles would not meet.
+ */
 export function paintNightTile(
   c: HTMLCanvasElement,
   pic: HTMLCanvasElement,
@@ -65,7 +70,8 @@ export function paintNightTile(
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.drawImage(tileGloom, -GLOOM_CELL, -GLOOM_CELL, n * GLOOM_CELL, n * GLOOM_CELL);
 }
-// The same over the whole screen, while zooming or before the tiles are ready
+
+/** The same over the whole screen, while zooming or before the tiles are ready. */
 export function layDarkness(
   g: CanvasRenderingContext2D,
   s: SeenWar,

@@ -5,7 +5,7 @@ import { RULES } from '../../sim.ts';
 import type { Lamp, Lights } from '../types.ts';
 import { TILE_SIZE } from './tile-size.ts';
 
-// Every lamp and every castle's reach, and a number (`seal`) that changes with them. near: the same number for what touches one tile
+/** Every lamp and every castle's reach, and a number (`seal`) that changes with them. `near`: the same number for what touches one tile. */
 export function lightsOf(s: SeenWar): Lights {
   const all: Lamp[] = [];
   for (const b of s.structs) {

@@ -24,7 +24,9 @@ import { LIGHT_PALETTE, DARK_PALETTE } from './palette.ts';
 import { setStage } from './stage.ts';
 import type { Flash, Frame } from './types.ts';
 
-let lastFrameAt = 0; // when the last frame was
+/** When the last frame was, by `View.now`. */
+let lastFrameAt = 0;
+
 /** Draws one frame: the war `s` as `view` has it, and everything the player has in hand. Takes in the events of `s.ev`, so call it once for each. */
 export function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
   const P = view.night ? DARK_PALETTE : LIGHT_PALETTE;
@@ -91,6 +93,7 @@ export function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void
   drawCrateDirections(stage);
   drawAttackWarnings(stage);
 }
+
 /** Forgets every effect and little movement, for another war. */
 export function clear(): void {
   effects.length = 0;

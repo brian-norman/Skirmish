@@ -6,8 +6,10 @@ import { GOLD } from '../palette.ts';
 import type { Stage } from '../stage.ts';
 import type { ShownTroop } from '../types.ts';
 
-// Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
-// Rivals in a forest are left out until one of ours is close. Someone watching, or already beaten, sees everything.
+/**
+ * Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill. Rivals in a forest are
+ * left out until one of ours is close. Someone watching, or already beaten, sees everything. Returns those that were drawn, by player.
+ */
 export function drawTroops(stage: Stage): ShownTroop[][] {
   const { g, s, view, palette: P, colourOf: C, isOnScreen: on, isMate: mate } = stage;
   const { now } = view;

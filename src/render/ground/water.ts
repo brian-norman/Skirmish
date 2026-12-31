@@ -6,7 +6,7 @@ import type { Point } from '../../sim/types.ts';
 import { chanceAt } from '../maths.ts';
 import type { Palette, LakeShores } from '../types.ts';
 
-// Short strokes on the water: along the stream, and here and there where it is deep. They keep still.
+/** Short strokes on the water, in a box of the map: along the stream, and here and there where it is deep. They keep still. */
 export function paintRipples(
   g: CanvasRenderingContext2D,
   s: SeenWar,
@@ -51,10 +51,11 @@ export function paintRipples(
   }
   g.stroke();
 }
-// A piece of the ground on a canvas of its own: `k` pixels to a map unit, from the pixel (ox, oy) of the whole picture on. The land is a sheet with the water cut out of it, so its edge
-// is exactly the shore of the rules, wherever river, lake and sea meet. Laid over the water it throws a shadow, and shows a bank to the south.
-// Where two lakes overlap, the shore of the one lies in the other, and is no shore at all
+
+/** The shores that were last worked out. */
 let lastShores: LakeShores | null = null;
+
+/** Mends the shores where two lakes overlap: there the shore of the one lies in the other, and is no shore at all. */
 export function paintLakeSeams(g: CanvasRenderingContext2D, s: SeenWar, P: Palette) {
   if (s.lakes.length < 2) return;
   if (lastShores?.of !== s.lakes || lastShores.n !== s.lakes.length) {

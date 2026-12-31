@@ -10,6 +10,11 @@ import { traceShore, traceRiver } from './outlines.ts';
 import { landSheet } from './scratch.ts';
 import { paintRipples, paintLakeSeams } from './water.ts';
 
+/**
+ * A piece of the ground on a canvas of its own, `c`: `k` pixels to a map unit, from the pixel (ox, oy) of the whole picture on, with the detail for
+ * zoom `z`. The land is a sheet with the water cut out of it, so its edge is exactly the shore of the rules, wherever river, lake and sea meet. Laid
+ * over the water it throws a shadow, and shows a bank to the south.
+ */
 export function paintGround(
   c: HTMLCanvasElement,
   s: SeenWar,
