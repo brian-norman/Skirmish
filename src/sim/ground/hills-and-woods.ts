@@ -1,0 +1,95 @@
+// Forests and hills: where they are, how high and how steep a place is, and whom a forest hides.
+import { cache, SC } from '../cache.ts';
+import { hyp } from '../exact-math.ts';
+import { within } from '../geometry.ts';
+import { ally } from '../players.ts';
+import { RULES } from '../rules.ts';
+import type { Circle, GroundGrid, PlayerId, State, Troop } from '../types.ts';
+
+// Forests and hills are made of circles, [x, y, r]. A bridge is [x, y, ux, uy]: its middle, and the way across.
+const WOOD = 1;
+
+// How many steps up a hill a place is
+const height = (s: State, x: number, y: number, hills = s.hills): number => {
+  let n = 0;
+  const K = RULES.hill.rings;
+  for (const c of hills) {
+    const dx = x - c[0];
+    const dy = y - c[1];
+    const d = dx * dx + dy * dy;
+    for (let i = K.length - 1; i >= n; i--) if (d < c[2] * K[i] * c[2] * K[i]) n = i + 1;
+  }
+  return n;
+}; // 0 on the flat
+
+function lay(s: State): GroundGrid {
+  const c = cache(s);
+  let g = c.ground;
+  if (
+    !g ||
+    g.woods !== s.woods ||
+    g.hills !== s.hills ||
+    g.nw !== s.woods.length ||
+    g.nh !== s.hills.length
+  ) {
+    g = c.ground = {
+      woods: s.woods,
+      hills: s.hills,
+      nw: s.woods.length,
+      nh: s.hills.length,
+      cols: Math.ceil(s.w / SC),
+      rows: Math.ceil(s.h / SC),
+      cells: null!, // made just below, as it needs the size
+      inWoods: [],
+      onHills: [],
+    };
+    g.cells = new Uint8Array(g.cols * g.rows);
+    const most = Math.max(...RULES.hill.rings);
+    for (let i = 0; i < g.cols; i++) {
+      for (let j = 0; j < g.rows; j++) {
+        g.cells[i * g.rows + j] =
+          (within(s.woods, (i + 0.5) * SC, (j + 0.5) * SC, SC) ? 1 : 0) +
+          (s.hills.some((h) => hyp(h[0] - (i + 0.5) * SC, h[1] - (j + 0.5) * SC) < h[2] * most + SC) ? 2 : 0);
+      }
+    }
+  }
+  return g;
+}
+
+// How steeply a step in the direction (ux, uy) climbs: 1 straight up a hill, -1 straight down, 0 along it, on the flat or on the level top.
+function climb(s: State, x: number, y: number, ux: number, uy: number, hills = s.hills) {
+  const top = 1 - RULES.hill.rings[RULES.hill.rings.length - 1];
+  let best = 0;
+  let m: Circle | null = null;
+  let md = 0; // where circles overlap, the one that stands highest here
+  for (const c of hills) {
+    const dx = c[0] - x;
+    const dy = c[1] - y;
+    const d = hyp(dx, dy);
+    const h = 1 - d / c[2];
+    if (h > best) {
+      best = h;
+      m = c;
+      md = d;
+    }
+  }
+  return m && best < top ? ((m[0] - x) * ux + (m[1] - y) * uy) / md : 0;
+}
+
+// Can this player not see that troop? Only forests hide anyone.
+function hidden(s: State, t: Troop, pid: PlayerId): boolean {
+  if (t.land !== WOOD || ally(s, t.o, pid)) return false;
+  const R = RULES.wood.spot; // teammates share what they see
+  for (const u of s.troops) {
+    if (ally(s, u.o, pid)) {
+      const dx = u.x - t.x;
+      const dy = u.y - t.y;
+      if (dx * dx + dy * dy < R * R) return false;
+    }
+  }
+  return !s.structs.some(
+    (b) => ally(s, b.o, pid) && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius + 40,
+  );
+}
+
+export { WOOD, height, lay, climb, hidden };
