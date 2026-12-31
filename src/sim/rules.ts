@@ -13,19 +13,20 @@ export const RULES = {
   startKit: { barracks: 1, castle: 0, wall: 6, strike: 0 },
   dailyWalls: 4, // everyone gets these each morning
   wallBundle: 12, // the "walls" card in the daily choice
+  // Idle troops go to trouble within `help` of their post, `helpers` of them to each attacker. With no trouble about, they pull down rival walls
+  // within `raze` of it, hitting once every `slack` ticks: an ordered attack is quicker.
   troop: {
     speed: 50,
     contact: 20,
     sight: 75,
     leash: 115,
-    wade: 0.33,
-    turn: 1, // turn: radians a second while fighting
+    wade: 0.33, // the share of its speed that is left in the river
+    turn: 1, // radians a second while fighting
     help: 270,
-    helpers: 2, // idle troops go to trouble this close to their post, this many to each attacker
+    helpers: 2,
     raze: 90,
     slack: 2,
-  }, // with no trouble about, they pull down rival walls this close to their post,
-  // hitting once every `slack` ticks: an ordered attack is quicker
+  },
   // Extra dice, best one counts. A charge needs `run` units of clear running, anywhere on land, and lasts for a few clashes.
   // A flank is hitting someone who is facing elsewhere (cosine of the angle below `side`). It is what makes surrounding people, and waiting for them in a forest, worth it.
   charge: { run: 90, clashes: 1 },
@@ -44,9 +45,9 @@ export const RULES = {
     turncoat: 8,
     rush: 14,
     rushSpeed: 1.5,
-    rushRun: 0.5,
-    quick: 2,
-  }, // rushRun: the share of a run-up that a charge needs in double time. quick: how much faster a `quick` player opens one
+    rushRun: 0.5, // the share of a run-up that a charge needs in double time
+    quick: 2, // how much faster a `quick` player opens one
+  },
   // A wagon comes down like a crate, one for each of the other four kinds, but is too heavy to open. Whoever alone stands in its ring hitches up in `hitch`
   // seconds and walks it to their nearest base at `speed`, and gets `troops` there. Drive them off and it is yours to take home. A rival wall stops it
   // until those walking along have pulled it down. Left alone it stays `life` seconds.
@@ -80,11 +81,11 @@ export const RULES = {
     days: 1,
     raze: 4,
   },
-  // spawnHours = X, captureHours = Y, houses = how many troops the building supports. Nobody is trained while rivals are taking it
+  // What each field means is at `BuildingRules`. Nobody is trained while rivals are taking the building.
   base: { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2, captureHours: 6, attackRadius: 74, houses: 12 },
   castle: { r: 23, captureHours: 6, attackRadius: 74, aura: 150 } as CastleRules, // trains nobody and houses nobody, but may be asked
-  wall: { length: 40, hp: 80, thick: 9, wear: 27 }, // hp = Z, one point per attacker per tick. Loses `wear` at dawn, unless it rings a base
+  wall: { length: 40, hp: 80, thick: 9, wear: 27 }, // hp: one point per attacker per tick. Loses `wear` at dawn, unless it rings a base
   mend: { clear: 24 }, // a player who `mends` gets broken walls back at dawn, except where a rival stands this close
   gate: { radius: 132, segments: 20 },
   // Slow to wade (troop.wade), and whoever is in it never rolls an extra die.

@@ -1,7 +1,7 @@
 // What a war is made of. Types only: nothing here runs.
 //
 // The state of a war is plain JSON. The same field names are in the wars saved in the browser, in the copy handed to a player who comes back to
-// an online war, and in the recorded wars of test/golden.json. That is why they are short, and why they cannot change.
+// an online war, and in the recorded wars of test/wars/golden.json. That is why they are short, and why they cannot change.
 //
 // Units, unless a field says otherwise:
 //   a place or a distance   map units. A barracks is about 40 across, a map 1100 to 3000 wide. x runs right and y down, from the top left corner
@@ -129,7 +129,7 @@ export interface State {
   troops: Troop[];
   /** Every building, grey ones too. */
   structs: Struct[];
-  /** Every piece of wall that stands. Whoever changes the list replaces it, or tells `cache`. */
+  /** Every piece of wall that stands. Whoever changes the list replaces it, or sets `walls` of its `cacheOf` to null. */
   walls: Wall[];
   /** The middle of the river, from one end to the other. Empty without one. Replaced and never edited, as `coast` and `lakes` are: what follows from them is remembered. */
   river: Point[];
@@ -833,7 +833,7 @@ export interface Way {
   b: number;
 }
 /**
- * Troops by square. A troop is its place `q` in `State.troops`. Each square is a chain: `head` has its first troop and `next` the one after
+ * Troops by square. A troop is its place in `State.troops`. Each square is a chain: `head` has its first troop and `next` the one after
  * each, -1 at the end. `close` and `link` are the same in squares half as wide.
  */
 export interface TroopGrid extends Squares {

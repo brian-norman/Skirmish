@@ -17,7 +17,11 @@ const NEVER_DROPPED = new Set<EventKind>([
   'spent',
 ]);
 
+/** With this many events waiting to be read, only `NEVER_DROPPED` are still added. */
+const MOST_WAITING = 400;
+
 /** Tells of something that happened, in `s.ev`, until somebody empties that. When it is very long only `NEVER_DROPPED` are added. */
-export const emit = <K extends EventKind>(s: State, k: K, o: EventMap[K]) => {
-  if (s.ev.length < 400 || NEVER_DROPPED.has(k)) s.ev.push({ k, ...o } as GameEvent); // as `o` is what belongs to `k`
+export const emit = <Kind extends EventKind>(s: State, kind: Kind, details: EventMap[Kind]) => {
+  if (s.ev.length >= MOST_WAITING && !NEVER_DROPPED.has(kind)) return;
+  s.ev.push({ k: kind, ...details } as GameEvent); // as `details` is what belongs to `kind`
 };

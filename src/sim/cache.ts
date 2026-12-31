@@ -11,10 +11,14 @@ let latestCache: Cache | null = null;
 /** What is remembered about this state. Whoever changes the walls in place sets its `walls` to null. The rest notices changes by itself. */
 export const cacheOf = (s: State): Cache => {
   if (s === latestState) return latestCache!; // the two are set together
-  let c = caches.get(s);
-  if (!c) caches.set(s, (c = { walls: null, troops: null }));
+  let cache = caches.get(s);
+  if (!cache) {
+    cache = { walls: null, troops: null };
+    caches.set(s, cache);
+  }
   latestState = s;
-  return (latestCache = c);
+  latestCache = cache;
+  return cache;
 };
 
 /** One empty list for all who have nothing to list, so that no new one is made each time. Never add to it. */
