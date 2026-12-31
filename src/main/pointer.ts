@@ -37,6 +37,7 @@ const BUTTON_BUZZ = 6;
 /** The place of `TIPS` that is done by gathering troops. */
 const TIP_GATHER = 0;
 
+/** The page's clock. */
 const seconds = () => performance.now() / 1000;
 
 /** A finger or button that has just come down here. */
@@ -76,6 +77,7 @@ function startBuilding(press: MapPress) {
   }
 }
 
+/** A finger or button comes down on the map. A second finger makes it a pinch, and any after that count for nothing. */
 function putFingerDown(event: PointerEvent) {
   if (!session.demo && !$('rules').hidden) return toggleRules(false); // the map beside them is a way back to it
   if (isMapFrozen()) return;
@@ -136,6 +138,7 @@ function pan(press: MapPress, dx: number, dy: number) {
   press.at = now;
 }
 
+/** A finger, or the mouse, has moved on the map. */
 function moveFinger(event: PointerEvent) {
   const finger = hand.fingers.get(event.pointerId);
   if (!finger) return hover(event);
@@ -187,6 +190,7 @@ function tapWithWalls(press: MapPress) {
   tapMap(press);
 }
 
+/** Builds what was drawn or carried, if it was more than a tap. */
 function finishBuilding(press: MapPress) {
   if (!hand.tool) return;
   if (hand.tool !== 'wall') placePiece();
@@ -201,6 +205,7 @@ function letGoOfMap(press: MapPress) {
   if (fling) cameraMotion.fling = fling;
 }
 
+/** The ring goes, and those it has caught stay picked up. */
 function finishGathering() {
   view.gather = null;
   if (view.sel.size) finishTip(TIP_GATHER);

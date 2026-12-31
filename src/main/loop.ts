@@ -192,6 +192,7 @@ function isMusicCalm() {
   return isStill || !$('dawn').hidden || !$('end').hidden;
 }
 
+/** Tells the music what is going on, and how much of it is on the screen. */
 function playMusic(seconds: number) {
   Music.feed(session.state, view.me, {
     dt: seconds,
@@ -203,6 +204,7 @@ function playMusic(seconds: number) {
   });
 }
 
+/** Draws the war as the player looks at it. */
 function drawWar() {
   Render.draw(context, session.state, {
     ...view,

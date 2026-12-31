@@ -53,11 +53,13 @@ const HANDICAP = { takenEnd: 1.8, halfway: 2 };
 /** A line of fewer nodes neither closes on itself nor goes straight back to the wall it set out from. */
 const NODES_BEFORE_TURNING_BACK = 4;
 
+/** Where a wall begins and where it ends. */
 const endsOf = (wall: Segment): [Point, Point] => [
   [wall.x1, wall.y1],
   [wall.x2, wall.y2],
 ];
 
+/** How far a place is from a wall. */
 const distanceToWall = (wall: Segment, [x, y]: Point) =>
   Sim.segDist(x, y, wall.x1, wall.y1, wall.x2, wall.y2);
 
@@ -300,6 +302,7 @@ export function traceLine(drafter: Drafter, line: Point[], start: Joint | null, 
   return { nodes, plan: planWalls(drafter, free, start, null), end: null };
 }
 
+/** The joints that there are. */
 const joinsOf = (...joints: (Joint | null)[]) => joints.filter((joint) => joint !== null);
 
 /** From here on, a line that goes along a wall is one of its own for good. */

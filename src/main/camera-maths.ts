@@ -154,6 +154,7 @@ export function slowedFling(fling: Fling, seconds: number): Fling {
   return { x: fling.x * share, y: fling.y * share };
 }
 
+/** Whether a fling is too slow to go on. */
 export const isAtRest = (fling: Fling) => Math.hypot(fling.x, fling.y) < SLOWEST_FLING;
 
 /** The shortest time between two moves of a finger that counts, in seconds, so that the speed never goes through the roof. */

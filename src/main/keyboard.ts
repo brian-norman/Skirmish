@@ -41,6 +41,7 @@ const SHORTCUTS = new Map([
   ['-', () => zoom(1 / KEY_ZOOM)],
 ]);
 
+/** Moves the map or does what the key is a shortcut for, unless the browser or a field wants it. */
 function pressKey(event: KeyboardEvent) {
   const { tagName } = event.target as Element;
   if (isMapFrozen() || event.metaKey || event.ctrlKey || tagName === 'INPUT') return;

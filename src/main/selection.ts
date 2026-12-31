@@ -29,6 +29,7 @@ const TIP_SEND = 1;
 const SOUNDS_LIKE_ALL = 7;
 const SOUNDS_LIKE_A_BUNCH = 4;
 
+/** Everyone we have. */
 const ourTroops = () => session.state.troops.filter((troop) => troop.o === session.mySeat);
 
 /** Lets go of the troops that are picked up. */

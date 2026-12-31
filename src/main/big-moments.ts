@@ -21,6 +21,7 @@ const BUZZES = {
 const isFall = (event: SeenEvent) =>
   event.k === 'out' || (event.k === 'take' && event.b === 'base' && isAboutUs(event));
 
+/** Whether we did it, or it was done to us. */
 const isAboutUs = (event: SeenEvent) =>
   event.o === session.mySeat || event.was === session.mySeat || event.by === session.mySeat;
 
@@ -28,6 +29,7 @@ const isAboutUs = (event: SeenEvent) =>
 const isSideChange = (event: SeenEvent) =>
   event.k === 'betray' || (event.k === 'join' && event.x !== undefined);
 
+/** Whether a place on the map is on the screen, or not far off it. */
 const isNearScreen = (x: number, y: number) =>
   Math.hypot(x - camera.x, y - camera.y) * camera.z < Math.max(viewport.width, viewport.height);
 
