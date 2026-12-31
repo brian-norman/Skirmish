@@ -101,6 +101,34 @@ const SET_BY_TESTS = {
 const globals = (names: string[], access: 'readonly' | 'writable') =>
   Object.fromEntries(names.map((name) => [name, access]));
 
+// ---- front doors -----------------------------------------------------------
+// An area of the game is one file and the folder of the same name behind it, and the file says what others may use: `src/sim.ts` is the front
+// door of `src/sim/`. So the folder can be rearranged without looking further than its door. Types are free, as they are gone when anything runs.
+// The tests of an area may look inside, and so may the area itself. `net` is not among them, because
+// relay-client.ts uses its clock.
+const AREAS = [
+  ...['sim', 'ai', 'campaign', 'coach', 'tutorial', 'render'],
+  ...['music', 'songs', 'faces', 'guide', 'stats'],
+];
+/** Files behind a door that hold nothing but types, besides `types.ts`. */
+const ONLY_TYPES: Record<string, string[]> = { campaign: ['state'] };
+/** Files that may use one thing more, on purpose: these know nothing of the page, which render.ts does. */
+const SIDE_DOORS = [{ files: ['src/main/player-names.ts', 'src/main/hud-words.ts'], opens: 'palette' }];
+/** What `no-restricted-imports` is given: what must not be imported, as in .gitignore. */
+type Restrictions = [severity: 'error', what: { patterns: { group: string[]; message: string }[] }];
+/** Forbids what is behind the doors of these areas. `from`: how an import from there gets to them. `opens`: one more file that may be used. */
+function closedDoors(from: 'src/' | '', areas: string[], opens?: string) {
+  const patterns = areas.map((area) => {
+    const free = ['types', ...(ONLY_TYPES[area] ?? []), ...(opens ? [opens] : [])];
+    return {
+      group: [`**/${from}${area}/**`, ...free.map((name) => `!**/${from}${area}/${name}.ts`)],
+      message: `This is behind the front door. Import it from src/${area}.ts, and add it there if it is missing.`,
+    };
+  });
+  const restrictions: Restrictions = ['error', { patterns }];
+  return { 'no-restricted-imports': restrictions };
+}
+
 // ---- still to be cleaned up ------------------------------------------------
 // The rules that older files break, each off for exactly those files. A file that has been cleaned up leaves its list, and nothing is ever
 // added: a new file keeps every rule. To see what is left of one, take it out and run npm run lint.
@@ -220,6 +248,8 @@ export default defineConfig({
     // Modules that need each other to start may find one another half made. Types are gone by then, so those may go round in a circle.
     'import/no-cycle': ['error', { ignoreTypes: true }],
 
+    ...closedDoors('src/', AREAS),
+
     // ---- types ----
     'typescript/ban-ts-comment': 'error',
     'typescript/no-empty-object-type': 'error',
@@ -278,6 +308,25 @@ export default defineConfig({
       env: { serviceworker: true },
       globals: { WebSocketPair: 'readonly', WebSocketRequestResponsePair: 'readonly' },
     },
+    { files: ['src/**'], rules: closedDoors('', AREAS) },
+    // An area may look behind its own door, and so may its tests.
+    ...AREAS.flatMap((area) => {
+      const others = AREAS.filter((other) => other !== area);
+      return [
+        {
+          files: [`src/${area}.ts`, `src/${area}/**`],
+          rules: closedDoors('', others),
+        },
+        {
+          files: [`test/unit/${area}/**`],
+          rules: closedDoors('src/', others),
+        },
+      ];
+    }),
+    ...SIDE_DOORS.map(({ files, opens }) => ({
+      files,
+      rules: closedDoors('', AREAS, opens),
+    })),
     { files: ['tools/**', '*.config.ts'], env: { node: true } },
     {
       // Node scripts, with pieces that run inside the page, where debug.ts has put the game within reach.
