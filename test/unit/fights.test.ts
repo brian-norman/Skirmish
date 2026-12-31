@@ -1,17 +1,16 @@
-// Does good play beat bigger numbers? Staged fights on open ground: node test/fights.js
-import * as Sim from '../src/sim.ts';
-import * as AI from '../src/ai.ts';
+// @ts-nocheck
+// Does good play beat bigger numbers? Staged fights on open ground, and the rules around them.
+// Other rule values can be tried without editing them: SET=charge.run=60,troop.turn=2 npx vitest run fights
+import { expect, test } from 'vitest';
+import * as Sim from '../../src/sim.ts';
+import * as AI from '../../src/ai.ts';
 
 const N = +process.env.N || 160;
 for (const kv of (process.env.SET || '').split(',').filter(Boolean)) {
   const [k, v] = kv.split('=');
   const [x, y] = k.split('.');
   Sim.RULES[x][y] = +v;
-} // SET=charge.run=60,troop.turn=2
-const ok = (good, name) => {
-  console.log(good ? 'ok  ' : 'FAIL', name);
-  if (!good) process.exitCode = 1;
-};
+}
 const flat = (s) => {
   s.river = [];
   s.bridges = [];
@@ -22,6 +21,9 @@ const flat = (s) => {
 };
 // groups: [owner, count, x, y, then] ; then = [x, y] to run at, or null to stand still
 function fight(name, groups, want, land = {}) {
+  test(name, () => playFight(name, groups, want, land));
+}
+function playFight(name, groups, want, land) {
   let won = 0;
   let kept = 0;
   for (let g = 0; g < N; g++) {
@@ -60,7 +62,9 @@ function fight(name, groups, want, land = {}) {
   }
   const pc = Math.round((won / N) * 100);
   const good = pc >= want[0] && pc <= want[1];
-  ok(good, `${name}: ${pc}% (want ${want.join('-')}), keeps ${(kept / Math.max(1, won)).toFixed(1)}`);
+  expect
+    .soft(good, `${name}: ${pc}% (want ${want.join('-')}), keeps ${(kept / Math.max(1, won)).toFixed(1)}`)
+    .toBeTruthy();
 }
 const C = [700, 550];
 const W = Math.PI; // the defender stands at C and faces west
@@ -233,7 +237,8 @@ fight(
   [85, 100],
   { ...river, bridges: [[560, 550, 1, 0]] },
 );
-{
+
+test('a river is a line worth holding', () => {
   const scene = (theirs, to, post, seed = 7) => {
     const s = Sim.create({ players: 2, seed, human: false });
     const proto = s.troops[0];
@@ -282,20 +287,27 @@ fight(
     return { s, wet, dice, coming };
   };
   const wade = scene([400, 520], [660, 540]);
-  ok(wade.coming > 30 && wade.wet === 0, 'idle troops wait on the bank for rivals wading across');
-  ok(wade.dice === 0, 'nobody in the water rolls an extra die');
+  expect
+    .soft(wade.coming > 30 && wade.wet === 0, 'idle troops wait on the bank for rivals wading across')
+    .toBeTruthy();
+  expect.soft(wade.dice, 'nobody in the water rolls an extra die').toBe(0);
   const across = scene([505, 510]);
-  ok(across.wet === 0 && Sim.troopCount(across.s, 0) === 6, 'and leave those on the other bank alone');
+  expect
+    .soft(across.wet === 0 && Sim.troopCount(across.s, 0) === 6, 'and leave those on the other bank alone')
+    .toBeTruthy();
   let saved = 0;
   for (let g = 0; g < 40; g++) {
     const { s } = scene([565, 510], null, [630, 480], g * 7 + 1);
     saved += s.structs[0].o === 1 && !Sim.troopCount(s, 0);
   }
-  ok(saved > 28, `but go in to save a building from rivals standing in the river (${saved} of 40)`);
-}
+  expect
+    .soft(saved, `but go in to save a building from rivals standing in the river (${saved} of 40)`)
+    .toBeGreaterThan(28);
+});
 
 // Climbing is slow and coming down is fast, but only up and down the slope.
-{
+
+test('climbing is slow and coming down is fast', () => {
   const H = Sim.RULES.hill;
   const R = 95;
   const walk = (x1, y1, x2, y2, hills) => {
@@ -317,20 +329,30 @@ fight(
   const up = walk(x - R, y, x - R * 0.4, y, hill).secs;
   const down = walk(x - R * 0.4, y, x - R, y, hill).secs;
   const near = (a, b) => Math.abs(a - b) < 0.1;
-  ok(
-    near(up, none / H.up) && near(down, none / H.down),
-    `climbing takes ${up.toFixed(1)} s, coming down ${down.toFixed(1)}, the same way on the flat ${none.toFixed(1)}`,
-  );
-  ok(near(walk(x - 20, y, x + 20, y, hill).secs, walk(x - 20, y, x + 20, y, []).secs), 'the top is level');
+  expect
+    .soft(
+      near(up, none / H.up) && near(down, none / H.down),
+      `climbing takes ${up.toFixed(1)} s, coming down ${down.toFixed(1)}, the same way on the flat ${none.toFixed(1)}`,
+    )
+    .toBeTruthy();
+  expect
+    .soft(
+      near(walk(x - 20, y, x + 20, y, hill).secs, walk(x - 20, y, x + 20, y, []).secs),
+      'the top is level',
+    )
+    .toBeTruthy();
   const over = walk(x - R, y, x + R, y, hill).secs / walk(x - R, y, x + R, y, []).secs;
-  ok(
-    over < 1.15,
-    `going over the top takes ${over.toFixed(2)} times as long as flat ground, so nobody needs to go round`,
-  );
-}
+  expect
+    .soft(
+      over,
+      `going over the top takes ${over.toFixed(2)} times as long as flat ground, so nobody needs to go round`,
+    )
+    .toBeLessThan(1.15);
+});
 
 // An ambush needs no rule of its own: whoever lets a column pass a forest and then falls on it hits it from behind. And however many reasons there are for an extra die, it is one: a second reason wins ties.
-{
+
+test('an ambush from a forest needs no rule of its own', () => {
   const crowd = (s, proto, o, n, x, y) =>
     Array.from({ length: n }, (_, i) => {
       const a = i * 2.39996;
@@ -364,10 +386,13 @@ fight(
     }
     won += Sim.troopCount(s, 0) && !Sim.troopCount(s, 1) ? 1 : 0;
   }
-  ok(won / N > 0.75, `16 in a forest fall on 20 walking past, and win ${Math.round((100 * won) / N)}%`);
-  ok(most === 1, 'extra dice do not add up');
-}
-{
+  expect
+    .soft(won / N, `16 in a forest fall on 20 walking past, and win ${Math.round((100 * won) / N)}%`)
+    .toBeGreaterThan(0.75);
+  expect.soft(most, 'extra dice do not add up').toBe(1);
+});
+
+test('reasons for an extra die do not add up, but a second one wins ties', () => {
   const all = { a: [0, 0], b: [0, 0], c: [0, 0] }; // ties: how many, and how many went to whoever stands on the hill
   for (const [k, castles] of [
     ['a', [1]],
@@ -413,16 +438,21 @@ fight(
       all[k][1] += e.trump && e.w >= 0 && (e.w ? e.b : e.a)[0] === 1;
     }
   }
-  ok(
-    all.a[0] > 20 && all.a[1] === all.a[0],
-    `a castle on a hill wins ties against a charge (${all.a.join(', ')})`,
-  );
-  ok(all.b[0] > 20 && all.b[1] === 0, 'a hill alone does not');
-  ok(all.c[0] > 20 && all.c[1] === 0, 'and two reasons against two are even');
-}
+  expect
+    .soft(
+      all.a[0] > 20 && all.a[1] === all.a[0],
+      `a castle on a hill wins ties against a charge (${all.a.join(', ')})`,
+    )
+    .toBeTruthy();
+  expect.soft(all.b[0] > 20 && all.b[1] === 0, 'a hill alone does not').toBeTruthy();
+  expect.soft(all.c[0] > 20 && all.c[1] === 0, 'and two reasons against two are even').toBeTruthy();
+});
 
 // Idle troops help nearby, go home afterwards, and do not wander off to things far away.
 function idle(name, foes, at, check) {
+  test(`idle troops: ${name}`, () => playIdle(name, foes, at, check));
+}
+function playIdle(name, foes, at, check) {
   const s = Sim.create({ players: 2, seed: 7, human: false });
   s.nextDrop = 1e9;
   flat(s);
@@ -462,10 +492,12 @@ function idle(name, foes, at, check) {
     for (const t of s.troops) if (t.o === 0) far = Math.max(far, Math.hypot(t.x - t.tx, t.y - t.ty));
   }
   const good = check(s, post, far);
-  ok(
-    good,
-    `${name}: ours ${Sim.troopCount(s, 0)}, theirs ${Sim.troopCount(s, 1)}, went up to ${far.toFixed(0)} from their posts`,
-  );
+  expect
+    .soft(
+      good,
+      `${name}: ours ${Sim.troopCount(s, 0)}, theirs ${Sim.troopCount(s, 1)}, went up to ${far.toFixed(0)} from their posts`,
+    )
+    .toBeTruthy();
 }
 const home = (s) => s.troops.every((t) => t.o !== 0 || Math.hypot(t.x - t.tx, t.y - t.ty) < 20);
 idle(
@@ -482,7 +514,8 @@ idle(
 );
 
 // Idle troops with nothing else to do pull down rival walls near their post, and only those.
-{
+
+test('idle troops pull down rival walls near their post, and only those', () => {
   const scene = (foe) => {
     const s = Sim.create({ players: 2, seed: 7, human: false });
     s.nextDrop = 1e9;
@@ -530,18 +563,20 @@ idle(
   const has = (s, id) => s.walls.some((w) => w.id === id);
   const a = scene(false);
   a.run(32);
-  ok(
-    !has(a.s, a.near) && has(a.s, a.far) && has(a.s, a.own),
-    'idle troops pull down the near rival wall, not the far one or their own',
-  );
+  expect
+    .soft(
+      !has(a.s, a.near) && has(a.s, a.far) && has(a.s, a.own),
+      'idle troops pull down the near rival wall, not the far one or their own',
+    )
+    .toBeTruthy();
   a.run(6);
-  ok(home(a.s), 'and walk back afterwards');
+  expect.soft(home(a.s), 'and walk back afterwards').toBeTruthy();
   const b = scene(true);
   let early = false;
   b.run(3, () => {
     if (Sim.troopCount(b.s, 1)) early ||= b.s.walls.some((w) => w.id === b.near && w.hp < Sim.RULES.wall.hp);
   });
-  ok(!early, 'rivals come first: no wall is touched while they are close');
+  expect.soft(early, 'rivals come first: no wall is touched while they are close').toBeFalsy();
   const c = scene(false);
   Sim.order(
     c.s,
@@ -551,14 +586,16 @@ idle(
     300,
   );
   c.run(1);
-  ok(
-    c.s.troops.every((t) => t.moving),
-    'an order overrides it',
-  );
-}
+  expect
+    .soft(
+      c.s.troops.every((t) => t.moving),
+      'an order overrides it',
+    )
+    .toBeTruthy();
+});
 
 // Every kind of crate does its job, and wars saved before crates existed still load.
-for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
+test.each(['reinforce', 'strike', 'rush', 'turncoat'])('a crate with %s does its job', (k) => {
   const s = Sim.create({ players: 3, seed: 5, human: false });
   s.nextDrop = 1e9;
   s.walls = [];
@@ -583,31 +620,36 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     open ||= s.ev.find((e) => e.k === 'open');
   }
   const got = Sim.troopCount(s, 0) - was[0];
-  ok(
-    open &&
-      open.o === 0 &&
-      !s.drops.length &&
-      (k === 'reinforce'
-        ? got >= 10
-        : k === 'turncoat'
-          ? got >= open.n && open.n > 3
-          : k === 'rush'
-            ? s.players[0].rush > s.t
-            : s.players[0].inv.strike === 1),
-    `crate: ${k}`,
-  );
+  expect
+    .soft(
+      open &&
+        open.o === 0 &&
+        !s.drops.length &&
+        (k === 'reinforce'
+          ? got >= 10
+          : k === 'turncoat'
+            ? got >= open.n && open.n > 3
+            : k === 'rush'
+              ? s.players[0].rush > s.t
+              : s.players[0].inv.strike === 1),
+      `crate: ${k}`,
+    )
+    .toBeTruthy();
   if (k === 'strike') {
     const b = s.structs.find((q) => q.o === 1);
     const before = Sim.troopCount(s, 1);
-    ok(
-      Sim.apply(s, 0, ['put', 'strike', b.x, b.y]) && !Sim.apply(s, 0, ['put', 'strike', b.x, b.y]),
-      'one airstrike can be used once',
-    );
+    expect
+      .soft(
+        Sim.apply(s, 0, ['put', 'strike', b.x, b.y]) && !Sim.apply(s, 0, ['put', 'strike', b.x, b.y]),
+        'one airstrike can be used once',
+      )
+      .toBeTruthy();
     for (let n = 0; n < 75; n++) Sim.step(s, 1 / 30);
-    ok(Sim.troopCount(s, 1) < before - 2, 'the airstrike lands');
+    expect.soft(Sim.troopCount(s, 1), 'the airstrike lands').toBeLessThan(before - 2);
   }
-}
-{
+});
+
+test('an airstrike is used once, and a war saved before crates carries on', () => {
   const s = JSON.parse(JSON.stringify(Sim.create({ players: 4, seed: 3 })));
   for (const k of ['drops', 'bombs', 'nextDrop', 'crates']) delete s[k];
   for (const p of s.players) {
@@ -622,11 +664,17 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     dropped ||= s.drops.length > 0;
     s.ev.length = 0;
   }
-  ok(dropped && s.troops.every((t) => Number.isFinite(t.x + t.y)), 'a war saved before crates carries on');
-}
+  expect
+    .soft(
+      dropped && s.troops.every((t) => Number.isFinite(t.x + t.y)),
+      'a war saved before crates carries on',
+    )
+    .toBeTruthy();
+});
 
 // Forests hide people, bridges are dry, and old wars without either still load.
-{
+
+test('a forest hides people', () => {
   const s = Sim.create({ players: 2, seed: 7, human: false });
   const proto = s.troops[0];
   flat(s);
@@ -643,20 +691,25 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   const a = put(0, 600, 500);
   const b = put(1, 600, 400);
   Sim.step(s, 1 / 30);
-  ok(
-    Sim.hidden(s, a, 1) && !Sim.hidden(s, a, 0) && !Sim.hidden(s, b, 0),
-    'a forest hides you from rivals only',
-  );
+  expect
+    .soft(
+      Sim.hidden(s, a, 1) && !Sim.hidden(s, a, 0) && !Sim.hidden(s, b, 0),
+      'a forest hides you from rivals only',
+    )
+    .toBeTruthy();
   b.y = b.ty = 460;
-  ok(!Sim.hidden(s, a, 1), 'until they are close');
+  expect.soft(Sim.hidden(s, a, 1), 'until they are close').toBeFalsy();
   s.players[0].inv.barracks = 1;
   s.troops = [];
-  ok(
-    Sim.blockedAt(s, 0, 'barracks', 600, 500) && !Sim.blockedAt(s, 0, 'barracks', 600, 400),
-    'no building among the trees',
-  );
-}
-{
+  expect
+    .soft(
+      Sim.blockedAt(s, 0, 'barracks', 600, 500) && !Sim.blockedAt(s, 0, 'barracks', 600, 400),
+      'no building among the trees',
+    )
+    .toBeTruthy();
+});
+
+test('troops take a bridge if it is near', () => {
   const cross = (bridges) => {
     const s = Sim.create({ players: 2, seed: 7, human: false });
     const proto = s.troops[0];
@@ -693,10 +746,11 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   console.log(
     `     wading ${wade.secs.toFixed(1)} s, by bridge ${dry.secs.toFixed(1)} s with ${dry.wet.toFixed(1)} s each in the water`,
   );
-  ok(dry.secs < wade.secs + 1 && dry.wet < 0.5, 'troops take a nearby bridge');
-  ok(Math.abs(far.secs - wade.secs) < 0.5, 'and wade when it is too far');
-}
-{
+  expect.soft(dry.secs < wade.secs + 1 && dry.wet < 0.5, 'troops take a nearby bridge').toBeTruthy();
+  expect.soft(Math.abs(far.secs - wade.secs), 'and wade when it is too far').toBeLessThan(0.5);
+});
+
+test('a war saved before forests and hills carries on', () => {
   const s = JSON.parse(JSON.stringify(Sim.create({ players: 4, seed: 3 })));
   for (const k of ['woods', 'hills', 'bridges']) delete s[k];
   for (const t of s.troops) {
@@ -709,14 +763,17 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     Sim.step(s, 1 / 30);
     s.ev.length = 0;
   }
-  ok(
-    Number.isFinite(Sim.mark(s)) && s.troops.every((t) => Number.isFinite(t.x + t.y)),
-    'a war saved before forests and hills carries on',
-  );
-}
+  expect
+    .soft(
+      Number.isFinite(Sim.mark(s)) && s.troops.every((t) => Number.isFinite(t.x + t.y)),
+      'a war saved before forests and hills carries on',
+    )
+    .toBeTruthy();
+});
 
 // Whoever mends (only ever in the campaign) gets broken walls back at dawn, unless a rival stands in the gap. Everyone else loses them for good.
-{
+
+test('whoever mends gets broken walls back at dawn', () => {
   const night = (mends, guard) => {
     const s = Sim.create({ players: 2, seed: 7, human: false });
     const proto = s.troops[0];
@@ -756,13 +813,19 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   const a = night(true);
   const b = night(true, true);
   const c = night(false);
-  ok(a.down === 1 && a.up === 2 && a.hp === 80 && a.told && !a.rubble, 'walls that mend are whole at dawn');
-  ok(b.up === 1 && b.rubble === 1, 'but not where a rival stands in the gap');
-  ok(c.up === 1 && c.hp === 9, 'and nobody else gets theirs back');
-}
+  expect
+    .soft(
+      a.down === 1 && a.up === 2 && a.hp === 80 && a.told && !a.rubble,
+      'walls that mend are whole at dawn',
+    )
+    .toBeTruthy();
+  expect.soft(b.up === 1 && b.rubble === 1, 'but not where a rival stands in the gap').toBeTruthy();
+  expect.soft(c.up === 1 && c.hp === 9, 'and nobody else gets theirs back').toBeTruthy();
+});
 
 // Quick fingers open a crate in half the time. A hoard stays shut for its owner, never expires, and opens for a rival once the guards are gone.
-{
+
+test('quick fingers and hoards', () => {
   const open = (o, how) => {
     const s = Sim.create({ players: 2, seed: 7, human: false });
     const proto = s.troops[0];
@@ -785,16 +848,19 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   };
   const slow = open(0);
   const quick = open(0, 'quick');
-  ok(
-    quick > 3 && Math.abs(slow / quick - 2) < 0.1,
-    `quick fingers open a crate in ${quick.toFixed(1)} s, others in ${slow.toFixed(1)} s`,
-  );
-  ok(open(1, 'own') === 0, 'a hoard stays shut for its owner, and stays');
-  ok(Math.abs(open(0, 'own') - slow) < 0.1, 'and opens for a rival');
-}
+  expect
+    .soft(
+      quick > 3 && Math.abs(slow / quick - 2) < 0.1,
+      `quick fingers open a crate in ${quick.toFixed(1)} s, others in ${slow.toFixed(1)} s`,
+    )
+    .toBeTruthy();
+  expect.soft(open(1, 'own'), 'a hoard stays shut for its owner, and stays').toBe(0);
+  expect.soft(Math.abs(open(0, 'own') - slow), 'and opens for a rival').toBeLessThan(0.1);
+});
 
 // The crown and the last stand.
-{
+
+test('the crown and the last stand', () => {
   const s = Sim.create({ players: 3, seed: 5, human: false });
   const proto = s.troops[0];
   const C = Sim.RULES.crown;
@@ -819,39 +885,46 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     }
   };
   run(5);
-  ok(s.crown === -1 && !s.players.some((p) => p.stand), 'an even start has no crown and no last stand');
+  expect
+    .soft(s.crown === -1 && !s.players.some((p) => p.stand), 'an even start has no crown and no last stand')
+    .toBeTruthy();
   s.t = C.from;
   const b0 = base(0);
   add(0, 60, b0.x - 50, b0.y - 50);
   run(1.1);
-  ok(
-    s.crown === 0 && s.players[1].stand && s.players[2].stand && !s.players[0].stand,
-    'the strongest is crowned and the outnumbered make a last stand',
-  );
+  expect
+    .soft(
+      s.crown === 0 && s.players[1].stand && s.players[2].stand && !s.players[0].stand,
+      'the strongest is crowned and the outnumbered make a last stand',
+    )
+    .toBeTruthy();
   const post = s.structs.find((b) => b.k === 'barracks');
   post.o = 0;
   s.troops = s.troops.filter((t) => t.o !== 2 || Math.hypot(t.x - post.x, t.y - post.y) > 300);
   add(1, 5, post.x - 30, post.y + 30);
   const was = Sim.troopCount(s, 1);
   run(13);
-  ok(
-    post.o === 1 && Sim.troopCount(s, 1) === was + C.barracks,
-    'taking a building from the crown brings troops',
-  );
+  expect
+    .soft(
+      post.o === 1 && Sim.troopCount(s, 1) === was + C.barracks,
+      'taking a building from the crown brings troops',
+    )
+    .toBeTruthy();
   const gate = () => s.walls.filter((w) => w.o === 2).length;
   const full = gate();
   s.walls = s.walls.filter((w) => w.o !== 2 || w.id % 2);
   const holed = gate();
   Sim.mendGate(s, 2);
-  ok(holed < full && gate() === full, 'its gate is mended whole');
+  expect.soft(holed < full && gate() === full, 'its gate is mended whole').toBeTruthy();
   s.t = 3 * Sim.RULES.daySeconds + 5;
   s.day = 3;
   run(S.days * Sim.RULES.daySeconds);
-  ok(!s.players[2].stand, 'a last stand runs out');
-}
+  expect.soft(s.players[2].stand, 'a last stand runs out').toBeFalsy();
+});
 
 // A duel has a crown too, and whoever is behind in it trains faster, up to a limit. Neither goes for two left of three, two teams or the campaign.
-{
+
+test('the crown and the help in a duel', () => {
   const C = Sim.RULES.crown;
   const most = Sim.RULES.behind.most;
   const war = (extra, set, players = 2, teams = null) => {
@@ -875,55 +948,68 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   const even = war(0);
   const near = war(2);
   const far = war(30);
-  ok(even.crown === -1 && spurs(even) === '1,1', 'an even duel has no crown and spurs nobody');
-  ok(
-    near.crown === -1 && near.players[1].spur > 1 && near.players[1].spur < most,
-    'a little behind in a duel, you train a little faster',
-  );
-  ok(
-    far.crown === 0 && spurs(far) === `1,${most}`,
-    'the stronger of two is crowned, and the help has a limit',
-  );
+  expect
+    .soft(even.crown === -1 && spurs(even) === '1,1', 'an even duel has no crown and spurs nobody')
+    .toBeTruthy();
+  expect
+    .soft(
+      near.crown === -1 && near.players[1].spur > 1 && near.players[1].spur < most,
+      'a little behind in a duel, you train a little faster',
+    )
+    .toBeTruthy();
+  expect
+    .soft(
+      far.crown === 0 && spurs(far) === `1,${most}`,
+      'the stronger of two is crowned, and the help has a limit',
+    )
+    .toBeTruthy();
   {
     const s = far;
     const b = s.structs.find((q) => q.k === 'base' && q.o === 1);
     const was = b.spawn;
     Sim.step(s, 1 / 30);
-    ok(
-      Math.abs((b.spawn - was) * 30 * Sim.RULES.base.spawnHours * Sim.HOUR - most) < 1e-6,
-      `it trains ${most} times as fast`,
-    );
+    expect
+      .soft(
+        Math.abs((b.spawn - was) * 30 * Sim.RULES.base.spawnHours * Sim.HOUR - most),
+        `it trains ${most} times as fast`,
+      )
+      .toBeLessThan(1e-6);
   }
   const none = (s) => s.crown === -1 && s.players.every((p) => p.spur === 1);
-  ok(
-    none(
-      war(
-        30,
-        (s) => {
-          s.players[2].alive = false;
-        },
-        3,
-      ),
-    ) &&
-      none(war(30, null, 4, [0, 0, 1, 1])) &&
+  expect
+    .soft(
       none(
-        war(30, (s) => {
-          s.mission = { id: 'x' };
-        }),
-      ),
-    'none of it with two left of three, two teams or in the campaign',
-  );
+        war(
+          30,
+          (s) => {
+            s.players[2].alive = false;
+          },
+          3,
+        ),
+      ) &&
+        none(war(30, null, 4, [0, 0, 1, 1])) &&
+        none(
+          war(30, (s) => {
+            s.mission = { id: 'x' };
+          }),
+        ),
+      'none of it with two left of three, two teams or in the campaign',
+    )
+    .toBeTruthy();
   const old = JSON.parse(JSON.stringify(far));
   for (const p of old.players) delete p.spur;
   Sim.fit(old);
-  ok(
-    old.players.every((p) => p.spur === 1),
-    'and an older save still loads',
-  );
-}
+  expect
+    .soft(
+      old.players.every((p) => p.spur === 1),
+      'and an older save still loads',
+    )
+    .toBeTruthy();
+});
 
 // The hard computer builds under its castle, and leaves a few at an outpost while a third side could walk in. The campaign's rivals do neither.
-{
+
+test('the hard computer builds under its castle, and guards its outposts', () => {
   const post = (players, level, seed, mind) => {
     const s = Sim.create({ players, seed, human: false, shape: 'plains', climate: 'meadow' });
     const b = s.structs.find((q) => q.k === 'base' && q.o === 0);
@@ -964,19 +1050,29 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   };
   const strict = often('hard');
   const loose = often('normal'); // now and then chance puts one elsewhere, so many wars
-  ok(
-    hard.every((r) => r.built) && strict >= 32 && loose < strict * 0.8,
-    `the hard computer builds under its castle (${strict} of 40, normal ${loose})`,
-  );
-  ok(
-    hard.every((r) => r.guards >= few) && n(duel, (r) => r.guards >= few) < 8,
-    `and guards its outposts (${n(hard, (r) => r.guards >= few)} of 8), but not in a duel (${n(duel, (r) => r.guards >= few)})`,
-  );
-  ok(n(mason, (r) => r.under) < 8 && n(mason, (r) => r.guards >= few) < 8, 'the campaign keeps its own ways');
-}
+  expect
+    .soft(
+      hard.every((r) => r.built) && strict >= 32 && loose < strict * 0.8,
+      `the hard computer builds under its castle (${strict} of 40, normal ${loose})`,
+    )
+    .toBeTruthy();
+  expect
+    .soft(
+      hard.every((r) => r.guards >= few) && n(duel, (r) => r.guards >= few) < 8,
+      `and guards its outposts (${n(hard, (r) => r.guards >= few)} of 8), but not in a duel (${n(duel, (r) => r.guards >= few)})`,
+    )
+    .toBeTruthy();
+  expect
+    .soft(
+      n(mason, (r) => r.under) < 8 && n(mason, (r) => r.guards >= few) < 8,
+      'the campaign keeps its own ways',
+    )
+    .toBeTruthy();
+});
 
 // It counts who is already on the way: a few raiders at an outpost do not empty the base, and a crate that more rivals are making for is left to them.
-{
+
+test('the hard computer counts who is already on the way', () => {
   const scene = (tally) => {
     AI.MINDS.trial = { ...AI.LEVELS.hard, tally, guard: 0, keep: 0, temper: false };
     const s = Sim.create({ players: 3, seed: 5, human: false, shape: 'plains', climate: 'meadow' });
@@ -1029,7 +1125,9 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   };
   const a = sent(true);
   const b = sent(false);
-  ok(a >= 5 && a <= 12 && b > a * 1.5, `the hard computer sends ${a} against five raiders, not ${b}`);
+  expect
+    .soft(a >= 5 && a <= 12 && b > a * 1.5, `the hard computer sends ${a} against five raiders, not ${b}`)
+    .toBeTruthy();
   const crate = (tally, k = 'reinforce', n = 24) => {
     const { s, b, dir, put, go } = scene(tally);
     const x = b.x + dir * 300;
@@ -1039,16 +1137,21 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     go(2);
     return s.troops.some((t) => t.o === 0 && t.moving && Math.hypot(t.tx - x, t.ty - b.y) < 40);
   };
-  ok(!crate(true) && crate(false), 'and leaves a crate that a bigger crowd is making for');
-  ok(
-    !crate(true, 'siege', 40) && crate(false, 'siege', 40) && crate(true, 'siege', 8),
-    'it goes for a siege crate only with enough to take it',
-  );
+  expect
+    .soft(!crate(true) && crate(false), 'and leaves a crate that a bigger crowd is making for')
+    .toBeTruthy();
+  expect
+    .soft(
+      !crate(true, 'siege', 40) && crate(false, 'siege', 40) && crate(true, 'siege', 8),
+      'it goes for a siege crate only with enough to take it',
+    )
+    .toBeTruthy();
   delete AI.MINDS.trial;
-}
+});
 
 // Everyone is offered the same two things at dawn, the ones announced the day before. The dead get nothing, and choosing leaves the others' offers alone.
-{
+
+test('everyone is offered the same two things at dawn', () => {
   const dawn = (s) => {
     s.t = (s.day + 1) * Sim.RULES.daySeconds;
     s.ev.length = 0;
@@ -1087,11 +1190,13 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   }
   const n = Object.values(seen).reduce((a, b) => a + b);
   const air = Object.entries(seen).reduce((t, [k, v]) => t + (/strike/.test(k) ? v : 0), 0) / n;
-  ok(same, 'everyone alive is offered the same two things at dawn');
-  ok(told, 'and they are the two announced the day before');
-  ok(own && dead, 'each has their own copy, and the dead get none');
-  ok(marked, 'players who disagree about tomorrow notice');
-  ok(air > 0.17 && air < 0.33, `an airstrike is on offer ${Math.round(air * 100)}% of days`);
+  expect.soft(same, 'everyone alive is offered the same two things at dawn').toBeTruthy();
+  expect.soft(told, 'and they are the two announced the day before').toBeTruthy();
+  expect.soft(own && dead, 'each has their own copy, and the dead get none').toBeTruthy();
+  expect.soft(marked, 'players who disagree about tomorrow notice').toBeTruthy();
+  expect
+    .soft(air > 0.17 && air < 0.33, `an airstrike is on offer ${Math.round(air * 100)}% of days`)
+    .toBeTruthy();
   const load = () => {
     const s = JSON.parse(JSON.stringify(Sim.create({ players: 4, seed: 3 })));
     s.t = 50;
@@ -1106,22 +1211,25 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     dawn(s);
     dawn(s);
   }
-  ok(
-    blank &&
-      a.players.every((p) => p.offer.length === 2) &&
-      a.morrow.length === 2 &&
-      Sim.mark(a) === Sim.mark(b),
-    'a war saved before tomorrow was announced carries on',
-  );
+  expect
+    .soft(
+      blank &&
+        a.players.every((p) => p.offer.length === 2) &&
+        a.morrow.length === 2 &&
+        Sim.mark(a) === Sim.mark(b),
+      'a war saved before tomorrow was announced carries on',
+    )
+    .toBeTruthy();
   const c = JSON.parse(JSON.stringify(a));
   const next = a.morrow.join();
   Sim.fit(c);
   dawn(c);
-  ok(c.players[0].offer.join() === next, 'and a new save keeps what was announced');
-}
+  expect.soft(c.players[0].offer.join(), 'and a new save keeps what was announced').toBe(next);
+});
 
 // Before the endgame, walls lose a third of their strength at dawn. Those round a base of their own side stand, and the campaign's never wear.
-{
+
+test('walls wear at dawn', () => {
   const D = Sim.RULES.daySeconds;
   const W = Sim.RULES.wall;
   const nights = (n, set, teams) => {
@@ -1153,22 +1261,28 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   const m = nights(3, (s) => {
     s.mission = { id: 'x' };
   });
-  ok(
-    a.open?.hp === W.hp - 2 * W.wear && a.whole === a.gate,
-    'a wall in the open wears at dawn, and walls round a base do not',
-  );
-  ok(
-    !b.open && b.broke.join() === '0,0,1' && b.whole === b.gate,
-    'it falls on the third dawn, and everyone hears it',
-  );
-  ok(m.open.hp === W.hp, 'no wall wears in the campaign');
+  expect
+    .soft(
+      a.open?.hp === W.hp - 2 * W.wear && a.whole === a.gate,
+      'a wall in the open wears at dawn, and walls round a base do not',
+    )
+    .toBeTruthy();
+  expect
+    .soft(
+      !b.open && b.broke.join() === '0,0,1' && b.whole === b.gate,
+      'it falls on the third dawn, and everyone hears it',
+    )
+    .toBeTruthy();
+  expect.soft(m.open.hp, 'no wall wears in the campaign').toBe(W.hp);
   const lost = nights(1, (s) => {
     s.structs.find((q) => q.k === 'base' && q.o === 1).o = 0;
   });
-  ok(
-    lost.s.walls.every((w) => w.hp === (w.o === 0 && w.id !== lost.open.id ? W.hp : W.hp - W.wear)),
-    "walls round a base that was taken wear, and the new owner's own do not",
-  );
+  expect
+    .soft(
+      lost.s.walls.every((w) => w.hp === (w.o === 0 && w.id !== lost.open.id ? W.hp : W.hp - W.wear)),
+      "walls round a base that was taken wear, and the new owner's own do not",
+    )
+    .toBeTruthy();
   const mates = nights(
     1,
     (s) => {
@@ -1178,10 +1292,14 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     },
     [0, 0, 1, 1],
   );
-  ok(mates.whole === mates.gate - Sim.RULES.gate.segments, "a wall round a teammate's base stands too");
-}
+  expect
+    .soft(mates.whole, "a wall round a teammate's base stands too")
+    .toBe(mates.gate - Sim.RULES.gate.segments);
+});
+
 // The endgame: two sides left, faster takeovers, crumbling walls, a siege crate at every dawn, and giving up.
-{
+
+test('the endgame', () => {
   const F = Sim.RULES.final;
   const D = Sim.RULES.daySeconds;
   const proto = Sim.create({ players: 2, seed: 7 }).troops[0];
@@ -1220,21 +1338,25 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   mission.mission = { id: 'x' };
   for (const s of [early, three, mission, sides]) run(s, 2);
   const told = run(two, 2).filter((e) => e.k === 'final').length;
-  ok(
-    early.final === null && three.final === null && mission.final === null,
-    'no endgame too early, with three sides left before their time, or in the campaign',
-  );
-  ok(
-    two.final !== null && told === 1 && sides.final !== null,
-    'it begins once with two sides left, teams included',
-  );
+  expect
+    .soft(
+      early.final === null && three.final === null && mission.final === null,
+      'no endgame too early, with three sides left before their time, or in the campaign',
+    )
+    .toBeTruthy();
+  expect
+    .soft(
+      two.final !== null && told === 1 && sides.final !== null,
+      'it begins once with two sides left, teams included',
+    )
+    .toBeTruthy();
   {
     const long = [3, 5, 8].map((n) => {
       const s = stage(n, F.late);
       const told = run(s, 2).filter((e) => e.k === 'final').length;
       return told === 1 && s.final !== null && s.players.every((p) => p.alive);
     });
-    ok(long.every(Boolean), 'a stand-off between more sides gets its endgame in time');
+    expect.soft(long.every(Boolean), 'a stand-off between more sides gets its endgame in time').toBeTruthy();
     let near = 0;
     let all = 0;
     for (let seed = 1; seed <= 30; seed++) {
@@ -1250,24 +1372,30 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
       all++;
       near += Math.max(...far) < 1e6 && Math.max(...far) - Math.min(...far) < 10;
     }
-    ok(
-      all === 30 && near >= 25,
-      `its siege crate is about as far from all of them (within 10 s in ${near} of ${all} countries)`,
-    );
+    expect
+      .soft(
+        all === 30 && near >= 25,
+        `its siege crate is about as far from all of them (within 10 s in ${near} of ${all} countries)`,
+      )
+      .toBeTruthy();
     const s = stage(4, F.late);
     run(s, 1.1);
-    ok(
-      Sim.apply(s, 2, ['yield']) === true &&
-        s.over === null &&
-        s.final !== null &&
-        s.players.filter((p) => p.alive).length === 3,
-      'someone may give up in it, and the others fight on',
-    );
+    expect
+      .soft(
+        Sim.apply(s, 2, ['yield']) === true &&
+          s.over === null &&
+          s.final !== null &&
+          s.players.filter((p) => p.alive).length === 3,
+        'someone may give up in it, and the others fight on',
+      )
+      .toBeTruthy();
     Sim.apply(s, 0, ['yield']);
-    ok(
-      s.players[2].place === 4 && s.players[0].place === 3 && !s.players[1].place,
-      'whoever falls first comes last',
-    );
+    expect
+      .soft(
+        s.players[2].place === 4 && s.players[0].place === 3 && !s.players[1].place,
+        'whoever falls first comes last',
+      )
+      .toBeTruthy();
   }
   const take = (final, siege) => {
     const s = stage(2, 1);
@@ -1293,14 +1421,15 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
   const slow = take(false);
   const fast = take(true);
   const power = take(true, true);
-  ok(
-    Math.abs(slow.secs / fast.secs - F.capture) < 0.1 && !slow.born && !fast.born,
-    `a base falls in ${fast.secs.toFixed(1)} s instead of ${slow.secs.toFixed(1)}, and trains nobody meanwhile, in the endgame or before`,
-  );
-  ok(
-    Math.abs(power.secs - fast.secs) < 0.1,
-    'and no faster to siege power, or nobody could come home in time',
-  );
+  expect
+    .soft(
+      Math.abs(slow.secs / fast.secs - F.capture) < 0.1 && !slow.born && !fast.born,
+      `a base falls in ${fast.secs.toFixed(1)} s instead of ${slow.secs.toFixed(1)}, and trains nobody meanwhile, in the endgame or before`,
+    )
+    .toBeTruthy();
+  expect
+    .soft(Math.abs(power.secs - fast.secs), 'and no faster to siege power, or nobody could come home in time')
+    .toBeLessThan(0.1);
   {
     const s = stage(3, 1);
     const b = s.structs.find((q) => q.k === 'base' && q.o === 1);
@@ -1310,14 +1439,16 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     const q = stage(3, F.late);
     run(q, 1.1);
     Sim.apply(q, 0, ['yield']);
-    ok(
-      !s.players[1].alive &&
-        s.players[1].by === 2 &&
-        s.players[0].by === -1 &&
-        !q.players[0].alive &&
-        q.players[0].by === -1,
-      'whoever loses their last base knows who took it, and nobody did when they gave up',
-    );
+    expect
+      .soft(
+        !s.players[1].alive &&
+          s.players[1].by === 2 &&
+          s.players[0].by === -1 &&
+          !q.players[0].alive &&
+          q.players[0].by === -1,
+        'whoever loses their last base knows who took it, and nobody did when they gave up',
+      )
+      .toBeTruthy();
   }
   {
     const s = stage(2, F.from);
@@ -1331,10 +1462,12 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     dawn();
     const half = s.walls.length === was && s.walls.every((w) => w.hp === Sim.RULES.wall.hp - F.wear);
     const fell = dawn().filter((e) => e.k === 'break').length;
-    ok(
-      half && fell === was && !s.walls.length && s.players[0].inv.wall === inv,
-      'walls crumble in two dawns, and nobody is given more',
-    );
+    expect
+      .soft(
+        half && fell === was && !s.walls.length && s.players[0].inv.wall === inv,
+        'walls crumble in two dawns, and nobody is given more',
+      )
+      .toBeTruthy();
   }
   let fair = 0;
   let n = 0;
@@ -1366,42 +1499,50 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     fair += Math.abs(a - b) / Math.max(a, b) < 0.15;
     dry &&= !Sim.deep(s, d.x, d.y) && b < 1e8 && a < 1e8;
   }
-  ok(
-    dry && fair >= n * 0.9,
-    `a siege crate lands where both sides can reach it, about equally far in ${fair} of ${n} countries`,
-  );
+  expect
+    .soft(
+      dry && fair >= n * 0.9,
+      `a siege crate lands where both sides can reach it, about equally far in ${fair} of ${n} countries`,
+    )
+    .toBeTruthy();
   {
     const s = stage(2, F.from);
     const told = run(s, 6).filter((e) => e.k === 'drop');
     const d = s.drops[0];
-    ok(
-      told.length === 1 && told[0].kind === 'siege' && d.at - s.t > F.fall - 3,
-      'it is announced well ahead',
-    );
+    expect
+      .soft(
+        told.length === 1 && told[0].kind === 'siege' && d.at - s.t > F.fall - 3,
+        'it is announced well ahead',
+      )
+      .toBeTruthy();
     put(s, 0, 5, d.x - 20, d.y - 10);
     s.t = d.at;
     const was = Sim.troopCount(s, 0);
     const t0 = s.t;
     const open = run(s, 30, () => !s.drops.length).find((e) => e.k === 'open');
-    ok(
-      open?.o === 0 &&
-        Math.abs(s.t - t0 - F.open) < 0.2 &&
-        Sim.troopCount(s, 0) === was + F.troops &&
-        Sim.sieging(s, 0) &&
-        !Sim.sieging(s, 1),
-      'holding it brings troops and siege power',
-    );
+    expect
+      .soft(
+        open?.o === 0 &&
+          Math.abs(s.t - t0 - F.open) < 0.2 &&
+          Sim.troopCount(s, 0) === was + F.troops &&
+          Sim.sieging(s, 0) &&
+          !Sim.sieging(s, 1),
+        'holding it brings troops and siege power',
+      )
+      .toBeTruthy();
     const at = [];
     s.troops = [];
     const rest = run(s, 3 * D, () => {
       for (const q of s.drops) if (!at.includes(q.at)) at.push(q.at);
       s.drops = s.drops.filter((q) => s.t < q.at + 5);
     });
-    ok(at.length === 3 && at.every((t) => t % D === 0), 'then one lands every dawn');
-    ok(
-      rest.filter((e) => e.k === 'spent').length === 1 && !Sim.sieging(s, 0),
-      'siege power runs out, and says so',
-    );
+    expect.soft(at.length === 3 && at.every((t) => t % D === 0), 'then one lands every dawn').toBeTruthy();
+    expect
+      .soft(
+        rest.filter((e) => e.k === 'spent').length === 1 && !Sim.sieging(s, 0),
+        'siege power runs out, and says so',
+      )
+      .toBeTruthy();
   }
   {
     const hits = (siege) => {
@@ -1421,35 +1562,46 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     };
     const a = hits(false);
     const b = hits(true);
-    ok(a / b > 3 && a / b < 5, `siege power breaks a wall in ${b.toFixed(0)} s instead of ${a.toFixed(0)}`);
+    expect
+      .soft(
+        a / b > 3 && a / b < 5,
+        `siege power breaks a wall in ${b.toFixed(0)} s instead of ${a.toFixed(0)}`,
+      )
+      .toBeTruthy();
   }
   {
     const s = stage(2, F.from);
-    ok(!Sim.apply(s, 0, ['yield']) && s.players[0].alive, 'nobody can concede before the endgame');
+    expect
+      .soft(!Sim.apply(s, 0, ['yield']) && s.players[0].alive, 'nobody can concede before the endgame')
+      .toBeTruthy();
     run(s, 1.1);
     s.ev.length = 0;
-    ok(
-      Sim.apply(s, 0, ['yield']) === true &&
-        s.over === 1 &&
-        s.ev.some((e) => e.k === 'out' && e.gave && e.who === 0) &&
-        !Sim.apply(s, 1, ['yield']),
-      'conceding ends the war, once',
-    );
+    expect
+      .soft(
+        Sim.apply(s, 0, ['yield']) === true &&
+          s.over === 1 &&
+          s.ev.some((e) => e.k === 'out' && e.gave && e.who === 0) &&
+          !Sim.apply(s, 1, ['yield']),
+        'conceding ends the war, once',
+      )
+      .toBeTruthy();
     const q = stage(4, F.from, [0, 0, 1, 1]);
     run(q, 1.1);
     put(q, 0, 5, 300, 300);
     Sim.apply(q, 0, ['yield']);
-    ok(
-      q.over === null &&
-        !q.players[0].alive &&
-        q.players[1].alive &&
-        !Sim.troopCount(q, 0) &&
-        !q.structs.some((b) => b.o === 0),
-      'in a team the others fight on',
-    );
+    expect
+      .soft(
+        q.over === null &&
+          !q.players[0].alive &&
+          q.players[1].alive &&
+          !Sim.troopCount(q, 0) &&
+          !q.structs.some((b) => b.o === 0),
+        'in a team the others fight on',
+      )
+      .toBeTruthy();
     run(q, 5);
     Sim.apply(q, 1, ['yield']);
-    ok(q.over !== null && Sim.ally(q, q.over, 2), 'until the last of them gives up');
+    expect.soft(q.over !== null && Sim.ally(q, q.over, 2), 'until the last of them gives up').toBeTruthy();
   }
   {
     const s = JSON.parse(JSON.stringify(stage(2, F.from + 4)));
@@ -1459,12 +1611,14 @@ for (const k of ['reinforce', 'strike', 'rush', 'turncoat']) {
     const blank = s.final === null;
     const a = Sim.mark(s);
     s.final = 1;
-    ok(
-      blank && Sim.mark(s) !== a,
-      'a war saved before the endgame existed still loads, and disagreeing about it is noticed',
-    );
+    expect
+      .soft(
+        blank && Sim.mark(s) !== a,
+        'a war saved before the endgame existed still loads, and disagreeing about it is noticed',
+      )
+      .toBeTruthy();
     s.final = null;
     run(s, 2);
-    ok(s.final !== null, 'and gets its endgame');
+    expect.soft(s.final, 'and gets its endgame').not.toBe(null);
   }
-}
+});

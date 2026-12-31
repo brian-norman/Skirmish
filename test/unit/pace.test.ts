@@ -1,14 +1,10 @@
+// @ts-nocheck
 // How evenly an online war runs on a good and on a bad line: the real net.ts and war.ts, with made-up time and a stand-in for the rules, so ten minutes take a moment.
-// node test/pace.js [the net.ts of another copy of the game, to compare with]
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { War } from '../worker/war.ts';
+// To compare with the net.ts of another copy of the game: NET=/path/to/src/net.ts npx vitest run pace
+import { expect, test, vi } from 'vitest';
+import { War } from '../../worker/war.ts';
 
-const root = path.join(import.meta.dirname, '..');
-const ok = (n, v) => {
-  console.log(v ? 'ok  ' : 'FAIL', 'pace:', n);
-  if (!v) process.exitCode = 1;
-};
+const OURS = '../../src/net.ts';
 const LINES = {
   // ms one way, how much that varies, how often a message is held up and for how long
   wifi: [20, 10, 0, 0],
@@ -17,21 +13,26 @@ const LINES = {
 };
 const dice = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 
-// net.ts lives by the browser's clock and timers. Here these are made up, so that ten minutes take a moment.
+// net.ts lives by the browser's clock and timers. Here these are made up, so that ten minutes take a moment. Vitest's own fake timers
+// would do, were they not far too slow for a hundred thousand of them with promises in between.
 function pretendBrowser({ now, setTimeout, setInterval }) {
-  Object.defineProperty(globalThis, 'performance', { value: { now }, configurable: true });
-  Date.now = now;
-  Object.assign(globalThis, {
-    setTimeout,
-    setInterval,
-    clearTimeout() {},
-    document: { hidden: false, addEventListener() {} },
-    addEventListener() {},
-  });
+  vi.stubGlobal('performance', { now });
+  vi.spyOn(Date, 'now').mockImplementation(now);
+  vi.stubGlobal('setTimeout', setTimeout);
+  vi.stubGlobal('setInterval', setInterval);
+  vi.stubGlobal('clearTimeout', () => {});
+  vi.stubGlobal('document', { hidden: false, addEventListener() {} });
+  vi.stubGlobal('addEventListener', () => {});
 }
-// Every ride gets a net.ts of its own, as if the page had just been opened: a different address makes a new copy.
-let rides = 0;
-const freshNet = async (file) => (await import(`${pathToFileURL(file)}?ride=${++rides}`)).Net;
+function realAgain() {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+}
+// Every ride gets a net.ts of its own, as if the page had just been opened. It starts its timers as it loads, so the browser has to be there by then.
+async function freshNet(file) {
+  vi.resetModules();
+  return (await import(file)).Net;
+}
 
 async function ride(line, secs, file) {
   const [base, vary, odds, held] = LINES[line];
@@ -121,7 +122,7 @@ async function ride(line, secs, file) {
   const AI = { step() {}, LEVELS: { normal: 1 } };
   const Relay = { find: async () => ({ connected: () => true, join: async () => G }) };
   pretendBrowser({ now: () => now, setTimeout: (f, ms) => at(now + ms, f), setInterval: every });
-  const Net = await freshNet(path.resolve(file));
+  const Net = await freshNet(file);
   Object.assign(Net.parts, { Sim, AI, Relay });
   const s = { t: 0, over: null, got: [], ev: [], players: [{ ai: false }, { ai: false }] };
   const run = async (until) => {
@@ -192,21 +193,22 @@ async function ride(line, secs, file) {
     lost: sent - s.got.length,
   };
 }
-(async () => {
-  for (const line in LINES) {
-    for (const file of [path.join(root, 'src/net.ts'), ...process.argv.slice(2)]) {
-      const r = await ride(line, 600, file);
-      const mine = file.startsWith(root + path.sep);
-      const text = `on a ${line} line the war stops ${r.stops.toFixed(1)} times a minute (${r.still.toFixed(1)} ms a second), jumps back ${r.back} times, and an order takes ${r.lag.toFixed(0)} ms`;
-      if (mine) {
-        ok(
-          text,
-          r.back === 0 &&
-            r.lost < 3 &&
-            r.stops <= { wifi: 0.1, mobile: 1, poor: 3 }[line] &&
-            r.lag < { wifi: 400, mobile: 600, poor: 900 }[line],
-        );
-      } else console.log('    ', 'theirs:', text);
-    }
+const describeRide = (line, r) =>
+  `on a ${line} line the war stops ${r.stops.toFixed(1)} times a minute (${r.still.toFixed(1)} ms a second), jumps back ${r.back} times, and an order takes ${r.lag.toFixed(0)} ms`;
+
+test.each([
+  { line: 'wifi', stops: 0.1, lag: 400 },
+  { line: 'mobile', stops: 1, lag: 600 },
+  { line: 'poor', stops: 3, lag: 900 },
+])('ten minutes on a $line line', async ({ line, stops, lag }) => {
+  const measure = (file) => ride(line, 600, file).finally(realAgain);
+  const r = await measure(OURS);
+  const text = describeRide(line, r);
+  expect.soft(r.back, text).toBe(0);
+  expect.soft(r.lost, `${text}: orders lost`).toBeLessThan(3);
+  expect.soft(r.stops, text).toBeLessThanOrEqual(stops);
+  expect.soft(r.lag, text).toBeLessThan(lag);
+  if (process.env.NET) {
+    console.log(`ours:   ${text}\ntheirs: ${describeRide(line, await measure(process.env.NET))}`);
   }
-})().catch((e) => ok(e.stack, false));
+});
