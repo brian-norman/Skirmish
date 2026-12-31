@@ -5,18 +5,17 @@ import type { Command } from '../sim/types.ts';
 import { $ } from './elements.ts';
 import { learning, session } from './state.ts';
 
-/** Places are sent in tenths, which is finer than anybody can point. */
-export const roundToTenth = (v: number) => Math.round(v * 10) / 10;
+export { roundToTenth } from './places.ts';
 
 /**
  * Every command goes through here: straight into the war, or out to the room first. Returns whether it was taken. On the first war and the
  * practice map, time goes on again after it.
  */
-export const giveCommand = (cmd: Command) => {
-  const l = learning.lesson || learning.coach;
-  const done = session.online ? Net.send(cmd) : Sim.apply(session.state, session.mySeat, cmd);
-  if (l && done) l.waits = false;
-  return done;
+export const giveCommand = (command: Command) => {
+  const card = learning.lesson || learning.coach;
+  const isTaken = session.online ? Net.send(command) : Sim.apply(session.state, session.mySeat, command);
+  if (card && isTaken) card.waits = false;
+  return isTaken;
 };
 
 /** Whether the map takes no orders just now, because the menu, the rules or a dialog is up. A war alone stands still meanwhile. */
