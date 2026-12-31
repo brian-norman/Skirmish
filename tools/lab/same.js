@@ -34,7 +34,7 @@ function compare() {
   const there = fs.mkdtempSync(path.join(os.tmpdir(), 'same-'));
   const levels = ['normal', 'hard', 'easy'];
   const jobs = [];
-  put(sourcesOf(ref, MODULES), there);
+  put(sourcesOf(ref), there);
   for (let g = 0; g < N; g++) {
     for (const n of [8, 6, 4, 3, 2]) jobs.push({ n, seed: 900 + 77 * g + n, level: levels[(g + n) % 3] });
     jobs.push(
