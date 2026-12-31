@@ -38,7 +38,7 @@ interface Socket {
   cut(): void;
 }
 
-interface Room {
+export interface Room {
   timer: NodeJS.Timeout | null;
   war: { turn: number } | null;
   webSocketMessage(socket: Socket, text: string): void;
