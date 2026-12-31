@@ -1,6 +1,6 @@
 // Draws a Sim state to a canvas. Reads the state, never changes it.
 import * as Campaign from './campaign.ts';
-import type { Site } from './campaign/types.ts';
+import type { Costume, Site } from './campaign/types.ts';
 import * as Sim from './sim.ts';
 import * as Lesson from './tutorial.ts';
 import type {
@@ -40,6 +40,7 @@ import type {
   Point,
   Struct,
   StructId,
+  StructKind,
   Troop,
   TroopId,
   WallId,
@@ -1658,27 +1659,45 @@ function reach(
     }
   }
 }
-/** Draws one frame: the war `s` as `view` has it, and everything the player has in hand. Takes in the events of `s.ev`, so call it once for each. */
-function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
-  const P = view.night ? NIGHT : DAY;
-  const { cam, W, H, dpr, now } = view;
-  const z = cam.z;
-  absorb(s, view);
-  motion.shake *= Math.exp(-Math.min(0.1, now - was) * 5.5);
-  was = now;
-  if (motion.shake < 0.2) motion.shake = 0;
-  const jx = motion.shake * Math.sin(now * 61);
-  const jy = motion.shake * Math.sin(now * 47 + 2);
-  const { night, red, soon } = sky(s);
-  const flashes: Flash[] = night
-    ? fx
-        .filter((e) => e.k === 'boom' && now - e.t < e.d)
-        .map((e): Flash => [e.x, e.y, RULES.strike.r * 4 * (1 - (now - e.t) / e.d)])
-    : [];
-  const lit = ground(g, s, view, P, jx, jy, { night, soon }, flashes);
-  g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + jx), dpr * (H / 2 - cam.y * z + jy));
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
+// Forgets the lunges, rattles and beats that are over.
+function forgetPastMoves(now: number) {
+  for (const [m, d] of [
+    [lunge, 0.26],
+    [rattle, 0.16],
+    [beat, 0.3],
+  ] as [Map<number, Lunge | number>, number][]) {
+    for (const [k, v] of m) if (now - ((v as Lunge)[0] ?? v) > d) m.delete(k); // a plain moment has no [0]
+  }
+}
+/** What every layer of a frame works with. `setStage` makes one for each frame. */
+interface Stage {
+  g: CanvasRenderingContext2D;
+  s: SeenWar;
+  view: Frame;
+  palette: Palette;
+  /** The colour of a player's things, or of what nobody owns. */
+  colourOf: (o: PlayerId) => string;
+  /** What a building or crate looks like: a piece of the campaign's, or its own kind. */
+  lookOf: { (b: Seen<Struct>): Costume | StructKind; (b: Seen<Drop>): Costume | DropKind };
+  /** How many times bigger the campaign's own places are, on a map seen from far off. */
+  farScale: number;
+  /** The same for one piece: 1 for all that are not the campaign's. */
+  pieceScale: (k: PieceName) => number;
+  /** How far the screen reaches from its middle, in map units, however much it shakes. */
+  halfWidth: number;
+  halfHeight: number;
+  /** Is it on the screen, if it reaches `d` far? */
+  isOnScreen: (x: number, y: number, d: number) => boolean;
+  /** Is it a teammate's, and not the player's own? */
+  isMate: (o: PlayerId) => boolean;
+  /** Where on the screen a place of the map is. */
+  screenX: (x: number) => number;
+  screenY: (y: number) => number;
+}
+// Works out what the layers of this frame share. The shaking of the frame has to be settled by then, as more of the map can come into sight with it.
+function setStage(g: CanvasRenderingContext2D, s: SeenWar, view: Frame, P: Palette): Stage {
+  const { cam, W, H } = view;
+  const { z } = cam;
   // `C(view.me!)` below: only somebody who plays has troops in hand, orders, walls or marks, and `me` is null for nobody who plays
   const C = (o: PlayerId) => color(s, o, P);
   // What it looks like. A crate that looks like any other keeps its own kind, which is not in PIECES. A mission's `look` names a piece, or nothing.
@@ -1686,23 +1705,34 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     (Campaign.isMissionWar(s) && Campaign.look(s, b)) || b.k;
   const far = Math.max(1, Math.min(1.8, 0.42 / z));
   const big = (k: PieceName) => (PIECES[k].size ? far : 1); // on a map seen from far off, the campaign's own places stand out
-
   const mx = (W / 2 + motion.shake) / z;
   const my = (H / 2 + motion.shake) / z;
   const on = (x: number, y: number, d: number) =>
     Math.abs(x - cam.x) < mx + d && Math.abs(y - cam.y) < my + d; // is it on the screen, if it reaches d far?
-  if (!lit) {
-    reach(g, s, view, P, [cam.x - mx, cam.y - my, cam.x + mx, cam.y + my]);
-    if (night) dusk(g, s, view, night, flashes);
-  }
-  if (red) {
-    g.globalAlpha = red * (view.night ? 0.13 * (1 - 0.62 * night) : 0.25 * (1 - 0.386 * night));
-    g.fillStyle = view.night ? '#ffb98a' : '#f76700';
-    g.fillRect(cam.x - mx * 1.1, cam.y - my * 1.1, mx * 2.2, my * 2.2);
-    g.globalAlpha = 1;
-  } // a red sky
-
-  // A last stand: the ground where its troops roll an extra die
+  const mate = (o: PlayerId) => view.me !== null && o >= 0 && o !== view.me && Sim.ally(s, o, view.me); // teammates' things are edged in your colour
+  const sx = (x: number) => (x - cam.x) * z + W / 2;
+  const sy = (y: number) => (y - cam.y) * z + H / 2;
+  return {
+    g,
+    s,
+    view,
+    palette: P,
+    colourOf: C,
+    lookOf: look,
+    farScale: far,
+    pieceScale: big,
+    halfWidth: mx,
+    halfHeight: my,
+    isOnScreen: on,
+    isMate: mate,
+    screenX: sx,
+    screenY: sy,
+  };
+}
+// A last stand: the ground where its troops roll an extra die
+function drawLastStands(stage: Stage) {
+  const { g, s, view, colourOf: C } = stage;
+  const { now } = view;
   for (const p of s.players) {
     if (p.stand) {
       for (const b of s.structs) {
@@ -1729,15 +1759,10 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       }
     }
   }
-
-  for (const [m, d] of [
-    [lunge, 0.26],
-    [rattle, 0.16],
-    [beat, 0.3],
-  ] as [Map<number, Lunge | number>, number][]) {
-    for (const [k, v] of m) if (now - ((v as Lunge)[0] ?? v) > d) m.delete(k); // a plain moment has no [0]
-  }
-  // Rubble: walls that will stand again at dawn unless somebody is in the way
+}
+// Rubble: walls that will stand again at dawn unless somebody is in the way
+function drawRubble(stage: Stage) {
+  const { g, s, colourOf: C } = stage;
   for (const p of s.players) {
     if (p.rubble?.length) {
       g.beginPath();
@@ -1754,7 +1779,9 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       g.globalAlpha = 1;
     }
   }
-  const mate = (o: PlayerId) => view.me !== null && o >= 0 && o !== view.me && Sim.ally(s, o, view.me); // teammates' things are edged in your colour
+}
+function drawMateWalls(stage: Stage) {
+  const { g, s, view, colourOf: C, isMate: mate } = stage;
   if (s.teams) {
     g.beginPath();
     for (const w of s.walls) {
@@ -1767,7 +1794,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     g.lineWidth = 14;
     g.stroke();
   }
-  // Walls: pale track, solid part shrinks with health
+}
+// Walls: pale track, solid part shrinks with health
+function drawWalls(stage: Stage) {
+  const { g, s, view, colourOf: C, isOnScreen: on } = stage;
+  const { now } = view;
   for (const pass of [0, 1]) {
     for (const w of s.walls) {
       const u = view.calm ? 1 : Math.min(1, age(w, now) / 0.25);
@@ -1789,8 +1820,10 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     }
   }
   g.globalAlpha = 1;
-
-  // A mission's ground to hold: the arc shows how far along whoever stands there is
+}
+// A mission's ground to hold: the arc shows how far along whoever stands there is
+function drawMissionZone(stage: Stage) {
+  const { g, s, palette: P, colourOf: C } = stage;
   const Z = s.mission?.zone;
   if (Z) {
     const c = Z.who! >= 0 ? C(Z.who!) : P.ink;
@@ -1815,7 +1848,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     }
     g.globalAlpha = 1;
   }
-  // Supply drops on the ground: a ring to hold, with a dial like any other takeover
+}
+// Supply drops on the ground: a ring to hold, with a dial like any other takeover
+function drawSupplyDrops(stage: Stage) {
+  const { g, s, view, palette: P, colourOf: C, lookOf: look, farScale: far } = stage;
+  const { now } = view;
   for (const d of s.drops || []) {
     const huge = d.k === 'siege';
     const R = Sim.ringOf(d);
@@ -1879,7 +1916,10 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       if (at) prize(g, d.k, d.x + at[0] * size, d.y + at[1] * size, at[2] * size, P.ink);
     }
   }
-  // Takeover dial: fills clockwise from twelve in the attacker's colour
+}
+// Takeover dial: fills clockwise from twelve in the attacker's colour
+function drawTakeovers(stage: Stage) {
+  const { g, s, colourOf: C } = stage;
   for (const b of s.structs) {
     if (b.capBy >= 0) {
       const R = RULES[b.k].r + 19;
@@ -1905,7 +1945,10 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       g.fill();
     }
   }
-  // Everything that stands on the ground throws a shadow, away from the light like the hills and trees
+}
+// Everything that stands on the ground throws a shadow, away from the light like the hills and trees
+function drawBuildingShadows(stage: Stage) {
+  const { g, s, palette: P, lookOf: look, pieceScale: big, isOnScreen: on } = stage;
   g.fillStyle = '#000';
   g.globalAlpha = P.shade * 1.3;
   for (const b of s.structs) {
@@ -1920,8 +1963,25 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     }
   }
   g.globalAlpha = 1;
+}
+function drawRisingTower(stage: Stage) {
+  const { g, s, palette: P, colourOf: C } = stage;
   const rising = Campaign.isMissionWar(s) && Campaign.site(s);
   if (rising) site(g, rising, C(rising.o), P);
+}
+function drawBuildings(stage: Stage) {
+  const {
+    g,
+    s,
+    view,
+    palette: P,
+    colourOf: C,
+    lookOf: look,
+    pieceScale: big,
+    isOnScreen: on,
+    isMate: mate,
+  } = stage;
+  const { now } = view;
   for (const b of s.structs) {
     const old = age(b, now);
     if (!on(b.x, b.y, 130)) continue;
@@ -1954,9 +2014,13 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       crown(g, b.x, b.y - RULES[b.k].r - (b.k === 'base' ? 13 : 10), b.k === 'base' ? 15 : 9, P);
     }
   }
-
-  // Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
-  // Rivals in a forest are left out until one of ours is close. Someone watching, or already beaten, sees everything.
+}
+// Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
+// Rivals in a forest are left out until one of ours is close. Someone watching, or already beaten, sees everything.
+function drawTroops(stage: Stage): Dot[][] {
+  const { g, s, view, palette: P, colourOf: C, isOnScreen: on, isMate: mate } = stage;
+  const { now } = view;
+  const { z } = view.cam;
   const spy = view.me !== null && s.over === null && s.players[view.me].alive;
   const L = view.lerp;
   const sides = s.players.map((): Dot[] => []);
@@ -2050,8 +2114,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       g.fill();
     }
   }
-
-  // Airstrikes on their way in, for everyone to see
+  return sides;
+}
+// Airstrikes on their way in, for everyone to see
+function drawAirstrikes(stage: Stage) {
+  const { g, s, colourOf: C } = stage;
   for (const m of s.bombs || []) {
     const u = Math.max(0, (m.at - s.t) / RULES.strike.delay);
     const R = RULES.strike.r;
@@ -2081,7 +2148,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     }
     g.stroke();
   }
-  // Your last order: a streak from the troops to the spot, and a mark that stays until they get there
+}
+// Your last order: a streak from the troops to the spot, and a mark that stays until they get there
+function drawLastOrder(stage: Stage) {
+  const { g, view, colourOf: C } = stage;
+  const { now } = view;
   const T = view.trail;
   const O = view.goal;
   if (O) {
@@ -2111,7 +2182,12 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     g.stroke();
     g.globalAlpha = 1;
   }
-  // Effects
+}
+// Effects
+function drawEffects(stage: Stage) {
+  const { g, s, view, palette: P, colourOf: C, isOnScreen: on } = stage;
+  const { now } = view;
+  const { z } = view.cam;
   let dice = 0;
   for (let i = fx.length - 1; i >= 0; i--) {
     const e = fx[i];
@@ -2268,12 +2344,21 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     }
     g.globalAlpha = 1;
   }
+}
+function drawFallingCrates(stage: Stage) {
+  const { g, s, view, palette: P } = stage;
+  const { now } = view;
   for (const d of s.drops || []) {
     if (s.t < d.at && d.at - s.t < RULES.supply.fall) {
       const u = (d.at - s.t) / RULES.supply.fall;
       crate(g, d, d.x + (view.calm ? 0 : Math.sin(now * 1.7) * 12 * u), d.y - 230 * u, P, 1);
     }
   }
+}
+function drawPings(stage: Stage) {
+  const { g, view, palette: P } = stage;
+  const { now } = view;
+  const { z } = view.cam;
   for (const p of view.pings) {
     const u = (now - p.t) / 0.7;
     if (u >= 1) continue;
@@ -2285,8 +2370,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     g.stroke();
     g.globalAlpha = 1;
   }
-
-  // Tutorial pointers
+}
+// Tutorial pointers
+function drawMarks(stage: Stage) {
+  const { g, view, palette: P, colourOf: C } = stage;
+  const { now } = view;
   for (const m of view.marks || []) {
     if (m.r || m.line) {
       const u = view.calm ? 0.4 : (now * 0.8) % 1;
@@ -2318,8 +2406,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       g.globalAlpha = 1;
     }
   }
-
-  // Something about to be built
+}
+// Something about to be built
+function drawGhost(stage: Stage) {
+  const { g, view, palette: P, colourOf: C, isOnScreen: on } = stage;
+  const { z } = view.cam;
   const G = view.ghost;
   if (G && G.k !== 'wall' && G.x !== undefined) {
     const R: { r: number; aura?: number; attackRadius?: number } = RULES[G.k];
@@ -2381,12 +2472,12 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       g.stroke();
     }
   }
-
-  // Screen-space overlays
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const sx = (x: number) => (x - cam.x) * z + W / 2;
-  const sy = (y: number) => (y - cam.y) * z + H / 2;
-  // Online, people's names in their colours: on their bases, or on their troops when no base of theirs is in sight. Computers have none.
+}
+// Online, people's names in their colours: on their bases, or on their troops when no base of theirs is in sight. Computers have none.
+function drawNames(stage: Stage, sides: Dot[][]) {
+  const { g, s, view, isOnScreen: on, screenX: sx, screenY: sy } = stage;
+  const { W } = view;
+  const { z } = view.cam;
   if (view.names) {
     for (const p of s.players) {
       const name = view.names[p.id];
@@ -2410,7 +2501,16 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       if (q) at(sx(q.x), sy(q.y - 12) - 16 * k);
     }
   }
+}
+function drawGhostRefusal(stage: Stage) {
+  const { g, palette: P, view } = stage;
+  const { W } = view;
+  const G = view.ghost;
   if (G && G.why && G.sx !== undefined) label(g, G.why, G.sx, G.sy - 48, P.no, '#fff', W);
+}
+function drawTouch(stage: Stage) {
+  const { g, view, colourOf: C } = stage;
+  const { now } = view;
   const h = view.touch; // something under the finger from the first moment
   if (h && !view.gather) {
     const u = Math.min(1, (now - h.t) / 0.17);
@@ -2422,6 +2522,10 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     g.stroke();
     g.globalAlpha = 1;
   }
+}
+function drawGatherRing(stage: Stage) {
+  const { g, view, palette: P, colourOf: C } = stage;
+  const { now } = view;
   const q = view.gather;
   if (q) {
     g.beginPath();
@@ -2442,6 +2546,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     label(g, String(n), 0, 0, P.ink, P.land, 0);
     g.restore();
   }
+}
+function drawMarkNames(stage: Stage) {
+  const { g, view, palette: P, farScale: far, screenX: sx, screenY: sy } = stage;
+  const { W } = view;
+  const { z } = view.cam;
   for (const m of view.marks || []) {
     if (m.tag) {
       if (!m.roof) label(g, m.tag, sx(m.at[0]), sy(m.at[1] - m.r!) - 34, P.ink, P.land, W);
@@ -2455,6 +2564,10 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       } // a name, right on the roof, and only where the place itself is in sight
     }
   }
+}
+function drawPracticeDuel(stage: Stage) {
+  const { g, s, view, palette: P, screenX: sx, screenY: sy } = stage;
+  const { now } = view;
   if (view.duel) {
     // the tutorial's slow fight: two troops, with dice big enough to read
     const d = view.duel;
@@ -2512,7 +2625,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
     });
     g.globalAlpha = 1;
   }
-  // How long until a siege crate lands
+}
+// How long until a siege crate lands
+function drawSiegeCountdowns(stage: Stage) {
+  const { g, s, view, palette: P, screenX: sx, screenY: sy } = stage;
+  const { W, H } = view;
   for (const d of s.drops || []) {
     if (d.k === 'siege' && s.t < d.at) {
       const x = sx(d.x);
@@ -2522,7 +2639,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       }
     }
   }
-  // Supply drops off screen
+}
+// Supply drops off screen
+function drawCrateDirections(stage: Stage) {
+  const { g, s, view, palette: P, colourOf: C, screenX: sx, screenY: sy } = stage;
+  const { W, H } = view;
   if (view.me !== null) {
     for (const d of s.drops || []) {
       if (d.own! >= 0 && !d.band?.length) continue; // a hoard is for finding
@@ -2551,7 +2672,11 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       }
     }
   }
-  // Your buildings, and teammates' bases, under attack off screen
+}
+// Your buildings, and teammates' bases, under attack off screen
+function drawAttackWarnings(stage: Stage) {
+  const { g, s, view, palette: P, colourOf: C, lookOf: look, isMate: mate, screenX: sx, screenY: sy } = stage;
+  const { W, H } = view;
   if (view.me !== null) {
     for (const b of s.structs) {
       if ((b.o === view.me || (b.k === 'base' && mate(b.o))) && b.capBy >= 0) {
@@ -2574,6 +2699,72 @@ function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
       }
     }
   }
+}
+/** Draws one frame: the war `s` as `view` has it, and everything the player has in hand. Takes in the events of `s.ev`, so call it once for each. */
+function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
+  const P = view.night ? NIGHT : DAY;
+  const { cam, W, H, dpr, now } = view;
+  const z = cam.z;
+  absorb(s, view);
+  motion.shake *= Math.exp(-Math.min(0.1, now - was) * 5.5);
+  was = now;
+  if (motion.shake < 0.2) motion.shake = 0;
+  const jx = motion.shake * Math.sin(now * 61);
+  const jy = motion.shake * Math.sin(now * 47 + 2);
+  const { night, red, soon } = sky(s);
+  const flashes: Flash[] = night
+    ? fx
+        .filter((e) => e.k === 'boom' && now - e.t < e.d)
+        .map((e): Flash => [e.x, e.y, RULES.strike.r * 4 * (1 - (now - e.t) / e.d)])
+    : [];
+  const lit = ground(g, s, view, P, jx, jy, { night, soon }, flashes);
+  g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + jx), dpr * (H / 2 - cam.y * z + jy));
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const stage = setStage(g, s, view, P);
+  const { halfWidth: mx, halfHeight: my } = stage;
+  if (!lit) {
+    reach(g, s, view, P, [cam.x - mx, cam.y - my, cam.x + mx, cam.y + my]);
+    if (night) dusk(g, s, view, night, flashes);
+  }
+  if (red) {
+    g.globalAlpha = red * (view.night ? 0.13 * (1 - 0.62 * night) : 0.25 * (1 - 0.386 * night));
+    g.fillStyle = view.night ? '#ffb98a' : '#f76700';
+    g.fillRect(cam.x - mx * 1.1, cam.y - my * 1.1, mx * 2.2, my * 2.2);
+    g.globalAlpha = 1;
+  } // a red sky
+
+  drawLastStands(stage);
+  forgetPastMoves(now);
+  drawRubble(stage);
+  drawMateWalls(stage);
+  drawWalls(stage);
+  drawMissionZone(stage);
+  drawSupplyDrops(stage);
+  drawTakeovers(stage);
+  drawBuildingShadows(stage);
+  drawRisingTower(stage);
+  drawBuildings(stage);
+  const sides = drawTroops(stage);
+  drawAirstrikes(stage);
+  drawLastOrder(stage);
+  drawEffects(stage);
+  drawFallingCrates(stage);
+  drawPings(stage);
+  drawMarks(stage);
+  drawGhost(stage);
+
+  // Screen-space overlays
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawNames(stage, sides);
+  drawGhostRefusal(stage);
+  drawTouch(stage);
+  drawGatherRing(stage);
+  drawMarkNames(stage);
+  drawPracticeDuel(stage);
+  drawSiegeCountdowns(stage);
+  drawCrateDirections(stage);
+  drawAttackWarnings(stage);
 }
 // Which of a rival's troops carries their name: one with many others round it, and the same one for as long as it is in sight, so that the name does not jump about
 const flags = new Map<PlayerId, TroopId>();
