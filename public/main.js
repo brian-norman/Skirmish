@@ -520,7 +520,7 @@ function dawn(next = false) { // next: the perk has just been chosen, so now the
   if (s.morrow) $('morrow').innerHTML = 'Tomorrow' + s.morrow.map(k => `<span role="img" aria-label="${KIT[k].name}" title="${KIT[k].name}">${icon(k)}</span>`).join('');
   $('cards').inert = false; $('dawnWait').textContent = ''; $('dawn').hidden = false; $('cards').firstChild.focus({ preventScroll: true });
 }
-$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; if (s.players[ME].perks) { Music.touch('perk', +b.dataset.i); act(['perk', +b.dataset.i]); save(); return dawn(true); }
+$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; if (s.players[ME].perks) { const dealt = s.players[ME].perks; Stats.perk(war, dealt[+b.dataset.i], dealt); Music.touch('perk', +b.dataset.i); act(['perk', +b.dataset.i]); save(); return dawn(true); }
   Music.touch('card', +b.dataset.i); const i = +b.dataset.i, two = s.players[ME].offer, took = () => Stats.pick(war, two[i], two[1 - i]); if (net) { if (act(['pick', i])) { $('cards').inert = true; took(); } return; }
   act(['pick', i]); took(); $('dawn').hidden = true; hud(true); save(); };
 const victory = () => s.over !== null && Sim.ally(s, s.over, ME);

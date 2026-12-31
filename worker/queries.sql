@@ -93,6 +93,13 @@ FROM wars WHERE device IS NOT NULL AND mode <> 'campaign' GROUP BY mode, rivals,
 SELECT mission, device, count(DISTINCT player) AS players, count(won) AS finished, round(100.0 * avg(won), 1) AS win_percent, round(1.0 * count(won) / nullif(sum(won), 0), 1) AS tries_per_win
 FROM wars WHERE mode = 'campaign' AND device IS NOT NULL GROUP BY mission, device ORDER BY mission, device;
 
+-- Is one perk the only one worth taking? How often each is taken when it is dealt (an even share is 33.3), and how often those who took it win. Finished wars only for the wins.
+WITH RECURSIVE one(won, nth, name, rest) AS (
+  SELECT won, 0, NULL, perk || ',' FROM wars WHERE mode = 'solo' AND perk IS NOT NULL
+  UNION ALL SELECT won, nth + 1, substr(rest, 1, instr(rest, ',') - 1), substr(rest, instr(rest, ',') + 1) FROM one WHERE rest <> '')
+SELECT name AS perk, count(*) AS dealt, sum(nth = 1) AS taken, round(100.0 * avg(nth = 1), 1) AS taken_percent, round(100.0 * avg(CASE WHEN nth = 1 THEN won END), 1) AS win_percent
+FROM one WHERE name IS NOT NULL GROUP BY name ORDER BY taken_percent DESC;
+
 -- Real wars for "node test/lab.js --real", which judges them by the measures in test/metrics.js. To save them as a file:
 --   npx wrangler d1 execute skirmish-stats --remote --json --command "<this question>" > wars.json
 SELECT mode, rivals, level, ended, won, gave, seconds, played, quiet, foes, map, picks, story FROM wars WHERE mode = 'solo' AND seconds IS NOT NULL ORDER BY started DESC LIMIT 2000;
