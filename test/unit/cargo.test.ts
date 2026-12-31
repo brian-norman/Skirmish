@@ -1,7 +1,6 @@
 // The wagon, in staged scenes and in whole wars. Single steps of one are in sim/phases/wagons.test.ts.
 import { beforeAll, describe, expect, test } from 'vitest';
 import * as AI from '../../src/ai.ts';
-import { lengthOf } from '../../src/sim/exact-math.ts';
 import * as Sim from '../../src/sim.ts';
 import type { Drop, PlayerId, Point, State, Struct } from '../../src/sim.ts';
 import {
@@ -154,7 +153,7 @@ describe('a wall across its way', () => {
   function roadblock(count: number, wallOwner: PlayerId | null, teams?: number[]): Roadblock {
     const { s, wagon } = plainWithWagon(teams && { players: teams.length, teams });
     const base: Struct = baseOf(s, 0);
-    const length = lengthOf(base.x - wagon.x, base.y - wagon.y);
+    const length = distance(base, wagon);
     const way: Point = [(base.x - wagon.x) / length, (base.y - wagon.y) / length];
     const [alongX, alongY] = way;
     const x = wagon.x + alongX * 90;
