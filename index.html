@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Skirmish</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f7f6f1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1c2226" media="(prefers-color-scheme: dark)" />
+    <!-- Pictures rather than icon.svg, for the sake of Safari on iPhones. Browsers also ask for these two files by name, so keep the names. -->
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/apple-touch-icon.png" type="image/png" sizes="180x180" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;600;700;800&display=swap"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+    <style>
+      /* Shown while the page loads itself again (the script at the end). Kept here because style.css may be what is missing. */
+      .stale body > * {
+        display: none;
+      }
+      .stale body::after {
+        content: 'Getting the latest version…';
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font-size: 20px;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="map" aria-label="Battle map"></canvas>
+
+    <div class="hud" id="hud" hidden>
+      <div class="left">
+        <div class="powers" id="powers" aria-label="Troops per player"></div>
+        <div class="goal" id="goal" hidden>
+          <b><small id="goalPic"></small><span id="goalText"></span></b><i><u id="goalBar"></u></i
+          ><span id="goalFoe"></span><i class="foe"><u id="goalFoeBar"></u></i>
+        </div>
+      </div>
+      <div class="time">
+        <div class="date">
+          <div><b id="dayName">Monday</b><span id="dayNo">Day 1</span></div>
+          <svg class="dial" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="45" />
+            <path id="dusk" />
+            <g id="ticks"></g>
+            <line id="hand" x1="50" y1="50" x2="50" y2="20" />
+          </svg>
+        </div>
+        <button
+          type="button"
+          class="pill more"
+          id="moreBtn"
+          aria-label="Menu, speed and sound"
+          aria-expanded="false"
+          aria-controls="more"
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg
+          ><span id="pace" hidden></span>
+        </button>
+        <div class="extra" id="more" hidden>
+          <div class="speed" id="speed">
+            <button data-v="0" aria-pressed="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z" /></svg
+              ><span>Pause</span>
+            </button>
+            <button data-v="0.5" aria-pressed="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h3v14H3zM8 3l10 7-10 7z" /></svg
+              ><span>Slow</span>
+            </button>
+            <button data-v="1" aria-pressed="true">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l12 8-12 8z" /></svg><span>Play</span>
+            </button>
+            <button data-v="2.5" aria-pressed="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 3l9 7-9 7zM10 3l9 7-9 7z" /></svg
+              ><span>Fast</span>
+            </button>
+          </div>
+          <div class="row">
+            <button class="pill" type="button" id="menuBtn">Menu</button
+            ><button class="pill" type="button" id="rulesBtn">Rules</button
+            ><button class="pill snd" data-sound type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 9v6h4l6 5V4L7 9z" />
+                <path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13" />
+                <path class="cut" d="M16.5 9l5 6M21.5 9l-5 6" /></svg
+              >Sound
+            </button>
+          </div>
+          <button class="pill concede" type="button" id="concede" hidden>Concede</button>
+        </div>
+      </div>
+      <div class="news" id="news" role="status"></div>
+      <div class="foot">
+        <div class="lesson" id="lesson" hidden>
+          <p id="lessonText" aria-live="polite"></p>
+          <div>
+            <span class="route" id="route"></span><button type="button" id="lessonSkip">Skip step</button>
+          </div>
+        </div>
+        <div class="pill dark note" id="netNote" role="status" hidden></div>
+        <div class="hint" id="hint" hidden>
+          <span id="hintText"></span><button id="hintX" aria-label="Hide tips">×</button>
+        </div>
+        <div class="row">
+          <button class="pill dark" id="selChip" hidden></button
+          ><button class="pill" id="allBtn">Select all</button>
+        </div>
+        <div class="tray" id="tray"></div>
+      </div>
+      <div class="finger" id="finger" aria-hidden="true" hidden>
+        <svg viewBox="0 0 48 60">
+          <circle cx="18" cy="8" r="7" />
+          <path
+            d="M13 9a5 5 0 0110 0v17l13 3q7 2 6 9l-2 11q-1 7-8 7H21q-5 0-8-4L4 39q-2-4 1-6 3-1 5 1l3 3z"
+          />
+        </svg>
+      </div>
+    </div>
+
+    <div class="veil" id="dawn" role="dialog" aria-modal="true" aria-labelledby="dawnTitle" hidden>
+      <div>
+        <h2 id="dawnTitle"></h2>
+        <p class="gift" id="gift"></p>
+        <p>Choose one more thing to build with.</p>
+        <div class="cards" id="cards"></div>
+        <p id="morrow"></p>
+        <p id="dawnWait" role="status"></p>
+      </div>
+    </div>
+
+    <div class="veil end" id="paused" role="dialog" aria-modal="true" aria-labelledby="pausedTitle" hidden>
+      <div>
+        <h2 id="pausedTitle">Paused</h2>
+        <p id="pausedText">The war waited while you were away.</p>
+        <div class="row">
+          <button class="go" type="button" id="unpause">Resume</button
+          ><button class="pill" type="button" id="pausedMenu">Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="veil end" id="away" role="dialog" aria-modal="true" aria-labelledby="awayTitle" hidden>
+      <div>
+        <h2 id="awayTitle">Reconnecting…</h2>
+        <p role="status">
+          You lost touch with the room. You will be back in the war as soon as there is a connection. Until
+          then the computer looks after your colour.
+        </p>
+        <div class="row"><button class="pill" type="button" id="awayMenu">Menu</button></div>
+      </div>
+    </div>
+
+    <div class="veil end" id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden>
+      <div>
+        <div class="face" id="endFace" hidden></div>
+        <h2 id="endTitle"></h2>
+        <p id="endText"></p>
+        <p id="endPrize"></p>
+        <p id="endNote" role="status"></p>
+        <p class="rank" id="rank"></p>
+        <div class="row">
+          <button class="go" id="again">Play again</button
+          ><button class="pill" id="watch">Keep watching</button
+          ><button class="pill" id="toMenu">Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <form class="menu" id="menu">
+      <button class="snd" data-sound type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9v6h4l6 5V4L7 9z" />
+          <path class="wave" d="M16.5 8.5a5 5 0 010 7M19 5.5a9 9 0 010 13" />
+          <path class="cut" d="M16.5 9l5 6M21.5 9l-5 6" />
+        </svg>
+      </button>
+      <div id="home">
+        <div>
+          <h1>
+            <svg class="logo" viewBox="4 4 56 56" aria-hidden="true">
+              <g transform="rotate(-12 32 32)">
+                <rect x="8" y="8" width="48" height="48" rx="12" />
+                <path class="pips" d="M17 17h0M47 17h0M17 47h0M47 47h0" />
+                <path
+                  class="crown"
+                  transform="translate(32 33) scale(1.2)"
+                  d="M-10 6L-11-5L-5 0L0-9L5 0L11-5L10 6Z"
+                />
+              </g></svg
+            >Skirmish
+          </h1>
+          <p>Raise an army, capture every rival base and be the last colour on the map.</p>
+        </div>
+        <div class="choices" id="choices">
+          <button type="button" id="rejoin"></button><button type="button" id="resume"></button
+          ><button type="button" id="firstBtn"></button><button type="button" id="learn"></button
+          ><button type="button" id="campaignBtn"></button><button type="button" id="soloBtn"></button
+          ><button type="button" id="friendsBtn"></button>
+        </div>
+        <fieldset>
+          <legend>Your colour <small id="inkName"></small></legend>
+          <div class="inks" id="inks"></div>
+        </fieldset>
+        <div class="links" id="links">
+          <button type="button" id="relearn">Restart practice</button
+          ><button type="button" id="guideBtn">Rules</button>
+        </div>
+      </div>
+      <div id="setup" hidden>
+        <button class="back" type="button" id="setupBack">Back</button>
+        <div>
+          <h2>Single war</h2>
+          <p id="setupSay"></p>
+        </div>
+        <fieldset>
+          <legend>Rivals <small id="howLong"></small></legend>
+          <div class="stops" id="rivals"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Difficulty</legend>
+          <div class="stops" id="levels"></div>
+        </fieldset>
+        <div class="row"><button class="go" id="play">Play</button></div>
+      </div>
+    </form>
+
+    <section class="menu" id="campaign" aria-labelledby="cpTitle" hidden>
+      <button class="back" type="button" id="cpBack">Back</button>
+      <ol class="trail" id="cpList" aria-label="Missions"></ol>
+      <div>
+        <p id="cpNo"></p>
+        <h2 id="cpTitle"></h2>
+      </div>
+      <div class="who">
+        <div class="face" id="cpFace"></div>
+        <div>
+          <q id="cpQuote"></q>
+          <p id="cpWho"></p>
+        </div>
+      </div>
+      <div class="brief" id="cpBrief" aria-live="polite"></div>
+      <fieldset>
+        <legend>People you have met</legend>
+        <div class="folk" id="cpCast"></div>
+        <p id="cpLore" role="status" hidden></p>
+      </fieldset>
+      <div class="row">
+        <button class="go" type="button" id="cpGo">Start</button
+        ><button class="pill" type="button" id="cpOver" hidden>Start over</button>
+      </div>
+    </section>
+
+    <section class="menu" id="rules" aria-labelledby="rulesTitle" tabindex="-1" hidden>
+      <div class="top">
+        <h2 id="rulesTitle">Rules</h2>
+        <button class="back" type="button" id="rulesBack">Back</button>
+      </div>
+      <div class="guide" id="guide"></div>
+    </section>
+
+    <section class="menu" id="friends" aria-labelledby="frTitle" hidden>
+      <button class="back" type="button" id="frBack">Back</button>
+      <div>
+        <h2 id="frTitle">Play with friends</h2>
+        <p id="frSay" role="status"></p>
+      </div>
+      <div id="frDoor">
+        <label class="field"
+          >Your name<input id="frName" maxlength="14" autocomplete="nickname" placeholder="Player"
+        /></label>
+        <button class="go" type="button" id="frHost">Host a room</button>
+        <form id="frJoin">
+          <label class="field" for="frCode">Or join with a code</label>
+          <div class="row">
+            <input
+              id="frCode"
+              maxlength="4"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="ABCD"
+            /><button class="pill" id="frGo">Join</button>
+          </div>
+        </form>
+      </div>
+      <div id="frRoom" hidden>
+        <div class="code">
+          <div><span>Room code</span><b id="frShown"></b></div>
+          <button class="pill" type="button" id="frCopy">Copy</button>
+        </div>
+        <ul id="frSeats"></ul>
+        <div class="sides" id="frSides" hidden>
+          <div id="frSide0">
+            <b></b>
+            <ul></ul>
+            <button class="pill" type="button" aria-label="Join team 1">Join</button>
+          </div>
+          <div id="frSide1">
+            <b></b>
+            <ul></ul>
+            <button class="pill" type="button" aria-label="Join team 2">Join</button>
+          </div>
+        </div>
+        <button class="go" type="button" id="frStart">Start the war</button>
+        <fieldset>
+          <legend>Your colour</legend>
+          <div class="inks" id="frInks"></div>
+        </fieldset>
+        <div id="frOpts">
+          <fieldset>
+            <legend>Who fights whom</legend>
+            <div class="stops wide3" id="frModes"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Computer players</legend>
+            <div class="stops" id="frBots"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Difficulty</legend>
+            <div class="stops" id="frLevels"></div>
+          </fieldset>
+        </div>
+      </div>
+    </section>
+
+    <script id="freshness">
+      // Every build gives the game's script and styles names of their own. While an update spreads, a browser can be handed
+      // a page from one build and find that the files it names are not there: gone already, or not there yet. So the page
+      // checks that both arrived, and otherwise loads itself again shortly, a few times at most.
+      {
+        const MOST_TRIES = 6;
+        const WAIT = 2500;
+        const KEY = 'stale';
+        let started = false;
+        globalThis.gameStarted = () => (started = true); // main.ts calls this once all of it has run
+
+        // The styles count as there when a value they set is.
+        const styled = () => getComputedStyle(document.documentElement).getPropertyValue('--paper') !== '';
+
+        const settled = () => {
+          try {
+            sessionStorage.removeItem(KEY);
+          } catch {}
+        };
+        const loadAgain = () => {
+          try {
+            const tries = +sessionStorage.getItem(KEY) || 0;
+            if (tries >= MOST_TRIES) return;
+            sessionStorage.setItem(KEY, tries + 1);
+          } catch {
+            return; // it could not count its tries, and might never stop
+          }
+          document.documentElement.classList.add('stale');
+          setTimeout(() => location.reload(), WAIT);
+        };
+
+        // By now a script or stylesheet has either run or failed.
+        addEventListener('load', () => {
+          if (started && styled()) settled();
+          else loadAgain();
+        });
+      }
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

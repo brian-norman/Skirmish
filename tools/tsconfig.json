@@ -1,0 +1,10 @@
+{
+  // The build, the linter's own rules and the instruments. Some parts of these run in the page, which is why they know of it.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // The recorded wars.
+    "resolveJsonModule": true
+  },
+  "include": [".", "../vite.config.ts", "../oxlint.config.ts", "../test/support/debug-globals.d.ts"]
+}

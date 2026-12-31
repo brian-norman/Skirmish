@@ -60,7 +60,7 @@ SELECT CASE WHEN nth = 1 THEN '1st' WHEN nth <= 3 THEN '2nd-3rd' WHEN nth <= 10 
 FROM (SELECT won, row_number() OVER (PARTITION BY player ORDER BY ended) AS nth FROM wars WHERE mode = 'solo' AND won IS NOT NULL)
 GROUP BY war_number ORDER BY min(nth);
 
--- Are real wars as short as test/metrics.js asks? Minutes of the game's own time, so pauses do not count. Older rows only know the day they ended on.
+-- Are real wars as short as tools/lab/metrics.ts asks? Minutes of the game's own time, so pauses do not count. Older rows only know the day they ended on.
 -- Only a war you won was seen to its end, so those are set against the aims ("too_long" should be under 10). A lost one says how long people last.
 SELECT rivals, level, sum(won) AS won, round(avg(CASE WHEN won = 1 THEN coalesce(seconds / 60.0, 0.75 * (days - 0.5)) END), 1) AS minutes_won,
   CASE rivals WHEN 1 THEN '2.5-5' WHEN 2 THEN '3.5-6.5' WHEN 3 THEN '4.5-8' WHEN 4 THEN '5.5-9' WHEN 5 THEN '6.5-10' WHEN 6 THEN '7-11' ELSE '7.5-12' END AS typical_aim,
@@ -93,6 +93,6 @@ FROM wars WHERE device IS NOT NULL AND mode <> 'campaign' GROUP BY mode, rivals,
 SELECT mission, device, count(DISTINCT player) AS players, count(won) AS finished, round(100.0 * avg(won), 1) AS win_percent, round(1.0 * count(won) / nullif(sum(won), 0), 1) AS tries_per_win
 FROM wars WHERE mode = 'campaign' AND device IS NOT NULL GROUP BY mission, device ORDER BY mission, device;
 
--- Real wars for "node test/lab.js --real", which judges them by the measures in test/metrics.js. To save them as a file:
+-- Real wars for "node tools/lab/lab.ts --real", which judges them by the measures in tools/lab/metrics.ts. To save them as a file:
 --   npx wrangler d1 execute skirmish-stats --remote --json --command "<this question>" > wars.json
 SELECT mode, rivals, level, ended, won, gave, seconds, played, quiet, foes, map, picks, story FROM wars WHERE mode = 'solo' AND seconds IS NOT NULL ORDER BY started DESC LIMIT 2000;

@@ -1,0 +1,9 @@
+{
+  // The tests and their helpers. The instruments have settings of their own, in tools/.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "resolveJsonModule": true
+  },
+  "include": [".", "../playwright.config.ts", "../vitest.config.ts"]
+}

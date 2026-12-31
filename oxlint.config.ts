@@ -1,0 +1,251 @@
+// What npm run lint checks, in every file of ours. How the code is laid out is up to Prettier.
+// oxlint, because it reads TypeScript by itself: ESLint does so through the TypeScript package, and cannot use version 7.
+// None of these rules needs types.
+import { defineConfig } from 'oxlint';
+
+// ---- repeatable ------------------------------------------------------------
+// Online, every player runs the same simulation, and all must agree to the last bit: see "Never break these" in CLAUDE.md.
+// So must the campaign and the first war. They are played alone, but the tests replay them on other machines (test/wars, engines.test.ts, first-war.test.ts).
+// The practice map (tutorial.ts) is left out: it is laid out once, by itself, and nothing compares it.
+const REPEATABLE = [
+  'src/sim.ts',
+  'src/sim/**',
+  'src/ai.ts',
+  'src/ai/**',
+  'src/campaign.ts',
+  'src/campaign/**',
+  'src/coach.ts',
+  'src/coach/**',
+];
+
+// The parts of Math whose last digits the language leaves to the browser, and what to use instead.
+const INEXACT = {
+  random: 'Use `Sim.rnd(s)`, which every player draws alike.',
+  sin: 'Use `Sim.sin`.',
+  cos: 'Use `Sim.cos`.',
+  tan: 'Use `Sim.sin(a) / Sim.cos(a)`.',
+  atan: 'Use `Sim.atan2(y, x)`.',
+  atan2: 'Use `Sim.atan2(y, x)`.',
+  hypot: 'Use `Math.sqrt(x * x + y * y)`, which is exact.',
+  pow: 'Multiply instead: `x * x`.',
+};
+const NO_SUBSTITUTE = [
+  ...['asin', 'acos', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh'],
+  ...['exp', 'expm1', 'log', 'log1p', 'log2', 'log10', 'cbrt'],
+];
+const inexactMath = [
+  ...Object.entries(INEXACT).map(([property, message]) => ({ object: 'Math', property, message })),
+  ...NO_SUBSTITUTE.map((property) => ({
+    object: 'Math',
+    property,
+    message:
+      'Browsers disagree about its last digits. Work it out with + - * / and `Math.sqrt`, as `Sim.sin` does.',
+  })),
+];
+
+const CLOCK = 'Players have different clocks. Use `s.t`, the time in the war.';
+const LATER = 'Everything happens in a step. Keep the moment in the state, and compare it with `s.t`.';
+const outsideWorld = [
+  { name: 'Date', message: CLOCK },
+  { name: 'performance', message: CLOCK },
+  ...['setTimeout', 'setInterval', 'requestAnimationFrame'].map((name) => ({ name, message: LATER })),
+  { name: 'crypto', message: INEXACT.random },
+  // They lead to all of the above by another way.
+  ...['globalThis', 'window', 'self'].map((name) => ({
+    name,
+    message: 'The simulation is only its state and the steps on it. It must not reach for the page.',
+  })),
+];
+
+// ---- the game's own globals ------------------------------------------------
+// debug.ts puts these on globalThis for the tests and the console. Game code imports what it needs. The bare names are caught by
+// no-undef, and these are the other ways to them.
+const DEBUG_NAMES = [
+  ...[
+    'AI',
+    'Campaign',
+    'Coach',
+    'Faces',
+    'Guide',
+    'Lesson',
+    'Music',
+    'Net',
+    'Relay',
+    'Render',
+    'Sim',
+    'Songs',
+    'Stats',
+  ],
+  '__game',
+];
+const debugGlobals = ['globalThis', 'window', 'self'].flatMap((object) =>
+  DEBUG_NAMES.map((property) => ({
+    object,
+    property,
+    message: 'Only for the tests and the console (debug.ts). Import the module instead.',
+  })),
+);
+
+// What warp.ts puts on the page of a test, which reads it by its bare name. Whatever else a test keeps there is reached as `self.name`.
+const SET_BY_TESTS = {
+  'test/support/warp.ts': ['__wait'],
+};
+
+const globals = (names: string[], access: 'readonly' | 'writable') =>
+  Object.fromEntries(names.map((name) => [name, access]));
+
+// ---- front doors -----------------------------------------------------------
+// An area of the game is one file and the folder of the same name behind it, and the file says what others may use: `src/sim.ts` is the front
+// door of `src/sim/`. So the folder can be rearranged without looking further than its door. Types are free, as they are gone when anything runs.
+// The tests of an area may look inside, and so may the area itself.
+const AREAS = [
+  ...['sim', 'ai', 'campaign', 'coach', 'tutorial', 'net', 'render'],
+  ...['music', 'songs', 'faces', 'guide', 'stats'],
+];
+/** Files behind a door that hold nothing but types, besides `types.ts`. */
+const ONLY_TYPES: Record<string, string[]> = { campaign: ['state'] };
+/** Files that may use something more, on purpose. */
+const SIDE_DOORS = [
+  // These know nothing of the page, which render.ts does.
+  { files: ['src/main/player-names.ts', 'src/main/hud-words.ts'], opens: ['palette'] },
+  // The line to the server, which net.ts itself is built on.
+  { files: ['src/relay-client.ts'], opens: ['clock', 'limits'] },
+];
+/** What `no-restricted-imports` is given: what must not be imported, as in .gitignore. */
+type Restrictions = [severity: 'error', what: { patterns: { group: string[]; message: string }[] }];
+/** Forbids what is behind the doors of these areas. `from`: how an import from there gets to them. `opens`: more files that may be used. */
+function closedDoors(from: 'src/' | '', areas: string[], opens: string[] = []) {
+  const patterns = areas.map((area) => {
+    const free = ['types', ...(ONLY_TYPES[area] ?? []), ...opens];
+    return {
+      group: [`**/${from}${area}/**`, ...free.map((name) => `!**/${from}${area}/${name}.ts`)],
+      message: `This is behind the front door. Import it from src/${area}.ts, and add it there if it is missing.`,
+    };
+  });
+  const restrictions: Restrictions = ['error', { patterns }];
+  return { 'no-restricted-imports': restrictions };
+}
+
+export default defineConfig({
+  jsPlugins: ['./tools/lint-rules.ts'],
+  plugins: ['eslint', 'typescript', 'oxc', 'import'],
+  categories: { correctness: 'error' },
+  env: { builtin: true },
+  options: { reportUnusedDisableDirectives: 'error' },
+  rules: {
+    // ---- mistakes, besides the category above ----
+    'no-undef': 'error',
+    // `const { secret, ...rest } = war` is how to leave something out.
+    'no-unused-vars': ['error', { ignoreRestSiblings: true }],
+    'no-case-declarations': 'error',
+    'no-empty': ['error', { allowEmptyCatch: true }],
+    'no-fallthrough': 'error',
+    'no-prototype-builtins': 'error',
+    'no-redeclare': 'error',
+    'no-regex-spaces': 'error',
+    'no-unexpected-multiline': 'error',
+    'no-useless-assignment': 'error',
+    'preserve-caught-error': 'error',
+    // `== null` is also true for undefined, which is what is meant wherever it is written.
+    eqeqeq: ['error', 'always', { null: 'ignore' }],
+
+    // Modules that need each other to start may find one another half made. Types are gone by then, so those may go round in a circle.
+    'import/no-cycle': ['error', { ignoreTypes: true }],
+
+    ...closedDoors('src/', AREAS),
+
+    // ---- types ----
+    'typescript/ban-ts-comment': 'error',
+    'typescript/no-empty-object-type': 'error',
+    'typescript/no-explicit-any': 'error',
+    'typescript/no-namespace': 'error',
+    // `!` is for what the lines around it make sure of, or a comment says. If a file needs many, its types are wrong.
+    'typescript/no-non-null-assertion': 'off',
+    'typescript/no-require-imports': 'error',
+    'typescript/no-unsafe-function-type': 'error',
+
+    // ---- readable: one thing at a time ----
+    'one-var': ['error', 'never'],
+    'no-var': 'error',
+    // Names taken apart together stay together, even when only one of them changes.
+    'prefer-const': ['error', { destructuring: 'all' }],
+    'no-sequences': ['error', { allowInParentheses: false }],
+    'no-nested-ternary': 'error',
+    'no-unneeded-ternary': 'error',
+    // Braces, unless the body fits on the line of its `if` or `for`. Prettier decides which do, and npm run lint:fix adds the braces.
+    curly: ['error', 'multi-line'],
+    'no-shadow': 'error',
+    // A name says what it holds. Those of one letter that everyone knows: an index, a count, a pair to compare, a place, a time, `g`, the canvas that is drawn on, and `s`, the
+    // state of the war; and `$`, which finds an element of the page. Properties are free, as the state has short ones that saved wars depend on.
+    'id-length': [
+      'error',
+      {
+        min: 2,
+        properties: 'never',
+        exceptions: ['$', '_', 'a', 'b', 'g', 'i', 'j', 'k', 'n', 's', 't', 'x', 'y'],
+      },
+    ],
+    'max-lines': ['error', { max: 500, skipBlankLines: true, skipComments: true }],
+    'max-lines-per-function': ['error', { max: 80, skipBlankLines: true, skipComments: true }],
+  },
+  overrides: [
+    {
+      files: ['src/**'],
+      env: { browser: true },
+      rules: { 'no-restricted-properties': ['error', ...debugGlobals] },
+    },
+    {
+      files: REPEATABLE,
+      rules: {
+        'no-restricted-properties': ['error', ...inexactMath],
+        'no-restricted-globals': ['error', ...outsideWorld],
+        'skirmish/no-power': 'error',
+      },
+    },
+    {
+      // Files that need each other can only be understood together. Types may: they are gone when anything runs.
+      files: ['src/sim/**'],
+      rules: { 'import/no-cycle': 'error' },
+    },
+    {
+      files: ['worker/**'],
+      env: { serviceworker: true },
+      globals: { WebSocketPair: 'readonly', WebSocketRequestResponsePair: 'readonly' },
+    },
+    { files: ['src/**'], rules: closedDoors('', AREAS) },
+    // An area may look behind its own door, and so may its tests.
+    ...AREAS.flatMap((area) => {
+      const others = AREAS.filter((other) => other !== area);
+      return [
+        {
+          files: [`src/${area}.ts`, `src/${area}/**`],
+          rules: closedDoors('', others),
+        },
+        {
+          files: [`test/unit/${area}/**`],
+          rules: closedDoors('src/', others),
+        },
+      ];
+    }),
+    ...SIDE_DOORS.map(({ files, opens }) => ({
+      files,
+      rules: closedDoors('', AREAS, opens),
+    })),
+    { files: ['tools/**', '*.config.ts'], env: { node: true } },
+    {
+      // Node scripts, with pieces that run inside the page, where debug.ts has put the game within reach.
+      files: ['test/**', 'tools/lab/**', '.claude/**'],
+      env: { node: true, browser: true },
+      globals: globals(DEBUG_NAMES, 'readonly'),
+    },
+    {
+      files: ['test/**', '.claude/**'],
+      // A script is a list of checks from top to bottom, and is easier to follow in one piece.
+      rules: { 'max-lines': 'off', 'max-lines-per-function': 'off' },
+    },
+    ...Object.entries(SET_BY_TESTS).map(([file, names]) => ({
+      files: [file],
+      globals: globals(names, 'writable'),
+    })),
+  ],
+});

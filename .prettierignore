@@ -1,0 +1,15 @@
+# Made by a program
+dist/
+dist.*.tmp/
+node_modules/
+.wrangler/
+tools/lab/.lab/
+test-results/
+playwright-report/
+coverage/
+package-lock.json
+test/wars/golden.json
+
+# Written by hand, and laid out for reading
+*.md
+.claude/worktrees/

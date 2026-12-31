@@ -1,20 +1,28 @@
 ---
 paths:
-  - "public/stats.js"
-  - "worker/stats.mjs"
+  - "src/stats.ts"
+  - "src/stats/**"
+  - "src/protocol.ts"
+  - "src/main/leaving.ts"
+  - "src/main/end-screen.ts"
+  - "worker/stat*.ts"
   - "worker/queries.sql"
-  - "test/stats.js"
+  - "test/unit/stats/**"
+  - "test/unit/worker/stat*.ts"
+  - "test/pages/online/stats.test.ts"
+  - "test/pages/online/stats/**"
 ---
 
 # Statistics
 
 They are anonymous and optional.
 
-- **Reporting:** `counted(mode, …)` in `main.js` reports a war when it starts, and `finish` how it ended. `war` is saved with the war, so a resumed one is not counted twice.
-- **During a war:** `Stats.watch` runs every frame and keeps count in `war.seen`. `away` reports how far somebody got when they leave the page, go to the menu or start another war in its place, so an unfinished row says where they gave up and how.
-- **Storing:** `worker/stats.mjs` checks each report and writes one row per person per war to D1 (binding `STATS`; without it reports are dropped).
-- **New columns:** add one to `MORE`, and an older table gets it with the first report that needs it.
-- **Judging:** `lab.js --real` judges these rows by the same measures as simulated wars, so keep the meaning of dead air and the format of `story` alike in both.
+- **Reporting:** `countWar(mode, …)` in `src/main/war.ts` reports a war when it starts, and `closeBooks` in `end-screen.ts` how it ended. `session.warStats` is saved with the war, so a resumed one is not counted twice.
+- **During a war:** `Stats.watch` runs every frame and keeps count in its `seen`, a `Tally` (`src/stats/tally.ts`). `Stats.away` reports how far somebody got when they leave the page (`leaving.ts`), go to the menu (`returnToMenu`) or start another war in its place (`countWar`), so an unfinished row says where they gave up and how.
+- **What is sent** is `StatReport` in `src/protocol.ts`, which the page and the Worker share.
+- **Storing:** `worker/stat-report.ts` checks each report, and `stats.ts` writes one row per person per war to D1 (binding `STATS`; without it reports are dropped).
+- **New columns:** add one to `MORE` in `worker/stat-table.ts`, and an older table gets it with the first report that needs it.
+- **Judging:** `lab.ts --real` judges these rows by the same measures as simulated wars, so keep the meaning of dead air and the format of `story` alike in both.
 - **Reading them:** paste a question from `worker/queries.sql` into the database's **Console** in the Cloudflare dashboard.
 
 ## What is kept

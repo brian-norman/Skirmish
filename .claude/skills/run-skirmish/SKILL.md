@@ -3,16 +3,17 @@ name: run-skirmish
 description: Run, play and screenshot the Skirmish game. Use when asked to start or launch Skirmish, take a screenshot of it, try a change in the real game, play it on a phone-size screen, test an online room with several players, or run its tests.
 ---
 
-Skirmish is a browser game with no build step. Play it with `.claude/skills/run-skirmish/driver.js`, which serves `public/`, opens headless Chromium and reads one command per line. It uses real mouse input, or real touches with `--phone`.
+Skirmish is a browser game. Play it with `.claude/skills/run-skirmish/driver.js`, which builds and serves it, opens headless Chromium and reads one command per line. It uses real mouse input, or real touches with `--phone`.
 
 Paths are relative to the repository root.
 
 ## Setup
 
-Node 22, and Playwright with its Chromium. In Claude Code cloud sessions both are already there, so do not install Playwright. Only `--rooms`, `npm run dev`, `test/relay.js` and `test/stats.js` need this, and so does `npm test`, which runs both:
+Node 24, and:
 
 ```bash
 npm ci
+npx playwright install chromium
 ```
 
 ## Run (agent path)
@@ -40,7 +41,7 @@ Flags: `--phone` (iPhone 13, touch), `--dark`, `--calm` (reduced motion), `--roo
 
 | Command | What it does |
 | --- | --- |
-| `play [rivals] [easy\|normal\|hard] [seed]` | Starts a war from the menu. With a seed the map is the same every time |
+| `play [rivals] [easy\|normal\|hard] [seed]` | Starts a war from the menu. With a seed the map is the same every time, and it also works in the middle of a war |
 | `mission [crates\|posts\|tea\|hill\|stones\|honey\|parcels\|king\|bridge\|siege\|pantry\|tower\|orchard\|mail\|parade\|medal\|crowning\|hammer\|masterpiece\|friday] [level] [seed]` | Starts a campaign mission directly, locked or not |
 | `hold SPOT [seconds]` | Press and hold to gather troops; prints how many |
 | `tap SPOT` | Sends the selected troops, or picks up a bunch if none are selected |
@@ -80,11 +81,12 @@ END
 
 ### Rules only, no browser
 
-Changes to `sim.js` and `ai.js` can be tried straight in Node:
+Changes to the simulation and the computer can be tried straight in Node:
 
 ```bash
-node -e "
-const Sim = require('./public/sim.js'), AI = require('./public/ai.js');
+node --input-type=module -e "
+import * as Sim from './src/sim.ts';
+import * as AI from './src/ai.ts';
 const s = Sim.create({ players: 4, seed: 42, human: false });
 while (s.over === null && s.t < 300) { s.ev.length = 0; Sim.step(s, 1 / 30); AI.step(s, 1 / 30, 'normal'); }
 console.log('day', s.day + 1, 'troops', s.players.map(p => Sim.troopCount(s, p.id)).join(' '));"
@@ -96,24 +98,24 @@ console.log('day', s.day + 1, 'troops', s.players.map(p => Sim.troopCount(s, p.i
 
 ## Test
 
-The `verify` skill runs the tests a change needs. After editing `sim.js` or `ai.js`, always run the quick check that the simulation still repeats exactly:
+The `verify` skill runs the tests a change needs. After editing `src/sim/` or `src/ai/`, always run the quick check that the simulation still repeats exactly:
 
 ```bash
-node test/exact.js
+npx vitest run exact
 ```
 
 ## Gotchas
 
-- **Playwright is installed globally and found through `NODE_PATH`.** `require` honours that and `import` does not, so keep scripts here CommonJS.
+- **Scripts here are ES modules,** and `import` finds Playwright only in `node_modules`, so run `npm ci` first.
 - **Your seat does nothing unless you play it.** After a few hundred skipped seconds you have usually lost and the end screen covers everything. To see a late war, use `easy`, skip less, or build something first.
 - **On touch, a dragged piece floats 56 px above the finger** so it can be seen. `build` allows for that; a hand-written `drag` from the tray has to add it.
 - **`skip` is refused online**, because stepping one browser alone puts it out of step with the others.
-- **`main.js` keeps its variables private.** Only `__game`, and globals such as `Sim`, `RULES` and `Net`, can be reached from `eval`.
+- **What the page's modules keep is private.** Only `__game`, and the modules that `src/debug.ts` lists, such as `Sim` and `Net`, can be reached from `eval`.
 - **A solo war stops while a morning choice or a popup is open.** If time seems stuck, take a screenshot.
 
 ## Troubleshooting
 
 - **`SPOT is at … off it. Use look first`**: the camera is elsewhere, so `look` there. If it says `under "…"`, a button or popup is in the way.
 - **`castle was not built: none left in the tray?`**: you start with one barracks and no castle. `skip 50` to reach the next morning, and check the tray with `state`.
-- **`Executable doesn't exist at …/ms-playwright/…`**: the shell lost its environment. In cloud sessions, `export PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers NODE_PATH=/usr/local/lib/node_modules_global`; do not download another browser.
+- **`Executable doesn't exist at …/ms-playwright/…`**: the shell lost its environment. In cloud sessions, `export PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`; do not download another browser.
 - **`workers.cloudflare.com` refused by the proxy, or a long undici stack trace, when the relay starts**: harmless. Wrangler is trying to phone home and the relay works anyway.

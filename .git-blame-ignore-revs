@@ -1,0 +1,8 @@
+# Formatted everything with Prettier
+56a8834581ad0d4f1bdca11e5c8da8c6a2bf74e3
+# Formatted the sources again when they became modules
+336ff8feb8de6c8cce02f40cec1be5ed4ad546c4
+# Declared one name per statement, with the linter
+ce8ad82f9e0fa7ffd03b8b7576d8de626f99ee22
+# Put braces around bodies on a line of their own, with the linter
+ec984bdb39075a060f6e64aab1d60f685e3ae0d2

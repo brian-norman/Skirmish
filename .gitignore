@@ -5,4 +5,8 @@ dist.*.tmp
 .dev.vars
 shots/
 .DS_Store
-test/.lab/
+tools/lab/.lab/
+test-results/
+playwright-report/
+coverage/
+.claude/worktrees/

@@ -1,10 +1,13 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "skirmish",
-  "main": "worker/relay.mjs",
+  "main": "worker/relay.ts",
   "compatibility_date": "2026-06-01",
-  // Before every deploy, preview and local run, public/ is copied to dist/ with a build code in each script.
-  "build": { "command": "node worker/build.js", "watch_dir": "./public" },
+  // Before every deploy, preview and local run, the game is built into dist/.
+  "build": {
+    "command": "node tools/build.ts",
+    "watch_dir": ["./src", "./public", "./index.html", "./vite.config.ts"],
+  },
   // The game itself: plain files, which Cloudflare serves free and without limit.
   "assets": { "directory": "./dist/", "run_worker_first": ["/relay", "/relay/*", "/stat"] },
   // One small object per room. "sqlite" is the kind the free plan includes; nothing is stored in it.
@@ -12,12 +15,18 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // Stops one address from hammering through room codes.
   "ratelimits": [{ "name": "JOINS", "namespace_id": "4101", "simple": { "limit": 40, "period": 60 } }],
-  // Anonymous numbers about wars (worker/stats.mjs). To run your own copy, put your own D1 database id here, or remove the line to turn them off: see .claude/rules/deploying.md.
+  // Anonymous numbers about wars (worker/stats.ts). To run your own copy, put your own D1 database id here, or remove the line to turn them off: see .claude/rules/deploying.md.
   // Leave it out of "previews", so test games are not counted.
-  "d1_databases": [{ "binding": "STATS", "database_name": "skirmish-stats", "database_id": "42b56a35-7ef7-4893-ad72-4b3ec6393eb8" }],
+  "d1_databases": [
+    {
+      "binding": "STATS",
+      "database_name": "skirmish-stats",
+      "database_id": "42b56a35-7ef7-4893-ad72-4b3ec6393eb8",
+    },
+  ],
   // Cloudflare builds a preview of each branch. Previews need their own bindings, and get their own separate rooms.
   "previews": {
     "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
-    "ratelimits": [{ "name": "JOINS", "namespace_id": "4102", "simple": { "limit": 40, "period": 60 } }]
-  }
+    "ratelimits": [{ "name": "JOINS", "namespace_id": "4102", "simple": { "limit": 40, "period": 60 } }],
+  },
 }
