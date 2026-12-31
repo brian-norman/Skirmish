@@ -6,44 +6,43 @@ import { showWarChoices } from './menu.ts';
 import { afterOpening, showNews } from './news.ts';
 import { session } from './state.ts';
 import { PREFS_KEY, SINGLE_WAR_KEY, prefs, store } from './storage.ts';
-import { beginWar, countWar, introduceRivals, resumeWar, randomSeed, openOnWholeMap } from './war.ts';
+import { beginWar, countWar, introduceRivals, openOnWholeMap, randomSeed, resumeWar } from './war.ts';
+
+/** How many wars open by saying what they are about. */
+const WARS_WITH_GOAL = 3;
 
 /**
- * Begins a war with the rivals from the settings. first: they were just chosen in the menu. Otherwise somebody who has only had the basics
- * meets one easy rival.
+ * Begins a war with the rivals from the settings. justChosen: they come from the menu, and what it shows is what you get. Otherwise somebody
+ * who has only had the basics meets one easy rival.
  */
-export const beginSingleWar = (first?: boolean) => {
-  // someone who has only had the basics meets one easy rival
-  if (!prefs.wars && prefs.learnt && !first) {
+export const beginSingleWar = (justChosen?: boolean) => {
+  if (!prefs.wars && prefs.learnt && !justChosen) {
     prefs.rivals = 1;
     prefs.level = 'easy';
     showWarChoices();
   }
   prefs.wars++;
   store.set(PREFS_KEY, prefs);
-  beginWar(
-    Sim.create({
-      players: prefs.rivals + 1,
-      seed: randomSeed(),
-      colors: playerColours(prefs.color, prefs.rivals + 1),
-    }),
-    prefs.level,
-  );
+  const players = prefs.rivals + 1;
+  const war = Sim.create({ players, seed: randomSeed(), colors: playerColours(prefs.color, players) });
+  beginWar(war, prefs.level);
   openOnWholeMap();
   countWar('solo');
   showNews(Sim.country(session.state));
   introduceRivals();
-  if (prefs.wars <= 3) afterOpening(() => showNews('Take every rival base to win', -1, true));
+  if (prefs.wars <= WARS_WITH_GOAL) {
+    afterOpening(() => showNews('Take every rival base to win', -1, true));
+  }
 };
 
 /** Connects the buttons in the menu that begin a war, or go on with one. */
 export function wireSingleWar() {
-  $('menu').onsubmit = (e) => {
-    e.preventDefault();
+  $('menu').onsubmit = (event) => {
+    event.preventDefault();
     if (!$('setup').hidden) beginSingleWar(true);
-  }; // from the menu, what it shows is what you get
+  };
   $('resume').onclick = () => {
-    const o = store.get(SINGLE_WAR_KEY);
-    if (o) resumeWar(o);
+    const saved = store.get(SINGLE_WAR_KEY);
+    if (saved) resumeWar(saved);
   };
 }
