@@ -1,7 +1,7 @@
-// What only the server has: what wrangler.jsonc binds to it, and what a room remembers. Types only. What is said between it and the pages is in
-// src/protocol.ts.
-import type { Opaque, PersonId, SyncRequest, Unchecked } from '../src/protocol.ts';
-import type { Room } from './relay.ts';
+// What only the server has: what wrangler.jsonc binds to it, and what a room remembers with a connection. Types only. What is said between it and
+// the pages is in src/protocol.ts.
+import type { Opaque, PersonId } from '../src/protocol.ts';
+import type { Room } from './room.ts';
 
 /** The bindings of wrangler.jsonc. Written by hand: a new one there needs its line here. */
 export interface Env {
@@ -13,7 +13,10 @@ export interface Env {
   STATS?: D1Database;
 }
 
-/** What a room keeps with a connection (`serializeAttachment`). It is still there when Cloudflare has put the room to sleep and forgotten all else. */
+/**
+ * What a room keeps with a connection (`serializeAttachment`). It is still there when Cloudflare has put the room to sleep and forgotten all else,
+ * also across a new version of the Worker, so the names of its fields are fixed.
+ */
 export interface Attachment {
   /** When the connection was made, in ms. */
   born: number;
@@ -29,12 +32,3 @@ export interface Attachment {
 }
 /** The attachment of somebody who said hello. */
 export type Present = Attachment & { id: PersonId; tab: string; n: number; p: Opaque; seen: number };
-
-/** How many more messages a connection may send, at time `t`. `over`: how many were too many so far. */
-export interface Bucket {
-  n: number;
-  t: number;
-  over: number;
-}
-/** What somebody says they have of a war that the relay forgot. Their request, unchecked but for the turn `at`. */
-export type Claim = Omit<Unchecked<SyncRequest>, 'at'> & { id: PersonId; at: number };

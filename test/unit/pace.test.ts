@@ -149,7 +149,7 @@ async function ride(line, secs, file) {
   every(() => {
     for (const m of war.due(now) || []) if (on) tell(m);
   }, 5);
-  tell({ war: { w: war.w, by: 'you', go } });
+  tell({ war: { w: war.id, by: 'you', go } });
   while (!begun) await run(now + 10);
   let sent = 0;
   let seen = 0;
