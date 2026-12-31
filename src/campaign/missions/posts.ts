@@ -1,4 +1,5 @@
 // Three doors: guard the Duchess's posts from the Magpie.
+import type { MissionWar, PlayerId, Point } from '../../sim/types.ts';
 import { costumesAt, nameTags } from '../costumes.ts';
 import { endMission } from '../ending.ts';
 import { ownsBuildingAt } from '../holdings.ts';
@@ -17,6 +18,19 @@ import { daysLeft } from '../wording.ts';
 const DAYS_TO_GUARD = 5;
 /** It is lost once the Magpie has held posts for this many days, added up over the posts. */
 const SACK_SIZE = 1.7;
+/** How full the sack is when the player is warned: a share. */
+const SACK_WARNING = 0.6;
+
+/** The Magpie's barracks, in the corners of the valley. */
+const MAGPIE_BARRACKS: Point[] = [
+  [170, 200],
+  [1540, 560],
+  [200, 1050],
+];
+
+/** For how many seconds all the posts are ringed at the start, and for how many they have their names on. */
+const RINGS_SHOWN = 8;
+const NAMES_SHOWN = 14;
 
 export const postsMission: MissionDefinition<'posts'> = {
   id: 'posts',
@@ -37,47 +51,49 @@ export const postsMission: MissionDefinition<'posts'> = {
     addBase(s, ME, ...PLAYER_HOUSE, 10);
     addBase(s, FOE, ...MAGPIE_NEST, 16 * push);
     addBarracks(s, ME, POSTS, 5);
-    addBarracks(
-      s,
-      FOE,
-      [
-        [170, 200],
-        [1540, 560],
-        [200, 1050],
-      ],
-      7 * push,
-    );
+    addBarracks(s, FOE, MAGPIE_BARRACKS, 7 * push);
     Object.assign(s.mission, { sack: 0 });
     return s;
   },
   step(s, dt, push) {
-    const M = s.mission;
-    const lost = POSTS.filter((p) => ownsBuildingAt(s, FOE, p)).length;
-    M.sack += (lost * dt) / DAY;
-    if (s.t > 4) speakOnce(s, 'soup', 'duchess', 'I sent soup, dear. You looked tired.', 'glad');
-    if (lost) speakOnce(s, 'lost', 'magpie', "You weren't using it.", 'glad');
-    if (M.sack > SACK_SIZE * 0.6) {
-      once(s, 'sack', () => announce(s, "The Magpie's sack is more than half full", FOE, true));
-    }
-    if (s.day === 2) speakOnce(s, 'maid', 'magpie', 'I dusted those spoons for six years.');
-    if (s.day === DAYS_TO_GUARD - 1) once(s, 'last', () => announce(s, 'Friday. One more night', ME, true));
+    const postsLost = countPosts(s, FOE);
+    s.mission.sack += (postsLost * dt) / DAY;
+    tellTheStory(s, postsLost);
     flock(s, push, { from: 0.25, most: 1 + s.day, cap: 34 + s.day * 8, edge: 1.3 });
-    if (M.sack >= SACK_SIZE) endMission(s, false, 'The sack is full. The Magpie even took the doors.');
-    else if (s.day >= DAYS_TO_GUARD) endMission(s, true);
+    if (s.mission.sack >= SACK_SIZE) {
+      endMission(s, false, 'The sack is full. The Magpie even took the doors.');
+    } else if (s.day >= DAYS_TO_GUARD) endMission(s, true);
   },
-  goal: (s) => {
-    const n = POSTS.filter((p) => ownsBuildingAt(s, ME, p)).length;
-    const d = DAYS_TO_GUARD - s.t / DAY;
+  goal(s) {
+    const daysToGo = DAYS_TO_GUARD - s.t / DAY;
     return {
-      text: `Guard the posts: ${n} of 3, ${daysLeft(d)} to go`,
-      k: 1 - d / DAYS_TO_GUARD,
+      text: `Guard the posts: ${countPosts(s, ME)} of ${POSTS.length}, ${daysLeft(daysToGo)} to go`,
+      k: 1 - daysToGo / DAYS_TO_GUARD,
       foe: s.mission.sack / SACK_SIZE,
       foeText: "Magpie's sack",
     };
   },
   marks: (s) => [
-    ...POSTS.filter((p) => s.t < 8 || !ownsBuildingAt(s, ME, p)).map((p) => ({ at: p, r: 46 })),
-    ...nameTags(s, POSTS, 'Post', 34, () => s.t > 14),
+    ...POSTS.filter((post) => s.t < RINGS_SHOWN || !ownsBuildingAt(s, ME, post)).map((post) => ({
+      at: post,
+      r: 46,
+    })),
+    ...nameTags(s, POSTS, 'Post', 34, () => s.t > NAMES_SHOWN),
   ],
   won: ['magpie', 'She was this sweet to me, once. Same house, too.'],
 };
+
+/** How many of the three posts somebody has. */
+const countPosts = (s: MissionWar<'posts'>, owner: PlayerId) =>
+  POSTS.filter((post) => ownsBuildingAt(s, owner, post)).length;
+
+/** What is said while the player keeps watch. `postsLost` is how many posts the Magpie has now. */
+function tellTheStory(s: MissionWar<'posts'>, postsLost: number) {
+  if (s.t > 4) speakOnce(s, 'soup', 'duchess', 'I sent soup, dear. You looked tired.', 'glad');
+  if (postsLost) speakOnce(s, 'lost', 'magpie', "You weren't using it.", 'glad');
+  if (s.mission.sack > SACK_SIZE * SACK_WARNING) {
+    once(s, 'sack', () => announce(s, "The Magpie's sack is more than half full", FOE, true));
+  }
+  if (s.day === 2) speakOnce(s, 'maid', 'magpie', 'I dusted those spoons for six years.');
+  if (s.day === DAYS_TO_GUARD - 1) once(s, 'last', () => announce(s, 'Friday. One more night', ME, true));
+}
