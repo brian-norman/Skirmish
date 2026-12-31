@@ -1,19 +1,43 @@
-// @ts-nocheck
 // The rules on one page, to look something up: opened from the menu and from the menu under the clock during a war.
 // The first war and the practice map teach; this only reminds, so keep a line to what somebody would look up. Numbers come from RULES.
 import * as Render from './render.ts';
 import * as Sim from './sim.ts';
+import type { DropKind, Piece, StructKind } from './sim/types.ts';
+
+/** A piece that has a card in the tray, or a base: `Render.icon` draws it. */
+type BuildingPicture = StructKind | Piece;
+/** What is in a crate, or a wagon: `Render.contents` draws it. */
+type CratePicture = DropKind;
+/** One thing to look up. */
+type Line = [
+  name: string,
+  /** What it does, in a sentence or two. */
+  text: string,
+  /** The picture beside it, a building on the page of buildings and a crate on any other. */
+  picture?: BuildingPicture | CratePicture | null,
+  /** A class for style.css, for a line that not everyone needs. */
+  cls?: string,
+];
+/** A part of the page. */
+interface Page {
+  title: string;
+  /** What goes for all of it, before the lines. */
+  intro?: string;
+  lines?: Line[];
+}
 
 const R = Sim.RULES;
 const F = R.final;
 const C = R.crown;
 const S = R.supply;
-const times = (n) => ({ 2: 'twice', 3: 'three times', 4: 'four times' })[n] || `${n} times`;
-const share = (k) => `${Math.round(k * 100)}%`;
+const times = (n: number) =>
+  (({ 2: 'twice', 3: 'three times', 4: 'four times' }) as Record<number, string | undefined>)[n] ||
+  `${n} times`;
+const share = (k: number) => `${Math.round(k * 100)}%`;
 // A picture is a piece from the tray, or what a crate shows on the map. Each line is [name, what it does, picture], in a sentence or two. A rule that needs a third
 // is too hard to play by, so make the rule simpler instead. test/play.js fails when the page has more than WORDS.
 const WORDS = 450;
-const PAGES = [
+const PAGES: Page[] = [
   {
     title: 'Goal',
     intro: 'Take every rival base. Lose your last one and you are out.',
@@ -124,14 +148,18 @@ const PAGES = [
     ],
   },
 ];
-const el = (tag, text, cls) => {
+const el = <Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag,
+  text?: string,
+  cls?: string,
+): HTMLElementTagNameMap[Tag] => {
   const e = document.createElement(tag);
   if (text) e.textContent = text;
   if (cls) e.className = cls;
   return e;
 };
 // Fills a box with the page. Pictures are drawn by render.ts, so they match the map and the tray.
-function fill(box) {
+function fill(box: Element): void {
   box.replaceChildren(
     ...PAGES.map((p) => {
       const part = el('section');
@@ -146,8 +174,9 @@ function fill(box) {
         if (pic) {
           const i = el('i');
           i.setAttribute('aria-hidden', 'true');
-          if (p.title === 'Buildings') i.innerHTML = Render.icon(pic);
-          else i.append(Render.contents(pic));
+          // `Line` says which kind goes with which page
+          if (p.title === 'Buildings') i.innerHTML = Render.icon(pic as BuildingPicture);
+          else i.append(Render.contents(pic as CratePicture));
           dt.prepend(i);
         }
         row.append(dt, dd);
