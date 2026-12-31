@@ -17,7 +17,7 @@ import type {
 } from '../src/protocol.ts';
 import type { Attachment, Bucket, Claim, Env, Present } from './types.ts';
 import { War, TURN, FAR, AWAY } from './war.ts';
-import { stat } from './stats.ts';
+import { answerReport } from './stats.ts';
 
 const CODE = /^\/relay\/([a-hj-np-z]{4})$/; // the game's codes leave out I and O
 const PEOPLE = 12; // eight players, and room for latecomers to be told it is full
@@ -44,7 +44,7 @@ export default {
     if (url.pathname === '/relay') {
       return Response.json({ relay: 1 }, { headers: { 'cache-control': 'no-store' } });
     }
-    if (url.pathname === '/stat') return stat(req, env, url);
+    if (url.pathname === '/stat') return answerReport(req, env, url);
     const code = url.pathname.match(CODE)?.[1];
     if (!code) return new Response('No such room', { status: 404 });
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
