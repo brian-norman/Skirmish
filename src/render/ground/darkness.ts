@@ -2,103 +2,125 @@
 // Buildings somebody owns, crates and explosions give light.
 import type { SeenWar } from '../../seen.ts';
 import type { Circle } from '../../sim/types.ts';
-import type { Flash, Frame, Lights, Palette } from '../types.ts';
+import type { Flash, Frame, Lamp, Lights, Palette } from '../types.ts';
 import { drawCastleReach } from './castle-reach.ts';
 import { lightsOf } from './lights.ts';
 import { tileGloom, LIGHT_HOLE, LAMP_GLOW, screenGloom } from './scratch.ts';
 import { GLOOM_CELL, TILE_SIZE } from './tile-size.ts';
 
-/** Darkness with lamps in it on a small picture, as soft edges need few pixels. `lamps`: [x, y, r] in its own pixels. `dark`: over dark colours. */
-function paintDarkness(
-  c: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  lamps: Circle[],
-  dark: boolean,
-  night: number,
-) {
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.globalCompositeOperation = 'copy';
-  c.globalAlpha = night * (dark ? 0.62 : 0.386);
-  c.fillStyle = dark ? '#05080f' : '#002382';
-  c.fillRect(0, 0, w, h);
-  c.globalAlpha = 1;
-  c.globalCompositeOperation = 'destination-out';
-  for (const [x, y, r] of lamps) c.drawImage(LIGHT_HOLE, x - r, y - r, r * 2, r * 2);
-  c.globalCompositeOperation = 'source-over';
-  c.globalAlpha = night * (dark ? 0.47 : 0.9);
-  for (const [x, y, r] of lamps) c.drawImage(LAMP_GLOW, x - r, y - r, r * 2, r * 2);
+/** How strong the darkness is in the middle of the night: a share, over dark colours and over light ones. */
+const GLOOM_ALPHA_DARK = 0.62;
+const GLOOM_ALPHA_LIGHT = 0.386;
+
+/** How strong the glow of a lamp is then, over the same. */
+const GLOW_ALPHA_DARK = 0.47;
+const GLOW_ALPHA_LIGHT = 0.9;
+
+/** Pixels of the small picture of the darkness over the whole screen to one of the screen. */
+const SCREEN_GLOOM_SCALE = 0.25;
+
+/** How strongly to draw the glow of a lamp in the middle of the night. `isDark`: over dark colours. */
+export const glowAlpha = (isDark: boolean) => (isDark ? GLOW_ALPHA_DARK : GLOW_ALPHA_LIGHT);
+
+/** Is it a lamp, and not the reach of a castle? */
+const isLamp = ([, , , castle]: Lamp) => !castle;
+
+/** Does any of this light fall on a picture of that size? */
+const isOnPicture = ([x, y, radius]: Circle, width: number, height: number) =>
+  x + radius > 0 && y + radius > 0 && x - radius < width && y - radius < height;
+
+/** Lays one of the small pictures of light on every lamp. */
+function layOnLamps(g: CanvasRenderingContext2D, picture: HTMLCanvasElement, lamps: Circle[]) {
+  for (const [x, y, radius] of lamps) {
+    g.drawImage(picture, x - radius, y - radius, radius * 2, radius * 2);
+  }
 }
 
 /**
- * A tile as it looks in the middle of the night, on canvas `c`: `pic` is the plain one, (i, j) which it is, and `k` its pixels to a map unit. At dusk
- * and dawn it is laid over the plain one, more or less of it. The darkness is a pixel wider all round, or the tiles would not meet.
+ * Darkness with lamps in it on a small picture, as soft edges need few pixels. `lamps`: [x, y, radius] in its own pixels. `isDark`: over dark
+ * colours.
+ */
+function paintDarkness(
+  g: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  lamps: Circle[],
+  isDark: boolean,
+  night: number,
+) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'copy';
+  g.globalAlpha = night * (isDark ? GLOOM_ALPHA_DARK : GLOOM_ALPHA_LIGHT);
+  g.fillStyle = isDark ? '#05080f' : '#002382';
+  g.fillRect(0, 0, width, height);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'destination-out';
+  layOnLamps(g, LIGHT_HOLE, lamps);
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = night * glowAlpha(isDark);
+  layOnLamps(g, LAMP_GLOW, lamps);
+}
+
+/**
+ * A tile as it looks in the middle of the night, on `canvas`: `plainTile` is how it looks by day, (i, j) which it is, and `scale` its pixels to a map
+ * unit. At dusk and dawn it is laid over the plain one, more or less of it. The darkness is a pixel wider all round, or the tiles would not meet.
  */
 export function paintNightTile(
-  c: HTMLCanvasElement,
-  pic: HTMLCanvasElement,
+  canvas: HTMLCanvasElement,
+  plainTile: HTMLCanvasElement,
   s: SeenWar,
   view: Frame,
-  P: Palette,
+  palette: Palette,
   i: number,
   j: number,
-  k: number,
+  scale: number,
   { all }: Lights,
 ) {
-  const g = c.getContext('2d', { alpha: false })!;
-  const n = tileGloom.width;
-  const t = TILE_SIZE / k;
+  const g = canvas.getContext('2d', { alpha: false })!;
+  const gloomSize = tileGloom.width;
+  const side = TILE_SIZE / scale;
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.drawImage(pic, 0, 0);
-  g.setTransform(k, 0, 0, k, -i * TILE_SIZE, -j * TILE_SIZE);
-  drawCastleReach(g, s, view, P, [i * t, j * t, (i + 1) * t, (j + 1) * t]);
-  paintDarkness(
-    tileGloom.getContext('2d')!,
-    n,
-    n,
-    all
-      .filter((l) => !l[3])
-      .map(([x, y, r]): Circle => [
-        (x * k - i * TILE_SIZE) / GLOOM_CELL + 1,
-        (y * k - j * TILE_SIZE) / GLOOM_CELL + 1,
-        (r * k) / GLOOM_CELL,
-      ])
-      .filter(([x, y, r]) => x + r > 0 && y + r > 0 && x - r < n && y - r < n),
-    view.night,
-    1,
-  );
+  g.drawImage(plainTile, 0, 0);
+  g.setTransform(scale, 0, 0, scale, -i * TILE_SIZE, -j * TILE_SIZE);
+  drawCastleReach(g, s, view, palette, [i * side, j * side, (i + 1) * side, (j + 1) * side]);
+  const lamps = all
+    .filter(isLamp)
+    .map(([x, y, radius]): Circle => [
+      (x * scale - i * TILE_SIZE) / GLOOM_CELL + 1,
+      (y * scale - j * TILE_SIZE) / GLOOM_CELL + 1,
+      (radius * scale) / GLOOM_CELL,
+    ])
+    .filter((lamp) => isOnPicture(lamp, gloomSize, gloomSize));
+  paintDarkness(tileGloom.getContext('2d')!, gloomSize, gloomSize, lamps, view.night, 1);
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.drawImage(tileGloom, -GLOOM_CELL, -GLOOM_CELL, n * GLOOM_CELL, n * GLOOM_CELL);
+  g.drawImage(tileGloom, -GLOOM_CELL, -GLOOM_CELL, gloomSize * GLOOM_CELL, gloomSize * GLOOM_CELL);
 }
 
 /** The same over the whole screen, while zooming or before the tiles are ready. */
 export function layDarkness(
   g: CanvasRenderingContext2D,
   s: SeenWar,
-  { cam, W, H, dpr, night: dark }: Frame,
+  { cam, W: screenWidth, H: screenHeight, dpr, night: isDark }: Frame,
   night: number,
   flashes: Flash[],
 ) {
-  const k = 0.25;
-  const w = Math.ceil(W * k);
-  const h = Math.ceil(H * k);
-  const z = cam.z * k;
-  if (screenGloom.width !== w || screenGloom.height !== h) {
-    screenGloom.width = w;
-    screenGloom.height = h;
+  const width = Math.ceil(screenWidth * SCREEN_GLOOM_SCALE);
+  const height = Math.ceil(screenHeight * SCREEN_GLOOM_SCALE);
+  const scale = cam.z * SCREEN_GLOOM_SCALE;
+  if (screenGloom.width !== width || screenGloom.height !== height) {
+    screenGloom.width = width;
+    screenGloom.height = height;
   }
-  paintDarkness(
-    screenGloom.getContext('2d')!,
-    w,
-    h,
-    [...lightsOf(s).all.filter((l) => !l[3]), ...flashes]
-      .map(([x, y, r]): Circle => [(x - cam.x) * z + (W * k) / 2, (y - cam.y) * z + (H * k) / 2, r * z])
-      .filter(([x, y, r]) => x + r > 0 && y + r > 0 && x - r < w && y - r < h),
-    dark,
-    night,
-  );
+  const lamps = [...lightsOf(s).all.filter(isLamp), ...flashes]
+    .map(([x, y, radius]): Circle => [
+      (x - cam.x) * scale + (screenWidth * SCREEN_GLOOM_SCALE) / 2,
+      (y - cam.y) * scale + (screenHeight * SCREEN_GLOOM_SCALE) / 2,
+      radius * scale,
+    ])
+    .filter((lamp) => isOnPicture(lamp, width, height));
+  paintDarkness(screenGloom.getContext('2d')!, width, height, lamps, isDark, night);
   g.save();
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.drawImage(screenGloom, 0, 0, w / k, h / k);
+  g.drawImage(screenGloom, 0, 0, width / SCREEN_GLOOM_SCALE, height / SCREEN_GLOOM_SCALE);
   g.restore();
 }
