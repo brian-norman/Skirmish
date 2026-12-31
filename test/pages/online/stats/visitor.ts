@@ -2,6 +2,7 @@
 import type { Browser, BrowserContextOptions, Page, Request } from '@playwright/test';
 import type { PlayerId } from '../../../../src/sim/types.ts';
 import { endScreen } from '../../../support/page-play.ts';
+import { installPageTools } from '../../../support/page-tools.ts';
 import { pause, type Servers } from './servers.ts';
 
 const DESKTOP: BrowserContextOptions = { viewport: { width: 760, height: 640 } };
@@ -71,6 +72,7 @@ export async function visit(
   { robot = false, device = DESKTOP }: { robot?: boolean; device?: BrowserContextOptions } = {},
 ) {
   const context = await browser.newContext(device);
+  await context.addInitScript(installPageTools);
   if (!robot) {
     await context.addInitScript(() => {
       Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });

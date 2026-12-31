@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import * as Sim from '../../../src/sim.ts';
 import type { DuelSide, GameEvent, State } from '../../../src/sim.ts';
-import { countFrame, newTally, notePick, progress } from '../../../src/stats/tally.ts';
+import { countFrame, newTally, noteOrder, notePick, progress } from '../../../src/stats/tally.ts';
 import { emptyWar, teamWar } from '../sim/small-war.ts';
 
 const ME = 0;
@@ -126,7 +126,7 @@ describe('dead air', () => {
     frame(s, tally, 20, event);
 
     expect(tally).toMatchObject({ quiet: 0, last: 0 });
-    expect(progress(tally, s).quiet).toBe(20);
+    expect(progress(tally, s, ME).quiet).toBe(20);
   });
 
   test('is only what lasts fifteen seconds', () => {
@@ -147,7 +147,7 @@ describe('who beat them', () => {
     s.players[RIVAL].temper = 'warlord';
     const tally = newTally(s);
     frame(s, tally, 1, event);
-    return progress(tally, s).beat;
+    return progress(tally, s, ME).beat;
   }
 
   test('is the kind of rival who took their last base', () => {
@@ -224,7 +224,7 @@ describe('the story', () => {
 
     frame(s, tally, 1, dawn(3));
 
-    expect(progress(tally, s).story).toBe(';;0.0.0.0,0.0.0.0');
+    expect(progress(tally, s, ME).story).toBe(';;0.0.0.0,0.0.0.0');
   });
 
   test('is not told in teams', () => {
@@ -246,7 +246,7 @@ describe('the story', () => {
     }
 
     expect(tally.story).toHaveLength(40);
-    expect(progress(tally, s).story.length).toBeLessThanOrEqual(3000);
+    expect(progress(tally, s, ME).story.length).toBeLessThanOrEqual(3000);
   });
 });
 
@@ -266,5 +266,29 @@ describe('morning cards', () => {
     for (let i = 0; i < 50; i++) notePick(tally, 'wall', 'castle');
 
     expect(tally.picks).toHaveLength(80);
+  });
+});
+
+describe('orders', () => {
+  test('are none before the first, and then counted', () => {
+    const s = emptyWar();
+    const tally = newTally(s);
+    expect(progress(tally, s, ME).acts).toBe(0);
+
+    noteOrder(tally);
+    noteOrder(tally);
+
+    expect(progress(tally, s, ME).acts).toBe(2);
+  });
+});
+
+describe('how they stand', () => {
+  test('is their troops and those of the strongest rival, not of a friend or of nobody', () => {
+    const s = teamWar(0, 1, 0, 1);
+    [2, 3, 9, 5].forEach((count, owner) => addTroops(s, owner, count));
+    addTroops(s, Sim.NOBODY, 12);
+
+    expect(progress(newTally(s), s, ME).stand).toBe('2.5');
+    expect(progress(newTally(s), s, RIVAL).stand).toBe('3.9');
   });
 });

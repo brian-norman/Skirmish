@@ -27,7 +27,7 @@ export function wireLeaving() {
   $('pausedMenu').onclick = returnToMenu;
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || session.demo) return;
-    Stats.away(session.warStats, session.state);
+    Stats.away(session.warStats, session.state, 'hidden');
     saveWar();
     if (session.speed && !session.online && !isMapFrozen()) pauseForAbsence();
   });

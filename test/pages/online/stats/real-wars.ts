@@ -1,7 +1,13 @@
 // Real wars in a browser, and what the Worker has stored about each: solo, in the campaign, on a phone and online.
 import { devices, type Browser } from '@playwright/test';
 import { expect, test } from '../../../support/game-page.ts';
-import { expectSoon, startSingleWar } from '../../../support/page-play.ts';
+import {
+  expectSoon,
+  leaveForMenu,
+  lookedOver,
+  onScreen,
+  startSingleWar,
+} from '../../../support/page-play.ts';
 import { untilInRoom, untilServerAnswers } from '../table.ts';
 import { pause, type Servers } from './servers.ts';
 import { visit, type OpenGame, type Visitor } from './visitor.ts';
@@ -87,6 +93,48 @@ async function playTwoDawns(visitor: Visitor) {
   expect
     .soft(await visitor.rows('AND length(picks) > 0 AND ended IS NOT NULL'), 'and the end replaces it')
     .toMatchObject([{ won: 1, gave: 0, story: expect.stringMatching(/^[^;]+;[^;]+$/) }]);
+}
+
+// Every way of leaving a war unfinished, from the first day on.
+async function leaveInEveryWay(visitor: Visitor) {
+  const { page } = visitor;
+  await page.click('#again');
+  await lookedOver(page);
+  await page.evaluate(() => {
+    __game.s.t = 30;
+  });
+  await pause(300);
+  await lookAway(visitor);
+  await pause(500);
+  const unfinished = await visitor.rows('AND ended IS NULL');
+  expect
+    .soft(unfinished, 'looking away on the first day is told too')
+    .toMatchObject([{ quit: 'hidden', acts: 0, stand: expect.stringMatching(/^\d+\.\d+$/) }]);
+  expect.soft(Number(unfinished[0]?.seconds), 'by the clock of the war').toBeGreaterThanOrEqual(30);
+  const war = unfinished[0]?.war;
+
+  await page.click('#unpause');
+  await page.click('#allBtn');
+  const home = await page.evaluate(() => {
+    const { x, y } = __game.s.structs.find(({ k, o }) => k === 'base' && o === __game.me)!;
+    return [x, y] as [number, number];
+  });
+  const [x, y] = await onScreen(page, home);
+  await page.mouse.click(x + 40, y - 110);
+  await pause(300);
+  await leaveForMenu(page);
+  await pause(500);
+  expect
+    .soft(await visitor.rows(`AND war = '${war}'`), 'going to the menu says so, with the orders given')
+    .toMatchObject([{ quit: 'menu', acts: 1 }]);
+
+  await startSingleWar(page);
+  await pause(500);
+  expect
+    .soft(await visitor.rows('AND ended IS NULL'), 'a new war in its place says so, and is another war')
+    .toMatchObject([{ war, quit: 'new' }, { quit: null }]);
+  await visitor.endWar('me');
+  await visitor.untilTheEnd();
 }
 
 // Two rivals fall, and the third takes the base.
@@ -206,6 +254,7 @@ export async function playRealWars(browser: Browser, servers: Servers, site: str
   const visitor = await openGame();
   await test.step('a war, from start to end', () => startAndEnd(visitor));
   await test.step('two dawns', () => playTwoDawns(visitor));
+  await test.step('every way of leaving', () => leaveInEveryWay(visitor));
   await test.step('a war lost to the last rival', () => loseToTheLastRival(visitor));
   await test.step('a mission', () => playAMission(visitor));
   await visitor.page.close();

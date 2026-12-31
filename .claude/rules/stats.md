@@ -18,7 +18,7 @@ paths:
 They are anonymous and optional.
 
 - **Reporting:** `countWar(mode, …)` in `src/main/war.ts` reports a war when it starts, and `closeBooks` in `end-screen.ts` how it ended. `session.warStats` is saved with the war, so a resumed one is not counted twice.
-- **During a war:** `Stats.watch` runs every frame and keeps count in its `seen`, a `Tally` (`src/stats/tally.ts`). `Stats.away` reports how far somebody got when they leave the page, so an unfinished row says where they gave up.
+- **During a war:** `Stats.watch` runs every frame and keeps count in its `seen`, a `Tally` (`src/stats/tally.ts`). `Stats.away` reports how far somebody got when they leave the page (`leaving.ts`), go to the menu (`returnToMenu`) or start another war in its place (`countWar`), so an unfinished row says where they gave up and how.
 - **What is sent** is `StatReport` in `src/protocol.ts`, which the page and the Worker share.
 - **Storing:** `worker/stat-report.ts` checks each report, and `stats.ts` writes one row per person per war to D1 (binding `STATS`; without it reports are dropped).
 - **New columns:** add one to `MORE` in `worker/stat-table.ts`, and an older table gets it with the first report that needs it.
@@ -38,5 +38,8 @@ This is what players are promised, so keep it true. For each person in each war:
 - which characters the rivals were, and which one took their base
 - when a war came down to two, how many troops each of the two had
 - everyone's number of troops and buildings at each dawn (not in teams)
+- how many orders they gave
+- when they left or it ended, their number of troops and the strongest rival's
+- how they last left it: by looking away from the page, by the menu, or for a new war
 
-An unfinished war is reported at most once a day of the war. The practice map, branch previews, local copies and browsers driven by scripts (`navigator.webdriver`) are not counted. Anyone can send made-up reports, so take the numbers as a guide.
+An unfinished war is reported when somebody goes to the menu or replaces it, and at most once a day of the war when they look away. The practice map, branch previews, local copies and browsers driven by scripts (`navigator.webdriver`) are not counted. Anyone can send made-up reports, so take the numbers as a guide.

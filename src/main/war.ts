@@ -16,9 +16,9 @@ import { endLearning } from './lesson-card.ts';
 import { showHome } from './menu.ts';
 import { afterOpening, showNews } from './news.ts';
 import { nameOf, temperOf } from './players.ts';
-import { saveWar } from './saves.ts';
+import { saveKey, saveWar } from './saves.ts';
 import { cameraMotion, hand, learning, messages, session, view } from './state.ts';
-import { prefs } from './storage.ts';
+import { prefs, store } from './storage.ts';
 import { forgetMessages, showHint } from './tips.ts';
 import type { SavedWar } from './types.ts';
 import { toggleWarMenu, setSpeed } from './war-menu.ts';
@@ -92,7 +92,10 @@ function warOfComputers() {
 
 /** Leaves the war, which is saved, and shows the menu with a war of computers behind it. */
 export function returnToMenu() {
-  if (!session.demo) saveWar();
+  if (!session.demo) {
+    Stats.away(session.warStats, session.state, 'menu');
+    saveWar();
+  }
   if (session.online) {
     session.online = null;
     Net.close();
@@ -144,10 +147,12 @@ export const resumeWar = (saved: SavedWar) => {
 };
 
 /**
- * Tells the statistics of a new war. Saved at once, so a war resumed after a crash is still the same one. id: for an online war, the name
- * everyone in it shares.
+ * Tells the statistics of a new war, and of the unfinished one whose save it replaces, if there is one. Saved at once, so a war resumed after a
+ * crash is still the same one. id: for an online war, the name everyone in it shares.
  */
 export function countWar(mode: War['mode'], people = 1, id?: string | null) {
+  const replaced = session.online ? null : store.get(saveKey());
+  if (replaced) Stats.away(replaced.war, replaced.s, 'new');
   const { players, mission } = session.state;
   // It says how well the computers play, if there are any and that was chosen.
   const hasLevel = people < players.length && !mission;

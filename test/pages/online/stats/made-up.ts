@@ -38,6 +38,9 @@ const NONSENSE = [
   { ...START, level: 'toString' },
   { ...START, mission: '<b>' },
   { ...START, device: 'fridge' },
+  { ...START, quit: 'bored', so: PROGRESS },
+  { ...START, so: { ...PROGRESS, acts: -1 } },
+  { ...START, so: { ...PROGRESS, stand: '5' } },
   { ...START, end: 5 },
   { ...START, end: { ...END, days: 1.5 } },
   { ...START, so: { ...PROGRESS, story: '<b>' } },
@@ -62,6 +65,9 @@ const NEWER_COLUMNS = [
   'tempers',
   'beat',
   'two',
+  'quit',
+  'acts',
+  'stand',
 ];
 
 const ACCEPTED = 204;
@@ -126,6 +132,17 @@ async function sendToAnOlderTable(servers: Servers, send: SendReport) {
     .toMatchObject({ seconds: 190, foes: 1, gave: 1, won: 1, device: 'phone' });
 }
 
+async function sendWaysOfLeaving(servers: Servers, send: SendReport) {
+  const leave = async (quit: StatReport['quit'], seconds: number) => {
+    await send({ ...START, war: 'cccccccc', quit, so: { ...PROGRESS, seconds, acts: 7, stand: '12.40' } });
+    return servers.ask("SELECT quit, acts, stand, seconds FROM wars WHERE war = 'cccccccc'");
+  };
+  const replaced = [{ quit: 'new', acts: 7, stand: '12.40', seconds: 60 }];
+  await leave('menu', 60);
+  expect.soft(await leave('new', 60), 'a war replaced where it was left says so').toEqual(replaced);
+  expect.soft(await leave('hidden', 70), 'and that stands').toEqual(replaced);
+}
+
 async function sendOtherKinds(servers: Servers, send: SendReport) {
   const firstWar = { ...START, war: 'ffffffff', mode: 'first', rivals: 1, level: 'easy', end: END };
   const teamWar = { ...START, war: 'dddddddd', mode: 'teams', people: 2, end: END };
@@ -144,5 +161,6 @@ export async function sendMadeUpReports(servers: Servers, site: string) {
   await test.step('start and end', () => sendStartAndEnd(servers, send));
   await test.step('nonsense', () => sendNonsense(servers, send, site));
   await test.step('an older table', () => sendToAnOlderTable(servers, send));
+  await test.step('ways of leaving', () => sendWaysOfLeaving(servers, send));
   await test.step('other kinds of war', () => sendOtherKinds(servers, send));
 }

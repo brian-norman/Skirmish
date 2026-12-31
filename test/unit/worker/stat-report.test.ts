@@ -26,6 +26,8 @@ const so: StatProgress = {
   tempers: 'raider,warlord,looter',
   beat: 'raider',
   two: '40.30.61',
+  acts: 7,
+  stand: '12.40',
 };
 const end: StatEnd = { won: true, days: 4, kills: 9, taken: 3, gave: false };
 
@@ -55,6 +57,9 @@ const emptyRow = {
   tempers: null,
   beat: null,
   two: null,
+  quit: null,
+  acts: null,
+  stand: null,
 };
 
 describe('what is stored', () => {
@@ -62,8 +67,8 @@ describe('what is stored', () => {
     expect(rowOf(start, NOW)).toEqual(emptyRow);
   });
 
-  test('of one that somebody looks away from', () => {
-    expect(rowOf({ ...start, so }, NOW)).toEqual({ ...emptyRow, ...so });
+  test.each(['hidden', 'menu', 'new'] as const)('of one that somebody left: %s', (quit) => {
+    expect(rowOf({ ...start, quit, so }, NOW)).toEqual({ ...emptyRow, ...so, quit });
   });
 
   test('of one that ended, with yes and no as 1 and 0', () => {
@@ -81,7 +86,7 @@ describe('what is stored', () => {
 
   test('of a page from before the newer fields', () => {
     const { device, ...oldStart } = start;
-    const { tempers, beat, two, ...oldProgress } = so;
+    const { tempers, beat, two, acts, stand, ...oldProgress } = so;
     const { gave, ...oldEnd } = end;
 
     expect(rowOf({ ...oldStart, so: oldProgress, end: oldEnd }, NOW)).toMatchObject({
@@ -89,6 +94,9 @@ describe('what is stored', () => {
       tempers: null,
       beat: null,
       two: null,
+      quit: null,
+      acts: null,
+      stand: null,
       gave: null,
       won: 1,
     });
@@ -121,6 +129,7 @@ describe('what is refused', () => {
     { name: 'a level that every object has', report: { ...start, level: 'toString' } },
     { name: 'a mission with odd letters', report: { ...start, mission: '<b>' } },
     { name: 'an unknown device', report: { ...start, device: 'fridge' } },
+    { name: 'an unknown way of leaving', report: { ...start, quit: 'bored', so } },
     { name: 'false for how it went', report: { ...start, so: false } },
     { name: 'a number for how it ended', report: { ...start, end: 5 } },
   ])('$name', ({ report }) => {
@@ -140,6 +149,8 @@ describe('what is refused', () => {
     { tempers: 'a,<b>' },
     { beat: 'x y' },
     { two: '1.2' },
+    { acts: -1 },
+    { stand: '5' },
   ])('a war that went like %j', (wrong) => {
     expect(rowOf({ ...start, so: { ...so, ...wrong } }, NOW)).toBeNull();
   });

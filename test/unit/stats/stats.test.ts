@@ -33,26 +33,42 @@ describe('when a report is sent', () => {
     Stats.watch(war, s, ME, 1);
     Stats.end(war, lost, s);
     Stats.end(war, lost, s);
-    Stats.away(war, s);
+    Stats.away(war, s, 'hidden');
+    Stats.away(war, s, 'menu');
+    Stats.away(war, s, 'new');
 
     expect(
       sent.map(({ report }) => Object.keys(report).filter((key) => key === 'so' || key === 'end')),
     ).toEqual([[], ['end', 'so']]);
   });
 
-  test('at most one a day while somebody looks away, and none on the first', () => {
+  test('at most one a day while somebody looks away, from the first day on', () => {
     const { sent } = pretendPage();
     const s = emptyWar();
     const war = Stats.start(solo);
     Stats.watch(war, s, ME, 1);
 
-    const reportsAfter = [0, 1, 1, 2].map((day) => {
+    const reportsAfter = [0, 0, 1, 1, 2].map((day) => {
       s.day = day;
-      Stats.away(war, s);
+      Stats.away(war, s, 'hidden');
       return sent.length - 1;
     });
 
-    expect(reportsAfter).toEqual([0, 1, 1, 2]);
+    expect(reportsAfter).toEqual([1, 1, 2, 2, 3]);
+  });
+
+  test.each(['menu', 'new'] as const)('one every time somebody leaves by "%s"', (quit) => {
+    const { sent } = pretendPage();
+    const s = emptyWar();
+    const war = Stats.start(solo);
+    Stats.watch(war, s, ME, 1);
+
+    Stats.away(war, s, 'hidden');
+    Stats.away(war, s, quit);
+    Stats.away(war, s, quit);
+    Stats.away(war, s, 'hidden');
+
+    expect(sent.map(({ report }) => report.quit)).toEqual([undefined, 'hidden', quit, quit]);
   });
 
   test('none on the way before the war was ever seen', () => {
@@ -61,7 +77,8 @@ describe('when a report is sent', () => {
     const war = Stats.start(solo);
     s.day = 2;
 
-    Stats.away(war, s);
+    Stats.act(war);
+    Stats.away(war, s, 'menu');
 
     expect(sent).toHaveLength(1);
   });
@@ -72,7 +89,8 @@ describe('when a report is sent', () => {
 
     Stats.watch(null, s, ME, 1);
     Stats.pick(null, 'wall', 'castle');
-    Stats.away(null, s);
+    Stats.act(null);
+    Stats.away(null, s, 'hidden');
     Stats.end(null, lost, s);
 
     expect(sent).toEqual([]);
@@ -122,6 +140,7 @@ describe('what is sent', () => {
     ];
     Stats.watch(war, s, ME, 0.6);
     Stats.pick(war, 'castle', 'wall');
+    Stats.act(war);
     s.t = 90;
     s.ev = [{ k: 'out', x: 0, y: 0, who: ME, by: 1, gave: false }];
     Stats.watch(war, s, ME, 30);
@@ -143,10 +162,28 @@ describe('what is sent', () => {
           tempers: 'raider',
           beat: 'raider',
           two: null,
+          acts: 1,
+          stand: '1.0',
           story: '1.0.0.0,0.0.0.0',
         },
       },
     ]);
+  });
+
+  test('is told from the seat of whoever plays, but never which seat that is', () => {
+    const { sent } = pretendPage();
+    const s = emptyWar();
+    const seat = 1;
+    Sim.addTroop(s, seat, 100, 100);
+    const war = Stats.start(solo);
+    Stats.watch(war, s, seat, 1);
+
+    Stats.away(war, s, 'menu');
+    Stats.end(war, lost, s);
+
+    expect(war.me).toBe(seat);
+    expect(sent.map(({ report }) => report.so?.stand)).toEqual([undefined, '1.0', '1.0']);
+    for (const { report } of sent) expect(textsIn(report)).not.toContain('me');
   });
 
   test('is counted in the war itself, which can be saved and gone on with', () => {
@@ -247,7 +284,7 @@ describe('whole wars', () => {
       }
       wars.forEach((war, seat) => {
         Stats.watch(war, s, seat, STEP * STEPS_IN_FRAME);
-        Stats.away(war, s);
+        Stats.away(war, s, 'hidden');
       });
       s.ev = [];
     }
@@ -269,7 +306,12 @@ describe('whole wars', () => {
 
     for (const report of playOnline()) {
       const row = readReport(JSON.stringify(report), now);
-      expect(row).toMatchObject({ mode: 'online', ...report.so, days: report.end?.days ?? null });
+      expect(row).toMatchObject({
+        mode: 'online',
+        quit: report.quit ?? null,
+        ...report.so,
+        days: report.end?.days ?? null,
+      });
     }
   });
 });

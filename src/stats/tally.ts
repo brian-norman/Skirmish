@@ -1,6 +1,6 @@
 // What is counted while a war goes on, for the statistics: what tools/lab/metrics.ts needs to judge real wars as it does simulated ones.
 import type { StatProgress } from '../protocol.ts';
-import type { GameEvent, Piece, PlayerId, Player, State, StructKind } from '../sim/types.ts';
+import type { GameEvent, Piece, PlayerId, Player, SavedState, State, StructKind } from '../sim/types.ts';
 
 /** What is counted while a war goes on. Saved with it. */
 export interface Tally {
@@ -24,7 +24,9 @@ export interface Tally {
   beat?: string;
   /** The moment it came down to this person and one rival, and how many troops each had then: "seconds.own.theirs". Missing before. */
   two?: string;
-  /** The last day of the war on which `away` reported. */
+  /** Orders they gave that were carried out. Missing before the first. */
+  acts?: number;
+  /** The first day of the war on which looking away is reported again. Missing until it has been. */
   told?: number;
 }
 
@@ -60,7 +62,7 @@ function rivalSides(s: State, me: PlayerId): number {
 const others = (s: State, me: PlayerId) => s.players.filter((player) => player.id !== me);
 /** Who a rival is: a temper, a campaign character, or somebody at another screen. */
 const kind = (player: Player) => player.temper || player.mind || 'person';
-const troopsOf = (s: State, owner: PlayerId) => s.troops.filter((troop) => troop.o === owner).length;
+const troopsOf = (s: SavedState, owner: PlayerId) => s.troops.filter((troop) => troop.o === owner).length;
 
 /** Which kind of rival has just taken this person's last base, if one has. */
 function beatenBy(s: State, me: PlayerId): string | undefined {
@@ -133,7 +135,7 @@ export function countFrame(tally: Tally, s: State, me: PlayerId, dt: number): vo
 }
 
 /** Seconds of dead air since something last happened to this person. */
-function deadAir(tally: Tally, s: State): number {
+function deadAir(tally: Tally, s: SavedState): number {
   const lull = s.t - tally.last;
   return lull >= LULL ? lull : 0;
 }
@@ -143,8 +145,20 @@ export function notePick(tally: Tally, took: Piece, left: Piece): void {
   if (tally.picks.length < PICKS_LENGTH) tally.picks += took[0] + left[0];
 }
 
+/** Counts an order that was carried out. Next to none means that somebody never found out how to play. */
+export function noteOrder(tally: Tally): void {
+  tally.acts = (tally.acts || 0) + 1;
+}
+
+/** This person's troops and those of the strongest rival: "own.theirs". */
+function troopBalance(s: SavedState, me: PlayerId): string {
+  const rivals = s.players.filter((player) => player.team !== s.players[me].team);
+  const strongest = Math.max(0, ...rivals.map((rival) => troopsOf(s, rival.id)));
+  return `${troopsOf(s, me)}.${strongest}`;
+}
+
 /** How far somebody has got, as it is reported. */
-export function progress(tally: Tally, s: State): StatProgress {
+export function progress(tally: Tally, s: SavedState, me: PlayerId): StatProgress {
   return {
     seconds: tally.seconds,
     played: Math.round(tally.played),
@@ -155,6 +169,8 @@ export function progress(tally: Tally, s: State): StatProgress {
     tempers: tally.tempers,
     beat: tally.beat ?? null,
     two: tally.two ?? null,
+    acts: tally.acts || 0,
+    stand: troopBalance(s, me),
     story: tally.story.join(';').slice(0, STORY_LENGTH),
   };
 }

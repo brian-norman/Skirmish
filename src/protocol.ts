@@ -358,6 +358,11 @@ export interface StatReport {
   level?: Level | null;
   /** Which mission of the campaign, or null. */
   mission?: string | null;
+  /**
+   * How they left it before its end: they looked away from the page, went to the menu, or started another war in its place, so that it can never
+   * be finished. Missing at the start and at the end.
+   */
+  quit?: 'hidden' | 'menu' | 'new' | null;
   /** How far it got. Missing at the start. */
   so?: StatProgress | null;
   /** How it ended. Missing until it has. */
@@ -383,6 +388,10 @@ export interface StatProgress {
   beat?: string | null;
   /** When the war came down to two: "seconds.own troops.troops of the rival". */
   two?: string | null;
+  /** Orders they gave. Missing from pages older than this field, as is the next. */
+  acts?: number | null;
+  /** "own troops.troops of the strongest rival", now. */
+  stand?: string | null;
   /** What everyone had at each dawn. `MORE` in worker/stat-table.ts says how it is written. */
   story: string;
 }

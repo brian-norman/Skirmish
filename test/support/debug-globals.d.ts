@@ -40,7 +40,7 @@ declare global {
   const __wait: (ms: number) => Promise<void>;
 
   // What a test puts on the page is a `var`, so that it is found on `self`. Each is only there in the tests named with it.
-  // page-tools.ts, on every page that `open` or the table of online/ opens.
+  // page-tools.ts, on every page that `open` or the table of online/ opens, and those of the statistics.
   var tools: PageTools;
   // feel: how the phone was made to buzz, and what was asked of its lock on the screen.
   var buzzes: unknown[];

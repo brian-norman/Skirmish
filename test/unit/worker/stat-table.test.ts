@@ -30,6 +30,9 @@ const started: Row = {
   tempers: null,
   beat: null,
   two: null,
+  quit: null,
+  acts: null,
+  stand: null,
 };
 const ended: Row = { ...started, started: 1200, ended: 1200, won: 1, days: 4, kills: 9, taken: 3, gave: 0 };
 
@@ -76,6 +79,20 @@ test('how far somebody got only ever grows', () => {
   const late = { ...started, seconds: 90 };
 
   expect(rowsAfter(started, late, early)).toEqual([late]);
+});
+
+test('how somebody left is the last way they did, also when no time has passed', () => {
+  const hidden = { ...started, seconds: 60, quit: 'hidden' };
+
+  expect(rowsAfter(started, hidden, { ...hidden, quit: 'menu' })).toMatchObject([{ quit: 'menu' }]);
+});
+
+test('a war that was replaced stays as it was then, until its end', () => {
+  const replaced = { ...started, seconds: 60, quit: 'new' };
+  const later = { ...started, seconds: 70, quit: 'hidden' };
+
+  expect(rowsAfter(started, replaced, later)).toEqual([replaced]);
+  expect(rowsAfter(started, replaced, ended)).toMatchObject([{ won: 1, seconds: 60 }]);
 });
 
 test('an end that does not say how it went leaves that as it was', () => {

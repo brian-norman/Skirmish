@@ -53,6 +53,12 @@ const MORE = {
   beat: 'TEXT',
   /** When a war of three or more came down to this person and one rival: "seconds.own troops.troops of that rival". */
   two: 'TEXT',
+  /** How they last left it before its end, if they did: hidden (looked away from the page), menu, or new (started another war in its place). */
+  quit: 'TEXT',
+  /** Orders they gave. */
+  acts: 'INTEGER',
+  /** When they left or it ended: "own troops.troops of the strongest rival". */
+  stand: 'TEXT',
 };
 
 /** One person in one war, as it is stored. */
@@ -83,12 +89,12 @@ const CHANGES = [
 /**
  * Stores a row, whose values are to be in the order of `valuesOf`.
  * The end repeats everything, so it still counts if the start got lost. Only the first end is kept.
- * Someone who looks away reports how far they got ("so"), which stands until they get further or the war ends. An unfinished row therefore says
- * where they left.
+ * Someone who leaves reports how far they got ("so"), which stands until they get further, start another war in its place or the war ends. An
+ * unfinished row therefore says where they left.
  */
 export const WRITE_ROW = `INSERT INTO wars (${NAMES.join(', ')}) VALUES (${NAMES.map((_, i) => `?${i + 1}`).join(', ')})
   ON CONFLICT (war, player) DO UPDATE SET ${CHANGES.join(', ')}
-  WHERE wars.ended IS NULL AND (excluded.ended IS NOT NULL OR excluded.seconds > ifnull(wars.seconds, -1))`;
+  WHERE wars.ended IS NULL AND (excluded.ended IS NOT NULL OR ifnull(wars.quit, '') <> 'new' AND excluded.seconds >= ifnull(wars.seconds, -1))`;
 
 /** The values of a row in the order in which `WRITE_ROW` takes them. */
 export const valuesOf = (row: Row): Value[] => NAMES.map((name) => row[name]);
