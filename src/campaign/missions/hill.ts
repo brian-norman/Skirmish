@@ -3,7 +3,7 @@ import * as Sim from '../../sim.ts';
 import type { MissionWar, PlayerId, Point } from '../../sim/types.ts';
 import { endMission } from '../ending.ts';
 import { troopsNear } from '../holdings.ts';
-import { HILLTOP, layHilltop } from '../maps/hilltop.ts';
+import { HILLTOP, layHilltop, TOP_RADIUS } from '../maps/hilltop.ts';
 import { wallArc, addBarracks, addBase, addCrowd, addWalls } from '../maps/settlements.ts';
 import { blankMission } from '../maps/start.ts';
 import { once } from '../notes.ts';
@@ -19,8 +19,6 @@ import type { March, MissionDefinition } from '../types.ts';
 const DAYS_TO_HOLD = 4;
 /** It is lost once the Mason has: then the tower stands. */
 const DAYS_TO_BUILD = 3;
-/** The ground to hold is this far round the top, in map units. */
-const TOP_RADIUS = 92;
 /** How far along the tower looks before the Mason has held the top at all: a share. */
 const TOWER_AT_FIRST = 0.25;
 

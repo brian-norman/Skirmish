@@ -4,7 +4,7 @@ import { ally } from '../../sim.ts';
 import type { MissionWar, Point } from '../../sim/types.ts';
 import { endMission } from '../ending.ts';
 import { lengthOf } from '../geometry.ts';
-import { HILLTOP, layHilltop } from '../maps/hilltop.ts';
+import { HILLTOP, layHilltop, TOP_RADIUS } from '../maps/hilltop.ts';
 import { addBase, addCrowd, addBarracks } from '../maps/settlements.ts';
 import { blankMission } from '../maps/start.ts';
 import { once } from '../notes.ts';
@@ -28,8 +28,6 @@ const DAYS_TO_PULL_DOWN = 2.5;
 const CHARGE_TIMES = [16, 32, 40, 56, 64, 80, 88, 104, 112, 128, 136, 152, 160].map((hour) => hour / 24);
 /** Where a charge forms up: east of the hill. */
 const CHARGE_FROM: Point = [1480, 560];
-/** How far from the middle of the top somebody still stands on it. */
-const TOP_RADIUS = 92;
 
 /** The Mason's builders wait until the player has held the top for this many days. */
 const DAYS_BEFORE_BUILDERS = 0.1;

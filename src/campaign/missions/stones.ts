@@ -4,7 +4,7 @@ import type { Bridge, MissionWar, Point } from '../../sim/types.ts';
 import { costumesAt, nameTags } from '../costumes.ts';
 import { endMission } from '../ending.ts';
 import { weOwnBuildingAt, ownsBuildingAt } from '../holdings.ts';
-import { layFloodedRiver } from '../maps/flooded-river.ts';
+import { layFloodedRiver, MASON_BASE, PLAYER_BASE } from '../maps/flooded-river.ts';
 import { addBase, addBarracks } from '../maps/settlements.ts';
 import { blankMission } from '../maps/start.ts';
 import { once } from '../notes.ts';
@@ -27,10 +27,7 @@ const STONE_NEEDED = 8;
 /** The day by which the bridge is due: Saturday, as 0 is Monday. */
 const DEADLINE = 5;
 
-const PLAYER_BASE: Point = [210, 720];
 const MAGPIE_BASE: Point = [500, 150];
-/** The Mason's base, across the river. */
-const MASON_BASE: Point = [1490, 540];
 /** A grey barracks south of the player. */
 const FREE_BARRACKS: Point = [470, 900];
 /** The bridge that the Mason builds. */

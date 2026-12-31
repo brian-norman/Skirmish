@@ -2,12 +2,11 @@
 import * as Sim from '../../sim.ts';
 import type { MissionWar, Point, State } from '../../sim/types.ts';
 import { endMission } from '../ending.ts';
-import { lengthOf } from '../geometry.ts';
 import { grove } from '../maps/landscape.ts';
 import { addBase, addBarracks } from '../maps/settlements.ts';
 import { blankMission } from '../maps/start.ts';
 import { once } from '../notes.ts';
-import { dropCrate } from '../scripts/crates.ts';
+import { dropCrate, randomSpot } from '../scripts/crates.ts';
 import { flock } from '../scripts/flock.ts';
 import { heist } from '../scripts/heist.ts';
 import { FOE, ME } from '../seats.ts';
@@ -132,22 +131,14 @@ const wagonsHome = (s: MissionWar<'parcels'>) => s.players.map((player) => playe
 /** Lets the next wagon fall. They come in pairs. */
 function dropNextWagon(s: MissionWar<'parcels'>) {
   const notes = s.mission;
-  const spot = notes.n < PLANNED_WAGONS ? LANDING_SPOTS[notes.n] : randomLandingSpot(s);
+  const spot =
+    notes.n < PLANNED_WAGONS
+      ? LANDING_SPOTS[notes.n]
+      : randomSpot(s, LANDING_SPOTS, WAGONS_APART, notes.last);
   dropCrate(s, 'wagon', spot);
   notes.last = spot;
   notes.n++;
   notes.at = s.t + (notes.n % 2 ? SECONDS_WITHIN_A_PAIR : SECONDS_BETWEEN_PAIRS);
-}
-
-/** Any of the spots that is away from other wagons, and not where the last one fell. */
-function randomLandingSpot(s: MissionWar<'parcels'>): Point {
-  const { last } = s.mission;
-  const free = LANDING_SPOTS.filter(
-    ([x, y]) =>
-      !s.drops.some((wagon) => lengthOf(wagon.x - x, wagon.y - y) < WAGONS_APART) &&
-      (x !== last?.[0] || y !== last?.[1]),
-  );
-  return free[Math.floor(Sim.rnd(s) * free.length)];
 }
 
 /** Nobody loses the Postmaster's parcels: one that lies there alone counts as only just left. */

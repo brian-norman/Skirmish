@@ -2,12 +2,11 @@
 import * as Sim from '../../sim.ts';
 import type { CrateKind, MissionWar, Point } from '../../sim/types.ts';
 import { endMission } from '../ending.ts';
-import { lengthOf } from '../geometry.ts';
 import { grove } from '../maps/landscape.ts';
 import { addBarracks, addBase } from '../maps/settlements.ts';
 import { blankMission } from '../maps/start.ts';
 import { once } from '../notes.ts';
-import { dropCrate } from '../scripts/crates.ts';
+import { dropCrate, randomSpot } from '../scripts/crates.ts';
 import { flock } from '../scripts/flock.ts';
 import { FOE, ME } from '../seats.ts';
 import { announce, speakOnce } from '../speech.ts';
@@ -101,23 +100,15 @@ const cratesOpened = (s: MissionWar<'crates'>) => s.players.map((player) => play
 /** Lets the next crate fall. The first few always fall in the same places, two at a time later on. */
 function dropNextCrate(s: MissionWar<'crates'>) {
   const notes = s.mission;
-  const spot = notes.n < PLANNED_CRATES ? LANDING_SPOTS[notes.n] : randomLandingSpot(s);
+  const spot =
+    notes.n < PLANNED_CRATES
+      ? LANDING_SPOTS[notes.n]
+      : randomSpot(s, LANDING_SPOTS, CRATES_APART, notes.last);
   dropCrate(s, CONTENTS[notes.n % CONTENTS.length], spot);
   notes.last = spot;
   notes.n++;
   const secondOfPairIsNext = notes.n > PLANNED_CRATES && notes.n % 2;
   notes.at = s.t + (secondOfPairIsNext ? SECONDS_WITHIN_A_PAIR : SECONDS_BETWEEN_CRATES);
-}
-
-/** Any of the spots that is away from other crates, and not where the last one fell. */
-function randomLandingSpot(s: MissionWar<'crates'>): Point {
-  const { last } = s.mission;
-  const free = LANDING_SPOTS.filter(
-    ([x, y]) =>
-      !s.drops.some((drop) => lengthOf(drop.x - x, drop.y - y) < CRATES_APART) &&
-      (x !== last?.[0] || y !== last?.[1]),
-  );
-  return free[Math.floor(Sim.rnd(s) * free.length)];
 }
 
 /** What is said as the crates are opened, `mine` by the player and `theirs` by the Magpie. Times are in seconds. */

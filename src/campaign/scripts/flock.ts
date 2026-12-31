@@ -11,7 +11,8 @@ import type {
   Troop,
   TroopId,
 } from '../../sim/types.ts';
-import { lengthOf } from '../geometry.ts';
+import { distance, lengthOf } from '../geometry.ts';
+import type { Place } from '../geometry.ts';
 import { baseOf } from '../holdings.ts';
 import { notesOf } from '../notes.ts';
 import { FOE } from '../seats.ts';
@@ -56,7 +57,6 @@ const FEWEST_FOR_BUILDING = 6;
 /** How many times the rivals they expect at a crate they want to be. For a building, `edge` says it. */
 const EDGE_AT_CRATE = 1.4;
 
-type Place = Pick<Troop, 'x' | 'y'>;
 /** What the flock knows when it looks round. */
 interface View {
   s: MissionWar;
@@ -120,8 +120,6 @@ export function flock(
 }
 
 // ---- looking round -----------------------------------------------------------
-
-const distance = (a: Place, b: Place) => lengthOf(a.x - b.x, a.y - b.y);
 
 /** How many rivals the flock can see near a place. */
 const rivalsNear = ({ rivals }: View, place: Place, radius = WATCHING) =>
