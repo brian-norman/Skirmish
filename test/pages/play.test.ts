@@ -1,9 +1,9 @@
-// Drives the real page with real input. node test/play.js [screenshot dir]
-import { DESK, PHONE, browse, open, hand, onScreen } from './page.js';
+// @ts-nocheck
+// Drives the real page with real input.
+import { DESK, NIGHT, PHONE, expect, hand, onScreen, test } from '../support/game-page.ts';
 
-const out = process.argv[2] || '.';
-async function run(b, tag, opts, touch) {
-  const { p, errs, T, get } = await open(b, tag, opts);
+async function playThrough({ open, picture }, opts, touch) {
+  const { p, errs, get } = await open(opts);
   const box = p.viewportSize();
   const toScreen = (x, y) => onScreen(p, x, y);
   p.on(
@@ -13,49 +13,59 @@ async function run(b, tag, opts, touch) {
   await p.addInitScript(() => Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } }));
   await p.goto('/');
   await p.waitForTimeout(700);
-  await p.screenshot({ path: `${out}/${tag}-1menu.png` });
+  await picture(p, '1menu');
   // the rules, from the menu
   await p.click('#guideBtn');
-  T(
-    'the menu opens the rules',
-    (await p.isVisible('#rules')) &&
-      !(await p.isVisible('#menu')) &&
-      (await p.evaluate(() => {
-        const t = document.querySelector('#guide').textContent;
-        return (
-          document.querySelectorAll('#guide section').length === Guide.PAGES.length &&
-          !/undefined|NaN|null/.test(t)
-        );
-      })),
-  );
-  T(
-    'and they are short',
-    await p.evaluate(
-      () =>
-        document.querySelector('#guide').textContent.split(/\s+/).length <= Guide.WORDS &&
-        Guide.PAGES.every((q) => (q.lines || []).every((l) => l[1].split(/\s+/).length <= 34)),
-    ),
-  );
-  await p.screenshot({ path: `${out}/${tag}-1rules.png` });
+  expect
+    .soft(
+      (await p.isVisible('#rules')) &&
+        !(await p.isVisible('#menu')) &&
+        (await p.evaluate(() => {
+          const t = document.querySelector('#guide').textContent;
+          return (
+            document.querySelectorAll('#guide section').length === Guide.PAGES.length &&
+            !/undefined|NaN|null/.test(t)
+          );
+        })),
+      'the menu opens the rules',
+    )
+    .toBeTruthy();
+  expect
+    .soft(
+      await p.evaluate(
+        () =>
+          document.querySelector('#guide').textContent.split(/\s+/).length <= Guide.WORDS &&
+          Guide.PAGES.every((q) => (q.lines || []).every((l) => l[1].split(/\s+/).length <= 34)),
+      ),
+      'and they are short',
+    )
+    .toBeTruthy();
+  await picture(p, '1rules');
   await p.click('#rulesBack');
-  T('and Back returns to it', (await p.isVisible('#menu')) && !(await p.isVisible('#rules')));
-  T(
-    'one thing leads the menu',
-    !/null|undefined/.test(await p.textContent('#menu')) &&
-      (await p.locator('#menu .go:visible').count()) === 1 &&
-      !(await p.isVisible('#rivals')),
-  );
+  expect
+    .soft((await p.isVisible('#menu')) && !(await p.isVisible('#rules')), 'and Back returns to it')
+    .toBeTruthy();
+  expect
+    .soft(
+      !/null|undefined/.test(await p.textContent('#menu')) &&
+        (await p.locator('#menu .go:visible').count()) === 1 &&
+        !(await p.isVisible('#rivals')),
+      'one thing leads the menu',
+    )
+    .toBeTruthy();
   await p.click('#c3');
-  T('the chosen colour is named', (await p.textContent('#inkName')) === 'Green');
+  expect.soft(await p.textContent('#inkName'), 'the chosen colour is named').toBe('Green');
   await p.click('#c0');
   await p.click('#soloBtn');
-  T(
-    'a single war asks for its settings',
-    (await p.isVisible('#rivals')) && (await p.isVisible('#levels')) && !(await p.isVisible('#choices')),
-  );
-  await p.screenshot({ path: `${out}/${tag}-1setup.png` });
+  expect
+    .soft(
+      (await p.isVisible('#rivals')) && (await p.isVisible('#levels')) && !(await p.isVisible('#choices')),
+      'a single war asks for its settings',
+    )
+    .toBeTruthy();
+  await picture(p, '1setup');
   await p.click('#setupBack');
-  T('and can be left again', await p.isVisible('#choices'));
+  expect.soft(await p.isVisible('#choices'), 'and can be left again').toBeTruthy();
   await p.click('#soloBtn');
   await p.click('#play');
   await p.waitForTimeout(500);
@@ -71,11 +81,11 @@ async function run(b, tag, opts, touch) {
       };
     });
   const wide = await zoom();
-  T('it opens on the whole map', wide.whole && !wide.home);
-  await p.screenshot({ path: `${out}/${tag}-1open.png` });
+  expect.soft(wide.whole && !wide.home, 'it opens on the whole map').toBeTruthy();
+  await picture(p, '1open');
   await p.waitForFunction(() => !__game.opening, null, { timeout: 9000 });
   const near = await zoom();
-  T('then zooms in on your base', near.home && near.z > wide.z);
+  expect.soft(near.home && near.z > wide.z, 'then zooms in on your base').toBeTruthy();
   const { down, move, up } = await hand(p, touch);
   const base = await get(() => {
     const b = __game.s.structs[0];
@@ -87,35 +97,43 @@ async function run(b, tag, opts, touch) {
   await p.click('#rulesBtn');
   const held = await get(() => __game.s.t);
   await p.waitForTimeout(400);
-  T(
-    'the war waits while you read the rules',
-    (await p.isVisible('#rules')) && (await get(() => __game.s.t)) === held,
-  );
+  expect
+    .soft(
+      (await p.isVisible('#rules')) && (await get(() => __game.s.t)) === held,
+      'the war waits while you read the rules',
+    )
+    .toBeTruthy();
   await p.keyboard.press('Escape');
   await p.waitForTimeout(400);
-  T('and goes on after', !(await p.isVisible('#rules')) && (await get(() => __game.s.t)) > held);
+  expect
+    .soft(!(await p.isVisible('#rules')) && (await get(() => __game.s.t)) > held, 'and goes on after')
+    .toBeTruthy();
   // hold to gather
   await down(...c);
   await p.waitForTimeout(750);
-  await p.screenshot({ path: `${out}/${tag}-2gather.png` });
+  await picture(p, '2gather');
   await p.waitForTimeout(250);
   await up();
   const sel = await get(() => __game.view.sel.size);
-  T('hold gathers troops: ' + sel, sel >= 12);
+  expect.soft(sel, 'hold gathers troops: ' + sel).toBeGreaterThanOrEqual(12);
   // tap to send
   await down(c[0] + 90, c[1] - 90);
   await up();
   await p.waitForTimeout(150);
-  T('tap sends them', await get(() => __game.s.troops.some((t) => t.o === 0 && t.moving)));
-  T(
-    'and lets go of them',
-    await get(
-      () =>
-        !__game.view.sel.size &&
-        document.querySelector('#selChip').hidden &&
-        !document.querySelector('#allBtn').hidden,
-    ),
-  );
+  expect
+    .soft(await get(() => __game.s.troops.some((t) => t.o === 0 && t.moving)), 'tap sends them')
+    .toBeTruthy();
+  expect
+    .soft(
+      await get(
+        () =>
+          !__game.view.sel.size &&
+          document.querySelector('#selChip').hidden &&
+          !document.querySelector('#allBtn').hidden,
+      ),
+      'and lets go of them',
+    )
+    .toBeTruthy();
   if (!touch) {
     const position = () => get(() => [__game.cam.x, __game.cam.y]);
     const [x, y] = await position();
@@ -129,11 +147,13 @@ async function run(b, tag, opts, touch) {
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     );
     const [stoppedX, stoppedY] = await position();
-    T('releasing A and S stops the map', left === stoppedX && bottom === stoppedY);
-    T(
-      'panning leaves selection and speed alone',
-      await get(() => !__game.view.sel.size && document.querySelector('#pace').hidden),
-    );
+    expect.soft(left === stoppedX && bottom === stoppedY, 'releasing A and S stops the map').toBeTruthy();
+    expect
+      .soft(
+        await get(() => !__game.view.sel.size && document.querySelector('#pace').hidden),
+        'panning leaves selection and speed alone',
+      )
+      .toBeTruthy();
     await p.keyboard.down('w');
     await p.keyboard.down('d');
     await p.waitForFunction(([x, y]) => __game.cam.x > x && __game.cam.y < y, [left, bottom], {
@@ -143,36 +163,42 @@ async function run(b, tag, opts, touch) {
     await p.keyboard.up('d');
     await p.keyboard.press('q');
     await p.keyboard.press('0');
-    T(
-      'Q selects troops and 0 slows the game',
-      await get(
-        () =>
-          __game.view.sel.size > 0 &&
-          document.querySelector('#speed [aria-pressed=true]').dataset.v === '0.5',
-      ),
-    );
+    expect
+      .soft(
+        await get(
+          () =>
+            __game.view.sel.size > 0 &&
+            document.querySelector('#speed [aria-pressed=true]').dataset.v === '0.5',
+        ),
+        'Q selects troops and 0 slows the game',
+      )
+      .toBeTruthy();
     await p.keyboard.press('Escape');
     await p.keyboard.press('1');
   }
   // the same after Select all, but moving the map keeps them
-  T(
-    'Select all takes everyone',
-    await get(() => {
-      document.querySelector('#allBtn').click();
-      return __game.view.sel.size === Sim.troopCount(__game.s, 0);
-    }),
-  ); // in one go, before another is trained
+  expect
+    .soft(
+      await get(() => {
+        document.querySelector('#allBtn').click();
+        return __game.view.sel.size === Sim.troopCount(__game.s, 0);
+      }),
+      'Select all takes everyone',
+    )
+    .toBeTruthy(); // in one go, before another is trained
   // drag to pan
   const cx = await get(() => __game.cam.x);
   await down(box.width / 2, box.height / 2);
   for (let i = 1; i < 6; i++) await move(box.width / 2 - i * 12 * (cx < 800 ? 1 : -1), box.height / 2);
   await up();
-  T('drag pans', Math.abs((await get(() => __game.cam.x)) - cx) > 20);
-  T('pan keeps selection', (await get(() => __game.view.sel.size)) > 0);
+  expect.soft(Math.abs((await get(() => __game.cam.x)) - cx), 'drag pans').toBeGreaterThan(20);
+  expect.soft(await get(() => __game.view.sel.size), 'pan keeps selection').toBeGreaterThan(0);
   await p.waitForTimeout(1300); // the map coasts to a stop
   await down(box.width / 2, box.height / 2);
   await up();
-  T('sending everyone lets go too', await get(() => !__game.view.sel.size && !!__game.view.goal));
+  expect
+    .soft(await get(() => !__game.view.sel.size && !!__game.view.goal), 'sending everyone lets go too')
+    .toBeTruthy();
   // place a barracks on the first legal spot that is on screen
   await get(() => {
     const b = __game.s.structs[0];
@@ -211,15 +237,17 @@ async function run(b, tag, opts, touch) {
   await move(t1[0], t1[1] - 30);
   await move(c[0], c[1] + lift);
   await p.waitForTimeout(80);
-  T('building on the base is refused', await get(() => !!__game.view.ghost?.why));
-  await p.screenshot({ path: `${out}/${tag}-3blocked.png` });
+  expect.soft(await get(() => !!__game.view.ghost?.why), 'building on the base is refused').toBeTruthy();
+  await picture(p, '3blocked');
   await move(spot[0], spot[1] + lift);
   await p.waitForTimeout(60);
   await up();
-  T(
-    'barracks placed by dragging',
-    await get(() => __game.s.structs.some((b) => b.k === 'barracks' && b.o === 0)),
-  );
+  expect
+    .soft(
+      await get(() => __game.s.structs.some((b) => b.k === 'barracks' && b.o === 0)),
+      'barracks placed by dragging',
+    )
+    .toBeTruthy();
   // leaving the page pauses, and says so on return
   const leave = (hidden) =>
     p.evaluate((h) => {
@@ -229,44 +257,48 @@ async function run(b, tag, opts, touch) {
   const shown = () => p.isVisible('#paused');
   await leave(true);
   await leave(false);
-  T('coming back shows the paused popup', await shown());
+  expect.soft(await shown(), 'coming back shows the paused popup').toBeTruthy();
   const t0 = await get(() => __game.s.t);
   await p.waitForTimeout(400);
-  T('time stands still meanwhile', t0 === (await get(() => __game.s.t)));
-  await p.screenshot({ path: `${out}/${tag}-paused.png` });
+  expect.soft(t0, 'time stands still meanwhile').toBe(await get(() => __game.s.t));
+  await picture(p, 'paused');
   await p.click('#unpause');
   await p.waitForTimeout(400);
-  T('Resume carries on', !(await shown()) && (await get(() => __game.s.t)) > t0);
-  T('the speeds start folded away', await p.isHidden('#speed'));
+  expect.soft(!(await shown()) && (await get(() => __game.s.t)) > t0, 'Resume carries on').toBeTruthy();
+  expect.soft(await p.isHidden('#speed'), 'the speeds start folded away').toBeTruthy();
   await p.click('#moreBtn');
   await p.click('#speed button >> nth=0');
-  T('the menu button shows the war is paused', await p.isVisible('#pace'));
+  expect.soft(await p.isVisible('#pace'), 'the menu button shows the war is paused').toBeTruthy();
   await leave(true);
   await leave(false);
-  T('no popup if you had paused it yourself', !(await shown()));
+  expect.soft(await shown(), 'no popup if you had paused it yourself').toBeFalsy();
   await p.click('#speed [data-v="0.5"]');
   const slow0 = await get(() => [__game.s.t, performance.now()]);
   await p.waitForTimeout(1500);
   const pass = await p.evaluate(([t, at]) => ((__game.s.t - t) / (performance.now() - at)) * 1000, slow0);
-  T('slow runs the war at half speed: ' + pass.toFixed(2), pass > 0.35 && pass < 0.6);
+  expect.soft(pass > 0.35 && pass < 0.6, 'slow runs the war at half speed: ' + pass.toFixed(2)).toBeTruthy();
   await leave(true);
   await leave(false);
   await p.click('#unpause');
-  T(
-    'slow is kept after a break',
-    await get(() => document.querySelector('#speed [aria-pressed=true]').dataset.v === '0.5'),
-  );
+  expect
+    .soft(
+      await get(() => document.querySelector('#speed [aria-pressed=true]').dataset.v === '0.5'),
+      'slow is kept after a break',
+    )
+    .toBeTruthy();
   await p.click('#moreBtn');
   await p.click('#speed [data-v="0"]');
   await p.keyboard.press('Escape');
   await get(() => document.activeElement.blur());
   await p.keyboard.press(' ');
-  T(
-    'space goes back to slow',
-    await get(() => document.querySelector('#speed [aria-pressed=true]').dataset.v === '0.5'),
-  );
+  expect
+    .soft(
+      await get(() => document.querySelector('#speed [aria-pressed=true]').dataset.v === '0.5'),
+      'space goes back to slow',
+    )
+    .toBeTruthy();
   await p.click('#speed [data-v="1"]');
-  T('and nothing at the usual speed', await p.isHidden('#pace'));
+  expect.soft(await p.isHidden('#pace'), 'and nothing at the usual speed').toBeTruthy();
   await p.click('#moreBtn');
   // draw walls: tap the tray, then drag on the map
   const t2 = await tb('wall');
@@ -303,9 +335,9 @@ async function run(b, tag, opts, touch) {
     await down(...line);
     for (let i = 1; i <= 10; i++) await move(line[0] + i * 12.6 * z, line[1]);
     await p.waitForTimeout(60);
-    await p.screenshot({ path: `${out}/${tag}-4walls.png` });
+    await picture(p, '4walls');
     await up();
-    T('walls drawn', (await get(() => __game.s.walls.filter((w) => w.o === 0).length)) === w0 + 3);
+    expect.soft(await get(() => __game.s.walls.filter((w) => w.o === 0).length), 'walls drawn').toBe(w0 + 3);
     // one line, and the tray lets go, so the next press is for troops again
     const armed = () => get(() => document.querySelector('#t-wall').getAttribute('aria-pressed') === 'true');
     const count = () => get(() => __game.s.walls.filter((w) => w.o === 0).length);
@@ -325,11 +357,16 @@ async function run(b, tag, opts, touch) {
       await p.waitForTimeout(60);
     };
     await p.waitForTimeout(60);
-    T('walls are put away after one line', !(await armed()));
+    expect.soft(await armed(), 'walls are put away after one line').toBeFalsy();
     const w1 = await count();
     const c0 = await get(() => [__game.cam.x, __game.cam.y]);
     await pull(line, [line[0] + 60, line[1] + 60]);
-    T('so the next drag moves the map', (await count()) === w1 && (await get(() => __game.cam.x)) !== c0[0]);
+    expect
+      .soft(
+        (await count()) === w1 && (await get(() => __game.cam.x)) !== c0[0],
+        'so the next drag moves the map',
+      )
+      .toBeTruthy();
     await p.waitForTimeout(1300);
     await p.evaluate(([x, y]) => {
       __game.cam.x = x;
@@ -337,23 +374,29 @@ async function run(b, tag, opts, touch) {
       __game.view.sel = new Set();
     }, c0);
     await arm();
-    T('they can be taken up again', await armed());
+    expect.soft(await armed(), 'they can be taken up again').toBeTruthy();
     if (!touch) {
       await move(...line);
       await p.waitForTimeout(60);
-      T('and show under the mouse', await get(() => __game.view.ghost?.plan.length === 1));
+      expect
+        .soft(await get(() => __game.view.ghost?.plan.length === 1), 'and show under the mouse')
+        .toBeTruthy();
     }
     await p.click('#allBtn');
     await p.waitForTimeout(60);
-    T('Select all puts them away', !(await armed()) && (await get(() => __game.view.sel.size > 0)));
+    expect
+      .soft(!(await armed()) && (await get(() => __game.view.sel.size > 0)), 'Select all puts them away')
+      .toBeTruthy();
     await arm();
     await tap(...line);
-    T(
-      'with troops selected, a tap sends them',
-      !(await armed()) &&
-        (await get(() => !__game.view.sel.size && !!__game.view.goal)) &&
-        (await count()) === w1,
-    );
+    expect
+      .soft(
+        !(await armed()) &&
+          (await get(() => !__game.view.sel.size && !!__game.view.goal)) &&
+          (await count()) === w1,
+        'with troops selected, a tap sends them',
+      )
+      .toBeTruthy();
     await get(() => {
       __game.cam.x = __game.s.structs[0].x;
       __game.cam.y = __game.s.structs[0].y;
@@ -370,10 +413,12 @@ async function run(b, tag, opts, touch) {
       return t;
     });
     await tap(...spare);
-    T(
-      'a tap on troops picks them up',
-      !(await armed()) && (await get(() => __game.view.sel.size > 0)) && (await count()) === w1,
-    );
+    expect
+      .soft(
+        !(await armed()) && (await get(() => __game.view.sel.size > 0)) && (await count()) === w1,
+        'a tap on troops picks them up',
+      )
+      .toBeTruthy();
     await get(() => {
       __game.view.sel = new Set();
     });
@@ -390,21 +435,23 @@ async function run(b, tag, opts, touch) {
     });
     await arm();
     await tap(...bare);
-    T(
-      'a tap on nothing says how walls are drawn',
-      (await armed()) && /Drag to draw/.test(await p.textContent('#news')),
-    );
-    await p.screenshot({ path: `${out}/${tag}-4tap.png` });
+    expect
+      .soft(
+        (await armed()) && /Drag to draw/.test(await p.textContent('#news')),
+        'a tap on nothing says how walls are drawn',
+      )
+      .toBeTruthy();
+    await picture(p, '4tap');
     await arm();
-    T('and the button puts them away', !(await armed()));
+    expect.soft(await armed(), 'and the button puts them away').toBeFalsy();
     await down(...t2);
     for (let i = 1; i <= 8; i++) {
       await move(t2[0] + ((bare[0] - t2[0]) * i) / 8, t2[1] + ((bare[1] - t2[1]) * i) / 8);
     }
     await up();
     await p.waitForTimeout(60);
-    T('dragged out of the tray, they are put away too', !(await armed()));
-  } else T('found room for walls', false);
+    expect.soft(await armed(), 'dragged out of the tray, they are put away too').toBeFalsy();
+  } else expect.soft(false, 'found room for walls').toBeTruthy();
   await p.keyboard.press('Escape');
   // the morning choice
   await get(() => {
@@ -412,37 +459,39 @@ async function run(b, tag, opts, touch) {
   });
   await p.waitForSelector('#dawn:not([hidden])');
   await p.waitForTimeout(150);
-  await p.screenshot({ path: `${out}/${tag}-5dawn.png` });
+  await picture(p, '5dawn');
   const inv = await get(() => JSON.stringify(__game.s.players[0].inv));
   await p.click('#cards button >> nth=0');
-  T('choice adds stock', inv !== (await get(() => JSON.stringify(__game.s.players[0].inv))));
+  expect.soft(inv, 'choice adds stock').not.toBe(await get(() => JSON.stringify(__game.s.players[0].inv)));
   // a real mid-game: let the AI fight for me, then look. It stands still from then on, or my base, which nobody defends now, may fall before the test is done
-  T(
-    'a fought war that is still on',
-    await get(() => {
-      const s = __game.s;
-      const was = JSON.stringify(s);
-      let tries = 0;
-      do {
-        Object.assign(s, JSON.parse(was));
-        s.rng = (s.rng + tries * 7919) >>> 0;
-        s.players[0].ai = true;
-        for (let i = 0; i < 30 * 45 * 3.4 && s.over === null && s.players[0].alive; i++) {
-          Sim.step(s, 1 / 30);
-          AI.step(s, 1 / 30);
-        }
-      } while ((s.over !== null || !s.players[0].alive) && ++tries < 8);
-      s.players[0].ai = false;
-      s.ev.length = 0;
-      const fight = s.structs.find((b) => b.capBy >= 0) || s.structs[0];
-      __game.cam.x = fight.x;
-      __game.cam.y = fight.y;
-      document.querySelector('#speed [data-v="0"]').click();
-      return s.over === null && s.players[0].alive;
-    }),
-  );
+  expect
+    .soft(
+      await get(() => {
+        const s = __game.s;
+        const was = JSON.stringify(s);
+        let tries = 0;
+        do {
+          Object.assign(s, JSON.parse(was));
+          s.rng = (s.rng + tries * 7919) >>> 0;
+          s.players[0].ai = true;
+          for (let i = 0; i < 30 * 45 * 3.4 && s.over === null && s.players[0].alive; i++) {
+            Sim.step(s, 1 / 30);
+            AI.step(s, 1 / 30);
+          }
+        } while ((s.over !== null || !s.players[0].alive) && ++tries < 8);
+        s.players[0].ai = false;
+        s.ev.length = 0;
+        const fight = s.structs.find((b) => b.capBy >= 0) || s.structs[0];
+        __game.cam.x = fight.x;
+        __game.cam.y = fight.y;
+        document.querySelector('#speed [data-v="0"]').click();
+        return s.over === null && s.players[0].alive;
+      }),
+      'a fought war that is still on',
+    )
+    .toBeTruthy();
   await p.waitForTimeout(900);
-  await p.screenshot({ path: `${out}/${tag}-6war.png` });
+  await picture(p, '6war');
   // reload keeps the war
   const day = await get(() => {
     document.querySelector('#menuBtn').click();
@@ -462,20 +511,22 @@ async function run(b, tag, opts, touch) {
   });
   /* as if saved under the old name */ await p.reload();
   await p.waitForTimeout(400);
-  T(
-    'old saves move to the new name',
-    await get(
-      () =>
-        !!localStorage.getItem('skirmish.v1') &&
-        !localStorage.getItem('terminus.v1') &&
-        !localStorage.getItem('terminus.prefs'),
-    ),
-  );
+  expect
+    .soft(
+      await get(
+        () =>
+          !!localStorage.getItem('skirmish.v1') &&
+          !localStorage.getItem('terminus.v1') &&
+          !localStorage.getItem('terminus.prefs'),
+      ),
+      'old saves move to the new name',
+    )
+    .toBeTruthy();
   await get(() => {
     document.querySelector('#resume').click();
     document.querySelector('#speed [data-v="0"]').click();
   });
-  T('resume after reload: ' + day, await get(() => __game.s.day >= 3));
+  expect.soft(await get(() => __game.s.day >= 3), 'resume after reload: ' + day).toBeTruthy();
   // winning
   await get(() => {
     const s = __game.s;
@@ -504,8 +555,7 @@ async function run(b, tag, opts, touch) {
   });
   await p.waitForSelector('#end:not([hidden])', { timeout: 5000 }).catch(async () => {
     throw new Error(
-      tag +
-        ' no win: ' +
+      'no win: ' +
         errs.join(';') +
         ' ' +
         (await get(() => {
@@ -526,18 +576,26 @@ async function run(b, tag, opts, touch) {
     );
   });
   await p.waitForTimeout(150);
-  T('win screen', /Last colour/.test(await p.textContent('#endTitle')));
-  T(
-    'and the rank',
-    await get(() => document.querySelector('#rank').textContent === `1st of ${__game.s.players.length}`),
-  );
-  await p.screenshot({ path: `${out}/${tag}-7end.png` });
-  T('sound is set to play on a silenced iPhone', await get(() => navigator.audioSession.type === 'playback'));
-  T('no sideways scroll', await get(() => document.documentElement.scrollWidth <= innerWidth));
-  T('no script errors ' + errs.join('; '), !errs.length);
+  expect.soft(await p.textContent('#endTitle'), 'win screen').toMatch(/Last colour/);
+  expect
+    .soft(
+      await get(() => document.querySelector('#rank').textContent === `1st of ${__game.s.players.length}`),
+      'and the rank',
+    )
+    .toBeTruthy();
+  await picture(p, '7end');
+  expect
+    .soft(
+      await get(() => navigator.audioSession.type === 'playback'),
+      'sound is set to play on a silenced iPhone',
+    )
+    .toBeTruthy();
+  expect
+    .soft(await get(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll')
+    .toBeTruthy();
+  expect.soft(errs, 'no script errors').toEqual([]);
 }
-browse((b) => [
-  run(b, 'desk', DESK),
-  run(b, 'phone', PHONE, true),
-  run(b, 'night', { viewport: { width: 740, height: 700 }, colorScheme: 'dark' }),
-]);
+
+test('a war with a mouse', ({ open, picture }) => playThrough({ open, picture }, DESK));
+test('a war on a phone', ({ open, picture }) => playThrough({ open, picture }, PHONE, true));
+test('a war in the dark, in a small window', ({ open, picture }) => playThrough({ open, picture }, NIGHT));

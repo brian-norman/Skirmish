@@ -1,9 +1,9 @@
-// Does the game answer the hand? A phone, with real touches. node test/feel.js [screenshot dir]
-import { PHONE, browse, open, hand, onScreen } from './page.js';
+// @ts-nocheck
+// Does the game answer the hand? A phone, with real touches, and time at its real pace, as this is about how long a touch takes.
+import { PHONE, expect, hand, onScreen, test } from '../support/game-page.ts';
 
-const out = process.argv[2] || '.';
-async function run(b) {
-  const { p, errs, T: ok, get } = await open(b, 'feel:', PHONE, { fast: false });
+test('the game answers the hand', async ({ open, picture }) => {
+  const { p, errs, get } = await open(PHONE, { fast: false });
   await p.addInitScript(() => {
     localStorage.setItem('skirmish.prefs', JSON.stringify({ tips: 99 }));
     self.buzzes = [];
@@ -28,7 +28,7 @@ async function run(b) {
   });
   await p.goto('/');
   await p.waitForTimeout(300);
-  ok('the menu does not keep the phone awake', await p.evaluate(() => !locks.length));
+  expect.soft(await p.evaluate(() => !locks.length), 'the menu does not keep the phone awake').toBeTruthy();
   await p.click('#soloBtn');
   await p.click('#play');
   await p.waitForTimeout(500);
@@ -41,10 +41,12 @@ async function run(b) {
     await p.waitForTimeout(400);
     const mine = await z();
     await p.waitForTimeout(3000);
-    ok(
-      'moving the map ends the opening view',
-      mine > wide && (await p.evaluate(() => !__game.opening)) && Math.abs((await z()) - mine) < 0.01,
-    );
+    expect
+      .soft(
+        mine > wide && (await p.evaluate(() => !__game.opening)) && Math.abs((await z()) - mine) < 0.01,
+        'moving the map ends the opening view',
+      )
+      .toBeTruthy();
   }
   await p.click('#moreBtn');
   await p.click('#menuBtn');
@@ -57,7 +59,7 @@ async function run(b) {
   const cam = () => get(() => [__game.cam.x, __game.cam.y, __game.cam.z]);
   const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const on = (x, y) => onScreen(p, x, y);
-  ok('a war keeps the phone awake', await get(() => locks.at(-1) === 'on'));
+  expect.soft(await get(() => locks.at(-1) === 'on'), 'a war keeps the phone awake').toBeTruthy();
   // tap your own troops, tap nothing, hold, send
   const t = await get(() => {
     const t = __game.s.troops.find((t) => t.o === 0);
@@ -68,18 +70,20 @@ async function run(b) {
   await send('touchEnd', []);
   await nap(60);
   const n = await get(() => __game.view.sel.size);
-  ok('a tap on your troops picks up the bunch: ' + n, n >= 5);
-  ok('and buzzes', await get(() => buzzes.length > 0));
+  expect.soft(n, 'a tap on your troops picks up the bunch: ' + n).toBeGreaterThanOrEqual(5);
+  expect.soft(await get(() => buzzes.length > 0), 'and buzzes').toBeTruthy();
   await p.click('#selChip');
   const empty = [W / 2, H * 0.28];
   await send('touchStart', [empty]);
   await send('touchEnd', []);
   await nap(60);
-  ok(
-    'a tap on nothing points at Select all',
-    (await get(() => document.querySelector('#allBtn').classList.contains('wiggle'))) &&
-      (await get(() => !__game.view.sel.size)),
-  );
+  expect
+    .soft(
+      (await get(() => document.querySelector('#allBtn').classList.contains('wiggle'))) &&
+        (await get(() => !__game.view.sel.size)),
+      'a tap on nothing points at Select all',
+    )
+    .toBeTruthy();
   const base = await on(
     ...(await get(() => {
       const b = __game.s.structs[0];
@@ -92,15 +96,17 @@ async function run(b) {
   base[0] -= 55;
   await send('touchStart', [base]);
   await nap(110);
-  await p.screenshot({ path: `${out}/F-press.png` });
+  await picture(p, 'press');
   await nap(330);
-  await p.screenshot({ path: `${out}/F-hold.png` });
+  await picture(p, 'hold');
   await nap(500);
   await send('touchEnd', []);
-  ok(
-    'gathering ticks as troops join: ' + (await get(() => buzzes.length)),
-    await get(() => buzzes.length >= 2 && __game.view.sel.size >= 12),
-  );
+  expect
+    .soft(
+      await get(() => buzzes.length >= 2 && __game.view.sel.size >= 12),
+      'gathering ticks as troops join: ' + (await get(() => buzzes.length)),
+    )
+    .toBeTruthy();
   await get(() => {
     __game.cam.x = __game.s.w / 2;
     __game.cam.y = __game.s.h / 2;
@@ -109,8 +115,10 @@ async function run(b) {
   await send('touchStart', [empty]);
   await send('touchEnd', []);
   await nap(130);
-  await p.screenshot({ path: `${out}/F-send.png` });
-  ok('an order leaves a mark on the map', await get(() => !!__game.view.goal && !!__game.view.trail));
+  await picture(p, 'send');
+  expect
+    .soft(await get(() => !!__game.view.goal && !!__game.view.trail), 'an order leaves a mark on the map')
+    .toBeTruthy();
   // off the map is nowhere to go (an order lets go of the troops, so pick them up again)
   await p.click('#allBtn');
   await get(() => {
@@ -132,13 +140,15 @@ async function run(b) {
   await send('touchStart', [off]);
   await send('touchEnd', []);
   await nap(60);
-  ok(
-    'a tap off the map sends nobody, and they stay selected',
-    off[0] > 0 &&
-      aim &&
-      aim === (await aims()) &&
-      (await get(() => !__game.view.goal && buzzes.length === 1)),
-  );
+  expect
+    .soft(
+      off[0] > 0 &&
+        aim &&
+        aim === (await aims()) &&
+        (await get(() => !__game.view.goal && buzzes.length === 1)),
+      'a tap off the map sends nobody, and they stay selected',
+    )
+    .toBeTruthy();
   // flick, and catch it
   const flick = async () => {
     await send('touchStart', [[W * 0.3, H * 0.4]]);
@@ -156,11 +166,11 @@ async function run(b) {
   const a = await cam();
   await nap(350);
   const c = await cam();
-  ok('a flick keeps the map gliding: ' + far(a, c).toFixed(0), far(a, c) > 15);
+  expect.soft(far(a, c), 'a flick keeps the map gliding: ' + far(a, c).toFixed(0)).toBeGreaterThan(15);
   await nap(1700);
   const d = await cam();
   await nap(300);
-  ok('and it comes to rest', far(d, await cam()) < 0.01);
+  expect.soft(far(d, await cam()), 'and it comes to rest').toBeLessThan(0.01);
   await get(() => {
     __game.cam.x = __game.s.w / 2;
     __game.cam.y = __game.s.h / 2;
@@ -171,7 +181,7 @@ async function run(b) {
   await nap(50);
   const e = await cam();
   await nap(250);
-  ok('any touch catches it', far(e, await cam()) < 0.01);
+  expect.soft(far(e, await cam()), 'any touch catches it').toBeLessThan(0.01);
   await send('touchEnd', []);
   await nap(100);
   await get(() => {
@@ -188,7 +198,7 @@ async function run(b) {
   await send('touchEnd', []);
   const f = await cam();
   await nap(200);
-  ok('stopping first means stopping', far(f, await cam()) < 0.01);
+  expect.soft(far(f, await cam()), 'stopping first means stopping').toBeLessThan(0.01);
   // pinch, then lift one finger and keep dragging
   await send('touchStart', [
     [W * 0.35, H * 0.4],
@@ -202,7 +212,7 @@ async function run(b) {
     await nap(12);
   }
   const g = await cam();
-  ok('pinch zooms', g[2] > c[2] * 1.1);
+  expect.soft(g[2], 'pinch zooms').toBeGreaterThan(c[2] * 1.1);
   await send('touchEnd', [[W * 0.35 - 36, H * 0.4]]);
   await nap(30);
   const h = await cam();
@@ -210,7 +220,7 @@ async function run(b) {
     await send('touchMove', [[W * 0.35 - 36 + i * 9, H * 0.4 + i * 5]]);
     await nap(12);
   }
-  ok('one finger left carries on as a drag', far(h, await cam()) > 12);
+  expect.soft(far(h, await cam()), 'one finger left carries on as a drag').toBeGreaterThan(12);
   await nap(120);
   await send('touchEnd', []);
   // pinch out until the whole map is small. A copy from past the edge of a picture is stretched by some browsers, though not by this one, so look for the copy itself
@@ -243,11 +253,12 @@ async function run(b) {
     await send('touchEnd', []);
   }
   const [beyond, drawn] = await get(() => [pasts, copies]);
-  await p.screenshot({ path: `${out}/F-pinch.png` });
-  ok(
-    `pinching out never stretches the map: ${drawn} copies, ${beyond} from past the edge`,
-    drawn > 0 && !beyond,
-  );
-  ok('no script errors ' + errs, !errs.length);
-}
-browse((b) => [run(b)]);
+  await picture(p, 'pinch');
+  expect
+    .soft(
+      drawn > 0 && !beyond,
+      `pinching out never stretches the map: ${drawn} copies, ${beyond} from past the edge`,
+    )
+    .toBeTruthy();
+  expect.soft(errs, 'no script errors').toEqual([]);
+});

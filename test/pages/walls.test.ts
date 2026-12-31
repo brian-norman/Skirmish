@@ -1,9 +1,9 @@
-// Drawing walls by hand: do lines join up, and is what you see what you get? Mouse and touch. node test/walls.js [screenshot dir]
-import { DESK, PHONE, browse, open, hand } from './page.js';
+// @ts-nocheck
+// Drawing walls by hand: do lines join up, and is what you see what you get? Mouse and touch.
+import { DESK, PHONE, expect, hand, test } from '../support/game-page.ts';
 
-const out = process.argv[2] || '.';
-async function run(b, tag, opts, touch, zoom) {
-  const { ctx, p, errs, T: ok } = await open(b, `walls ${tag}:`, opts, { fast: false });
+async function drawAll({ open, picture }, opts, touch, zoom) {
+  const { p, errs } = await open(opts, { fast: false });
   await p.goto('/');
   await p.waitForFunction(() => self.__game, null, { timeout: 8000 });
   const { down, move, up } = await hand(p, touch);
@@ -45,7 +45,7 @@ async function run(b, tag, opts, touch, zoom) {
       }
     }
     await p.waitForTimeout(80);
-    await p.screenshot({ path: `${out}/W-${tag}-${name}.png` });
+    await picture(p, name);
     const joins = await p.evaluate(() => __game.view.ghost?.joins.length);
     const seen = await p.evaluate(() =>
       (__game.view.ghost?.plan || []).filter((w) => !w.why).map((w) => [w.x1, w.y1, w.x2, w.y2].join()),
@@ -89,7 +89,9 @@ async function run(b, tag, opts, touch, zoom) {
   const W = [-100, 0, -60, 0];
   let r; // as far off as a finger would be
   const good = (n, r, count) =>
-    ok(`${n}: ${JSON.stringify(r)}`, r.shut && r.same && (count === undefined ? r.n > 0 : r.n === count));
+    expect
+      .soft(r.shut && r.same && (count === undefined ? r.n > 0 : r.n === count), `${n}: ${JSON.stringify(r)}`)
+      .toBeTruthy();
   good(
     'a line carries on from a wall',
     await draw(
@@ -197,7 +199,9 @@ async function run(b, tag, opts, touch, zoom) {
       [50, 30],
     ],
   );
-  ok('a second row beside a wall stays apart ' + JSON.stringify(r), r.same && r.n === 3 && r.joins === 0);
+  expect
+    .soft(r.same && r.n === 3 && r.joins === 0, 'a second row beside a wall stays apart ' + JSON.stringify(r))
+    .toBeTruthy();
   r = await draw(
     'along',
     [
@@ -211,7 +215,9 @@ async function run(b, tag, opts, touch, zoom) {
       [55, 13],
     ],
   );
-  ok('a line close along a wall is not refused ' + JSON.stringify(r), r.same && r.n >= 3);
+  expect
+    .soft(r.same && r.n >= 3, 'a line close along a wall is not refused ' + JSON.stringify(r))
+    .toBeTruthy();
   r = await draw(
     'rival',
     [[60, 0, 100, 0, 1]],
@@ -220,7 +226,9 @@ async function run(b, tag, opts, touch, zoom) {
       [48, near * 0.6],
     ],
   );
-  ok("a rival's walls are not joined " + JSON.stringify(r), r.same && r.n > 0 && r.joins === 0);
+  expect
+    .soft(r.same && r.n > 0 && r.joins === 0, "a rival's walls are not joined " + JSON.stringify(r))
+    .toBeTruthy();
   r = await draw(
     'back',
     [],
@@ -230,7 +238,9 @@ async function run(b, tag, opts, touch, zoom) {
       [-80, 0],
     ],
   );
-  ok('pulled all the way back, nothing is built ' + JSON.stringify(r), r.n === 0 && r.left === 30);
+  expect
+    .soft(r.n === 0 && r.left === 30, 'pulled all the way back, nothing is built ' + JSON.stringify(r))
+    .toBeTruthy();
   r = await draw(
     'few',
     [],
@@ -241,7 +251,9 @@ async function run(b, tag, opts, touch, zoom) {
     [],
     2,
   );
-  ok('it stops when they run out ' + JSON.stringify(r), r.n === 2 && r.same && r.left === 0);
+  expect
+    .soft(r.n === 2 && r.same && r.left === 0, 'it stops when they run out ' + JSON.stringify(r))
+    .toBeTruthy();
   r = await draw(
     'tap',
     [W],
@@ -250,12 +262,10 @@ async function run(b, tag, opts, touch, zoom) {
       [-60 + near * 0.7 + 4 / zoom, near * 0.7],
     ],
   );
-  ok('a shaky tap beside a wall builds nothing', r.n === 0);
-  ok('no script errors ' + errs, !errs.length);
-  await ctx.close();
+  expect.soft(r.n, 'a shaky tap beside a wall builds nothing').toBe(0);
+  expect.soft(errs, 'no script errors').toEqual([]);
 }
-browse((b) => [
-  run(b, 'mouse', DESK, false, 1),
-  run(b, 'phone', PHONE, true, 0.75),
-  run(b, 'far', DESK, false, 0.6),
-]);
+
+test('with a mouse', ({ open, picture }) => drawAll({ open, picture }, DESK, false, 1));
+test('with a finger', ({ open, picture }) => drawAll({ open, picture }, PHONE, true, 0.75));
+test('from far away', ({ open, picture }) => drawAll({ open, picture }, DESK, false, 0.6));

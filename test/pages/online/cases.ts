@@ -1,25 +1,9 @@
-// Several real pages in one room. node test/net.js [screenshot dir] [case]
-// The room is the real one, run in this process behind bad phone networks (room.js). With RELAY=http://... the pages use a running copy of the relay instead, and the cases in FAULTS cannot run.
-import { chromium } from 'playwright';
-import rooms from './room.js';
-import cp from 'node:child_process';
-import serve, { builtGame } from './serve.js';
+// @ts-nocheck
+// Several real pages in one room, each case a part of what can happen to them. net.test.ts plays them all against the real Room behind
+// bad phone networks, and relay.test.ts those that matter most against the real Worker. h: the table in table.ts.
+import { expect } from '../../support/game-page.ts';
 
-const out = process.argv[2] || '.';
-const only = process.argv[3];
-const relay = process.env.RELAY;
-const FAULTS = ['faults', 'restart', 'drift'];
-const FPS = 15;
-// Pages that draw only so many frames a second, since drawing is most of the work here and nobody is watching. The war itself keeps time by the clock, so it goes at its usual pace.
-function slowly(fps) {
-  const f = requestAnimationFrame.bind(self);
-  let last = 0;
-  self.requestAnimationFrame = (cb) => {
-    const go = (t) => (t !== last && t - last < 1000 / fps - 4 ? f(go) : cb((last = t)));
-    return f(go);
-  };
-}
-const cases = {
+export const cases = {
   async codes(h) {
     // wrong code, full flow by hand, screens
     const a = await h.page('Ana', { width: 1280, height: 800 });
@@ -28,27 +12,27 @@ const cases = {
     await b.click('#friendsBtn');
     await b.fill('#frCode', 'zzzz');
     await b.waitForFunction(() => Net.status === 'ready');
-    await b.screenshot({ path: `${out}/N-door.png` });
+    await h.picture(b, 'door');
     await b.click('#frGo');
     await b.waitForFunction(() => /No room/.test(document.querySelector('#frSay').textContent), null, {
       timeout: 9000,
     });
-    h.ok('unknown code is explained', true);
+    expect.soft(true, 'unknown code is explained').toBeTruthy();
     const code = await h.host(a);
-    h.ok('code is four letters: ' + code, /^[A-Z]{4}$/.test(code));
+    expect.soft(code, 'code is four letters: ' + code).toMatch(/^[A-Z]{4}$/);
     await h.join(b, code.toLowerCase());
     await h.join(c, code);
     await a.waitForFunction(() => Net.view.seats.length === 3);
     const cols = await a.evaluate(() => Net.view.seats.map((x) => x[1]));
-    h.ok('everyone gets a different colour', new Set(cols).size === 3);
-    h.ok('guest cannot start', await b.isHidden('#frStart'));
+    expect.soft(new Set(cols).size, 'everyone gets a different colour').toBe(3);
+    expect.soft(await b.isHidden('#frStart'), 'guest cannot start').toBeTruthy();
     await a.waitForTimeout(400);
-    await a.screenshot({ path: `${out}/N-host.png` });
-    await b.screenshot({ path: `${out}/N-guest.png` });
+    await h.picture(a, 'host');
+    await h.picture(b, 'guest');
     await a.check('#frBot-1');
     await a.click('#frStart');
     await h.started([a, b, c]);
-    h.ok('seats differ', new Set(await h.each([a, b, c], () => __game.me)).size === 3);
+    expect.soft(new Set(await h.each([a, b, c], () => __game.me)).size, 'seats differ').toBe(3);
     const d = await h.page('Dee');
     await d.click('#friendsBtn');
     await d.waitForFunction(() => Net.status === 'ready');
@@ -59,7 +43,7 @@ const cases = {
       null,
       { timeout: 9000 },
     );
-    h.ok('late arrival is told', true);
+    expect.soft(true, 'late arrival is told').toBeTruthy();
     await d.close();
     // real input on the phone-size guest moves its troops everywhere
     await b.waitForFunction(() => !__game.opening);
@@ -78,9 +62,9 @@ const cases = {
     await a.waitForFunction((me) => __game.s.troops.filter((t) => t.o === me && t.moving).length > 5, me, {
       timeout: 5000,
     });
-    h.ok('a guest order reaches the host screen', true);
+    expect.soft(true, 'a guest order reaches the host screen').toBeTruthy();
     await b.waitForTimeout(700);
-    await b.screenshot({ path: `${out}/N-play.png` });
+    await h.picture(b, 'play');
     await h.insync([a, b, c], 14);
   },
   async door(h) {
@@ -100,17 +84,17 @@ const cases = {
     await b.fill('#frCode', code);
     await b.click('#frGo');
     await says(b, 'wait here');
-    h.ok('a guest can wait for a host who is away', await b.isEnabled('#frGo'));
-    await b.screenshot({ path: `${out}/N-wait-door.png` });
+    expect.soft(await b.isEnabled('#frGo'), 'a guest can wait for a host who is away').toBeTruthy();
+    await h.picture(b, 'wait-door');
     await a.evaluate(() => __cut(false));
     await b.waitForSelector('#frRoom:not([hidden])', { timeout: 9000 });
     await sees(a, 2);
-    h.ok('and is let in when they are back', true);
+    expect.soft(true, 'and is let in when they are back').toBeTruthy();
     await a.evaluate(() => __cut(true));
     await says(b, 'to come back');
     await a.evaluate(() => __cut(false));
     await says(b, 'to start');
-    h.ok('inside, a line says that the host is away', true);
+    expect.soft(true, 'inside, a line says that the host is away').toBeTruthy();
     await c.click('#friendsBtn');
     await c.fill('#frCode', 'zzzz');
     await c.click('#frGo:not([disabled])');
@@ -119,10 +103,12 @@ const cases = {
     await c.click('#frHost:not([disabled])');
     await c.waitForSelector('#frRoom:not([hidden])');
     await c.waitForTimeout(6000);
-    h.ok(
-      'changing your mind on the way in does no harm',
-      await c.evaluate(() => Net.phase === 'lobby' && Net.host),
-    );
+    expect
+      .soft(
+        await c.evaluate(() => Net.phase === 'lobby' && Net.host),
+        'changing your mind on the way in does no harm',
+      )
+      .toBeTruthy();
     await c.click('#frBack');
     await h.join(c, code);
     await sees(a, 3);
@@ -132,7 +118,9 @@ const cases = {
     await h.started([a, b]);
     await c.evaluate(() => __cut(false));
     await says(c, 'already started');
-    h.ok('whoever was out of touch when the war began is told so', await c.isVisible('#frDoor'));
+    expect
+      .soft(await c.isVisible('#frDoor'), 'whoever was out of touch when the war began is told so')
+      .toBeTruthy();
     const d = await h.page('Dee');
     await d.route('**/relay', (r) => r.abort());
     await d.reload();
@@ -141,7 +129,7 @@ const cases = {
     await d.unroute('**/relay');
     await d.route('**/relay', (r) => r.fulfill({ json: { relay: 1 } }));
     await d.waitForFunction(() => Net.status === 'ready', null, { timeout: 12000 });
-    h.ok('without a network it tries again by itself', await d.isEnabled('#frHost'));
+    expect.soft(await d.isEnabled('#frHost'), 'without a network it tries again by itself').toBeTruthy();
   },
   async hostBack(h) {
     // the host's page is reloaded, or closed by the phone, before the war
@@ -162,13 +150,15 @@ const cases = {
     const was = await what(b);
     const id = await a.evaluate(() => Net.me);
     await h.leave(a);
-    h.ok(
-      'the menu leads with the way back: ' + (await a.textContent('#rejoin')),
-      (await a.textContent('#rejoin')).includes(`Back to room ${code}`) &&
-        (await a.evaluate(() => document.querySelector('#rejoin').className === 'go')),
-    );
+    expect
+      .soft(
+        (await a.textContent('#rejoin')).includes(`Back to room ${code}`) &&
+          (await a.evaluate(() => document.querySelector('#rejoin').className === 'go')),
+        'the menu leads with the way back: ' + (await a.textContent('#rejoin')),
+      )
+      .toBeTruthy();
     await a.waitForTimeout(400);
-    await a.screenshot({ path: `${out}/N-host-menu.png` });
+    await h.picture(a, 'host-menu');
     await c.click('#friendsBtn');
     await c.fill('#frCode', code);
     await c.click('#frGo:not([disabled])');
@@ -178,15 +168,17 @@ const cases = {
     await sees(a, 3);
     await sees(b, 3);
     await c.waitForSelector('#frRoom:not([hidden])', { timeout: 9000 });
-    h.ok(
-      'the room, its settings and its people are as they were',
-      (await a.textContent('#frShown')) === code &&
-        (await a.evaluate(() => Net.host && Net.me)) === id &&
-        JSON.stringify(JSON.parse(await what(b)).with(3, JSON.parse(await what(b))[3].slice(0, 2))) === was,
-    );
-    h.ok('and someone who came meanwhile is let in', true);
+    expect
+      .soft(
+        (await a.textContent('#frShown')) === code &&
+          (await a.evaluate(() => Net.host && Net.me)) === id &&
+          JSON.stringify(JSON.parse(await what(b)).with(3, JSON.parse(await what(b))[3].slice(0, 2))) === was,
+        'the room, its settings and its people are as they were',
+      )
+      .toBeTruthy();
+    expect.soft(true, 'and someone who came meanwhile is let in').toBeTruthy();
     await a.waitForTimeout(300);
-    await a.screenshot({ path: `${out}/N-host-back.png` });
+    await h.picture(a, 'host-back');
     if (h.rooms) {
       // the page goes after the server began the war, and before it heard of that
       const { room } = h.rooms.rooms.get(code.toLowerCase());
@@ -197,22 +189,26 @@ const cases = {
       a.net.die();
       await h.leave(a);
       await h.started([b, c]);
-      h.ok(
-        'the way back leads into the war if it has begun',
-        (await a.textContent('#rejoin')).includes(code),
-      );
+      expect
+        .soft(
+          (await a.textContent('#rejoin')).includes(code),
+          'the way back leads into the war if it has begun',
+        )
+        .toBeTruthy();
       await h.enter(a);
       await h.back([a, b, c], 0);
       await h.insync([a, b, c], 6);
       await a.click('#moreBtn');
       await a.click('#menuBtn');
-      h.ok('from then on the menu offers the war', /Rejoin room/.test(await a.textContent('#rejoin')));
+      expect
+        .soft(await a.textContent('#rejoin'), 'from then on the menu offers the war')
+        .toMatch(/Rejoin room/);
     }
     const d = await h.page('Dee');
     const code2 = await h.host(d);
     await d.click('#frBack');
     await d.click('#frBack');
-    h.ok('a host who left on purpose is not asked back', await d.isHidden('#rejoin'));
+    expect.soft(await d.isHidden('#rejoin'), 'a host who left on purpose is not asked back').toBeTruthy();
     await h.host(d);
     const lost = await d.textContent('#frShown');
     await h.leave(d);
@@ -237,12 +233,14 @@ const cases = {
       null,
       { timeout: 9000 },
     );
-    h.ok(
-      'nobody takes a room that has another host by now',
-      (await d.evaluate(() => Net.phase === 'idle')) &&
-        (await e.evaluate(() => Net.phase === 'lobby')) &&
-        lost !== code2,
-    );
+    expect
+      .soft(
+        (await d.evaluate(() => Net.phase === 'idle')) &&
+          (await e.evaluate(() => Net.phase === 'lobby')) &&
+          lost !== code2,
+        'nobody takes a room that has another host by now',
+      )
+      .toBeTruthy();
   },
   async morning(h) {
     const a = await h.page('Ana');
@@ -252,13 +250,13 @@ const cases = {
     await b.waitForSelector('#dawn:not([hidden])');
     await a.click('#cards button >> nth=0');
     await a.waitForFunction(() => /others/.test(document.querySelector('#netNote').textContent));
-    await a.screenshot({ path: `${out}/N-wait.png` });
+    await h.picture(a, 'wait');
     const t = await a.evaluate(() => __game.s.t);
     await a.waitForTimeout(1200);
-    h.ok('the world waits for the slower player', (await a.evaluate(() => __game.s.t)) === t);
+    expect.soft(await a.evaluate(() => __game.s.t), 'the world waits for the slower player').toBe(t);
     await a.waitForFunction((t) => __game.s.t > t, t, { timeout: 17000 });
     await b.waitForSelector('#dawn', { state: 'hidden', timeout: 3000 });
-    h.ok('and moves on when time runs out', true);
+    expect.soft(true, 'and moves on when time runs out').toBeTruthy();
     await h.insync([a, b], 10);
   },
   async hostLeaves(h) {
@@ -271,15 +269,17 @@ const cases = {
     await p[0].close();
     await r[0].waitForFunction(() => __game.s.players[0].ai, null, { timeout: 15000 });
     await h.smooth(r, 'the war goes on without the host');
-    h.ok(
-      'a line says so',
-      (await r[0].evaluate(() => __said)).some((x) => /computer plays for Ana/.test(x)),
-    );
+    expect
+      .soft(
+        (await r[0].evaluate(() => __said)).some((x) => /computer plays for Ana/.test(x)),
+        'a line says so',
+      )
+      .toBeTruthy();
     await h.insync(r, 8);
     await r[0].click('#moreBtn');
     await r[0].click('#menuBtn');
     await r[1].waitForFunction(() => __game.s.players[1].ai, null, { timeout: 3000 });
-    h.ok('whoever leaves on purpose is replaced at once', true);
+    expect.soft(true, 'whoever leaves on purpose is replaced at once').toBeTruthy();
     await h.smooth([r[1]], 'and with only one person left it goes on');
   },
   async faults(h) {
@@ -300,10 +300,12 @@ const cases = {
       await p[i].waitForFunction(() => !Net.away, null, { timeout: 12000 });
       await p[i].waitForTimeout(500);
       await h.smooth(rest, what + ' stops nobody else');
-      h.ok(
-        `and is back within ${((await p[i].evaluate(() => __stop.most)) / 1000).toFixed(1)} s, still in command`,
-        !(await h.each(p, (i) => __game.s.players[i].ai, i)).includes(true),
-      );
+      expect
+        .soft(
+          (await h.each(p, (i) => __game.s.players[i].ai, i)).includes(true),
+          `and is back within ${((await p[i].evaluate(() => __stop.most)) / 1000).toFixed(1)} s, still in command`,
+        )
+        .toBeFalsy();
     }
     await h.insync(p, 8);
   },
@@ -318,12 +320,14 @@ const cases = {
     h.rooms.restart();
     await p[0].waitForTimeout(5000);
     const most = Math.max(...(await h.each(p, () => __stop.most)));
-    h.ok(
-      `a new server goes on with the war after ${(most / 1000).toFixed(1)} s`,
-      most < 4000 &&
-        (await h.each(p, () => __game.s.t)).every((x) => x > t) &&
-        !(await h.each(p, () => __game.s.players.slice(0, 3).some((q) => q.ai))).includes(true),
-    );
+    expect
+      .soft(
+        most < 4000 &&
+          (await h.each(p, () => __game.s.t)).every((x) => x > t) &&
+          !(await h.each(p, () => __game.s.players.slice(0, 3).some((q) => q.ai))).includes(true),
+        `a new server goes on with the war after ${(most / 1000).toFixed(1)} s`,
+      )
+      .toBeTruthy();
     await h.insync(p, 8);
   },
   async drift(h) {
@@ -337,7 +341,7 @@ const cases = {
       self.__was = __game.s;
     });
     await p[2].waitForFunction(() => __game.s !== __was && Net.debug.live, null, { timeout: 25000 });
-    h.ok('a copy that is out of step is replaced', true);
+    expect.soft(true, 'a copy that is out of step is replaced').toBeTruthy();
     await h.insync(p, 6);
     await p[0].evaluate(() => {
       self.__was = __game.s;
@@ -345,7 +349,7 @@ const cases = {
       Net.debug.live = false;
     });
     await p[0].waitForFunction(() => __game.s !== __was && Net.debug.live, null, { timeout: 25000 });
-    h.ok('and one from another course of the war', true);
+    expect.soft(true, 'and one from another course of the war').toBeTruthy();
     await h.smooth([p[1]], 'without stopping the others');
     await h.insync(p, 6);
   },
@@ -359,10 +363,12 @@ const cases = {
     await p[1].waitForTimeout(4500);
     await p[1].evaluate(() => __cut(false));
     await p[1].waitForTimeout(3000);
-    h.ok(
-      'a five-second dropout is survived',
-      (await p[1].isHidden('#end')) && !(await p[0].evaluate(() => __game.s.players[1].ai)),
-    );
+    expect
+      .soft(
+        (await p[1].isHidden('#end')) && !(await p[0].evaluate(() => __game.s.players[1].ai)),
+        'a five-second dropout is survived',
+      )
+      .toBeTruthy();
     await h.smooth([p[0]], 'and the other player never waits');
     await h.insync(p, 12);
   },
@@ -373,17 +379,17 @@ const cases = {
     await h.bots(p);
     await p[1].evaluate(() => __cut(true));
     await p[1].waitForSelector('#away:not([hidden])', { timeout: 20000 });
-    await p[1].screenshot({ path: `${out}/N-away.png` });
-    h.ok('a long dropout says so', true);
+    await h.picture(p[1], 'away');
+    expect.soft(true, 'a long dropout says so').toBeTruthy();
     await p[0].waitForFunction(() => __game.s.players[1].ai, null, { timeout: 25000 });
-    h.ok('and the computer steps in', true);
+    expect.soft(true, 'and the computer steps in').toBeTruthy();
     await p[0].waitForTimeout(2500);
     await p[1].evaluate(() => __cut(false));
     await h.back(p, 1);
     await h.insync(p, 8);
     await p[0].evaluate(() => __cut(true));
     await p[1].waitForFunction(() => __game.s.players[0].ai, null, { timeout: 25000 });
-    h.ok('the host may drop out too', true);
+    expect.soft(true, 'the host may drop out too').toBeTruthy();
     await p[1].waitForTimeout(3000);
     await p[0].evaluate(() => __cut(false));
     await h.back(p, 0);
@@ -409,12 +415,12 @@ const cases = {
     await h.bots(p.slice(0, 2));
     await p[0].waitForFunction(() => __game.s.players[2].ai, null, { timeout: 25000 });
     await h.back(p, 2);
-    h.ok('sleeping through the start is no harm', true);
+    expect.soft(true, 'sleeping through the start is no harm').toBeTruthy();
     await h.insync(p, 6);
     await nap(p[0]);
     await p[1].waitForFunction(() => __game.s.players[0].ai, null, { timeout: 25000 });
     await h.back(p, 0);
-    h.ok('a host who dozes off comes back', true);
+    expect.soft(true, 'a host who dozes off comes back').toBeTruthy();
     await h.insync(p, 6);
   },
   async glance(h) {
@@ -431,7 +437,9 @@ const cases = {
     await p[0].waitForTimeout(5000);
     await hide(false);
     await p[0].waitForTimeout(1000);
-    h.ok('a look at a message costs nothing', !(await p[0].evaluate(() => __game.s.players[1].ai)));
+    expect
+      .soft(await p[0].evaluate(() => __game.s.players[1].ai), 'a look at a message costs nothing')
+      .toBeFalsy();
     await hide(true);
     await p[0].waitForFunction(() => __game.s.players[1].ai, null, { timeout: 14000 });
     await h.smooth([p[0], p[2]], 'a long one gives the seat to the computer, and nobody waits');
@@ -455,8 +463,8 @@ const cases = {
     await h.insync(p, 8);
     await p[2].click('#moreBtn');
     await p[2].click('#menuBtn');
-    h.ok('the menu offers the way back', await p[2].isVisible('#rejoin'));
-    await p[2].screenshot({ path: `${out}/N-rejoin.png` });
+    expect.soft(await p[2].isVisible('#rejoin'), 'the menu offers the way back').toBeTruthy();
+    await h.picture(p[2], 'rejoin');
     await p[0].waitForFunction(() => __game.s.players[2].ai, null, { timeout: 9000 });
     await h.enter(p[2]);
     await h.back(p, 2);
@@ -486,8 +494,8 @@ const cases = {
         ),
       ),
     );
-    h.ok('both come back to an empty room', true);
-    h.ok('about where they left', (await p[0].evaluate(() => __game.s.t)) > t - 7);
+    expect.soft(true, 'both come back to an empty room').toBeTruthy();
+    expect.soft(await p[0].evaluate(() => __game.s.t), 'about where they left').toBeGreaterThan(t - 7);
     await h.insync(p, 8);
   },
   async eight(h) {
@@ -500,12 +508,14 @@ const cases = {
     const c = await h.host(p[0]);
     await Promise.all(p.slice(1).map((q) => h.join(q, c)));
     await p[0].waitForFunction(() => Net.view.seats.length === 8);
-    h.ok(
-      'eight different colours',
-      new Set(await p[0].evaluate(() => Net.view.seats.map((x) => x[1]))).size === 8,
-    );
+    expect
+      .soft(
+        new Set(await p[0].evaluate(() => Net.view.seats.map((x) => x[1]))).size,
+        'eight different colours',
+      )
+      .toBe(8);
     await p[1].waitForFunction(() => Net.view.seats.length === 8);
-    await p[1].screenshot({ path: `${out}/N-eight-room.png` });
+    await h.picture(p[1], 'eight-room');
     const z = await h.page('Zed', { width: 340, height: 300 });
     await z.click('#friendsBtn');
     await z.waitForFunction(() => Net.status === 'ready');
@@ -514,21 +524,23 @@ const cases = {
     await z.waitForFunction(() => /full/.test(document.querySelector('#frSay').textContent), null, {
       timeout: 9000,
     });
-    h.ok('a ninth is told it is full', true);
+    expect.soft(true, 'a ninth is told it is full').toBeTruthy();
     await z.close();
     await p[0].evaluate(() => document.querySelector('#frStart').click());
     await h.started(p);
-    h.ok('eight seats', new Set(await h.each(p, () => __game.me)).size === 8);
+    expect.soft(new Set(await h.each(p, () => __game.me)).size, 'eight seats').toBe(8);
     await h.bots(p, 500);
     const w0 = await h.each(p, () => __wire.sent);
     const t0 = Date.now();
     await h.insync(p, 20, 30000);
-    await p[1].screenshot({ path: `${out}/N-eight-play.png` });
+    await h.picture(p[1], 'eight-play');
     const w = await h.each(p, () => __wire);
-    h.ok(
-      `largest message ${Math.max(...w.map((x) => x.max))} bytes, ${((w.reduce((a, x, i) => a + x.sent - w0[i], 0) / (Date.now() - t0)) * 1000).toFixed(0)} messages a second in all`,
-      w.every((x) => !x.over),
-    );
+    expect
+      .soft(
+        w.every((x) => !x.over),
+        `largest message ${Math.max(...w.map((x) => x.max))} bytes, ${((w.reduce((a, x, i) => a + x.sent - w0[i], 0) / (Date.now() - t0)) * 1000).toFixed(0)} messages a second in all`,
+      )
+      .toBeTruthy();
   },
   async teams(h) {
     // picking sides, then a war in which two people are on one team
@@ -543,40 +555,44 @@ const cases = {
     await a.check('#frMode-sides');
     await a.check('#frBot-1');
     await b.waitForFunction(() => Net.view.mode === 'sides');
-    h.ok(
-      'people and computers are spread evenly: ' + (await sides(a)),
-      (await sides(a)).reduce((n, k) => n + k, 0) === 2,
-    );
+    expect
+      .soft(
+        (await sides(a)).reduce((n, k) => n + k, 0),
+        'people and computers are spread evenly: ' + (await sides(a)),
+      )
+      .toBe(2);
     const to = (await sides(a))[0];
     const bs = (await sides(a))[1];
     if (bs !== to) await b.click(`#frSide${to} button`);
     await c.click(`#frSide${1 - to} button`, { timeout: 800 }).catch(() => {});
     const want = [to, to, 1 - to, 1 - to].join();
     await a.waitForFunction((w) => Net.teams(Net.view).join() === w, want, { timeout: 5000 });
-    h.ok('a guest can switch, and the computer fills the smaller team', true);
+    expect.soft(true, 'a guest can switch, and the computer fills the smaller team').toBeTruthy();
     await b.waitForFunction((w) => Net.teams(Net.view).join() === w, want);
     await a.waitForTimeout(400);
-    await a.screenshot({ path: `${out}/N-teams-host.png` });
-    await b.screenshot({ path: `${out}/N-teams-guest.png` });
+    await h.picture(a, 'teams-host');
+    await h.picture(b, 'teams-guest');
     await a.check('#frBot-0');
     await c.click(`#frSide${to} button`);
     await a.waitForFunction(() => document.querySelector('#frStart').disabled);
-    h.ok('no war without somebody to fight', /same team/.test(await a.textContent('#frSay')));
+    expect.soft(await a.textContent('#frSay'), 'no war without somebody to fight').toMatch(/same team/);
     await c.click(`#frSide${1 - to} button`);
     await a.waitForFunction(() => !document.querySelector('#frStart').disabled);
     await a.check('#frBot-1');
     await a.waitForTimeout(300);
     await a.click('#frStart');
     await h.started([a, b, c]);
-    h.ok(
-      'everyone has the same teams',
-      (await h.each([a, b, c], () => __game.s.players.map((p) => p.team).join())).every((x) => x === want),
-    );
+    expect
+      .soft(
+        (await h.each([a, b, c], () => __game.s.players.map((p) => p.team).join())).every((x) => x === want),
+        'everyone has the same teams',
+      )
+      .toBeTruthy();
     await a.waitForTimeout(300);
-    await b.screenshot({ path: `${out}/N-teams-play.png` });
+    await h.picture(b, 'teams-play');
     await h.bots([a, b, c]);
     await h.insync([a, b, c], 14);
-    await a.screenshot({ path: `${out}/N-teams-war.png` });
+    await h.picture(a, 'teams-war');
     // Ben falls, then his team wins. The same is done to every copy, so this checks the screens and not the network.
     const all = (f, x) => h.each([a, b, c], f, x);
     await all(() => {
@@ -585,28 +601,31 @@ const cases = {
       p.by = 2;
     });
     await b.waitForSelector('#end:not([hidden])');
-    h.ok(
-      'and by whom: ' + (await b.textContent('#endText')),
-      /^Cy took your last base\. /.test(await b.textContent('#endText')),
-    );
-    h.ok(
-      'someone who falls is told the team fights on',
-      /team fights on/.test(await b.textContent('#endText')) &&
-        (await b.isVisible('#watch')) &&
-        (await a.isHidden('#end')),
-    );
+    expect
+      .soft(await b.textContent('#endText'), 'and by whom: ' + (await b.textContent('#endText')))
+      .toMatch(/^Cy took your last base\. /);
+    expect
+      .soft(
+        /team fights on/.test(await b.textContent('#endText')) &&
+          (await b.isVisible('#watch')) &&
+          (await a.isHidden('#end')),
+        'someone who falls is told the team fights on',
+      )
+      .toBeTruthy();
     await all(() => {
       __game.s.over = 0;
     });
     await b.waitForFunction(() => /team wins/.test(document.querySelector('#endTitle').textContent));
     await a.waitForFunction(() => /team wins/.test(document.querySelector('#endTitle').textContent));
     await c.waitForFunction(() => /beaten/.test(document.querySelector('#endTitle').textContent));
-    h.ok(
-      'and wins or loses with it: ' + (await c.textContent('#endText')),
-      /Ana and Ben/.test(await c.textContent('#endText')),
-    );
+    expect
+      .soft(
+        await c.textContent('#endText'),
+        'and wins or loses with it: ' + (await c.textContent('#endText')),
+      )
+      .toMatch(/Ana and Ben/);
     await b.waitForTimeout(300);
-    await b.screenshot({ path: `${out}/N-teams-end.png` });
+    await h.picture(b, 'teams-end');
   },
   async concede(h) {
     // two people in the endgame, and one of them has had enough. The endgame is set by hand in every copy.
@@ -622,7 +641,7 @@ const cases = {
     await b.click('#moreBtn');
     await b.click('#concede');
     await b.waitForTimeout(300);
-    h.ok('one tap changes nothing', (await p[0].evaluate(() => __game.s.over)) === null);
+    expect.soft(await p[0].evaluate(() => __game.s.over), 'one tap changes nothing').toBe(null);
     await b.click('#concede');
     await Promise.all(
       p.slice(0, 2).map((q) =>
@@ -631,31 +650,37 @@ const cases = {
         }),
       ),
     );
-    h.ok(
-      'the other side wins: ' + (await p[0].textContent('#endText')),
-      /Ben conceded/.test(await p[0].textContent('#endText')),
-    );
-    h.ok(
-      'and whoever gave up is told: ' + (await b.textContent('#endText')),
-      /You conceded/.test(await b.textContent('#endTitle')) && /Ana/.test(await b.textContent('#endText')),
-    );
+    expect
+      .soft(
+        await p[0].textContent('#endText'),
+        'the other side wins: ' + (await p[0].textContent('#endText')),
+      )
+      .toMatch(/Ben conceded/);
+    expect
+      .soft(
+        /You conceded/.test(await b.textContent('#endTitle')) && /Ana/.test(await b.textContent('#endText')),
+        'and whoever gave up is told: ' + (await b.textContent('#endText')),
+      )
+      .toBeTruthy();
     if (h.rooms) {
       const room = [...h.rooms.rooms.values()][0].room;
       const calls = () => p.map((q) => q.net.wires.size).join();
       const n = calls();
       for (let i = 0; i < 60 && room.timer; i++) await b.waitForTimeout(500);
-      h.ok('with the end on every screen the clock stops', !room.timer);
+      expect.soft(room.timer, 'with the end on every screen the clock stops').toBeFalsy();
       const m = room.war.turn;
       await b.waitForTimeout(6000);
-      h.ok(
-        'and nobody calls again or starts it',
-        !room.timer &&
-          room.war.turn === m &&
-          calls() === n &&
-          (await b.isVisible('#end')) &&
-          (await b.isHidden('#away')) &&
-          (await b.isHidden('#netNote')),
-      );
+      expect
+        .soft(
+          !room.timer &&
+            room.war.turn === m &&
+            calls() === n &&
+            (await b.isVisible('#end')) &&
+            (await b.isHidden('#away')) &&
+            (await b.isHidden('#netNote')),
+          'and nobody calls again or starts it',
+        )
+        .toBeTruthy();
     }
   },
   async rematch(h) {
@@ -707,18 +732,17 @@ const cases = {
     await a.evaluate(() => localStorage.setItem('skirmish.v1', '{"s":{"day":1}}'));
     await b.click('#again');
     await seats(b, 1);
-    h.ok(
-      'whoever asks first is the host, in the same room',
-      (await b.evaluate(() => Net.host && Net.code)) === code,
-    );
+    expect
+      .soft(await b.evaluate(() => Net.host && Net.code), 'whoever asks first is the host, in the same room')
+      .toBe(code);
     await b.waitForTimeout(400);
-    await b.screenshot({ path: `${out}/N-rematch-room.png` });
+    await h.picture(b, 'rematch-room');
     await a.waitForFunction(() =>
       /^Ben wants a rematch$/.test(document.querySelector('#endNote').textContent),
     );
-    h.ok('the others are told', true);
-    await a.screenshot({ path: `${out}/N-rematch-end.png` });
-    h.ok('and have no seat until they ask too', (await b.evaluate(() => Net.view.seats.length)) === 1);
+    expect.soft(true, 'the others are told').toBeTruthy();
+    await h.picture(a, 'rematch-end');
+    expect.soft(await b.evaluate(() => Net.view.seats.length), 'and have no seat until they ask too').toBe(1);
     await a.click('#again');
     await seats(b, 2);
     await seats(a, 2);
@@ -728,22 +752,28 @@ const cases = {
     await c.click('#toMenu');
     await h.join(c, code);
     await seats(b, 3);
-    h.ok('someone who had left comes in with the code', true);
-    h.ok(
-      'the settings are as they were',
-      await b.evaluate(() => Net.view.bots === 0 && Net.view.mode === 'free'),
-    );
+    expect.soft(true, 'someone who had left comes in with the code').toBeTruthy();
+    expect
+      .soft(
+        await b.evaluate(() => Net.view.bots === 0 && Net.view.mode === 'free'),
+        'the settings are as they were',
+      )
+      .toBeTruthy();
     await b.click('#frStart');
     await h.started(p);
-    h.ok(
-      'another war begins for all',
-      (await h.each(p, () => Net.warId)).every((w, i, l) => w === l[0] && w !== first) &&
-        (await a.isHidden('#end')),
-    );
-    h.ok(
-      'a solo war that was left is still there',
-      (await a.evaluate(() => localStorage.getItem('skirmish.v1'))) === '{"s":{"day":1}}',
-    );
+    expect
+      .soft(
+        (await h.each(p, () => Net.warId)).every((w, i, l) => w === l[0] && w !== first) &&
+          (await a.isHidden('#end')),
+        'another war begins for all',
+      )
+      .toBeTruthy();
+    expect
+      .soft(
+        await a.evaluate(() => localStorage.getItem('skirmish.v1')),
+        'a solo war that was left is still there',
+      )
+      .toBe('{"s":{"day":1}}');
     await h.bots(p);
     await h.insync(p, 6);
     await h.each(p, () => clearInterval(__fingers));
@@ -751,24 +781,30 @@ const cases = {
     await Promise.all([a.click('#again'), b.click('#again')]);
     await seats(a, 2);
     await seats(b, 2);
-    h.ok(
-      'two who ask at once end up in one room',
-      (await h.each([a, b], () => Net.host)).filter(Boolean).length === 1,
-    );
+    expect
+      .soft(
+        (await h.each([a, b], () => Net.host)).filter(Boolean).length,
+        'two who ask at once end up in one room',
+      )
+      .toBe(1);
     const lead = (await a.evaluate(() => Net.host)) ? a : b;
     await h.leave(lead);
     await h.enter(lead);
     await seats(lead, 2);
-    h.ok('its host can reload the page', await lead.evaluate(() => Net.host && Net.view.bots === 0));
+    expect
+      .soft(await lead.evaluate(() => Net.host && Net.view.bots === 0), 'its host can reload the page')
+      .toBeTruthy();
     await lead.click('#frStart');
     await h.started([a, b]);
     await c.waitForTimeout(6000);
-    h.ok(
-      'who stays out is left in peace',
-      /Rematch/.test(await c.textContent('#again')) &&
-        (await c.isHidden('#away')) &&
-        (await a.evaluate(() => __game.s.players.length)) === 2,
-    );
+    expect
+      .soft(
+        /Rematch/.test(await c.textContent('#again')) &&
+          (await c.isHidden('#away')) &&
+          (await a.evaluate(() => __game.s.players.length)) === 2,
+        'who stays out is left in peace',
+      )
+      .toBeTruthy();
   },
   async coop(h) {
     const p = await Promise.all(['Ana', 'Ben'].map((n) => h.page(n)));
@@ -778,25 +814,34 @@ const cases = {
     await p[0].check('#frBot-0');
     await p[0].check('#frMode-coop');
     await p[0].waitForFunction(() => Net.view.bots === 1);
-    h.ok('there is always a computer to fight', await p[0].isDisabled('#frBot-0'));
+    expect.soft(await p[0].isDisabled('#frBot-0'), 'there is always a computer to fight').toBeTruthy();
     await p[0].check('#frBot-3');
     await p[0].waitForTimeout(300);
-    await p[0].screenshot({ path: `${out}/N-coop-host.png` });
+    await h.picture(p[0], 'coop-host');
     await p[0].click('#frStart');
     await h.started(p);
-    h.ok(
-      'people are one team and computers the other',
-      (await h.each(p, () => __game.s.players.map((q) => q.team).join())).every((x) => x === '0,0,1,1,1'),
-    );
+    expect
+      .soft(
+        (await h.each(p, () => __game.s.players.map((q) => q.team).join())).every((x) => x === '0,0,1,1,1'),
+        'people are one team and computers the other',
+      )
+      .toBeTruthy();
     await h.bots(p);
     await h.leave(p[1]);
     await h.enter(p[1]);
     await h.back(p, 1);
-    h.ok('coming back to a team war', await p[1].evaluate(() => Sim.ally(__game.s, 0, 1)));
+    expect
+      .soft(await p[1].evaluate(() => Sim.ally(__game.s, 0, 1)), 'coming back to a team war')
+      .toBeTruthy();
     await h.insync(p, 12);
     await p[0].close();
     await p[1].waitForFunction(() => __game.s.players[0].ai, null, { timeout: 25000 });
-    h.ok('a computer that takes over stays on the team', await p[1].evaluate(() => Sim.ally(__game.s, 0, 1)));
+    expect
+      .soft(
+        await p[1].evaluate(() => Sim.ally(__game.s, 0, 1)),
+        'a computer that takes over stays on the team',
+      )
+      .toBeTruthy();
   },
   async war(h) {
     const p = await Promise.all(['Ana', 'Ben', 'Cy', 'Dee'].map((n) => h.page(n)));
@@ -805,249 +850,21 @@ const cases = {
     const w0 = await h.each(p, () => __wire.sent);
     await h.insync(p, 30, 40000);
     const w = await h.each(p, () => __wire);
-    h.ok(
-      'messages sent per player per second: ' +
-        w.map((x, i) => ((x.sent - w0[i]) / 30).toFixed(1)).join(', '),
-      true,
-    );
-    h.ok(
-      'messages fit: largest ' + Math.max(...w.map((x) => x.max)) + ' bytes',
-      w.every((x) => !x.over),
-    );
+    expect
+      .soft(
+        true,
+        'messages sent per player per second: ' +
+          w.map((x, i) => ((x.sent - w0[i]) / 30).toFixed(1)).join(', '),
+      )
+      .toBeTruthy();
+    expect
+      .soft(
+        w.every((x) => !x.over),
+        'messages fit: largest ' + Math.max(...w.map((x) => x.max)) + ' bytes',
+      )
+      .toBeTruthy();
   },
 };
-async function run(name) {
-  const b = await chromium.launch();
-  const errs = [];
-  const ok = (n, v) => {
-    console.log(v ? 'ok  ' : 'FAIL', name + ':', n);
-    if (!v) process.exitCode = 1;
-  };
-  const srv = relay ? null : await serve();
-  const home = relay ? relay + '/' : `http://localhost:${srv.address().port}/`;
-  const h = {
-    ok,
-    rooms: relay ? null : await rooms(),
-    each: (ps, f, x) => Promise.all(ps.map((p) => p.evaluate(f, x))),
-    async page(n, viewport) {
-      const p = await (await b.newContext({ viewport: { width: 760, height: 640 } })).newPage();
-      await p.addInitScript(slowly, FPS);
-      if (b.contexts().length > 1) {
-        await p.addInitScript(
-          () =>
-            location.protocol === 'about:' ||
-            localStorage.getItem('skirmish.prefs') ||
-            localStorage.setItem('skirmish.prefs', '{"sound":false}'),
-        );
-      }
-      /* one page with music is enough to hear */ if (!relay) p.net = await h.rooms.link(p);
-      if (viewport) await p.setViewportSize(viewport);
-      p.on('pageerror', (e) => errs.push(n + ' ' + e.stack.slice(0, 300)));
-      p.on('console', (m) => /drifted/.test(m.text()) && !h.mayDrift && errs.push(m.text()));
-      await p.goto(home);
-      await p.evaluate(() => {
-        self.__wire = Relay.stats;
-        self.__cut = Relay.cut;
-      });
-      await p.click('#friendsBtn');
-      await p.fill('#frName', n);
-      await p.click('#frBack');
-      return p;
-    },
-    async host(p) {
-      await p.click('#friendsBtn');
-      await p.click('#frHost:not([disabled])');
-      await p.waitForSelector('#frRoom:not([hidden])');
-      return p.textContent('#frShown');
-    },
-    async join(p, c) {
-      if (await p.isVisible('#friendsBtn')) await p.click('#friendsBtn');
-      await p.waitForFunction(() => Net.status === 'ready');
-      await p.fill('#frCode', c);
-      await p.click('#frGo');
-      await p.waitForSelector('#frRoom:not([hidden])', { timeout: 9000 });
-    },
-    started: (ps) =>
-      Promise.all(
-        ps.map((p) =>
-          p.waitForFunction(() => Net.phase === 'play' && __game.s.t > 1, null, { timeout: 12000 }),
-        ),
-      ),
-    async quick(ps, bots) {
-      const c = await h.host(ps[0]);
-      for (const p of ps.slice(1)) await h.join(p, c);
-      await ps[0].waitForFunction((n) => Net.view.seats.length === n, ps.length);
-      await ps[0].check('#frBot-' + bots);
-      await ps[0].waitForTimeout(150);
-      await ps[0].click('#frStart');
-      await h.started(ps);
-    },
-    // close the page, come back, and get the seat again
-    async leave(p) {
-      await p.goto('about:blank');
-      await p.goto(home);
-      await p.evaluate(() => {
-        self.__wire = Relay.stats;
-        self.__cut = Relay.cut;
-      });
-    },
-    enter: (p) => p.click('#rejoin'),
-    // the longest time, in ms, for which the war stood still on a screen, not counting mornings; and the lines that were shown
-    watch: (ps) =>
-      h.each(ps, () => {
-        clearInterval(self.__stop?.timer);
-        const S = (self.__stop = { most: 0 });
-        self.__said ||= [];
-        let t = -1;
-        let at = performance.now();
-        let was = at;
-        S.timer = setInterval(() => {
-          const n = performance.now();
-          const s = __game.s;
-          for (const l of document.querySelectorAll('#news p, #netNote:not([hidden])')) {
-            if (!__said.includes(l.textContent)) __said.push(l.textContent);
-          }
-          if (n - was > 400) at += n - was;
-          was = n;
-          if (s.t !== t || s.players.some((p) => !p.ai && p.alive && p.offer)) {
-            t = s.t;
-            at = n;
-          } else S.most = Math.max(S.most, n - at);
-        }, 40);
-      }),
-    async smooth(ps, what) {
-      const l = await h.each(ps, () => Math.round(__stop.most));
-      ok(
-        `${what} (longest stop ${l.join(', ')} ms)`,
-        l.every((x) => x < 1000),
-      );
-      await h.watch(ps);
-    },
-    async back(ps, i) {
-      const t0 = Date.now();
-      await Promise.all(
-        ps.map((q) =>
-          q.waitForFunction(
-            (i) =>
-              Net.phase === 'play' &&
-              !Net.debug.back &&
-              !Net.debug.gone.has(i) &&
-              !__game.s.players[i].ai &&
-              document.querySelector('#away').hidden &&
-              document.querySelector('#friends').hidden,
-            i,
-            { timeout: 30000 },
-          ),
-        ),
-      );
-      ok(`seat ${i} is theirs again after ${((Date.now() - t0) / 1000).toFixed(1)} s`, true);
-      await this.bots([ps[i]]);
-    },
-    // stand-in fingers: each page keeps ordering, building and choosing for its own colour
-    bots: (ps, ms = 600) =>
-      h.each(
-        ps,
-        (ms) => {
-          clearInterval(self.__fingers);
-          self.__fingers = setInterval(() => {
-            const s = __game.s;
-            const me = __game.me;
-            const p = s.players[me];
-            if (Net.phase !== 'play' || p.ai) return;
-            if (p.offer) return document.querySelector('#cards button:last-child')?.click();
-            const mine = s.troops.filter((t) => t.o === me);
-            const b = s.structs[(Math.random() * s.structs.length) | 0];
-            const h = s.structs.find((x) => x.o === me);
-            if (!h) return;
-            Net.send([
-              'go',
-              b.x,
-              b.y,
-              Math.random() < 0.3 ? '*' : Sim.pack(mine.filter(() => Math.random() < 0.6).map((t) => t.id)),
-            ]);
-            const a = Math.random() * 6.3;
-            const r = 180 + Math.random() * 90;
-            const x = h.x + Math.cos(a) * r;
-            const y = h.y + Math.sin(a) * r;
-            if (p.inv.barracks) Net.send(['put', 'barracks', x, y]);
-            if (p.inv.wall) Net.send(['wall', [[x, y, x + 40, y]]]);
-          }, ms);
-        },
-        ms,
-      ),
-    until: async (ps, t, cap) => {
-      await Promise.all(ps.map((p) => p.waitForFunction((t) => __game.s.t >= t, t, { timeout: cap * 1000 })));
-    },
-    async insync(ps, sec, cap = 25000) {
-      // record fingerprints on every page and compare the same turns
-      await h.each(ps, () => {
-        self.__log = {};
-        const f = Net.parts.Sim.mark;
-        const mark = (s) => {
-          const m = f(s);
-          __log[Net.debug.at] = m;
-          return m;
-        };
-        Net.parts.Sim = { ...Net.parts.Sim, mark };
-      });
-      await ps[0].waitForTimeout(Math.min(sec * 1000, cap));
-      const logs = await h.each(ps, () => __log);
-      const keys = Object.keys(logs[0]).filter((k) => logs.every((l) => l[k] !== undefined));
-      const lag = await h.each(ps, () => Net.debug.at);
-      ok(
-        `identical on every screen for ${keys.length} checks (turns ${lag.join('/')})`,
-        keys.length > 0 && keys.every((k) => logs.every((l) => l[k] === logs[0][k])),
-      );
-    },
-  };
-  try {
-    await cases[name](h);
-  } catch (e) {
-    ok(e.message.slice(0, 400), false);
-    for (const c of b.contexts()) {
-      for (const p of c.pages()) {
-        console.log(
-          '    ',
-          name,
-          await p
-            .evaluate(() => {
-              const D = Net.debug;
-              return JSON.stringify([
-                Net.phase,
-                D && {
-                  seat: D.seat,
-                  live: D.live,
-                  recv: D.recv,
-                  at: D.at,
-                  gone: [...D.gone],
-                  back: D.back,
-                  eras: D.eras,
-                  q: D.q.length,
-                  away: Net.away,
-                },
-              ]);
-            })
-            .catch(String),
-        );
-      }
-    }
-  }
-  ok('no script errors ' + errs.join(' | '), !errs.length);
-  await b.close();
-  srv?.close();
-}
-if (only) run(only);
-else {
-  if (!relay) await builtGame(); // once, for all the cases
-  const list = Object.keys(cases).filter((c) => !relay || !FAULTS.includes(c));
-  let n = 0;
-  const go = () => {
-    const c = list.shift();
-    if (!c) return;
-    cp.spawn(process.execPath, [import.meta.filename, out, c], { stdio: 'inherit' }).on('close', (x) => {
-      if (x) process.exitCode = 1;
-      go();
-    });
-  };
-  for (; n < 3; n++) go();
-}
+
+// These make the server or a phone network fail, which only room.ts can do.
+export const FAULTS = ['faults', 'restart', 'drift'];
