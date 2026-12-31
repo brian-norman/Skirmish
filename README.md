@@ -31,34 +31,34 @@ Every push to `main` goes live. To host a copy of your own, see [deploying](.cla
 | What makes a good war | [measuring](.claude/rules/measuring.md) |
 | What is kept in the anonymous statistics | [stats](.claude/rules/stats.md#what-is-kept) |
 
+Every area of the game is a file in `src/` with a folder of the same name behind it. The file is all that the others use, and its first lines say what is where in the folder. Types are in the folder's `types.ts`.
+
 | In `src/` | |
 | --- | --- |
-| `sim.ts` | The whole game as plain data. All balance numbers are in `RULES` at the top |
-| `sim/types.ts` | What everything in that data means, field by field, and the commands and events. Types only, as are those below |
-| `*/types.ts` | The same for the other parts, each in a folder named after its file |
-| `campaign/state.ts`, `protocol.ts` | What a mission keeps in the war; what pages and the server say to each other |
-| `seen.ts`, `marks.ts` | The war for those who only look at it; what is pointed out on the map |
-| `main/elements.ts` | Every element of the page that has an id |
-| `ai.ts` | The computer players |
-| `main.ts`, `render.ts` | Input, menus and saving; drawing |
+| `sim.ts` | The whole game as plain data. All balance numbers are in `sim/rules.ts`, and what everything means is in `sim/types.ts` |
+| `ai.ts` | The computer players: how clever, and each with a way of its own |
+| `campaign.ts`, `faces.ts` | The campaign, with a file for each mission, and its characters' faces |
+| `coach.ts`, `tutorial.ts` | The first war, the practice map |
+| `guide.ts` | The rules page. Its words are in `guide/pages.ts` |
+| `render.ts` | Drawing: the ground, the pieces and everything over them |
 | `songs.ts`, `music.ts` | The music as data; playing it, and every other sound |
-| `coach.ts`, `tutorial.ts`, `guide.ts` | The first war, the practice map, the rules page |
-| `campaign.ts`, `faces.ts` | The campaign, and its characters' faces |
-| `net.ts`, `relay-client.ts` | Online rooms |
+| `main.ts` | Starts the game. The page is in `main/`: input, menus, saving, one file for each thing on it |
+| `net.ts`, `relay-client.ts` | Online rooms: keeping in step, and the line to the server |
+| `protocol.ts` | What pages and the server say to each other |
 | `stats.ts` | Anonymous reports of how wars go |
+| `seen.ts`, `marks.ts` | The war for those who only look at it; what is pointed out on the map |
 | `debug.ts` | Lets the tests and the console reach the game |
 | `style.css` | How the page looks |
 
 | Elsewhere | |
 | --- | --- |
 | `worker/relay.ts` | The server: serves the game and connects online players |
-| `worker/war.ts` | The clock of an online war |
-| `worker/types.ts` | What the server keeps. Types only |
+| `worker/room.ts`, `worker/war.ts` | One online room, and the clock of its war |
 | `worker/stats.ts`, `worker/queries.sql` | Stores the reports, and questions to ask them |
 | `index.html` | The page |
 | `public/` | The logo, `icon.svg`. `favicon.ico` and `apple-touch-icon.png` are the copies that browsers and phones show |
-| `tools/build.js`, `vite.config.ts` | Make the game that goes online, in `dist/` |
+| `tools/build.ts`, `vite.config.ts` | Make the game that goes online, in `dist/` |
 | `test/`, `vitest.config.ts`, `playwright.config.ts` | The tests: rules and whole wars in Node, and the game in a browser |
 | `tools/lab/` | Instruments that measure how wars go, to judge a change by |
-| `tools/test-changed.js` | Runs the tests that a change can break |
-| `oxlint.config.ts`, `tools/lint-rules.js` | What the linter checks, and why |
+| `tools/test-changed.ts` | Runs the tests that a change can break |
+| `oxlint.config.ts`, `tools/lint-rules.ts` | What the linter checks, and why |
