@@ -1,7 +1,7 @@
 // Walls, and what is left of them.
 import { RULES } from '../../sim.ts';
-import { back } from '../maths.ts';
-import { age, rattle } from '../motion.ts';
+import { overshoot } from '../maths.ts';
+import { ageOf, rattles } from '../motion.ts';
 import type { Stage } from '../stage.ts';
 
 // Rubble: walls that will stand again at dawn unless somebody is in the way
@@ -45,10 +45,11 @@ export function drawWalls(stage: Stage) {
   const { now } = view;
   for (const pass of [0, 1]) {
     for (const w of s.walls) {
-      const u = view.calm ? 1 : Math.min(1, age(w, now) / 0.25);
+      const u = view.calm ? 1 : Math.min(1, ageOf(w, now) / 0.25);
       if (!on(w.x1, w.y1, 60)) continue;
-      const sh = rattle.has(w.id) ? Math.sin(now * 90 + w.id) * 1.8 : 0;
-      const k = (pass ? Math.max(0.06, w.hp / RULES.wall.hp) : 1) * (u < 1 ? Math.max(0.05, back(u)) : 1);
+      const sh = rattles.has(w.id) ? Math.sin(now * 90 + w.id) * 1.8 : 0;
+      const k =
+        (pass ? Math.max(0.06, w.hp / RULES.wall.hp) : 1) * (u < 1 ? Math.max(0.05, overshoot(u)) : 1);
       if (!pass && w.hp >= RULES.wall.hp) continue;
       const mx = (w.x1 + w.x2) / 2 + sh;
       const my = (w.y1 + w.y2) / 2 - sh;

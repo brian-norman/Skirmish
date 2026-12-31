@@ -5,7 +5,7 @@ import type { Seen, SeenWar } from '../seen.ts';
 import * as Sim from '../sim.ts';
 import type { Drop, DropKind, PlayerId, Struct, StructKind } from '../sim/types.ts';
 import { motion } from './motion.ts';
-import { color } from './palette.ts';
+import { ownerColour } from './palette.ts';
 import { PIECES } from './pieces/piece-looks.ts';
 import type { Frame, Palette, PieceName } from './types.ts';
 
@@ -39,7 +39,7 @@ export function setStage(g: CanvasRenderingContext2D, s: SeenWar, view: Frame, P
   const { cam, W, H } = view;
   const { z } = cam;
   // `C(view.me!)` below: only somebody who plays has troops in hand, orders, walls or marks, and `me` is null for nobody who plays
-  const C = (o: PlayerId) => color(s, o, P);
+  const C = (o: PlayerId) => ownerColour(s, o, P);
   // What it looks like. A crate that looks like any other keeps its own kind, which is not in PIECES. A mission's `look` names a piece, or nothing.
   const look = <Kind extends string>(b: (Seen<Struct> | Seen<Drop>) & { readonly k: Kind }) =>
     (Campaign.isMissionWar(s) && Campaign.look(s, b)) || b.k;

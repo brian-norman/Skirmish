@@ -2,7 +2,7 @@
 import type { Outline, Point } from '../../sim/types.ts';
 
 // An outline with its corners rounded off, for coasts and lakes.
-export function outline(g: CanvasRenderingContext2D, v: Outline) {
+export function traceShore(g: CanvasRenderingContext2D, v: Outline) {
   const n = v.length;
   const m = (i: number): Point => [
     (v[i % n][0] + v[(i + 1) % n][0]) / 2,
@@ -12,8 +12,8 @@ export function outline(g: CanvasRenderingContext2D, v: Outline) {
   for (let i = 1; i <= n; i++) g.quadraticCurveTo(...v[i % n], ...m(i));
   g.closePath();
 }
-export const trace = (g: CanvasRenderingContext2D, v: Outline) => {
-  if (v[0][0] === v[v.length - 1][0] && v[0][1] === v[v.length - 1][1]) return outline(g, v.slice(1));
+export const traceRiver = (g: CanvasRenderingContext2D, v: Outline) => {
+  if (v[0][0] === v[v.length - 1][0] && v[0][1] === v[v.length - 1][1]) return traceShore(g, v.slice(1));
   g.moveTo(...v[0]);
   for (let i = 1; i < v.length - 1; i++) {
     g.quadraticCurveTo(v[i][0], v[i][1], (v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2);

@@ -1,7 +1,7 @@
 // Words in a pill, for all that is written on the map.
 
 // Words in a pill, in the middle of (x, y). W: the width of the screen, for one that must not stick out of it, or 0
-export function label(
+export function drawLabel(
   g: CanvasRenderingContext2D,
   text: string,
   x: number,

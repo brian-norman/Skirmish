@@ -3,10 +3,10 @@ import type { SeenWar } from '../../seen.ts';
 import * as Sim from '../../sim.ts';
 import { RULES } from '../../sim.ts';
 import type { Lamp, Lights } from '../types.ts';
-import { TILE } from './tile-size.ts';
+import { TILE_SIZE } from './tile-size.ts';
 
 // Every lamp and every castle's reach, and a number (`seal`) that changes with them. near: the same number for what touches one tile
-export function lights(s: SeenWar): Lights {
+export function lightsOf(s: SeenWar): Lights {
   const all: Lamp[] = [];
   for (const b of s.structs) {
     if (b.o >= 0) all.push([b.x, b.y, RULES[b.k].attackRadius + 50, 0]);
@@ -24,7 +24,7 @@ export function lights(s: SeenWar): Lights {
     all,
     seal: sum(all),
     near(i, j, k) {
-      const t = TILE / k;
+      const t = TILE_SIZE / k;
       return sum(
         all.filter(
           ([x, y, r]) => x + r > i * t && x - r < (i + 1) * t && y + r > j * t && y - r < (j + 1) * t,

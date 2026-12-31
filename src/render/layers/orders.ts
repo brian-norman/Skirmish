@@ -1,7 +1,7 @@
 // What the player's hand does to the map: gathering troops, tapping, and the last order.
 import type { Point } from '../../sim/types.ts';
 import { TAU } from '../maths.ts';
-import { label } from '../pieces/label.ts';
+import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
 
 // Your last order: a streak from the troops to the spot, and a mark that stays until they get there
@@ -89,7 +89,7 @@ export function drawGatherRing(stage: Stage) {
     g.save();
     g.translate(q.sx, ly);
     g.scale(1.25 + pop, 1.25 + pop);
-    label(g, String(n), 0, 0, P.ink, P.land, 0);
+    drawLabel(g, String(n), 0, 0, P.ink, P.land, 0);
     g.restore();
   }
 }

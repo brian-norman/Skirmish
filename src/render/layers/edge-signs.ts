@@ -1,7 +1,7 @@
 // Signs at the edge of the screen for what goes on beyond it.
 import { TAU } from '../maths.ts';
-import { building } from '../pieces/buildings.ts';
-import { prize } from '../pieces/crates.ts';
+import { drawPiece } from '../pieces/piece.ts';
+import { drawContents } from '../pieces/crates.ts';
 import { PIECES } from '../pieces/piece-looks.ts';
 import type { Stage } from '../stage.ts';
 
@@ -27,7 +27,7 @@ export function drawCrateDirections(stage: Stage) {
       g.lineTo(ex + Math.cos(a + 0.6) * 19, ey + Math.sin(a + 0.6) * 19);
       g.lineTo(ex + Math.cos(a - 0.6) * 19, ey + Math.sin(a - 0.6) * 19);
       g.fill();
-      prize(g, d.k, ex, ey, 11, P.land);
+      drawContents(g, d.k, ex, ey, 11, P.land);
       if (d.capBy >= 0) {
         g.strokeStyle = C(d.capBy);
         g.lineWidth = 5;
@@ -60,7 +60,7 @@ export function drawAttackWarnings(stage: Stage) {
         g.moveTo(ex, ey);
         g.arc(ex, ey, 21, -TAU / 4, -TAU / 4 + TAU * b.cap);
         g.fill();
-        building(g, look(b), ex, ey, C(b.o), P, 0.42 / (PIECES[look(b)].size || 1));
+        drawPiece(g, look(b), ex, ey, C(b.o), P, 0.42 / (PIECES[look(b)].size || 1));
       }
     }
   }

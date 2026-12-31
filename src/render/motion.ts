@@ -9,11 +9,11 @@ export const motion = {
   firstSeen: new WeakMap<object, number>(), // when each thing was first seen
   hopAt: new WeakMap<object, number>(), // when each troop hops
 };
-export const lunge = new Map<TroopId, Lunge>();
-export const rattle = new Map<WallId, number>(); // when each wall was last struck
-export const beat = new Map<StructId, number>(); // when each building last trained a troop
+export const lunges = new Map<TroopId, Lunge>();
+export const rattles = new Map<WallId, number>(); // when each wall was last struck
+export const beats = new Map<StructId, number>(); // when each building last trained a troop
 // How long ago it was first seen. Now, if this is the first time.
-export const age = (o: object, now: number) => {
+export const ageOf = (o: object, now: number) => {
   let t = motion.firstSeen.get(o);
   if (t === undefined) motion.firstSeen.set(o, (t = now));
   return now - t;
@@ -25,9 +25,9 @@ export function hop(list: readonly Seen<Troop>[], now: number): void {
 // Forgets the lunges, rattles and beats that are over.
 export function forgetPastMoves(now: number) {
   for (const [m, d] of [
-    [lunge, 0.26],
-    [rattle, 0.16],
-    [beat, 0.3],
+    [lunges, 0.26],
+    [rattles, 0.16],
+    [beats, 0.3],
   ] as [Map<number, Lunge | number>, number][]) {
     for (const [k, v] of m) if (now - ((v as Lunge)[0] ?? v) > d) m.delete(k); // a plain moment has no [0]
   }

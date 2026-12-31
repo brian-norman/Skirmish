@@ -3,11 +3,17 @@ import type { SeenWar } from '../../seen.ts';
 import type { Circle } from '../../sim/types.ts';
 import { TAU } from '../maths.ts';
 import type { Box, Palette, Terrace } from '../types.ts';
-import { tint } from './countryside.ts';
-import { FIR, terraces, trees } from './landforms.ts';
+import { paintCountryside } from './countryside.ts';
+import { FIR_PARTS, reliefOf, treesOf } from './landforms.ts';
 
 // `box` is the part of the map to draw: what lies outside it is left out.
-export function land(g: CanvasRenderingContext2D, s: SeenWar, P: Palette, z: number, [x0, y0, x1, y1]: Box) {
+export function paintLand(
+  g: CanvasRenderingContext2D,
+  s: SeenWar,
+  P: Palette,
+  z: number,
+  [x0, y0, x1, y1]: Box,
+) {
   const near = z > 0.45;
   const by = <Spot extends readonly number[]>(l: Spot[], d: number) =>
     l.filter((q) => q[0] > x0 - d && q[0] < x1 + d && q[1] > y0 - d && q[1] < y1 + d);
@@ -17,9 +23,9 @@ export function land(g: CanvasRenderingContext2D, s: SeenWar, P: Palette, z: num
     g.moveTo(x + r, y);
     g.arc(x, y, r, 0, TAU);
   };
-  if (s.woods.length || s.hills.length || s.lakes.length) tint(g, s, P);
+  if (s.woods.length || s.hills.length || s.lakes.length) paintCountryside(g, s, P);
   if (s.hills.length) {
-    const { steps, tufts } = terraces(s.hills);
+    const { steps, tufts } = reliefOf(s.hills);
     steps.forEach((q, i) => {
       const rings = round(q.rings);
       if (!rings.length) return;
@@ -71,12 +77,12 @@ export function land(g: CanvasRenderingContext2D, s: SeenWar, P: Palette, z: num
   }
   const woods = round(s.woods);
   if (woods.length) {
-    const firs = by(trees(s.woods).all, 26);
-    const all = (part: keyof typeof FIR, c: string) => {
+    const firs = by(treesOf(s.woods).all, 26);
+    const all = (part: keyof typeof FIR_PARTS, c: string) => {
       g.fillStyle = c;
       g.beginPath();
       for (const [u, v, k] of firs) {
-        FIR[part].forEach(([a, b], i) =>
+        FIR_PARTS[part].forEach(([a, b], i) =>
           i ? g.lineTo(u + a * k, v + b * k) : g.moveTo(u + a * k, v + b * k),
         );
         g.closePath();

@@ -14,7 +14,7 @@ export const LINES: PlayerColour[] = [
   { name: 'Orange', c: '#f07d00', on: '#1d1d1b' },
   { name: 'Turquoise', c: '#14b0bd', on: '#1d1d1b' },
 ];
-export const DAY: Palette = {
+export const LIGHT_PALETTE: Palette = {
   land: '#f7f6f1',
   off: '#e6e4dc',
   water: '#b5d9e8',
@@ -40,7 +40,7 @@ export const DAY: Palette = {
   tuft: '#b0a263',
   shade: 0.1,
 };
-export const NIGHT: Palette = {
+export const DARK_PALETTE: Palette = {
   land: '#1c2226',
   off: '#12171a',
   water: '#28434f',
@@ -67,4 +67,5 @@ export const NIGHT: Palette = {
   shade: 0.3,
 };
 export const GOLD = '#ffd34d';
-export const color = (s: SeenWar, o: PlayerId, P: Palette) => (o < 0 ? P.none : LINES[s.players[o].color].c);
+export const ownerColour = (s: SeenWar, o: PlayerId, P: Palette) =>
+  o < 0 ? P.none : LINES[s.players[o].color].c;

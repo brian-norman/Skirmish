@@ -1,11 +1,11 @@
 // One frame: the ground, the light on it, and all layers in their order.
 import type { SeenWar } from '../seen.ts';
 import { RULES } from '../sim.ts';
-import { absorb, fx } from './effect-list.ts';
-import { reach } from './ground/castle-reach.ts';
-import { dusk } from './ground/darkness.ts';
-import { sky } from './ground/sky.ts';
-import { ground } from './ground/tiles.ts';
+import { takeInEvents, effects } from './effect-list.ts';
+import { drawCastleReach } from './ground/castle-reach.ts';
+import { layDarkness } from './ground/darkness.ts';
+import { skyOf } from './ground/sky.ts';
+import { layGround } from './ground/tiles.ts';
 import { drawAirstrikes } from './layers/airstrikes.ts';
 import { drawBuildings, drawBuildingShadows, drawRisingTower } from './layers/buildings.ts';
 import { drawAttackWarnings, drawCrateDirections } from './layers/edge-signs.ts';
@@ -13,44 +13,44 @@ import { drawEffects } from './layers/effects.ts';
 import { drawGhost, drawGhostRefusal } from './layers/ghost.ts';
 import { drawLastStands, drawMissionZone, drawTakeovers } from './layers/held-ground.ts';
 import { drawMarkNames, drawMarks } from './layers/marks.ts';
-import { drawNames, flags } from './layers/names.ts';
+import { drawNames, nameBearers } from './layers/names.ts';
 import { drawGatherRing, drawLastOrder, drawPings, drawTouch } from './layers/orders.ts';
 import { drawPracticeDuel } from './layers/practice-duel.ts';
 import { drawFallingCrates, drawSiegeCountdowns, drawSupplyDrops } from './layers/supplies.ts';
 import { drawTroops } from './layers/troops.ts';
 import { drawMateWalls, drawRubble, drawWalls } from './layers/walls.ts';
-import { beat, forgetPastMoves, lunge, motion, rattle } from './motion.ts';
-import { DAY, NIGHT } from './palette.ts';
+import { beats, forgetPastMoves, lunges, motion, rattles } from './motion.ts';
+import { LIGHT_PALETTE, DARK_PALETTE } from './palette.ts';
 import { setStage } from './stage.ts';
 import type { Flash, Frame } from './types.ts';
 
-let was = 0; // when the last frame was
+let lastFrameAt = 0; // when the last frame was
 /** Draws one frame: the war `s` as `view` has it, and everything the player has in hand. Takes in the events of `s.ev`, so call it once for each. */
 export function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void {
-  const P = view.night ? NIGHT : DAY;
+  const P = view.night ? DARK_PALETTE : LIGHT_PALETTE;
   const { cam, W, H, dpr, now } = view;
   const z = cam.z;
-  absorb(s, view);
-  motion.shake *= Math.exp(-Math.min(0.1, now - was) * 5.5);
-  was = now;
+  takeInEvents(s, view);
+  motion.shake *= Math.exp(-Math.min(0.1, now - lastFrameAt) * 5.5);
+  lastFrameAt = now;
   if (motion.shake < 0.2) motion.shake = 0;
   const jx = motion.shake * Math.sin(now * 61);
   const jy = motion.shake * Math.sin(now * 47 + 2);
-  const { night, red, soon } = sky(s);
+  const { night, red, soon } = skyOf(s);
   const flashes: Flash[] = night
-    ? fx
+    ? effects
         .filter((e) => e.k === 'boom' && now - e.t < e.d)
         .map((e): Flash => [e.x, e.y, RULES.strike.r * 4 * (1 - (now - e.t) / e.d)])
     : [];
-  const lit = ground(g, s, view, P, jx, jy, { night, soon }, flashes);
+  const lit = layGround(g, s, view, P, jx, jy, { night, soon }, flashes);
   g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z + jx), dpr * (H / 2 - cam.y * z + jy));
   g.lineCap = 'round';
   g.lineJoin = 'round';
   const stage = setStage(g, s, view, P);
   const { halfWidth: mx, halfHeight: my } = stage;
   if (!lit) {
-    reach(g, s, view, P, [cam.x - mx, cam.y - my, cam.x + mx, cam.y + my]);
-    if (night) dusk(g, s, view, night, flashes);
+    drawCastleReach(g, s, view, P, [cam.x - mx, cam.y - my, cam.x + mx, cam.y + my]);
+    if (night) layDarkness(g, s, view, night, flashes);
   }
   if (red) {
     g.globalAlpha = red * (view.night ? 0.13 * (1 - 0.62 * night) : 0.25 * (1 - 0.386 * night));
@@ -93,12 +93,12 @@ export function draw(g: CanvasRenderingContext2D, s: SeenWar, view: Frame): void
 }
 /** Forgets every effect and little movement, for another war. */
 export function clear(): void {
-  fx.length = 0;
+  effects.length = 0;
   motion.shake = 0;
   motion.firstSeen = new WeakMap();
   motion.hopAt = new WeakMap();
-  lunge.clear();
-  rattle.clear();
-  beat.clear();
-  flags.clear();
+  lunges.clear();
+  rattles.clear();
+  beats.clear();
+  nameBearers.clear();
 }

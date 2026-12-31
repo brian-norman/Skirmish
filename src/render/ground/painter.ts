@@ -4,13 +4,13 @@ import * as Sim from '../../sim.ts';
 import { RULES } from '../../sim.ts';
 import type { Outline } from '../../sim/types.ts';
 import type { Box, Palette } from '../types.ts';
-import { bridge } from './bridge.ts';
-import { land } from './land.ts';
-import { outline, trace } from './outlines.ts';
-import { sheet } from './scratch.ts';
-import { ripples, seams } from './water.ts';
+import { paintBridge } from './bridge.ts';
+import { paintLand } from './land.ts';
+import { traceShore, traceRiver } from './outlines.ts';
+import { landSheet } from './scratch.ts';
+import { paintRipples, paintLakeSeams } from './water.ts';
 
-export function paint(
+export function paintGround(
   c: HTMLCanvasElement,
   s: SeenWar,
   P: Palette,
@@ -34,12 +34,12 @@ export function paint(
   const plain = (g: CanvasRenderingContext2D) => g.setTransform(1, 0, 0, 1, 0, 0);
   const edge = (g: CanvasRenderingContext2D) => {
     g.beginPath();
-    s.coast.length ? outline(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46);
+    s.coast.length ? traceShore(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46);
   };
   const stream = (g: CanvasRenderingContext2D, c: string, n: number) => {
     if (!s.river.length) return;
     g.beginPath();
-    trace(g, s.river);
+    traceRiver(g, s.river);
     g.strokeStyle = c;
     g.lineWidth = RULES.river.width * n;
     g.lineCap = 'butt';
@@ -48,7 +48,7 @@ export function paint(
   };
   const lakes = (g: CanvasRenderingContext2D) => {
     g.beginPath();
-    for (const l of s.lakes) outline(g, l);
+    for (const l of s.lakes) traceShore(g, l);
   };
   // Most pieces are nothing but land, or nothing but what lies round it, and are done with far less work
   const X = (ox + w / 2) / k;
@@ -77,7 +77,7 @@ export function paint(
     g.fillStyle = P.land;
     g.fillRect(0, 0, w, h);
     world(g);
-    land(g, s, P, z, box);
+    paintLand(g, s, P, z, box);
     return;
   }
   g.fillStyle = s.coast.length ? P.water : P.off;
@@ -106,24 +106,24 @@ export function paint(
     g.strokeStyle = P.shoal;
     g.lineWidth = 34;
     g.stroke();
-    seams(g, s, P);
+    paintLakeSeams(g, s, P);
     g.restore();
     stream(g, P.water, s.wade! < RULES.troop.wade ? 1.2 : 0.5);
   }
   if (near) {
     g.strokeStyle = P.foam;
     g.lineWidth = 2.4;
-    ripples(g, s, ...box);
+    paintRipples(g, s, ...box);
   }
   if (out) {
     g.restore();
     return;
   }
-  if (sheet.width !== W || sheet.height !== H) {
-    sheet.width = W;
-    sheet.height = H;
+  if (landSheet.width !== W || landSheet.height !== H) {
+    landSheet.width = W;
+    landSheet.height = H;
   }
-  const q = sheet.getContext('2d')!;
+  const q = landSheet.getContext('2d')!;
   const only = (m: GlobalCompositeOperation) => {
     q.globalCompositeOperation = m;
   };
@@ -148,7 +148,7 @@ export function paint(
     q.fillStyle = c;
     q.fillRect(0, 0, W, H);
   };
-  const lay = (dx: number, dy: number) => g.drawImage(sheet, dx - pad, dy - pad);
+  const lay = (dx: number, dy: number) => g.drawImage(landSheet, dx - pad, dy - pad);
   const px = (n: number) => Math.max(1, Math.round(n * k));
   plain(g);
   if (s.coast.length || s.river.length || s.lakes.length) {
@@ -170,12 +170,14 @@ export function paint(
   dye(P.land);
   only('source-atop');
   world(q, pad);
-  land(q, s, P, z, box);
+  paintLand(q, s, P, z, box);
   only('source-over');
   lay(0, 0);
   world(g);
   for (const b of s.bridges) {
-    if (b[0] > box[0] - 90 && b[0] < box[2] + 90 && b[1] > box[1] - 90 && b[1] < box[3] + 90) bridge(g, b, P);
+    if (b[0] > box[0] - 90 && b[0] < box[2] + 90 && b[1] > box[1] - 90 && b[1] < box[3] + 90) {
+      paintBridge(g, b, P);
+    }
   }
   g.restore();
 }

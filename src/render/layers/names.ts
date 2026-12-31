@@ -2,12 +2,12 @@
 import { RULES } from '../../sim.ts';
 import type { PlayerId, TroopId } from '../../sim/types.ts';
 import { LINES } from '../palette.ts';
-import { label } from '../pieces/label.ts';
+import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
-import type { Dot } from '../types.ts';
+import type { ShownTroop } from '../types.ts';
 
 // Online, people's names in their colours: on their bases, or on their troops when no base of theirs is in sight. Computers have none.
-export function drawNames(stage: Stage, sides: Dot[][]) {
+export function drawNames(stage: Stage, sides: ShownTroop[][]) {
   const { g, s, view, isOnScreen: on, screenX: sx, screenY: sy } = stage;
   const { W } = view;
   const { z } = view.cam;
@@ -21,13 +21,13 @@ export function drawNames(stage: Stage, sides: Dot[][]) {
         g.save();
         g.translate(x, y);
         g.scale(k, k);
-        label(g, name, 0, 0, LINES[p.color].c, LINES[p.color].on, 0);
+        drawLabel(g, name, 0, 0, LINES[p.color].c, LINES[p.color].on, 0);
         g.restore();
       };
       for (const b of homes) at(sx(b.x), sy(b.y + RULES.base.r + 8) + 16 * k);
       const q = homes.length
         ? null
-        : bearer(
+        : nameBearerOf(
             p.id,
             sides[p.id].filter((q) => on(q.x, q.y, 0)),
           );
@@ -36,11 +36,11 @@ export function drawNames(stage: Stage, sides: Dot[][]) {
   }
 }
 // Which of a rival's troops carries their name: one with many others round it, and the same one for as long as it is in sight, so that the name does not jump about
-export const flags = new Map<PlayerId, TroopId>();
-function bearer(o: PlayerId, list: Dot[]): Dot | null {
-  const old = list.find((q) => q.t.id === flags.get(o));
+export const nameBearers = new Map<PlayerId, TroopId>();
+function nameBearerOf(o: PlayerId, list: ShownTroop[]): ShownTroop | null {
+  const old = list.find((q) => q.t.id === nameBearers.get(o));
   if (old) return old;
-  let best: Dot | null = null;
+  let best: ShownTroop | null = null;
   let most = -1;
   for (let i = 0, step = Math.ceil(list.length / 24); i < list.length; i += step) {
     const a = list[i];
@@ -51,7 +51,7 @@ function bearer(o: PlayerId, list: Dot[]): Dot | null {
       best = a;
     }
   }
-  if (best) flags.set(o, best.t.id);
-  else flags.delete(o);
+  if (best) nameBearers.set(o, best.t.id);
+  else nameBearers.delete(o);
   return best;
 }

@@ -1,24 +1,24 @@
 // The soft colours of the country round forests, ponds and hills.
 import type { SeenWar } from '../../seen.ts';
 import type { Circle } from '../../sim/types.ts';
-import type { Halo, Palette, Regions } from '../types.ts';
+import type { Halo, Palette, Countryside } from '../types.ts';
 
 // The country round about takes after what is in it: greener towards forests and ponds, drier towards hills, so that regions can be told apart from far off.
 // Soft and pale, so that the edges that matter stay the ones you see. Being so soft, it is worked out once, small, and stretched: gradients in every tile are slow,
 // and the browser's own are speckled, which shows when stretched.
-let regions: Regions | null = null;
-const SOFT = 8;
-export function tint(g: CanvasRenderingContext2D, s: SeenWar, P: Palette) {
+let lastCountryside: Countryside | null = null;
+const COUNTRYSIDE_CELL = 8;
+export function paintCountryside(g: CanvasRenderingContext2D, s: SeenWar, P: Palette) {
   const of = [P, s.woods, s.hills, s.lakes, s.woods.length, s.hills.length, s.lakes.length];
-  if (!regions || of.some((v, i) => v !== regions!.of[i])) {
+  if (!lastCountryside || of.some((v, i) => v !== lastCountryside!.of[i])) {
     const c = document.createElement('canvas');
-    const w = (c.width = Math.ceil(s.w / SOFT));
-    const h = (c.height = Math.ceil(s.h / SOFT));
+    const w = (c.width = Math.ceil(s.w / COUNTRYSIDE_CELL));
+    const h = (c.height = Math.ceil(s.h / COUNTRYSIDE_CELL));
     const q = c.getContext('2d', { alpha: false })!;
     const pic = q.createImageData(w, h);
     const moss = new Float32Array(w * h);
     const heath = new Float32Array(w * h);
-    regions = { of, c };
+    lastCountryside = { of, c };
     const ponds = s.lakes
       .map((l): Circle => {
         const xs = l.map((p) => p[0]);
@@ -35,10 +35,18 @@ export function tint(g: CanvasRenderingContext2D, s: SeenWar, P: Palette) {
       ...ponds.map(([x, y, r]): Halo => [x, y, r + 190, moss]),
       ...s.hills.map(([x, y, r]): Halo => [x, y, r + 180, heath]),
     ]) {
-      for (let i = Math.max(0, Math.floor((x - r) / SOFT)); i < Math.min(w, (x + r) / SOFT); i++) {
-        for (let j = Math.max(0, Math.floor((y - r) / SOFT)); j < Math.min(h, (y + r) / SOFT); j++) {
-          const u = (i + 0.5) * SOFT - x;
-          const v = (j + 0.5) * SOFT - y;
+      for (
+        let i = Math.max(0, Math.floor((x - r) / COUNTRYSIDE_CELL));
+        i < Math.min(w, (x + r) / COUNTRYSIDE_CELL);
+        i++
+      ) {
+        for (
+          let j = Math.max(0, Math.floor((y - r) / COUNTRYSIDE_CELL));
+          j < Math.min(h, (y + r) / COUNTRYSIDE_CELL);
+          j++
+        ) {
+          const u = (i + 0.5) * COUNTRYSIDE_CELL - x;
+          const v = (j + 0.5) * COUNTRYSIDE_CELL - y;
           const d = 1 - (u * u + v * v) / (r * r);
           if (d > 0) on[j * w + i] += 0.12 * d * d;
         }
@@ -58,5 +66,11 @@ export function tint(g: CanvasRenderingContext2D, s: SeenWar, P: Palette) {
     } // however much there is, never as strong as the thing itself
     q.putImageData(pic, 0, 0);
   }
-  g.drawImage(regions!.c, 0, 0, regions!.c.width * SOFT, regions!.c.height * SOFT);
+  g.drawImage(
+    lastCountryside!.c,
+    0,
+    0,
+    lastCountryside!.c.width * COUNTRYSIDE_CELL,
+    lastCountryside!.c.height * COUNTRYSIDE_CELL,
+  );
 }

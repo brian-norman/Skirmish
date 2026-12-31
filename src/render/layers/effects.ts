@@ -1,11 +1,11 @@
 // What fades on the map: dice, explosions, rings and bits that fly off. effect-list.ts keeps them.
 import { RULES } from '../../sim.ts';
-import { fx } from '../effect-list.ts';
+import { effects } from '../effect-list.ts';
 import { TAU } from '../maths.ts';
 import { GOLD, LINES } from '../palette.ts';
-import { PRIZE } from '../pieces/crates.ts';
-import { die } from '../pieces/dice.ts';
-import { label } from '../pieces/label.ts';
+import { CRATE_NAMES } from '../pieces/crates.ts';
+import { drawDie } from '../pieces/dice.ts';
+import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
 
 // Effects
@@ -14,11 +14,11 @@ export function drawEffects(stage: Stage) {
   const { now } = view;
   const { z } = view.cam;
   let dice = 0;
-  for (let i = fx.length - 1; i >= 0; i--) {
-    const e = fx[i];
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const e = effects[i];
     const u = (now - e.t) / e.d;
     if (u >= 1 || u < 0) {
-      fx.splice(i, 1);
+      effects.splice(i, 1);
       continue;
     }
     if ((e.k === 'duel' || e.k === 'die' || e.k === 'hit' || e.k === 'turn') && !on(e.x, e.y, 50)) continue;
@@ -64,7 +64,7 @@ export function drawEffects(stage: Stage) {
           g.fill();
           g.stroke();
         }
-        die(g, 0, 0, d[1], L.c, L.on);
+        drawDie(g, 0, 0, d[1], L.c, L.on);
         g.restore();
       });
       g.globalAlpha = fade;
@@ -123,7 +123,7 @@ export function drawEffects(stage: Stage) {
       g.save();
       g.translate(e.x, e.y - 24 - h);
       g.scale(1 / Math.min(1, z), 1 / Math.min(1, z));
-      label(g, PRIZE[e.kind], 0, 0, K.c, K.on, 0);
+      drawLabel(g, CRATE_NAMES[e.kind], 0, 0, K.c, K.on, 0);
       g.restore();
     } else if (e.k === 'out') {
       const q = 1 - (1 - u) ** 2;

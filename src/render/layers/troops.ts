@@ -1,30 +1,30 @@
 // Troops.
 import * as Sim from '../../sim.ts';
-import { back, TAU } from '../maths.ts';
-import { age, lunge, motion } from '../motion.ts';
+import { overshoot, TAU } from '../maths.ts';
+import { ageOf, lunges, motion } from '../motion.ts';
 import { GOLD } from '../palette.ts';
 import type { Stage } from '../stage.ts';
-import type { Dot } from '../types.ts';
+import type { ShownTroop } from '../types.ts';
 
 // Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
 // Rivals in a forest are left out until one of ours is close. Someone watching, or already beaten, sees everything.
-export function drawTroops(stage: Stage): Dot[][] {
+export function drawTroops(stage: Stage): ShownTroop[][] {
   const { g, s, view, palette: P, colourOf: C, isOnScreen: on, isMate: mate } = stage;
   const { now } = view;
   const { z } = view.cam;
   const spy = view.me !== null && s.over === null && s.players[view.me].alive;
   const L = view.lerp;
-  const sides = s.players.map((): Dot[] => []);
-  const troops: Dot[] = [];
+  const sides = s.players.map((): ShownTroop[] => []);
+  const troops: ShownTroop[] = [];
   for (const t of s.troops) {
     let x = t.px + (t.x - t.px) * L;
     let y = t.py + (t.y - t.py) * L;
     if (!on(x, y, 30)) {
-      age(t, now);
+      ageOf(t, now);
       continue;
     }
     if (spy && Sim.hidden(s, t, view.me)) continue;
-    const l = lunge.size && lunge.get(t.id);
+    const l = lunges.size && lunges.get(t.id);
     if (l) {
       const u = (now - l[0]) / 0.26;
       const push = u < 0.35 ? (6 * u) / 0.35 : (6 * (1 - u)) / 0.65;
@@ -33,17 +33,17 @@ export function drawTroops(stage: Stage): Dot[][] {
     }
     let r = 1;
     if (!view.calm) {
-      const a = age(t, now);
+      const a = ageOf(t, now);
       const h = now - (motion.hopAt.get(t) ?? -9);
       r =
-        (a < 0.28 ? Math.max(0.05, back(a / 0.28)) : 1) *
+        (a < 0.28 ? Math.max(0.05, overshoot(a / 0.28)) : 1) *
         (h > 0 && h < 0.24 ? 1 + 0.38 * Math.sin((h / 0.24) * Math.PI) : 1);
     }
     const q = { t, x, y, r };
     troops.push(q);
     sides[t.o].push(q);
   }
-  const discs = (list: Dot[], r: number, c: string) => {
+  const discs = (list: ShownTroop[], r: number, c: string) => {
     g.fillStyle = c;
     for (const q of list) {
       g.beginPath();

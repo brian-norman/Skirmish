@@ -3,13 +3,13 @@ import type { SeenWar } from '../../seen.ts';
 import * as Sim from '../../sim.ts';
 import { RULES } from '../../sim.ts';
 import { TAU } from '../maths.ts';
-import { color } from '../palette.ts';
+import { ownerColour } from '../palette.ts';
 import type { Box, Frame, Palette } from '../types.ts';
-import { outline } from './outlines.ts';
+import { traceShore } from './outlines.ts';
 
-const shoreside = new WeakMap<object, boolean>(); // castles whose reach ends at the shore
+const reachesShore = new WeakMap<object, boolean>(); // castles whose reach ends at the shore
 // Castle reach, on land only. Cutting it off at the shore is slow, so only where it gets there
-export function reach(
+export function drawCastleReach(
   g: CanvasRenderingContext2D,
   s: SeenWar,
   view: Frame,
@@ -19,10 +19,10 @@ export function reach(
   const R = RULES.castle.aura;
   for (const b of s.structs) {
     if (b.k === 'castle' && b.x + R > x0 && b.x - R < x1 && b.y + R > y0 && b.y - R < y1) {
-      let cut = shoreside.get(b);
+      let cut = reachesShore.get(b);
       if (cut === undefined) {
         const d = R + 30;
-        shoreside.set(
+        reachesShore.set(
           b,
           (cut = s.coast.length
             ? Sim.shoreDist(s, b.x, b.y) < d
@@ -32,13 +32,13 @@ export function reach(
       if (cut) {
         g.save();
         g.beginPath();
-        s.coast.length ? outline(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46);
+        s.coast.length ? traceShore(g, s.coast) : g.roundRect(0, 0, s.w, s.h, 46);
         g.clip();
       }
       g.beginPath();
       g.arc(b.x, b.y, R, 0, TAU);
       g.globalAlpha = view.night ? 0.16 : 0.1;
-      g.fillStyle = color(s, b.o, P);
+      g.fillStyle = ownerColour(s, b.o, P);
       g.fill();
       g.globalAlpha = 1;
       if (cut) g.restore();

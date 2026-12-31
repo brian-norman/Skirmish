@@ -2,10 +2,10 @@
 import type { Site } from '../../campaign/types.ts';
 import { GOLD } from '../palette.ts';
 import type { Palette, PieceName } from '../types.ts';
-import { INKED } from './inked-pieces.ts';
+import { PIECE_PATHS } from './inked-pieces.ts';
 import { PIECES } from './piece-looks.ts';
 
-export function crown(g: CanvasRenderingContext2D, x: number, y: number, r: number, P: Palette) {
+export function drawCrown(g: CanvasRenderingContext2D, x: number, y: number, r: number, P: Palette) {
   // gold, so it reads on every colour
   g.save();
   g.translate(x, y);
@@ -27,7 +27,7 @@ export function crown(g: CanvasRenderingContext2D, x: number, y: number, r: numb
   g.fill();
   g.restore();
 }
-export function building(
+export function drawPiece(
   g: CanvasRenderingContext2D,
   k: PieceName,
   x: number,
@@ -36,7 +36,7 @@ export function building(
   P: Palette,
   scale = 1,
 ) {
-  const { body, gap, line } = INKED[k];
+  const { body, gap, line } = PIECE_PATHS[k];
   const n = PIECES[k].size || 1;
   scale *= n; // bigger, with ink as thick as everyone's
   g.save();
@@ -55,7 +55,12 @@ export function building(
   g.restore();
 }
 // A tower going up inside its scaffolding. k: how much of it stands
-export function site(g: CanvasRenderingContext2D, { at: [x, y], k }: Site, fill: string, P: Palette) {
+export function drawTowerInScaffolding(
+  g: CanvasRenderingContext2D,
+  { at: [x, y], k }: Site,
+  fill: string,
+  P: Palette,
+) {
   const { size } = PIECES.tower as { size: number }; // it has one
   const top = 22 - 47 * k;
   g.save();
@@ -67,7 +72,7 @@ export function site(g: CanvasRenderingContext2D, { at: [x, y], k }: Site, fill:
   g.beginPath();
   g.rect(-30, top, 60, 60);
   g.clip();
-  building(g, 'tower', 0, 0, fill, P, 1 / size);
+  drawPiece(g, 'tower', 0, 0, fill, P, 1 / size);
   g.restore();
   g.lineWidth = 2;
   g.beginPath();

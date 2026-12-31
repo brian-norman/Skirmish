@@ -3,11 +3,18 @@ import type { DropKind } from '../../sim/types.ts';
 import { TAU } from '../maths.ts';
 import { GOLD } from '../palette.ts';
 import type { CrateLook, Palette, Picture } from '../types.ts';
-import { INKED } from './inked-pieces.ts';
+import { PIECE_PATHS } from './inked-pieces.ts';
 import { PIECES } from './piece-looks.ts';
 
 // What is in a crate, as a small picture. `aim` marks where an airstrike will land.
-export function prize(g: CanvasRenderingContext2D, k: Picture, x: number, y: number, r: number, c: string) {
+export function drawContents(
+  g: CanvasRenderingContext2D,
+  k: Picture,
+  x: number,
+  y: number,
+  r: number,
+  c: string,
+) {
   g.save();
   g.translate(x, y);
   g.scale(r / 10, r / 10);
@@ -29,8 +36,8 @@ export function prize(g: CanvasRenderingContext2D, k: Picture, x: number, y: num
     g.rotate((PIECES.strike.turn! * Math.PI) / 180);
     g.scale(0.4, 0.4);
     g.lineWidth = 3;
-    g.fill(INKED.strike.body);
-    g.stroke(INKED.strike.body);
+    g.fill(PIECE_PATHS.strike.body);
+    g.stroke(PIECE_PATHS.strike.body);
   } else if (k === 'aim') {
     g.arc(0, 0, 5, 0, TAU);
     for (const [i, j] of [
@@ -96,10 +103,10 @@ export const contents = (k: Picture): HTMLCanvasElement => {
   const c = document.createElement('canvas');
   const g = c.getContext('2d')!;
   c.width = c.height = 96;
-  prize(g, k, 48, 48, 30, '#1d1d1b');
+  drawContents(g, k, 48, 48, 30, '#1d1d1b');
   return c;
 };
-export function crate(
+export function drawCrate(
   g: CanvasRenderingContext2D,
   d: CrateLook,
   x: number,
@@ -109,7 +116,7 @@ export function crate(
 ) {
   // up: 1 high in the air, 0 on the ground
   if (d.k === 'wagon' && !d.box) {
-    crate(g, { k: 'reinforce', box: true }, x, y - 5, P, up);
+    drawCrate(g, { k: 'reinforce', box: true }, x, y - 5, P, up);
     g.fillStyle = P.paper;
     g.strokeStyle = P.ink;
     g.lineWidth = 4.5;
@@ -126,7 +133,7 @@ export function crate(
     g.save();
     g.translate(x, y);
     g.scale(1.75, 1.75);
-    crate(g, { k: d.k, grown: true }, 0, 0, P, up);
+    drawCrate(g, { k: d.k, grown: true }, 0, 0, P, up);
     g.restore();
     return;
   }
@@ -166,9 +173,9 @@ export function crate(
   g.roundRect(x - 15, y - 15, 30, 30, 5);
   g.fill();
   g.stroke();
-  prize(g, d.k, x, y, 9, d.k === 'siege' ? '#1d1d1b' : P.ink);
+  drawContents(g, d.k, x, y, 9, d.k === 'siege' ? '#1d1d1b' : P.ink);
 }
-export const PRIZE: Record<DropKind, string> = {
+export const CRATE_NAMES: Record<DropKind, string> = {
   wagon: 'Wagon home',
   siege: 'Siege power',
   reinforce: 'Reinforcements',

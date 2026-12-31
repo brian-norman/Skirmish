@@ -1,31 +1,31 @@
 // The ground on the screen: which tiles there are, when each is painted, and where it goes. All painted ground is kept here.
 import type { SeenWar } from '../../seen.ts';
 import type { Point } from '../../sim/types.ts';
-import type { Flash, Frame, Lights, Palette, Scene, Sky, Tiles } from '../types.ts';
-import { reach } from './castle-reach.ts';
-import { stamp } from './darkness.ts';
-import { lights } from './lights.ts';
-import { paint } from './painter.ts';
-import { flare, HOLE, LAMP } from './scratch.ts';
-import { TILE } from './tile-size.ts';
+import type { Flash, Frame, Lights, Palette, PaintedGround, Sky, Tiles } from '../types.ts';
+import { drawCastleReach } from './castle-reach.ts';
+import { paintNightTile } from './darkness.ts';
+import { lightsOf } from './lights.ts';
+import { paintGround } from './painter.ts';
+import { flashCanvas, LIGHT_HOLE, LAMP_GLOW } from './scratch.ts';
+import { TILE_SIZE } from './tile-size.ts';
 
-let scene: Scene | null = null;
-const spare: HTMLCanvasElement[] = []; // tiles to be used again
-const save = (c?: HTMLCanvasElement) => {
-  if (c && spare.length < 64) spare.push(c);
+let painted: PaintedGround | null = null;
+const spareCanvases: HTMLCanvasElement[] = []; // tiles to be used again
+const keepCanvas = (c?: HTMLCanvasElement) => {
+  if (c && spareCanvases.length < 64) spareCanvases.push(c);
 };
-const douse = (set: Tiles) => {
-  for (const l of set.lit.values()) save(l.c);
+const dropNightTiles = (set: Tiles) => {
+  for (const l of set.lit.values()) keepCanvas(l.c);
   set.lit.clear();
 };
-const drop = (set?: Tiles | null) => {
+const dropTiles = (set?: Tiles | null) => {
   if (set) {
-    for (const c of set.tiles.values()) save(c);
-    douse(set);
+    for (const c of set.tiles.values()) keepCanvas(c);
+    dropNightTiles(set);
   }
 };
 // Lays the ground on the screen, shaken by (jx, jy) pixels. True when night and castle reach are on it already.
-export function ground(
+export function layGround(
   g: CanvasRenderingContext2D,
   s: SeenWar,
   view: Frame,
@@ -63,7 +63,7 @@ export function ground(
   const w = W * dpr;
   const h = H * dpr;
   const edge = 20 * dpr;
-  const afresh = !scene || of.some((v, i) => v !== scene!.of[i]);
+  const afresh = !painted || of.some((v, i) => v !== painted!.of[i]);
   const set = (): Tiles => ({ k, z, tiles: new Map(), lit: new Map() });
   const key = (i: number, j: number) => i * 4096 + j;
   const canvas = (w: number, h: number) => {
@@ -79,15 +79,15 @@ export function ground(
       Math.sqrt(Math.max(2.5e6, Math.min(5e6, w * h)) / ((s.w + far * 2) * (s.h + far * 2))),
     );
     const c = canvas(Math.ceil((s.w + far * 2) * q), Math.ceil((s.h + far * 2) * q));
-    paint(c, s, P, -far * q, -far * q, q, z);
-    drop(scene?.tiles);
-    drop(scene?.last);
-    scene = { of, wide: { c, q, far }, tiles: set(), last: null, z, moved: now };
+    paintGround(c, s, P, -far * q, -far * q, q, z);
+    dropTiles(painted?.tiles);
+    dropTiles(painted?.last);
+    painted = { of, wide: { c, q, far }, tiles: set(), last: null, z, moved: now };
   }
   // From here on there is a scene
-  if (scene!.z !== z) {
-    scene!.z = z;
-    scene!.moved = now;
+  if (painted!.z !== z) {
+    painted!.z = z;
+    painted!.moved = now;
   }
   // The tiles of a set on the screen, or up to `more` pixels beyond it, and which of them are still to be painted
   const seen = (t: Tiles, more: number) => {
@@ -97,10 +97,10 @@ export function ground(
     const X = x * t.k;
     const Y = y * t.k;
     return [
-      Math.floor((X - a) / TILE),
-      Math.floor((Y - b) / TILE),
-      Math.ceil((X + a) / TILE),
-      Math.ceil((Y + b) / TILE),
+      Math.floor((X - a) / TILE_SIZE),
+      Math.floor((Y - b) / TILE_SIZE),
+      Math.ceil((X + a) / TILE_SIZE),
+      Math.ceil((Y + b) / TILE_SIZE),
     ];
   };
   const wants = (t: Tiles, more = edge) => {
@@ -109,62 +109,62 @@ export function ground(
     for (let i = a; i < c; i++) for (let j = b; j < d; j++) if (!t.tiles.has(key(i, j))) out.push([i, j]);
     return out;
   };
-  const f = k / scene!.tiles.k;
-  const rest = now - scene!.moved >= 0.15;
-  if (f !== 1 && (rest || (f > 1.6 && !wants(scene!.tiles).length))) {
-    if (!scene!.last || !wants(scene!.tiles).length) {
-      drop(scene!.last);
-      scene!.last = scene!.tiles;
-    } else drop(scene!.tiles);
-    scene!.tiles = set();
+  const f = k / painted!.tiles.k;
+  const rest = now - painted!.moved >= 0.15;
+  if (f !== 1 && (rest || (f > 1.6 && !wants(painted!.tiles).length))) {
+    if (!painted!.last || !wants(painted!.tiles).length) {
+      dropTiles(painted!.last);
+      painted!.last = painted!.tiles;
+    } else dropTiles(painted!.tiles);
+    painted!.tiles = set();
   }
-  const T = scene!.tiles;
-  const u = (x * T.k) / TILE - 0.5;
-  const v = (y * T.k) / TILE - 0.5;
+  const T = painted!.tiles;
+  const u = (x * T.k) / TILE_SIZE - 0.5;
+  const v = (y * T.k) / TILE_SIZE - 0.5;
   const away = ([i, j]: Point) => (i - u) * (i - u) + (j - v) * (j - v);
   const from = performance.now();
   let todo = f < 1 && !rest ? [] : wants(T);
   let n = todo.length; // on the way out they would be of no use a moment later
   if (!n && rest) {
-    todo = wants(T, TILE * 1.5);
+    todo = wants(T, TILE_SIZE * 1.5);
     n = 1;
   } // with nothing else to do, those just out of sight
   if (n < todo.length || !afresh) todo.sort((a, b) => away(a) - away(b));
   const dark = night > 0 || soon;
-  const glow = (dark && lights(s)) as Lights; // nobody asks for it by day
+  const glow = (dark && lightsOf(s)) as Lights; // nobody asks for it by day
   // Makes the night picture of a tile, unless it is right already
   const light = (i: number, j: number) => {
     const q = key(i, j);
     const old = T.lit.get(q);
     const h = glow.near(i, j, T.k);
     if (old?.h === h) return false;
-    const c = old?.c || spare.pop() || canvas(TILE, TILE);
-    stamp(c, T.tiles.get(q)!, s, view, P, i, j, T.k, glow);
+    const c = old?.c || spareCanvases.pop() || canvas(TILE_SIZE, TILE_SIZE);
+    paintNightTile(c, T.tiles.get(q)!, s, view, P, i, j, T.k, glow);
     T.lit.set(q, { c, h });
     return true;
   };
-  if (!dark && T.lit.size) douse(T);
+  if (!dark && T.lit.size) dropNightTiles(T);
   for (const [i, j] of todo.slice(0, n)) {
-    const c = spare.pop() || canvas(TILE, TILE);
-    paint(c, s, P, i * TILE, j * TILE, T.k, T.z);
+    const c = spareCanvases.pop() || canvas(TILE_SIZE, TILE_SIZE);
+    paintGround(c, s, P, i * TILE_SIZE, j * TILE_SIZE, T.k, T.z);
     T.tiles.set(key(i, j), c);
     if (dark) light(i, j);
     if (!afresh && performance.now() - from > 4) break;
   }
-  const [a, b, c, d] = seen(T, TILE * 3);
+  const [a, b, c, d] = seen(T, TILE_SIZE * 3);
   for (const [q, pic] of T.tiles) {
     const i = Math.round(q / 4096);
     const j = q - i * 4096;
     if (i < a || i >= c || j < b || j >= d) {
       T.tiles.delete(q);
-      save(pic);
-      save(T.lit.get(q)?.c);
+      keepCanvas(pic);
+      keepCanvas(T.lit.get(q)?.c);
       T.lit.delete(q);
     }
   }
-  if (scene!.last && !wants(T).length) {
-    drop(scene!.last);
-    scene!.last = null;
+  if (painted!.last && !wants(T).length) {
+    dropTiles(painted!.last);
+    painted!.last = null;
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   const ox = w / 2 - x * k + jx * dpr;
@@ -174,9 +174,9 @@ export function ground(
     const r = k / t.k;
     const X = r === 1 ? Math.round(ox) : ox;
     const Y = r === 1 ? Math.round(oy) : oy;
-    const u = Math.round(X + i * TILE * r);
-    const v = Math.round(Y + j * TILE * r);
-    return [u, v, Math.round(X + (i + 1) * TILE * r) - u, Math.round(Y + (j + 1) * TILE * r) - v];
+    const u = Math.round(X + i * TILE_SIZE * r);
+    const v = Math.round(Y + j * TILE_SIZE * r);
+    return [u, v, Math.round(X + (i + 1) * TILE_SIZE * r) - u, Math.round(Y + (j + 1) * TILE_SIZE * r) - v];
   };
   const lay = (t: Tiles) => {
     const [a, b, c, d] = seen(t, edge);
@@ -189,7 +189,7 @@ export function ground(
   };
   // Only what the picture holds is asked of it: past its edges some browsers stretch what there is over the whole of the place
   const under = (x: number, y: number, w: number, h: number) => {
-    const { c, q, far } = scene!.wide;
+    const { c, q, far } = painted!.wide;
     const r = q / k;
     const X = ox - far * k;
     const Y = oy - far * k;
@@ -205,7 +205,7 @@ export function ground(
       g.drawImage(c, a, b, Math.min(c.width - a, W * r), Math.min(c.height - b, H * r), l, t, W, H);
     }
   };
-  const top = scene!.last || T;
+  const top = painted!.last || T;
   const bare = wants(top);
   if (!bare.length) {
     const blaze = flashes.reduce((n, [, , r]) => n + 4 * r * r * k * k, 0) > (w * h) / 5; // explosions over much of the screen are cheaper with all of it in one go
@@ -229,7 +229,7 @@ export function ground(
     if (night < 1) {
       lay(T);
       g.setTransform(k, 0, 0, k, ox, oy);
-      reach(g, s, view, P);
+      drawCastleReach(g, s, view, P);
       g.setTransform(1, 0, 0, 1, 0, 0);
       if (!night) return true;
     }
@@ -246,11 +246,11 @@ export function ground(
       const p = Math.min(w, Math.ceil(u + n * 2)) - l;
       const q = Math.min(h, Math.ceil(v + n * 2)) - t;
       if (p <= 0 || q <= 0) continue;
-      if (flare.width < p || flare.height < q) {
-        flare.width = Math.max(flare.width, p);
-        flare.height = Math.max(flare.height, q);
+      if (flashCanvas.width < p || flashCanvas.height < q) {
+        flashCanvas.width = Math.max(flashCanvas.width, p);
+        flashCanvas.height = Math.max(flashCanvas.height, q);
       }
-      const f = flare.getContext('2d')!;
+      const f = flashCanvas.getContext('2d')!;
       f.save();
       f.beginPath();
       f.rect(0, 0, p, q);
@@ -262,19 +262,19 @@ export function ground(
         }
       }
       f.setTransform(k, 0, 0, k, ox - l, oy - t);
-      reach(f, s, view, P);
+      drawCastleReach(f, s, view, P);
       f.setTransform(1, 0, 0, 1, 0, 0);
       f.globalCompositeOperation = 'destination-in';
-      f.drawImage(HOLE, u - l, v - t, n * 2, n * 2);
+      f.drawImage(LIGHT_HOLE, u - l, v - t, n * 2, n * 2);
       f.restore();
-      g.drawImage(flare, 0, 0, p, q, l, t, p, q);
+      g.drawImage(flashCanvas, 0, 0, p, q, l, t, p, q);
       g.globalAlpha = night * (view.night ? 0.47 : 0.9);
-      g.drawImage(LAMP, u, v, n * 2, n * 2);
+      g.drawImage(LAMP_GLOW, u, v, n * 2, n * 2);
       g.globalAlpha = 1;
     }
     return true;
   }
-  if (!rest && scene!.wide.q > k * 0.7) {
+  if (!rest && painted!.wide.q > k * 0.7) {
     under(0, 0, w, h);
     return false;
   } // far enough off for the small picture to do
@@ -308,6 +308,6 @@ export function ground(
   }
   for (const [i, j] of bare) if (i >= x0 && i <= x1 && j >= y0 && j <= y1) under(...at(top, i, j));
   lay(top);
-  if (top !== T && now - scene!.moved > 1) lay(T);
+  if (top !== T && now - painted!.moved > 1) lay(T);
   return false; // the new ones are long in coming: show what there is
 }

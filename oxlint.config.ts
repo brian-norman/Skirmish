@@ -311,7 +311,7 @@ const NOT_YET = {
     'src/render/maths.ts',
     'src/render/motion.ts',
     'src/render/palette.ts',
-    'src/render/pieces/buildings.ts',
+    'src/render/pieces/piece.ts',
     'src/render/pieces/crates.ts',
     'src/render/pieces/dice.ts',
     'src/render/pieces/inked-pieces.ts',

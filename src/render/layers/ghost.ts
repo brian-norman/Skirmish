@@ -1,9 +1,9 @@
 // Something about to be built, and why it cannot be.
 import { RULES } from '../../sim.ts';
 import { TAU } from '../maths.ts';
-import { building } from '../pieces/buildings.ts';
-import { prize } from '../pieces/crates.ts';
-import { label } from '../pieces/label.ts';
+import { drawPiece } from '../pieces/piece.ts';
+import { drawContents } from '../pieces/crates.ts';
+import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
 
 // Something about to be built
@@ -24,7 +24,7 @@ export function drawGhost(stage: Stage) {
       g.strokeStyle = c;
       g.lineWidth = 4;
       g.stroke();
-      prize(g, 'aim', G.x, G.y, 26, c);
+      drawContents(g, 'aim', G.x, G.y, 26, c);
     } else {
       g.globalAlpha = 0.14;
       g.fillStyle = c;
@@ -32,7 +32,7 @@ export function drawGhost(stage: Stage) {
       g.arc(G.x, G.y, R.aura || R.attackRadius!, 0, TAU);
       g.fill();
       g.globalAlpha = G.why ? 0.45 : 0.9;
-      building(g, G.k, G.x, G.y, G.why ? P.none : c, P);
+      drawPiece(g, G.k, G.x, G.y, G.why ? P.none : c, P);
       g.globalAlpha = 1;
     }
   }
@@ -76,5 +76,5 @@ export function drawGhostRefusal(stage: Stage) {
   const { g, palette: P, view } = stage;
   const { W } = view;
   const G = view.ghost;
-  if (G && G.why && G.sx !== undefined) label(g, G.why, G.sx, G.sy - 48, P.no, '#fff', W);
+  if (G && G.why && G.sx !== undefined) drawLabel(g, G.why, G.sx, G.sy - 48, P.no, '#fff', W);
 }

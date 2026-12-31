@@ -1,6 +1,6 @@
 // What the coach, the practice map or a mission points at.
 import { TAU } from '../maths.ts';
-import { label } from '../pieces/label.ts';
+import { drawLabel } from '../pieces/label.ts';
 import type { Stage } from '../stage.ts';
 
 // Tutorial pointers
@@ -45,13 +45,13 @@ export function drawMarkNames(stage: Stage) {
   const { z } = view.cam;
   for (const m of view.marks || []) {
     if (m.tag) {
-      if (!m.roof) label(g, m.tag, sx(m.at[0]), sy(m.at[1] - m.r!) - 34, P.ink, P.land, W);
+      if (!m.roof) drawLabel(g, m.tag, sx(m.at[0]), sy(m.at[1] - m.r!) - 34, P.ink, P.land, W);
       else if (sx(m.at[0]) > 0 && sx(m.at[0]) < W) {
         const k = Math.max(0.68, Math.min(1, z / 0.4));
         g.save();
         g.translate(sx(m.at[0]), sy(m.at[1] - m.roof * far) - 18 * k);
         g.scale(k, k);
-        label(g, m.tag, 0, 0, P.ink, P.land, 0);
+        drawLabel(g, m.tag, 0, 0, P.ink, P.land, 0);
         g.restore();
       } // a name, right on the roof, and only where the place itself is in sight
     }

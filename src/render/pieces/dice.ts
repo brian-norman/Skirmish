@@ -2,7 +2,7 @@
 import type { Point } from '../../sim/types.ts';
 import { TAU } from '../maths.ts';
 
-export function die(g: CanvasRenderingContext2D, x: number, y: number, n: number, c: string, on: string) {
+export function drawDie(g: CanvasRenderingContext2D, x: number, y: number, n: number, c: string, on: string) {
   // one little die, with pips
   g.fillStyle = c;
   g.beginPath();

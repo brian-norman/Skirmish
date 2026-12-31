@@ -2,7 +2,7 @@
 import * as Lesson from '../../tutorial.ts';
 import { TAU } from '../maths.ts';
 import { LINES } from '../palette.ts';
-import { die } from '../pieces/dice.ts';
+import { drawDie } from '../pieces/dice.ts';
 import type { Stage } from '../stage.ts';
 
 export function drawPracticeDuel(stage: Stage) {
@@ -47,7 +47,7 @@ export function drawPracticeDuel(stage: Stage) {
           g.translate(x + (j - (dice.length - 1) / 2) * 50, Y - 30 - hop);
           g.scale(w, w);
           if (since >= 0 && !shown && !view.calm) g.rotate(Math.sin(now * 22 + i * 2 + j) * 0.22);
-          if (pip) die(g, 0, 0, pip, L.c, L.on);
+          if (pip) drawDie(g, 0, 0, pip, L.c, L.on);
           else {
             g.fillStyle = L.c;
             g.beginPath();

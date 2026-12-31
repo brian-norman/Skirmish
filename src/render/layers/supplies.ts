@@ -3,9 +3,9 @@ import * as Sim from '../../sim.ts';
 import { RULES } from '../../sim.ts';
 import { TAU } from '../maths.ts';
 import { GOLD } from '../palette.ts';
-import { building } from '../pieces/buildings.ts';
-import { crate, prize } from '../pieces/crates.ts';
-import { label } from '../pieces/label.ts';
+import { drawPiece } from '../pieces/piece.ts';
+import { drawCrate, drawContents } from '../pieces/crates.ts';
+import { drawLabel } from '../pieces/label.ts';
 import { PIECES } from '../pieces/piece-looks.ts';
 import type { Stage } from '../stage.ts';
 import type { PieceName } from '../types.ts';
@@ -41,7 +41,7 @@ export function drawSupplyDrops(stage: Stage) {
       g.arc(d.x, d.y, R, -TAU / 4, -TAU / 4 + TAU * Math.max(0, 1 - (d.at - s.t) / RULES.final.fall));
       g.stroke();
       g.lineCap = 'round';
-      if (d.at - s.t > RULES.supply.fall) prize(g, d.k, d.x, d.y, 26, P.ink);
+      if (d.at - s.t > RULES.supply.fall) drawContents(g, d.k, d.x, d.y, 26, P.ink);
     }
     if (d.k === 'wagon' && d.cap >= 1 && d.capBy >= 0) {
       // where it is going, for whoever wants to be there first
@@ -70,11 +70,11 @@ export function drawSupplyDrops(stage: Stage) {
     g.globalAlpha = 1;
     const as = look(d);
     const at = PIECES[as as PieceName]?.label; // or undefined, for a kind of crate
-    if (landed && as === d.k) crate(g, d, d.x, d.y, P, 0);
+    if (landed && as === d.k) drawCrate(g, d, d.x, d.y, P, 0);
     else if (landed) {
       const size = PIECES[as as PieceName].size! * far; // the campaign's own have a size
-      building(g, as as PieceName, d.x, d.y, C(d.own ?? d.capBy), P, far);
-      if (at) prize(g, d.k, d.x + at[0] * size, d.y + at[1] * size, at[2] * size, P.ink);
+      drawPiece(g, as as PieceName, d.x, d.y, C(d.own ?? d.capBy), P, far);
+      if (at) drawContents(g, d.k, d.x + at[0] * size, d.y + at[1] * size, at[2] * size, P.ink);
     }
   }
 }
@@ -84,7 +84,7 @@ export function drawFallingCrates(stage: Stage) {
   for (const d of s.drops || []) {
     if (s.t < d.at && d.at - s.t < RULES.supply.fall) {
       const u = (d.at - s.t) / RULES.supply.fall;
-      crate(g, d, d.x + (view.calm ? 0 : Math.sin(now * 1.7) * 12 * u), d.y - 230 * u, P, 1);
+      drawCrate(g, d, d.x + (view.calm ? 0 : Math.sin(now * 1.7) * 12 * u), d.y - 230 * u, P, 1);
     }
   }
 }
@@ -97,7 +97,7 @@ export function drawSiegeCountdowns(stage: Stage) {
       const x = sx(d.x);
       const y = sy(d.y + Sim.ringOf(d)) + 22;
       if (x > -40 && x < W + 40 && y > 0 && y < H) {
-        label(g, `Siege crate ${Math.ceil(d.at - s.t)}`, x, y, P.ink, P.land, 0);
+        drawLabel(g, `Siege crate ${Math.ceil(d.at - s.t)}`, x, y, P.ink, P.land, 0);
       }
     }
   }
