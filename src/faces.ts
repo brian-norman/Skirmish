@@ -1,18 +1,29 @@
-// @ts-nocheck
 // Portraits of the campaign's characters, in the style of the map: flat colours, one thick ink line, and a simple shape each
 // (the Magpie is a triangle, the Mason a square, the Beekeeper a dome, the Major a wide hat over a moustache, the Duchess an oval in long waves under a tiara, the Postmaster a letter box).
 // They know each other, and it shows: the twins share a nose, and the Magpie and the Duchess a pair of earrings. Middle of the face is 0, 0. Faces.svg(id, colour, mood).
+import type { CharacterId, Mood } from './campaign/state.ts';
+
+/** Which half of a face something is on: -1 for the left and 1 for the right, as seen. */
+type Side = -1 | 1;
+/** A portrait. */
+interface Head {
+  /** The square that is shown at small sizes: its left and top edge, and its width. */
+  near: [left: number, top: number, width: number];
+  /** The picture as pieces of SVG. `own` is the colour of whatever is theirs, such as a hat. */
+  draw(own: string, mood: Mood): string;
+}
+
 const INK = '#1d1d1b';
 const PAPER = '#ffffff';
 const GOLD = '#f5b50a';
-const path = (d, fill = 'none', w = 9, line = INK) =>
+const path = (d: string, fill = 'none', w = 9, line = INK) =>
   `<path d="${d}" fill="${fill}" stroke="${w ? line : 'none'}" stroke-width="${w}"/>`;
-const dot = (x, y, r, fill = INK, w = 0) =>
+const dot = (x: number, y: number, r: number, fill = INK, w = 0) =>
   `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${w ? INK : 'none'}" stroke-width="${w}"/>`;
 
 // What the twins have: bright eyes with a coloured iris under one bold lid, and lips. k is -1 for the eye on the left and 1 for the right, low how far the lid has come down, lash how long.
-const both = (f) => f(-1) + f(1);
-const eye = (k, x, y, iris, low = 0, lash = 0) =>
+const both = (f: (k: Side) => string) => f(-1) + f(1);
+const eye = (k: Side, x: number, y: number, iris: string, low = 0, lash = 0) =>
   path(
     `M${k * (x - 14)} ${y + 2}Q${k * x} ${y - 14 + low} ${k * (x + 15)} ${y - 1}Q${k * (x + 1)} ${y + 12} ${k * (x - 14)} ${y + 2}Z`,
     PAPER,
@@ -27,7 +38,7 @@ const eye = (k, x, y, iris, low = 0, lash = 0) =>
     5.5,
   );
 // Bigger and brighter ones, for the Magpie and the Duchess. d: how far the lid comes down in a smile.
-const gaze = (k, d, iris, light, fold) =>
+const gaze = (k: Side, d: number, iris: string, light: string, fold: string) =>
   path(
     `M${k * 8} 3Q${k * 13} -12 ${k * 25} -12Q${k * 35} -11 ${k * 41} -4Q${k * 33} 9 ${k * 22} 9Q${k * 13} 9 ${k * 8} 3Z`,
     PAPER,
@@ -43,7 +54,7 @@ const gaze = (k, d, iris, light, fold) =>
     5,
   ) +
   path(`M${k * 15} -17Q${k * 25} -21 ${k * 35} -16`, 'none', 2.5, fold);
-const brow = (k, x, y, mood, w, c) =>
+const brow = (k: Side, x: number, y: number, mood: Mood, w: number, c?: string) =>
   path(
     mood === 'cross'
       ? `M${k * (x - 15)} ${y + 7}L${k * (x + 16)} ${y - 5}`
@@ -52,7 +63,7 @@ const brow = (k, x, y, mood, w, c) =>
     w,
     c,
   );
-const mouth = (y, w, mood, lip) =>
+const mouth = (y: number, w: number, mood: Mood, lip: string) =>
   mood === 'glad'
     ? path(
         `M${-w} ${y - 4}Q0 ${y + 3} ${w} ${y - 4}Q${w * 0.7} ${y + 15} 0 ${y + 15}Q${-w * 0.7} ${y + 15} ${-w} ${y - 4}Z`,
@@ -65,7 +76,7 @@ const mouth = (y, w, mood, lip) =>
       path(`M-7 ${y + 11}Q0 ${y + 14} 7 ${y + 11}`, 'none', 4.5, lip);
 const NOSE = 'M-7 3Q-8 11 -13 17Q-12 26 0 25Q12 26 13 17Q8 11 7 3'; // the twins'
 
-const HEADS = {
+const HEADS: Record<CharacterId, Head> = {
   // All points: a choppy crop nobody has combed, with one white feather of a lock in it, freckles, an eyebrow that is always up, a crooked grin, a turned-up collar, and somebody else's earring.
   magpie: {
     near: [-96, -128, 192],
@@ -259,7 +270,7 @@ const HEADS = {
       const skin = '#8d5b3c';
       const hair = '#d9d5cb';
       const brow = { calm: 0, glad: -5, cross: 5 }[mood];
-      const lens = (x) =>
+      const lens = (x: number) =>
         path(`M${x - 19} 2H${x + 19}Q${x + 19} 24 ${x} 24Q${x - 19} 24 ${x - 19} 2Z`, PAPER, 6);
       return (
         path('M-100 134V122Q-94 98 -48 94H48Q94 98 100 122V134Z', own) +
@@ -369,8 +380,9 @@ const HEADS = {
     },
   },
 };
-const cache = {};
-function svg(id, own = '#888888', mood = 'calm', near = false) {
+const cache: Record<string, string> = {};
+/** The portrait of a character as an SVG element, wearing the colour `own`. */
+function svg(id: CharacterId, own = '#888888', mood: Mood = 'calm', near = false): string {
   // near: cropped square, for small sizes
   const H = HEADS[id];
   const [x, y, w] = H.near;
