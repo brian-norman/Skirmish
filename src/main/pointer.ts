@@ -2,6 +2,7 @@
 import { Music } from '../music.ts';
 import * as Lesson from '../tutorial.ts';
 import { placePiece, showGhost } from './building.ts';
+import { flingFrom, pinchOf, pinchZoom, smoothedSpeed } from './camera-maths.ts';
 import { keepCameraOnMap, playerMovedMap, zoomAt } from './camera.ts';
 import { isMapFrozen } from './commands.ts';
 import { $ } from './elements.ts';
@@ -12,174 +13,273 @@ import { toggleRules } from './rules-page.ts';
 import { clearSelection, sendTroops, pickUpTroops, troopsUnderFinger } from './selection.ts';
 import { camera, cameraMotion, hand, learning, session, view } from './state.ts';
 import { finishTip } from './tips.ts';
+import type { MapPress, Pinch } from './types.ts';
 import { extendLine, previewWall, layWalls, startLine } from './walls.ts';
+
+/** Which button of the mouse it is, as `PointerEvent.button` says it. A finger is 0. */
+const MIDDLE_BUTTON = 1;
+const RIGHT_BUTTON = 2;
+
+/** Pixels that a finger or a mouse moves before it drags the map. Until then it is still a tap. */
+const DRAG_PX = { finger: 11, mouse: 6 };
+
+/** A finger that stops for longer than this before it lets go of the map does not fling it, in seconds. */
+const FLICK_SECONDS = 0.07;
+/** How long the first move of the map is taken to have lasted, in seconds: about a frame. */
+const FIRST_MOVE_SECONDS = 0.016;
+
+/** How much a wheel zooms for each pixel or line that it scrolls. Browsers say that ctrl is down when two fingers pinch on a touchpad. */
+const WHEEL_ZOOM = { pixel: 0.0016, line: 0.05, pinch: 0.01 };
+
+/** How long the hand feels a button, in milliseconds. */
+const BUTTON_BUZZ = 6;
+
+/** The place of `TIPS` that is done by gathering troops. */
+const TIP_GATHER = 0;
+
+const seconds = () => performance.now() / 1000;
+
+/** A finger or button that has just come down here. */
+const newPress = (x: number, y: number, mode: MapPress['mode'], touch: boolean): MapPress => ({
+  x,
+  y,
+  sx: x,
+  sy: y,
+  t: seconds(),
+  mode,
+  touch,
+});
+
+// ---- down ------------------------------------------------------------------------------------------
+
+/** What a button does that comes down on the map. */
+function modeOf(button: number): MapPress['mode'] {
+  if (button === MIDDLE_BUTTON) return 'pan';
+  return hand.tool ? 'build' : 'wait';
+}
+
+/** A second finger is down: whatever the first was doing is off. */
+function startPinch() {
+  hand.press = null;
+  view.gather = view.ghost = null;
+  const [a, b] = hand.fingers.values();
+  hand.pinch = pinchOf(a, b);
+}
+
+/** The piece in hand, or a line of walls, begins where the finger came down. */
+function startBuilding(press: MapPress) {
+  if (hand.tool === 'wall') {
+    Object.assign(press, startLine(press.x, press.y, press.touch));
+    extendLine(press.x, press.y);
+  } else {
+    showGhost(press.x, press.y, press.touch);
+  }
+}
+
+function putFingerDown(event: PointerEvent) {
+  if (!session.demo && !$('rules').hidden) return toggleRules(false); // the map beside them is a way back to it
+  if (isMapFrozen()) return;
+  cameraMotion.glideTo = cameraMotion.fling = null;
+  $('map').setPointerCapture(event.pointerId);
+  hand.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (hand.fingers.size === 2) return startPinch();
+  if (hand.fingers.size > 1 || event.button === RIGHT_BUTTON) return;
+  const press = newPress(event.clientX, event.clientY, modeOf(event.button), event.pointerType === 'touch');
+  hand.press = press;
+  if (press.mode === 'build' && session.state.players[session.mySeat].alive) startBuilding(press);
+}
+
+// ---- moving ----------------------------------------------------------------------------------------
+
+/** A piece in hand shows under the mouse, walls too. */
+function hover(event: PointerEvent) {
+  if (!hand.tool || event.pointerType !== 'mouse' || isMapFrozen()) return;
+  if (hand.tool === 'wall') previewWall(event.clientX, event.clientY);
+  else showGhost(event.clientX, event.clientY);
+}
+
+/** Moves the map along with the hand, by this many pixels. */
+function dragCamera(dx: number, dy: number) {
+  camera.x -= dx / camera.z;
+  camera.y -= dy / camera.z;
+}
+
+/** Two fingers move the map, and zoom around the place between them. */
+function movePinch(before: Pinch) {
+  const [a, b] = hand.fingers.values();
+  const pinch = pinchOf(a, b);
+  dragCamera(pinch.x - before.x, pinch.y - before.y);
+  zoomAt(pinch.x, pinch.y, pinchZoom(before, pinch));
+  hand.pinch = pinch;
+}
+
+/** A tap becomes a drag once it has gone far enough, and then the map catches up with it. dx, dy: what the finger has just moved. */
+function startPanning(press: MapPress, dx: number, dy: number) {
+  const [wayX, wayY] = [press.x - press.sx, press.y - press.sy];
+  if (Math.hypot(wayX, wayY) <= (press.touch ? DRAG_PX.finger : DRAG_PX.mouse)) return;
+  press.mode = 'pan';
+  noteSlip('drag');
+  $('map').classList.add('pan');
+  dragCamera(wayX - dx, wayY - dy);
+}
+
+/** Moves the map along with a finger, and keeps an eye on how fast that is. */
+function pan(press: MapPress, dx: number, dy: number) {
+  dragCamera(dx, dy);
+  keepCameraOnMap();
+  playerMovedMap();
+  const now = seconds();
+  const since = now - (press.at || now - FIRST_MOVE_SECONDS);
+  const speed = smoothedSpeed({ x: press.vx || 0, y: press.vy || 0 }, dx, dy, since);
+  press.vx = speed.x;
+  press.vy = speed.y;
+  press.at = now;
+}
+
+function moveFinger(event: PointerEvent) {
+  const finger = hand.fingers.get(event.pointerId);
+  if (!finger) return hover(event);
+  const dx = event.clientX - finger.x;
+  const dy = event.clientY - finger.y;
+  finger.x = event.clientX;
+  finger.y = event.clientY;
+  if (hand.pinch && hand.fingers.size === 2) return movePinch(hand.pinch);
+
+  const { press } = hand;
+  if (!press) return;
+  press.x = event.clientX;
+  press.y = event.clientY;
+  if (press.mode === 'wait') startPanning(press, dx, dy);
+  if (press.mode === 'pan') {
+    pan(press, dx, dy);
+  } else if (press.mode === 'build' && hand.tool) {
+    if (hand.tool === 'wall') extendLine(press.x, press.y);
+    else showGhost(press.x, press.y, press.touch);
+  }
+}
+
+// ---- up --------------------------------------------------------------------------------------------
+
+/** Lifting one finger of two carries on as a drag. */
+function endPinch() {
+  hand.pinch = null;
+  if (hand.fingers.size !== 1) {
+    hand.fingers.clear();
+    return;
+  }
+  const [finger] = hand.fingers.values();
+  hand.press = newPress(finger.x, finger.y, 'pan', true);
+  $('map').classList.add('pan');
+}
+
+/** A tap sends the troops that are picked up, or picks some up. A staged fight plays by itself. */
+function tapMap(press: MapPress) {
+  if (learning.lesson && Lesson.STEPS[learning.lesson.i].still) return;
+  if (view.sel.size) sendTroops(press);
+  else pickUpTroops(press);
+}
+
+/** A tap draws nothing, so with troops to send or to pick up it was meant for them. */
+function tapWithWalls(press: MapPress) {
+  view.ghost = null;
+  if (!view.sel.size && !troopsUnderFinger(press).length) return showNews('Drag to draw a wall');
+  hand.tool = null;
+  tapMap(press);
+}
+
+function finishBuilding(press: MapPress) {
+  if (!hand.tool) return;
+  if (hand.tool !== 'wall') placePiece();
+  else if (press.drew) layWalls();
+  else tapWithWalls(press);
+}
+
+/** The map keeps some of its speed when it is let go of in the middle of a move. */
+function letGoOfMap(press: MapPress) {
+  if (!press.at || seconds() - press.at >= FLICK_SECONDS || view.calm) return;
+  const fling = flingFrom({ x: press.vx ?? 0, y: press.vy ?? 0 });
+  if (fling) cameraMotion.fling = fling;
+}
+
+function finishGathering() {
+  view.gather = null;
+  if (view.sel.size) finishTip(TIP_GATHER);
+}
 
 /**
  * A finger or button has been lifted, and only now is it clear what it was: a tap, a line of walls, a building, or a flick of the map.
- * cancelled: the browser took it away, so it counts for nothing.
+ * isCancelled: the browser took it away, so it counts for nothing.
  */
-function liftFinger(e: PointerEvent, cancelled?: boolean) {
-  if (!hand.fingers.delete(e.pointerId)) return;
+function liftFinger(event: PointerEvent, isCancelled: boolean) {
+  if (!hand.fingers.delete(event.pointerId)) return;
   $('map').classList.remove('pan');
-  if (hand.pinch) {
-    hand.pinch = null; // lifting one finger of two carries on as a drag
-    if (hand.fingers.size === 1) {
-      const [q] = hand.fingers.values();
-      hand.press = {
-        x: q.x,
-        y: q.y,
-        sx: q.x,
-        sy: q.y,
-        t: performance.now() / 1000,
-        mode: 'pan',
-        touch: true,
-      };
-      $('map').classList.add('pan');
-    } else hand.fingers.clear();
-    return;
-  }
-  const p = hand.press;
+  if (hand.pinch) return endPinch();
+  const { press } = hand;
   hand.press = null;
-  if (!p) return;
-  if (cancelled) {
-    view.gather = view.ghost = null;
+  if (!press) return;
+  if (isCancelled) view.gather = view.ghost = null;
+  else if (press.mode === 'build') finishBuilding(press);
+  else if (press.mode === 'pan') letGoOfMap(press);
+  else if (press.mode === 'gather') finishGathering();
+  else if (press.mode === 'wait') tapMap(press);
+}
+
+// ---- the rest of a mouse ---------------------------------------------------------------------------
+
+/** The right button puts everything back. */
+function letGoOfAll(event: Event) {
+  event.preventDefault();
+  if (view.sel.size) noteSlip('free');
+  clearSelection();
+  hand.tool = null;
+}
+
+/** How much the wheel zooms for each step that it says it has gone. */
+function wheelStep(event: WheelEvent) {
+  if (event.deltaMode) return WHEEL_ZOOM.line;
+  return event.ctrlKey ? WHEEL_ZOOM.pinch : WHEEL_ZOOM.pixel;
+}
+
+/** Zooms with the wheel, smoothly (`cameraMotion.wheelZoom`), but at once on a touchpad, which is smooth by itself. */
+function turnWheel(event: WheelEvent) {
+  event.preventDefault();
+  if (isMapFrozen()) return;
+  const zoom = -event.deltaY * wheelStep(event);
+  if (view.calm || event.ctrlKey) {
+    zoomAt(event.clientX, event.clientY, Math.exp(zoom));
     return;
   }
-  if (p.mode === 'build' && hand.tool === 'wall' && !p.drew) {
-    // a tap draws nothing, so with troops to send or to pick up it was meant for them
-    view.ghost = null;
-    if (view.sel.size || troopsUnderFinger(p).length) {
-      hand.tool = null;
-      p.mode = 'wait';
-    } else return showNews('Drag to draw a wall');
+  const stillToCome = cameraMotion.wheelZoom?.k || 0;
+  cameraMotion.wheelZoom = { x: event.clientX, y: event.clientY, k: stillToCome + zoom };
+}
+
+// ---- everywhere on the page ------------------------------------------------------------------------
+
+/** Buttons answer the moment they are touched, and any touch stops the map. */
+function answerTouch(event: PointerEvent) {
+  cameraMotion.fling = cameraMotion.wheelZoom = null;
+  const button = (event.target as Element).closest?.<HTMLButtonElement>('button,label'); // a label has no `disabled`
+  if (button && !button.disabled) {
+    Music.touch('button');
+    buzz(BUTTON_BUZZ);
   }
-  if (p.mode === 'build' && hand.tool) hand.tool === 'wall' ? layWalls() : placePiece();
-  else if (p.mode === 'pan') {
-    if (p.at && performance.now() / 1000 - p.at < 0.07 && Math.hypot(p.vx!, p.vy!) > 90 && !view.calm) {
-      const v = Math.min(1, 3200 / Math.hypot(p.vx!, p.vy!));
-      cameraMotion.fling = { x: p.vx! * v, y: p.vy! * v }; // set together with `at`
-    }
-  } else if (p.mode === 'gather') {
-    view.gather = null;
-    if (view.sel.size) finishTip(0);
-  } else if (p.mode === 'wait' && learning.lesson && Lesson.STEPS[learning.lesson.i].still) {
-    // a staged fight plays by itself
-  } else if (p.mode === 'wait') view.sel.size ? sendTroops(p) : pickUpTroops(p);
+}
+
+/** No page zoom in the middle of a war. */
+function keepPageZoom(event: Event) {
+  if (!session.demo) event.preventDefault();
 }
 
 /** Listens to the map, and gives every button of the page its answer to a touch. */
 export function wirePointer() {
-  $('map').oncontextmenu = (e) => {
-    e.preventDefault();
-    if (view.sel.size) noteSlip('free');
-    clearSelection();
-    hand.tool = null;
-  };
-  $('map').onpointerdown = (e) => {
-    if (!session.demo && !$('rules').hidden) return toggleRules(false); // the map beside them is a way back to it
-    if (isMapFrozen()) return;
-    cameraMotion.glideTo = cameraMotion.fling = null;
-    $('map').setPointerCapture(e.pointerId);
-    hand.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (hand.fingers.size === 2) {
-      hand.press = null;
-      view.gather = view.ghost = null;
-      const [a, b] = [...hand.fingers.values()];
-      hand.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      return;
-    }
-    if (hand.fingers.size > 1 || e.button === 2) return;
-    hand.press = {
-      x: e.clientX,
-      y: e.clientY,
-      sx: e.clientX,
-      sy: e.clientY,
-      t: performance.now() / 1000,
-      mode: e.button === 1 ? 'pan' : hand.tool ? 'build' : 'wait',
-      touch: e.pointerType === 'touch',
-    };
-    if (hand.press.mode === 'build' && session.state.players[session.mySeat].alive) {
-      if (hand.tool === 'wall') {
-        Object.assign(hand.press, startLine(e.clientX, e.clientY, hand.press.touch));
-        extendLine(e.clientX, e.clientY);
-      } else showGhost(e.clientX, e.clientY, hand.press.touch);
-    }
-  };
-  $('map').onpointermove = (e) => {
-    const p = hand.fingers.get(e.pointerId);
-    if (!p) {
-      if (!hand.tool || e.pointerType !== 'mouse' || isMapFrozen()) return;
-      return hand.tool === 'wall' ? previewWall(e.clientX, e.clientY) : showGhost(e.clientX, e.clientY);
-    } // a piece in hand shows under the mouse, walls too
-    const dx = e.clientX - p.x;
-    const dy = e.clientY - p.y;
-    p.x = e.clientX;
-    p.y = e.clientY;
-    if (hand.pinch && hand.fingers.size === 2) {
-      const [a, b] = [...hand.fingers.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
-      const x = (a.x + b.x) / 2;
-      const y = (a.y + b.y) / 2;
-      camera.x -= (x - hand.pinch.x) / camera.z;
-      camera.y -= (y - hand.pinch.y) / camera.z;
-      zoomAt(x, y, d / (hand.pinch.d || 1));
-      hand.pinch = { d, x, y };
-      return;
-    }
-    if (!hand.press) return;
-    hand.press.x = e.clientX;
-    hand.press.y = e.clientY;
-    if (
-      hand.press.mode === 'wait' &&
-      Math.hypot(hand.press.x - hand.press.sx, hand.press.y - hand.press.sy) > (hand.press.touch ? 11 : 6)
-    ) {
-      hand.press.mode = 'pan';
-      noteSlip('drag');
-      $('map').classList.add('pan');
-      camera.x -= (hand.press.x - hand.press.sx - dx) / camera.z;
-      camera.y -= (hand.press.y - hand.press.sy - dy) / camera.z;
-    }
-    if (hand.press.mode === 'pan') {
-      camera.x -= dx / camera.z;
-      camera.y -= dy / camera.z;
-      keepCameraOnMap();
-      playerMovedMap();
-      const t = performance.now() / 1000;
-      const d = Math.max(0.004, t - (hand.press.at || t - 0.016));
-      const k = Math.min(1, d * 18);
-      hand.press.vx = (hand.press.vx || 0) * (1 - k) + (dx / d) * k;
-      hand.press.vy = (hand.press.vy || 0) * (1 - k) + (dy / d) * k;
-      hand.press.at = t;
-    } else if (hand.press.mode === 'build' && hand.tool) {
-      hand.tool === 'wall'
-        ? extendLine(hand.press.x, hand.press.y)
-        : showGhost(hand.press.x, hand.press.y, hand.press.touch);
-    }
-  };
-  $('map').onpointerup = (e) => liftFinger(e);
-  $('map').onpointercancel = (e) => liftFinger(e, true);
-  $('map').addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      if (isMapFrozen()) return;
-      const k = -e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.0016);
-      if (view.calm || e.ctrlKey) zoomAt(e.clientX, e.clientY, Math.exp(k));
-      else cameraMotion.wheelZoom = { x: e.clientX, y: e.clientY, k: (cameraMotion.wheelZoom?.k || 0) + k };
-    },
-    { passive: false },
-  );
-  // Buttons answer the moment they are touched. (Safari only shows :active if something listens for touches.)
-  document.addEventListener('touchstart', () => {}, { passive: true });
-  document.addEventListener('pointerdown', (e) => {
-    cameraMotion.fling = cameraMotion.wheelZoom = null;
-    const b = (e.target as Element).closest?.<HTMLButtonElement>('button,label'); // a label has no `disabled`
-    if (b && !b.disabled) {
-      Music.touch('button');
-      buzz(6);
-    }
-  });
-  document.addEventListener('gesturestart', (e) => {
-    if (!session.demo) e.preventDefault();
-  }); // no page zoom in the middle of a war
+  const map = $('map');
+  map.oncontextmenu = letGoOfAll;
+  map.onpointerdown = putFingerDown;
+  map.onpointermove = moveFinger;
+  map.onpointerup = (event) => liftFinger(event, false);
+  map.onpointercancel = (event) => liftFinger(event, true);
+  map.addEventListener('wheel', turnWheel, { passive: false });
+  document.addEventListener('touchstart', () => {}, { passive: true }); // Safari only shows :active if something listens for touches
+  document.addEventListener('pointerdown', answerTouch);
+  document.addEventListener('gesturestart', keepPageZoom);
 }
