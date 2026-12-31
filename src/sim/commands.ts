@@ -7,32 +7,76 @@ import { concede } from './phases/knock-out.ts';
 import { blockedAt, offMap, structAt, wallBlockedAt } from './placement.ts';
 import { RULES } from './rules.ts';
 import { addStruct, addWall } from './things.ts';
-import type { Bomb, OrderResult, Piece, PlayerId, Segment, State, Struct, TroopId, Wall } from './types.ts';
+import type {
+  Bomb,
+  OrderResult,
+  Piece,
+  PlayerId,
+  Segment,
+  State,
+  Struct,
+  Troop,
+  TroopId,
+  Wall,
+} from './types.ts';
+
+/** `Troop.best` at the start of a stretch: further than any way, so that the first look at it finds it nearer. */
+const FURTHEST = 1e9;
+
+/** How near the edge of the map troops can be sent, in map units. */
+const EDGE = 8;
+/** How far from the rim of a building the first troops sent there stand, in map units. */
+const ROOM_ROUND_BUILDING = 10;
+/** The ground each troop takes up in the disc they fan out in: the square of its radius grows by this much with everyone in it. */
+const DISC_GROWTH = 58;
+/** From each troop to the next they turn by this much, in radians. It is the golden angle, by which seeds sit evenly in a sunflower. */
+const GOLDEN_ANGLE = 2.39996;
+
+/** No number that is sent may be larger than this. It is far more than the side of any map. */
+const LARGEST_NUMBER = 1e5;
+/** The most pieces of wall in one command. */
+const MOST_WALLS = 60;
+/** The shortest piece of wall, in map units. */
+const SHORTEST_WALL = 8;
+/** How much longer than `RULES.wall.length` a piece that is sent may be: times. */
+const LENGTH_LEEWAY = 1.1;
+/** How much of a list of troops is read, in characters. */
+const LONGEST_TROOP_LIST = 4000;
 
 /** Puts a building or an airstrike from somebody's tray on the map. Returns it, or null when they may not. */
-export function place(s: State, pid: PlayerId, k: 'barracks' | 'castle', x: number, y: number): Struct | null;
-export function place(s: State, pid: PlayerId, k: Piece, x: number, y: number): Struct | Bomb | null;
-export function place(s: State, pid: PlayerId, k: Piece, x: number, y: number): Struct | Bomb | null {
-  const p = s.players[pid];
-  if (!p.alive || !(p.inv[k] > 0) || k === 'wall' || blockedAt(s, pid, k, x, y)) return null;
-  p.inv[k]--;
-  if (k === 'strike') {
-    const m: Bomb = { id: s.next++, o: pid, x, y, at: s.t + RULES.strike.delay };
-    s.bombs.push(m);
-    emit(s, 'aim', { x, y, o: pid });
-    return m;
-  }
-  const b = addStruct(s, k, pid, x, y);
+export function place(
+  s: State,
+  pid: PlayerId,
+  piece: 'barracks' | 'castle',
+  x: number,
+  y: number,
+): Struct | null;
+export function place(s: State, pid: PlayerId, piece: Piece, x: number, y: number): Struct | Bomb | null;
+export function place(s: State, pid: PlayerId, piece: Piece, x: number, y: number): Struct | Bomb | null {
+  const player = s.players[pid];
+  if (!player.alive || !(player.inv[piece] > 0)) return null;
+  if (piece === 'wall' || blockedAt(s, pid, piece, x, y)) return null; // walls have `placeWall`
+  player.inv[piece]--;
+  if (piece === 'strike') return callAirstrike(s, pid, x, y);
+  const struct = addStruct(s, piece, pid, x, y);
   emit(s, 'build', { x, y, o: pid });
-  return b;
+  return struct;
+}
+
+/** Sends an airstrike on its way, and announces it. */
+function callAirstrike(s: State, pid: PlayerId, x: number, y: number): Bomb {
+  const bomb: Bomb = { id: s.next++, o: pid, x, y, at: s.t + RULES.strike.delay };
+  s.bombs.push(bomb);
+  emit(s, 'aim', { x, y, o: pid });
+  return bomb;
 }
 
 /** Puts a piece of wall from somebody's tray on the map. Returns it, or null when they may not. */
-export function placeWall(s: State, pid: PlayerId, seg: Segment): Wall | null {
-  const p = s.players[pid];
-  if (!p.alive || p.inv.wall < 1 || wallBlockedAt(s, pid, seg)) return null;
-  p.inv.wall--;
-  return addWall(s, pid, seg.x1, seg.y1, seg.x2, seg.y2);
+export function placeWall(s: State, pid: PlayerId, line: Segment): Wall | null {
+  const player = s.players[pid];
+  if (!player.alive || player.inv.wall < 1 || wallBlockedAt(s, pid, line)) return null;
+  player.inv.wall--;
+  return addWall(s, pid, line.x1, line.y1, line.x2, line.y2);
 }
 
 /**
@@ -40,44 +84,52 @@ export function placeWall(s: State, pid: PlayerId, seg: Segment): Wall | null {
  * Ids of somebody else's troops, or of nobody, are passed over.
  */
 export function order(s: State, pid: PlayerId, ids: Iterable<TroopId>, x: number, y: number): OrderResult {
-  const set: Set<TroopId> = ids instanceof Set ? ids : new Set(ids);
-  const b = structAt(s, x, y);
-  if (b) {
-    x = b.x;
-    y = b.y;
+  const wanted: Set<TroopId> = ids instanceof Set ? ids : new Set(ids);
+  const struct = structAt(s, x, y);
+  const middleX = struct ? struct.x : x;
+  const middleY = struct ? struct.y : y;
+  const innerRadius = struct ? RULES[struct.k].r + ROOM_ROUND_BUILDING : 0;
+  // The nearest take the places in the middle.
+  const troops = s.troops
+    .filter((troop) => troop.o === pid && wanted.has(troop.id))
+    .sort((a, b) => lengthOf(a.x - middleX, a.y - middleY) - lengthOf(b.x - middleX, b.y - middleY));
+  for (let i = 0; i < troops.length; i++) {
+    const radius = Math.sqrt(innerRadius * innerRadius + i * DISC_GROWTH);
+    const angle = i * GOLDEN_ANGLE;
+    sendTo(s, troops[i], middleX + cos(angle) * radius, middleY + sin(angle) * radius);
   }
-  const r0 = b ? RULES[b.k].r + 10 : 0;
-  const list = s.troops
-    .filter((t) => t.o === pid && set.has(t.id))
-    .sort((p, q) => lengthOf(p.x - x, p.y - y) - lengthOf(q.x - x, q.y - y));
-  list.forEach((t, i) => {
-    const r = Math.sqrt(r0 * r0 + i * 58);
-    const a = i * 2.39996;
-    t.tx = Math.max(8, Math.min(s.w - 8, x + cos(a) * r));
-    t.ty = Math.max(8, Math.min(s.h - 8, y + sin(a) * r));
-    [t.tx, t.ty] = ashore(s, t.tx, t.ty);
-    t.moving = true;
-    t.wp = null;
-    t.best = 1e9;
-    t.stuck = 0;
-    t.wait = 0;
-    setRoute(s, t);
-  });
-  return { x, y, n: list.length };
+  return { x: middleX, y: middleY, n: troops.length };
+}
+
+/** Sends one troop off to a place, or to the nearest one on dry land and inside the map. */
+function sendTo(s: State, troop: Troop, x: number, y: number) {
+  const [goalX, goalY] = ashore(
+    s,
+    Math.max(EDGE, Math.min(s.w - EDGE, x)),
+    Math.max(EDGE, Math.min(s.h - EDGE, y)),
+  );
+  troop.tx = goalX;
+  troop.ty = goalY;
+  troop.moving = true;
+  troop.wp = null;
+  troop.best = FURTHEST;
+  troop.stuck = 0;
+  troop.wait = 0;
+  setRoute(s, troop);
 }
 
 /** Takes the first (0) or the second (1) of what somebody is offered this morning. */
-export function choose(s: State, pid: PlayerId, i: 0 | 1): undefined {
-  const p = s.players[pid];
-  if (!p.offer) return;
-  const k = p.offer[i];
-  p.inv[k] += k === 'wall' ? RULES.wallBundle : 1;
-  p.offer = null;
+export function choose(s: State, pid: PlayerId, which: 0 | 1): undefined {
+  const player = s.players[pid];
+  if (!player.offer) return;
+  const piece = player.offer[which];
+  player.inv[piece] += piece === 'wall' ? RULES.wallBundle : 1;
+  player.offer = null;
 }
 
-/** Is each of these an ordinary number, small enough to be a place on a map? */
-const areNumbers = (...v: unknown[]) =>
-  v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5);
+/** Is this an ordinary number, small enough to be a place on a map? */
+const isCoordinate = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && Math.abs(value) < LARGEST_NUMBER;
 
 /**
  * One door for every command, from a finger or from the network. Trust nothing that comes in: what passes the checks is a `Command`.
@@ -86,65 +138,76 @@ const areNumbers = (...v: unknown[]) =>
 export function apply(
   s: State,
   pid: PlayerId,
-  c: unknown,
+  command: unknown,
 ): OrderResult | Struct | Bomb | true | null | undefined {
-  if (!Array.isArray(c) || !s.players[pid]) return null;
-  const [k, ...v]: unknown[] = c; // below, `as number` is for what `num` has just looked at
-  if (k === 'go' && areNumbers(v[0], v[1]) && !offMap(s, v[0] as number, v[1] as number)) {
-    return order(
-      s,
-      pid,
-      v[2] === '*' ? s.troops.filter((t) => t.o === pid).map((t) => t.id) : unpack(v[2]),
-      v[0] as number,
-      v[1] as number,
-    );
+  if (!Array.isArray(command) || !s.players[pid]) return null;
+  const [kind, first, second, third]: unknown[] = command;
+  switch (kind) {
+    case 'go':
+      return applyGo(s, pid, first, second, third);
+    case 'put':
+      return applyPut(s, pid, first, second, third);
+    case 'wall':
+      return applyWall(s, pid, first);
+    case 'pick':
+      return first === 0 || first === 1 ? choose(s, pid, first) : null;
+    case 'yield':
+      return concede(s, pid);
+    default:
+      return null;
   }
-  if (
-    k === 'put' &&
-    (v[0] === 'barracks' || v[0] === 'castle' || v[0] === 'strike') &&
-    areNumbers(v[1], v[2])
-  ) {
-    return place(s, pid, v[0], v[1] as number, v[2] as number);
+}
+
+/** The command `go`: sends troops of this player to (x, y). `who`: what `pack` made of them, or '*' for everyone. */
+function applyGo(s: State, pid: PlayerId, x: unknown, y: unknown, who: unknown) {
+  if (!isCoordinate(x) || !isCoordinate(y) || offMap(s, x, y)) return null;
+  const ids =
+    who === '*' ? s.troops.filter((troop) => troop.o === pid).map((troop) => troop.id) : unpack(who);
+  return order(s, pid, ids, x, y);
+}
+
+/** The command `put`: puts a building or an airstrike at (x, y). */
+function applyPut(s: State, pid: PlayerId, piece: unknown, x: unknown, y: unknown) {
+  if (piece !== 'barracks' && piece !== 'castle' && piece !== 'strike') return null;
+  if (!isCoordinate(x) || !isCoordinate(y)) return null;
+  return place(s, pid, piece, x, y);
+}
+
+/** The command `wall`: lays the pieces that make sense and may go there, in the order they were sent. */
+function applyWall(s: State, pid: PlayerId, pieces: unknown) {
+  if (!Array.isArray(pieces)) return null;
+  for (const piece of pieces.slice(0, MOST_WALLS)) {
+    const line = asWall(piece);
+    if (line) placeWall(s, pid, line);
   }
-  if (k === 'wall' && Array.isArray(v[0])) {
-    for (const w of v[0].slice(0, 60)) {
-      if (
-        Array.isArray(w) &&
-        w.length === 4 &&
-        areNumbers(...w) &&
-        lengthOf(w[2] - w[0], w[3] - w[1]) < RULES.wall.length * 1.1 &&
-        lengthOf(w[2] - w[0], w[3] - w[1]) > 8
-      ) {
-        placeWall(s, pid, { x1: w[0], y1: w[1], x2: w[2], y2: w[3] });
-      }
-    }
-    return true;
-  }
-  if (k === 'yield') return concede(s, pid);
-  if (k === 'pick' && (v[0] === 0 || v[0] === 1)) return choose(s, pid, v[0]);
-  return null;
+  return true;
+}
+
+/** What was sent as a piece of wall, if it is one of a proper length, or null. */
+function asWall(piece: unknown): Segment | null {
+  if (!Array.isArray(piece) || piece.length !== 4) return null;
+  const [x1, y1, x2, y2]: unknown[] = piece;
+  if (!isCoordinate(x1) || !isCoordinate(y1) || !isCoordinate(x2) || !isCoordinate(y2)) return null;
+  const length = lengthOf(x2 - x1, y2 - y1);
+  if (length <= SHORTEST_WALL || length >= RULES.wall.length * LENGTH_LEEWAY) return null;
+  return { x1, y1, x2, y2 };
 }
 
 /** Troop ids as base-36 gaps: a few hundred fit in one small message. */
 export const pack = (ids: Iterable<TroopId>): string => {
-  let p = 0;
-  return [...ids]
-    .sort((a, b) => a - b)
-    .map((i) => {
-      const d = i - p;
-      p = i;
-      return d.toString(36);
-    })
-    .join('.');
+  const sorted = [...ids].sort((a, b) => a - b);
+  return sorted.map((id, i) => (id - (i > 0 ? sorted[i - 1] : 0)).toString(36)).join('.');
 };
 
 /** The troop ids in a message made by `pack`. Whatever makes no sense in it gives ids that nobody has, or none. */
-export const unpack = (t: unknown): TroopId[] => {
-  let p = 0;
-  return typeof t === 'string'
-    ? t
-        .slice(0, 4000)
-        .split('.')
-        .map((x) => (p += parseInt(x, 36) || 0))
-    : [];
+export const unpack = (text: unknown): TroopId[] => {
+  if (typeof text !== 'string') return [];
+  let id = 0;
+  return text
+    .slice(0, LONGEST_TROOP_LIST)
+    .split('.')
+    .map((gap) => {
+      id += parseInt(gap, 36) || 0;
+      return id;
+    });
 };
