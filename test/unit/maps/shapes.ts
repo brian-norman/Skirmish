@@ -1,71 +1,110 @@
-// @ts-nocheck
 // Is the ground sound on every map of some shapes: a way between everyone, room at every gate, and nobody in the water?
 // The shapes are shared out over several test files, about as much work each, because Vitest runs files side by side. N=20 tries more maps of each kind.
-import { expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import * as Sim from '../../../src/sim.ts';
+import type { ClimateName, CreateOptions, Shape, ShapeName, State, Struct } from '../../../src/sim.ts';
+import { distance } from '../../support/staged-war.ts';
 
-const { SHAPES, CLIMATES } = Sim;
-const N = +process.env.N || 6;
-const hyp = (x, y) => Math.sqrt(x * x + y * y);
-const kinds = [...Object.keys(CLIMATES), 'mixed'];
+const { SHAPES, CLIMATES, RULES } = Sim;
+const MAPS_OF_EACH_KIND = Number(process.env.N) || 6;
+/** No two buildings may be nearer to each other. */
+const ROOM_BETWEEN_BUILDINGS = 100;
+/** How far the shore must be from the gate round a base. */
+const ROOM_AT_GATE = 24;
 
-// chosen: which shapes, by their entry in SHAPES and their name
-export function testShapes(chosen) {
-  test.each(Object.keys(SHAPES).filter((name) => chosen(SHAPES[name], name)))(
-    '%s: sound ground, and fair',
-    (shape) => {
-      let n = 0;
-      let plain = 0;
-      let posts = 0;
-      let cut = 0;
-      let tight = 0;
-      let wet = 0;
-      let far = 0;
-      let land = 0;
-      const t0 = Date.now();
-      for (const climate of kinds) {
-        for (let players = 2; players <= 8; players++) {
-          for (let k = 0; k < N; k++) {
-            const s = Sim.create({ players, seed: k * 977 + players * 31 + 5, shape, climate });
-            const B = s.structs.filter((b) => b.k === 'base');
-            n++;
-            if (s.place[0] !== shape && !(shape === 'headlands' && players < 3)) plain++; // create() gives up on a map that cuts somebody off
-            if (s.structs.length < players * 2 + 1) posts++;
-            if (s.troops.some((t) => Sim.deep(s, t.x, t.y))) wet++;
-            if (
-              (s.coast.length || s.lakes.length) &&
-              B.some((b) => Sim.shoreDist(s, b.x, b.y) < Sim.RULES.gate.radius + 24)
-            ) {
-              tight++;
-            }
-            for (const b of s.structs) {
-              const c = Sim.quickest(s, B[0].x, B[0].y, b.x, b.y).cost;
-              if (!(c < 1e9)) cut++;
-            }
-            // The way to the nearest rival should be about as long for everyone.
-            const near = B.map((b) =>
-              Math.min(...B.filter((q) => q !== b).map((q) => Sim.quickest(s, b.x, b.y, q.x, q.y).cost)),
-            );
-            far = Math.max(far, Math.max(...near) / Math.min(...near));
-            land += s.lakes.length;
-            if (s.structs.some((b) => s.structs.some((c) => c !== b && hyp(b.x - c.x, b.y - c.y) < 100))) {
-              posts++;
-            }
-          }
-        }
+// `as`: these are the keys of both.
+const SHAPE_NAMES = Object.keys(SHAPES) as ShapeName[];
+const KINDS = [...(Object.keys(CLIMATES) as ClimateName[]), 'mixed'] as const;
+
+interface Country {
+  s: State;
+  /** What brings it back, for whoever looks into a failure. */
+  options: CreateOptions;
+}
+
+/** Maps of a shape with every climate and every number of players. */
+function drawCountries(shape: ShapeName): Country[] {
+  const countries: Country[] = [];
+  for (const climate of KINDS) {
+    for (let players = 2; players <= 8; players++) {
+      for (let i = 0; i < MAPS_OF_EACH_KIND; i++) {
+        const options = { players, seed: i * 977 + players * 31 + 5, shape, climate };
+        countries.push({ s: Sim.create(options), options });
       }
-      expect
-        .soft(
-          !plain && !posts && !cut && !tight && !wet,
-          `${shape}: ${n} maps, ${plain} given up, ${posts} missing or crowded posts, ${cut} cut off, ${tight} gates too near the water, ${wet} with wet troops, ${(land / n).toFixed(1)} lakes each, ${((Date.now() - t0) / n).toFixed(1)} ms a map`,
-        )
-        .toBeTruthy();
-      expect
-        .soft(
-          far,
-          `${shape}: the longest way to a nearest rival is at most ${far.toFixed(2)} times the shortest`,
-        )
-        .toBeLessThan(2.2);
+    }
+  }
+  return countries;
+}
+
+const basesOf = (s: State) => s.structs.filter((struct) => struct.k === 'base');
+const wayBetween = (s: State, from: Struct, to: Struct) => Sim.quickest(s, from.x, from.y, to.x, to.y).cost;
+
+/** How many times as long as for the luckiest player the way to the nearest rival is for the unluckiest. */
+function unfairness(s: State) {
+  const bases = basesOf(s);
+  const waysToNearest = bases.map((base) =>
+    Math.min(...bases.filter((other) => other !== base).map((other) => wayBetween(s, base, other))),
+  );
+  return Math.max(...waysToNearest) / Math.min(...waysToNearest);
+}
+
+/** Tests the ground of some shapes, chosen by their entry in SHAPES and their name. */
+export function testShapes(isChosen: (shape: Shape, name: ShapeName) => boolean) {
+  describe.each(SHAPE_NAMES.filter((name) => isChosen(SHAPES[name], name)))(
+    'the maps of the shape %s',
+    (shape) => {
+      let countries: Country[];
+
+      beforeAll(() => {
+        countries = drawCountries(shape);
+      });
+
+      const expectNone = (isWrong: (s: State, options: CreateOptions) => boolean) => {
+        const wrong = countries.filter(({ s, options }) => isWrong(s, options));
+        expect(wrong.map(({ options }) => options)).toEqual([]);
+      };
+
+      // `create` gives up on a map that cuts somebody off, and makes a plain one. Headlands take three players.
+      test('have that shape', () => {
+        expectNone(({ place }, { players }) => {
+          const isTooFew = shape === 'headlands' && players! < 3;
+          return place![0] !== shape && !isTooFew;
+        });
+      });
+
+      test('have a base and a post for everyone, and one more', () => {
+        expectNone((s, { players }) => s.structs.length < players! * 2 + 1);
+      });
+
+      test('have room between buildings', () => {
+        expectNone((s) =>
+          s.structs.some((struct) =>
+            s.structs.some((other) => other !== struct && distance(struct, other) < ROOM_BETWEEN_BUILDINGS),
+          ),
+        );
+      });
+
+      test('have a way to every building', () => {
+        expectNone((s) => s.structs.some((struct) => !(wayBetween(s, basesOf(s)[0], struct) < 1e9)));
+      });
+
+      test('have room for every gate on the shore', () => {
+        expectNone((s) => {
+          const hasShore = s.coast.length > 0 || s.lakes.length > 0;
+          return (
+            hasShore &&
+            basesOf(s).some(({ x, y }) => Sim.shoreDist(s, x, y) < RULES.gate.radius + ROOM_AT_GATE)
+          );
+        });
+      });
+
+      test('have nobody in the water', () => {
+        expectNone((s) => s.troops.some((troop) => Sim.deep(s, troop.x, troop.y)));
+      });
+
+      test('have a way to the nearest rival that is about as long for everyone', () => {
+        expectNone((s) => !(unfairness(s) < 2.2));
+      });
     },
   );
 }
