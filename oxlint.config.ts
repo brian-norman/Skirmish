@@ -251,8 +251,6 @@ const NOT_YET = {
     'src/campaign/missions/tower.ts',
     'src/campaign/notes.ts',
     'src/campaign/play.ts',
-    'src/campaign/scripts/crates.ts',
-    'src/campaign/scripts/heist.ts',
     'src/campaign/scripts/mason.ts',
     'src/campaign/scripts/swarm.ts',
     'src/campaign/speech.ts',
