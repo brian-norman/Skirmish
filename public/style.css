@@ -122,9 +122,9 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 /* menu: a flat panel in your colour beside a live battle */
 .menu{position:fixed;inset:0 auto 0 0;width:min(430px,46vw);background:var(--me);color:var(--on);padding:clamp(20px,4vh,44px) clamp(20px,3vw,40px);overflow:auto;display:flex;flex-direction:column;gap:clamp(16px,3vh,28px);transition:background .25s}
 .menu :focus-visible{outline-color:var(--on)}
-.menu h1{display:flex;align-items:center;gap:.14em;font-size:clamp(44px,6vw,64px);font-weight:800;line-height:.95;letter-spacing:-.02em}
-.logo{width:1.04em;height:1.04em;flex:none;margin:-.06em 0 -.06em -.05em;fill:#fff;stroke-linecap:round;stroke-linejoin:round}
-.logo .pips{stroke:var(--me);stroke-width:9.6;transition:stroke .25s}.logo .crown{fill:#f3b338;stroke:#f3b338;stroke-width:2.5}
+.logo{display:block;width:min(330px,100% - 34px);fill:currentColor}
+.logo circle+circle{fill:var(--me);transition:fill .25s}.logo .rival{fill:#f5b60a}.logo .rival circle+circle{fill:#1d1d1b}
+.menu[data-dark-on] .rival{fill:#d92b26}.menu[data-dark-on] .rival circle+circle{fill:#fff}
 .menu h1+p{margin-top:12px;max-width:32ch}
 .menu fieldset{border:0;margin:0;padding:0}
 .menu legend{padding:0;font-weight:700;margin-bottom:8px}
@@ -185,7 +185,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 @media(max-width:640px){
   .date b{font-size:18px}.date{gap:8px;padding-left:14px}
   .menu{inset:auto 0 0 0;width:auto;max-height:86%;border-radius:28px 28px 0 0;padding-block:20px;gap:12px}
-  .menu h1+p{margin-top:6px}
+  .menu h1+p{margin-top:10px}
   .speed{padding:0 4px}.left{right:200px}.left:has(.goal:not([hidden])) em{display:none}.powers button{padding-right:9px;gap:5px}
   .powers.named em{max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .powers.many em{display:none}.powers:is(.many,.named){gap:5px}.powers:is(.many,.named) button{height:34px;padding:0 8px 0 5px;gap:4px;font-size:15px}.powers:is(.many,.named) i{width:20px;height:20px;border-width:3px}
