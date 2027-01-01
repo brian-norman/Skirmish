@@ -39,6 +39,7 @@ Every push to `main` goes live. To host a copy of your own, see [deploying](.cla
 | `coach.js`, `tutorial.js`, `guide.js` | The first war, the practice map, the rules page |
 | `campaign.js`, `faces.js` | The campaign, and its characters' faces |
 | `director.js`, `booth.js` | For those who watch: where the camera looks, and what the commentators say |
+| `awards.js` | One award for everyone at the end of an online war |
 | `net.js`, `relay-client.js` | Online rooms |
 | `stats.js` | Anonymous reports of how wars go |
 | `icon.svg` | The logo. `favicon.ico` and `apple-touch-icon.png` are the copies that browsers and phones show |

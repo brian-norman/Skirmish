@@ -2,6 +2,8 @@
 paths:
   - "public/net.js"
   - "public/relay-client.js"
+  - "public/awards.js"
+  - "test/awards.js"
   - "worker/relay.mjs"
   - "worker/war.mjs"
   - "test/clock.js"
@@ -29,4 +31,6 @@ The comments at the top of `net.js`, `relay.mjs` and `war.mjs` say how players k
 - **Teams:** the lobby sends only the mode and each person's side. `Net.teams` works out everyone's team from that, the same in every browser.
 - **Changing the messages:** pages stay open for days, so old and new ones meet in a room. Raise `V` in `net.js` when they can no longer play together.
 - **A rematch** (`rematch`) stays in the room of the war that ended. Whoever is still on the end screen has no seat in it until they ask (`again`), or a computer would soon play for them. The relay refuses a new war while somebody is still in the old one (`finished`), so `start` asks again for a while.
+- **The awards** at the end (`awards.js`) come from the state alone, never from events, as whoever rejoined has missed those. Everyone gets one: what they did more of than anybody, or else something that is true of them. None may make fun of who did worst.
+- What only the awards need is in `p.deeds` and stays out of `mark`, so pages that do not keep it can share a room. `s.tallied` shows if such a page had the war for a while, and then the awards leave `deeds` alone.
 - **Connection limit:** the relay limits new connections from one address (`JOINS` in `wrangler.jsonc`), which is why every part of `test/relay.js` starts a relay of its own.

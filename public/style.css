@@ -118,6 +118,10 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 .veil .rank{margin:26px auto;font-size:22px;font-weight:600}
 .rank b{font-size:56px;font-weight:800;line-height:1}
 .end .by{display:inline-block;padding:3px 12px 1px;border-radius:16px;background:var(--c);color:var(--o);font-weight:800}
+.awards{display:grid;gap:7px;margin:22px 0;padding:0;list-style:none;text-align:left}.awards[hidden]{display:none}.rank:not([hidden])+.awards{margin-top:-6px}
+.awards li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:12px;align-items:center;line-height:1.2}.awards .by{justify-self:end;max-width:100%;padding-inline:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:1.35}
+.awards strong{display:block;font-size:17px;font-weight:700}.awards small{display:block;font-size:14px;color:var(--soft)}
+[data-show=screen] .end>div:has(.awards li:nth-child(5)){width:min(760px,100%)}[data-show=screen] .awards:has(li:nth-child(5)){grid-template-columns:1fr 1fr;column-gap:16px} /* nobody scrolls a TV */
 .go{height:58px;padding:3px 34px 0;border-radius:29px;background:var(--ink);color:var(--land);font-weight:800;font-size:20px}
 .end .row{flex-wrap:wrap}.end .pill{height:58px;border-radius:29px}
 
@@ -183,7 +187,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 #morrow{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:22px;font-weight:600}#morrow[hidden]{display:none}#morrow svg{display:block;width:24px;height:24px;overflow:visible}
 #dawnWait{margin-top:18px;font-weight:600;min-height:1.5em}
 .cards[inert]{opacity:.35}
-#rank[hidden]+.row{margin-top:26px}
+#rank[hidden]+[hidden]+.row{margin-top:26px}
 @media(max-width:640px){
   .date b{font-size:18px}.date{gap:8px;padding-left:14px}
   .menu{inset:auto 0 0 0;width:auto;max-height:86%;border-radius:28px 28px 0 0;padding-block:20px;gap:12px}

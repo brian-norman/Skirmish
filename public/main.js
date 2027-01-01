@@ -452,12 +452,12 @@ Net.cb.lost = (why, was) => {
   if (was === 'lobby') return room(WHY[why] || WHY.gone); if (ME === EYE) return friends(WHY[why] || WHY.gone);
   endShown = true; tool = null; view.gather = view.ghost = null; press = null; $('end').dataset.net = 1; $('again').hidden = false; $('again').textContent = why === 'moved' ? 'Play here' : 'Rejoin'; $('endTitle').textContent = why === 'moved' ? 'You left this tab' : 'You were cut off'; $('away').hidden = true;
   $('endText').textContent = WHY[why] || WHY.gone;
-  $('rank').hidden = $('watch').hidden = true; $('dawn').hidden = true; $('end').hidden = false; net.cut = true;
+  $('rank').hidden = $('awards').hidden = $('watch').hidden = true; $('dawn').hidden = true; $('end').hidden = false; net.cut = true;
 };
 // The war as it stands now, after being out of touch or after coming back to the page.
 Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
   if (cold && seat < 0) return attend(state, lv, seats); if (cold) { const t = away(); net = { names: seats.map(x => x.name) }; ME = seat; begin(state, lv); war = t?.war || null; save(); return news('Welcome back', ME, true); }
-  s = state; view.sel = new Set(); view.trail = view.goal = view.gather = view.ghost = null; press = tool = null; Render.clear(); $('dawn').hidden = true; hud(true); // online() shows the morning again if it is still to come
+  s = state; view.sel = new Set(); view.trail = view.goal = view.gather = view.ghost = null; press = tool = null; Render.clear(); $('dawn').hidden = true; hud(true); if (ended) awards(); // online() shows the morning again if it is still to come
 };
 // Somebody else lost touch or came back. The war goes on either way, so a line says it.
 Net.cb.seat = (i, away) => { if (net && !net.cut && s.players[i]?.alive && s.over === null) news(away ? `A computer plays for ${called(i)}` : `${called(i)} is back`, i); };
@@ -503,7 +503,7 @@ function bystander() { // the line at the foot of a screen that watches
   const lost = s.over === null ? Net.away : 0, say = lost > 2 ? 'Waiting for the room…' : s.players.some(q => !q.ai && q.alive && q.offer) ? 'A new morning. Everyone is choosing…' : ''; $('netNote').hidden = !say || !$('end').hidden; if ($('netNote').textContent !== say) $('netNote').textContent = say; }
 function curtain() { // the war is over, on a screen that watched
   rules(false); endShown = ended = true; Music.accent('win'); const W = tv.win, who = W?.who || tv.B.on[0]; $('end').dataset.net = 1; $('endTitle').textContent = s.teams ? `${sideOf(s.over)} win` : `${known(s.over)} wins`;
-  $('endText').textContent = `The whole map, on day ${s.day + 1}.`; $('endFace').hidden = false; $('endFace').innerHTML = face(who, 'glad', false, -1); $('endPrize').textContent = W ? Campaign.quote(who, W.text) : ''; $('rank').hidden = $('again').hidden = $('watch').hidden = true; $('end').hidden = false; }
+  $('endText').textContent = `The whole map, on day ${s.day + 1}.`; $('endFace').hidden = false; $('endFace').innerHTML = face(who, 'glad', false, -1); $('endPrize').textContent = W ? Campaign.quote(who, W.text) : ''; $('rank').hidden = $('again').hidden = $('watch').hidden = true; awards(); $('end').hidden = false; }
 $('follow').onclick = () => { tv.free = -99; }; $('full').onclick = () => { more(false); if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
 addEventListener('pointermove', () => { if (tv) tv.stir = view.now; });
 
@@ -535,6 +535,13 @@ function garage() {
   const own = s.structs.filter(b => b.k === 'base' && b.o === ME), seen = b => Math.abs(b.x - cam.x) * cam.z < W / 2 - 50 && Math.abs(b.y - cam.y) * cam.z < H / 2 - 150; news(own.length > 1 ? 'Choose a base for your tank' : 'Tap your base to send it out', ME, true);
   if (own.length && !own.every(seen)) { const [x0, x1, y0, y1] = [Math.min(...own.map(b => b.x)), Math.max(...own.map(b => b.x)), Math.min(...own.map(b => b.y)), Math.max(...own.map(b => b.y))]; fling = null; glide = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.max(fitZ(), Math.min(cam.z, (W - 120) / (x1 - x0 + 1), (H - 330) / (y1 - y0 + 1))) }; }
 }
+// One award for everyone in an online war that is over, the winner first and then whoever stood longest. Names come from other people, so only ever as text.
+function awards() {
+  const on = !!net && s.over !== null; $('awards').hidden = !on; if (!on) return; const place = p => p.alive ? 0 : p.place || 9;
+  $('awards').replaceChildren(...Awards.of(s).sort((a, b) => place(s.players[a.who]) - place(s.players[b.who]) || a.who - b.who).map(a => {
+    const li = tag('li', ''), b = tag('b', called(a.who)), what = tag('span', ''), l = LINES[s.players[a.who].color], [title, fact] = Awards.say(a, known, l.name); b.className = 'by'; b.style.setProperty('--c', l.c); b.style.setProperty('--o', l.on);
+    what.append(tag('strong', title)); if (fact) what.append(tag('small', fact)); li.append(b, what); return li; }));
+}
 const victory = () => s.over !== null && Sim.ally(s, s.over, ME);
 function finish(victory) {
   rules(false); leave = 0;
@@ -561,7 +568,7 @@ function finish(victory) {
   // Who took your last base, in their colour. It replaces the plain words, and goes before what became of the others.
   if (!victory && !p.alive && p.by >= 0 && !s.mission?.why) { const b = tag('b', called(p.by)), l = LINES[s.players[p.by].color], rest = $('endText').textContent.replace('Your last base has been taken.', '').trim(); b.className = 'by'; b.style.setProperty('--c', l.c); b.style.setProperty('--o', l.on);
     $('endText').replaceChildren(b, s.over === p.by && !s.teams && s.players.length > 2 ? ' took your last base, and with it the whole map.' : ` took your last base. ${rest}`.trimEnd()); }
-  $('watch').hidden = s.over !== null; $('dawn').hidden = true; $('end').hidden = false; if (net && !ended) { leave = view.now + STAY; $('watch').className = 'go'; $('again').className = 'pill'; } $(net && !ended ? 'watch' : 'again').focus({ preventScroll: true });
+  awards(); $('watch').hidden = s.over !== null; $('dawn').hidden = true; $('end').hidden = false; if (net && !ended) { leave = view.now + STAY; $('watch').className = 'go'; $('again').className = 'pill'; } $(net && !ended ? 'watch' : 'again').focus({ preventScroll: true });
 }
 const showPrefs = () => { for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k]; howLong(); };
 const fresh = first => { // someone who has only had the basics meets one easy rival
