@@ -55,8 +55,9 @@ What each rule does is in the comments in `RULES`, and as players read it, in `p
 
 ## Perks
 
-- Only wars created with `perks: true` have them (`s.perks`): a single war, but for somebody's first two (`fresh` in `main.js`), and the wars of the lab. Never online, where the server's clock and `Net` know only of the cards.
-- A perk is the same flag on the player as a character's trick in the campaign (`drill`, `quick`, `mends`, `hauls`), so whatever changes one changes the other: check with `missions.js`. For a new one, add it to `PERKS` here, `PERKS` in `main.js` and a picture in `render.js`, and let a temper want it (`perk` in `TEMPERS`).
+- Only wars created with `perks: true` have them (`s.perks`): every single war (`fresh` in `main.js`), and the wars of the lab. Not the first war, where the coach has enough to explain, and never online, where the server's clock and `Net` know only of the cards.
+- A perk is a flag of its own name on the player. Some are also a character's trick in the campaign (`trait` and `GIFTS` in `campaign.js`), so whatever changes one changes the other: check with `missions.js`.
+- For a new one, add it to `PERKS` here, `PERKS` in `main.js` and a picture in `render.js`, let a temper and a plan in `strategies.js` want it (`perks`), and stage it in `fights.js`. If it needs something not every war has, leave it out of the deal there (`dealPerks`).
 - Computers take the perk but play no differently for it, so the lab says too little about what one is worth to a person.
 
 ## Duels

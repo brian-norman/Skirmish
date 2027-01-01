@@ -40,7 +40,7 @@ function absorb(s, view) {
     else if (e.k === 'turn') fx.push({ ...e, t: now, d: 0.7 });
     else if (e.k === 'out') fx.push({ ...e, o: e.by, t: now, d: 1.5 });
     // Weight: how hard the ground shakes, less when it is somebody else's trouble off screen.
-    if (view.me === null && !view.eye || view.calm || e.x === undefined) continue;
+    if (view.me === null || view.calm || e.x === undefined) continue;
     const seen = Math.abs(e.x - view.cam.x) < view.W / 2 / view.cam.z + 80 && Math.abs(e.y - view.cam.y) < view.H / 2 / view.cam.z + 80, mine = e.o === view.me || e.was === view.me;
     const hit = e.k === 'out' ? 16 : e.k === 'boom' ? 11 : e.k === 'wreck' ? 9 : e.k === 'fire' ? 1.5 : e.k === 'take' && e.b === 'base' ? 12 : e.k === 'take' && mine ? 4 : e.k === 'break' ? 2 : 0;
     if (hit) quake = Math.min(18, Math.max(quake, hit * (seen ? 1 : 0.25)));
@@ -80,6 +80,12 @@ const PIECES = {
   drill:    { size: 1, body: 'M-24 -16H-15L-2 0L-15 16H-24L-11 0ZM2 -16H11L24 0L11 16H2L15 0Z' },
   quick:    { body: 'M-18 -1H18V19H-18ZM-21 -12L17 -22L19 -14L-19 -4Z', line: 'M-18 6H18M0 -1V19' }, // a crate with its lid off
   mends:    { body: 'M-23 19V4H-8V-8H8V4H23V19ZM-13 -22H13V-13H-13Z', line: 'M-23 11.5H23M-8 4H8M0 -8V4M-8 11.5V19M8 11.5V19M0 4V11.5' }, // a wall, and the next stone for it
+  strides:  { body: 'M-12 -22H5V-3L20 5Q25 8 24 16H-12Z', line: 'M-12 9H23M5 -14H-3M5 -6H-3M-24 -12H-18M-24 -1H-18M-24 10H-18' }, // a boot in a hurry
+  rooms:    { body: 'M-23 -21H-17V-12H17V-21H23V20H17V13H-17V20H-23Z', gap: 'M-16.5 -5H16.5V5.5H-16.5Z', line: 'M-15 1H-6' }, // one bed over another
+  razes:    { body: 'M-22 -19H12L21 -11L12 -3H3V21H-6V-3H-22Z', line: 'M-6 -3H3M-13 -19V-3' }, // a sledgehammer
+  seizes:   { body: 'M-11 -14A11 11 0 1 1 -11 8A11 11 0 1 1 -11 -14ZM-1 -7H24V8H17V1H12V6H6V1H-1Z', gap: 'M-11 -7.5A4.5 4.5 0 1 1 -11 1.5A4.5 4.5 0 1 1 -11 -7.5Z' }, // a key
+  spoils:   { body: 'M-20 22V-22H-14V-19H22L14 -8.5L22 2H-14V22Z', gap: 'M-3 -10.2H1.2V-14.4H4.8V-10.2H9V-6.6H4.8V-2.4H1.2V-6.6H-3Z' }, // a flag with a plus
+  heals:    { body: 'M-8 -22H8V-8H22V8H8V22H-8V8H-22V-8H-8Z' },
   wagon:    { body: 'M-23 -14H14V7H-23ZM14 2L24 -8M-17 15A5.5 5.5 0 1 1 -6 15A5.5 5.5 0 1 1 -17 15ZM0 15A5.5 5.5 0 1 1 11 15A5.5 5.5 0 1 1 0 15Z', line: 'M-23 -3.5H14M-4.5 -14V7' },
   trolley:  { size: 1.5, body: 'M-22 4H22V10H-22ZM-17 16A4.5 4.5 0 1 1 -8 16A4.5 4.5 0 1 1 -17 16ZM8 16A4.5 4.5 0 1 1 17 16A4.5 4.5 0 1 1 8 16ZM-7 2C-15 -4 -11 -15 0 -15C5 -15 8 -12.5 9.5 -8.5L15 -15L18.5 -13L11 -1L7 2ZM-3 -18A3 3 0 1 1 3 -18A3 3 0 1 1 -3 -18Z', line: 'M-10 -10C-20 -14 -20 0 -11 -2M22 4L26 -7' }, // tea for everybody
   jar:      { size: 1.4, body: 'M-14 -21H14V-13H-14ZM-12 -13H12Q19 -10 19 -3V13Q19 19 13 19H-13Q-19 19 -19 13V-3Q-19 -10 -12 -13Z', gap: 'M-13 -6H13V13H-13Z', label: [0, 3.5, 7.5] }, // out of the pantry, with what is in it on the label
@@ -421,10 +427,10 @@ function draw(g, s, view) {
   }
 
   // Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
-  // Rivals in a forest are left out until one of ours is close. Someone already beaten sees everything, and a screen that only watches all but an ambush (lurk).
+  // Rivals in a forest are left out until one of ours is close. Someone already beaten sees everything.
   const spy = view.me !== null && s.over === null && s.players[view.me].alive, L = view.lerp, sides = s.players.map(() => []), troops = [], tanks = [];
   for (const t of s.troops) {
-    let x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L; if (!on(x, y, 30)) { age(t, now); continue; } if (spy && Sim.hidden(s, t, view.me) || view.lurk?.has(t.id)) continue;
+    let x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L; if (!on(x, y, 30)) { age(t, now); continue; } if (spy && Sim.hidden(s, t, view.me)) continue;
     const l = lunge.size && lunge.get(t.id); if (l) { const u = (now - l[0]) / 0.26, push = u < 0.35 ? 6 * u / 0.35 : 6 * (1 - u) / 0.65; x += push * l[1]; y += push * l[2]; }
     let r = 1; if (!view.calm) { const a = age(t, now), h = now - (hops.get(t) ?? -9); r = (a < 0.28 ? Math.max(0.05, back(a / 0.28)) : 1) * (h > 0 && h < 0.24 ? 1 + 0.38 * Math.sin(h / 0.24 * Math.PI) : 1); }
     const q = { t, x, y, r }; if (t.hp) { tanks.push(q); continue; } troops.push(q); sides[t.o].push(q);
@@ -448,7 +454,7 @@ function draw(g, s, view) {
     g.strokeStyle = c; g.globalAlpha = strong ? 0.8 : 0.5; g.lineWidth = 4 * Math.max(1, 0.6 / z); g.setLineDash([12, 10]); g.beginPath(); g.moveTo(from[0], from[1]); for (const q of way.slice(1)) g.lineTo(q[0], q[1]); g.lineTo(x, y); g.stroke(); g.setLineDash([]); gun(x, y, c, strong ? 1 : 0.75, strong ? 0.16 : 0.08, strong ? 5 : 3);
     for (const q of [...troops, ...tanks]) { if (Sim.ally(s, q.t.o, view.me)) continue; const e = Math.hypot(q.t.x - x, q.t.y - y); if (e >= R) continue; if (e < d) { d = e; near = q; } if (strong) { g.strokeStyle = P.ink; g.lineWidth = 2.5; g.beginPath(); g.arc(q.x, q.y, q.t.hp ? 25 : 10.5, 0, TAU); g.stroke(); } }
     g.globalAlpha = strong ? 0.8 : 0.5; tank(g, x, y, turn, near ? Math.atan2(near.y - y, near.x - x) : turn, k, c, strong ? P.paper : null, P); g.globalAlpha = 1; };
-  for (const t of s.troops) { if (!t.hp || spy && Sim.hidden(s, t, view.me) || view.lurk?.has(t.id)) continue; const x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L, own = t.o === view.me || mate(t.o), sel = view.sel.has(t.id), off = t.o === view.me && (t.moving || sel && view.park);
+  for (const t of s.troops) { if (!t.hp || spy && Sim.hidden(s, t, view.me)) continue; const x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L, own = t.o === view.me || mate(t.o), sel = view.sel.has(t.id), off = t.o === view.me && (t.moving || sel && view.park);
     gun(x, y, C(t.o), off ? 0.3 : sel ? 0.9 : own ? 0.55 : 0.4, off || !own ? 0 : sel ? 0.1 : 0.05, sel && !off ? 4 : 3);
     if (t.o !== view.me) continue; if (sel && view.park) post(view.park.x, view.park.y, [x, y], [[x, y]], true); else if (t.moving) post(t.tx, t.ty, [x, y], [[x, y], ...(t.wp || [])], false); }
   for (const { t, x, y, r } of tanks) {
