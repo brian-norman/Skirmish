@@ -310,13 +310,16 @@ const BIG = new Set(['tank', 'wreck', 'fire', 'take', 'out', 'over', 'day', 'dro
 const emit = (s, k, o) => { if (s.ev.length < 400 || BIG.has(k)) s.ev.push({ k, ...o }); };
 
 // ---- new game --------------------------------------------------------------
+// What the awards at the end need to know and nothing in play reads. bases: rival bases taken, robbed: buildings taken from whoever wore the crown, reign and held:
+// seconds with the crown and in a last stand, fell: the day they were knocked out. s.tallied counts how often this was kept, so that a gap shows (awards.js).
+const DEEDS = { bases: 0, robbed: 0, reign: 0, held: 0, fell: 0 };
 // An empty map with players and nothing else. create() fills it by chance, campaign.js by hand.
 function blank({ players: n, w, h, seed = 1, colors = null, human = true }) {
   const s = { v: 1, n: 0, seed, rng: seed | 0, t: 0, day: 0, battle: 0, w, h, next: 1, over: null,
-              players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], coast: [], lakes: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, morrow: null, final: null, siegeAt: 0, ev: [], clocks: null, crates: null, place: null };
+              players: [], troops: [], structs: [], walls: [], river: [], bridges: [], woods: [], hills: [], coast: [], lakes: [], drops: [], bombs: [], nextDrop: RULES.supply.first, crown: NOBODY, morrow: null, final: null, siegeAt: 0, tallied: 0, ev: [], clocks: null, crates: null, place: null };
   for (let i = 0; i < n; i++) s.players.push({
     id: i, team: i, color: colors ? colors[i] : i, ai: !(human && i === 0), alive: true,
-    inv: { ...RULES.startKit }, offer: null, perks: null, perk: null, spur: 1, kills: 0, lost: 0, taken: 0, mind: null, stand: false, stood: 0, siege: 0, rush: 0, opened: 0, by: NOBODY }); // by: who took their last base
+    inv: { ...RULES.startKit }, offer: null, perks: null, perk: null, spur: 1, kills: 0, lost: 0, taken: 0, mind: null, stand: false, stood: 0, siege: 0, rush: 0, opened: 0, by: NOBODY, deeds: { ...DEEDS } }); // by: who took their last base
   return s;
 }
 // The lie of the land. A country is a shape (the outline of its land) and a climate (what grows on it). Whatever is
@@ -1029,6 +1032,7 @@ function capture(s, dt) {
     if (b.cap < 1) continue;
     const was = b.o, now = b.capBy;
     b.o = now; b.capBy = NOBODY; b.cap = 0; b.spawn = 0; s.players[now].taken++;
+    if (was >= 0) { const d = s.players[now].deeds; if (b.k === 'base') d.bases++; if (was === s.crown) d.robbed++; }
     const prize = was >= 0 && was === s.crown ? RULES.crown[b.k] : 0;
     const join = prize + (s.players[now].spoils ? RULES.perk.spoils : 0); for (let i = 0; i < join; i++) { const a = i * 2.39996, r = R.r + 12 + Math.sqrt(i) * 9; addTroop(s, now, Math.max(8, Math.min(s.w - 8, b.x + cos(a) * r)), Math.max(8, Math.min(s.h - 8, b.y + sin(a) * r))); }
     if (join) g = gridTroops(s);
@@ -1047,6 +1051,7 @@ function fortunes(s) {
   const o = might.indexOf(top), against = o => Math.max(...might.filter((_, i) => !ally(s, i, o))), next = against(o), duel = sides === 2 && s.players.length === 2 && !tale(s), many = sides > 2 || duel;
   const now = !C.on || !many || s.t < C.from ? NOBODY : top >= next * (o === s.crown ? C.keep : C.lead) ? o : NOBODY;
   if (now !== s.crown) { const was = s.crown; s.crown = now; emit(s, 'crown', { o: now, was }); }
+  s.tallied++; if (now >= 0) s.players[now].deeds.reign++;
   for (const p of s.players) p.spur = duel && p.alive && RULES.behind.on ? Math.min(RULES.behind.most, top / Math.max(1, might[p.id])) : 1;
   for (const p of s.players) {
     const top = against(p.id); // a strong teammate does not make you outnumbered
@@ -1054,6 +1059,7 @@ function fortunes(s) {
     if (!last || might[p.id] >= top * S.until) p.stood = 0;
     const v = last && might[p.id] < top * (p.stand ? S.until : S.under) && (!p.stood || s.t - p.stood < S.days * RULES.daySeconds);
     if (v !== !!p.stand) { p.stand = v; if (v) p.stood = s.t; const b = s.structs.find(q => q.k === 'base' && q.o === p.id); if (p.alive) emit(s, 'stand', { o: p.id, on: v, x: b.x, y: b.y }); }
+    if (v) p.deeds.held++;
   }
 }
 function mendGate(s, o) {
@@ -1199,7 +1205,7 @@ function bombs(s) {
 }
 // Losing your last base ends you: outposts go grey for anyone to take, walls fall, troops scatter.
 function knockOut(s, who, by, at) {
-  const p = s.players[who]; p.alive = p.stand = false; p.place = 1 + s.players.filter(q => q.alive).length; p.siege = 0; p.by = p.gave ? NOBODY : by; if (s.crown === who) s.crown = NOBODY; p.offer = p.perks = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0, tank: 0 };
+  const p = s.players[who]; p.alive = p.stand = false; p.place = 1 + s.players.filter(q => q.alive).length; p.deeds.fell = s.day + 1; p.siege = 0; p.by = p.gave ? NOBODY : by; if (s.crown === who) s.crown = NOBODY; p.offer = p.perks = null; p.rubble = []; p.inv = { barracks: 0, castle: 0, wall: 0, strike: 0, tank: 0 };
   for (const b of s.structs) { if (b.o === who) { b.o = NOBODY; b.spawn = 0; } if (b.capBy === who) { b.capBy = NOBODY; b.cap = 0; } if (b.capBy === b.o) { b.capBy = NOBODY; b.cap = 0; } }
   for (const t of s.troops) if (t.o === who) emit(s, 'die', { x: t.x, y: t.y, o: who });
   s.troops = s.troops.filter(t => t.o !== who);
@@ -1210,7 +1216,7 @@ function knockOut(s, who, by, at) {
 }
 
 // Wars saved before drops, forests and hills, or lakes and coasts, existed, or while there were still boats
-function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; for (const p of s.players) { p.team ??= p.id; p.inv.strike ||= 0; p.inv.tank ||= 0; p.rubble ||= []; p.spur ??= 1; p.by ??= NOBODY; p.perks ??= null; p.perk ??= null; } return disembark(s); }
+function fit(s) { s.coast ||= []; s.lakes ||= []; s.woods ||= []; s.hills ||= []; s.bridges ||= []; s.drops ||= []; s.bombs ||= []; s.nextDrop ??= s.t + RULES.supply.first; s.crown ??= NOBODY; s.morrow ??= null; s.final ??= null; s.siegeAt ??= 0; s.tallied ??= 0; for (const p of s.players) { p.deeds ??= { ...DEEDS }; p.team ??= p.id; p.inv.strike ||= 0; p.inv.tank ||= 0; p.rubble ||= []; p.spur ??= 1; p.by ??= NOBODY; p.perks ??= null; p.perk ??= null; } return disembark(s); }
 
 function disembark(s) {
   s.structs = s.structs.filter(b => RULES[b.k]); if (s.place && !SHAPES[s.place[0]]) s.place[0] = 'mere';
