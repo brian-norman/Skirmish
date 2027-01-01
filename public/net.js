@@ -6,7 +6,7 @@
 // Before the war everything rides on presence (see relay-client.js), which always delivers the latest value.
 // Only a copy of the war that no longer fits, because it is too old or out of step, is replaced by another player's (fall, seek, feed, load).
 (root => {
-const STEPS = 3, V = 4, SEATS = 8, COLORS = 8, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15, MODES = ['free', 'sides', 'coop'];
+const STEPS = 3, V = 5, SEATS = 8, COLORS = 8, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15, PERK = 20, MODES = ['free', 'sides', 'coop'];
 const now = () => performance.now() / 1000, size = v => JSON.stringify(v).length;
 const clean = v => String(v ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 14);
 const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
@@ -97,15 +97,15 @@ function take(k) { side = k; if (phase !== 'lobby') return; host ? lobby() : say
 function setup(o) { if ('bots' in o) opts.want = undefined; Object.assign(opts, o); if (host && phase === 'lobby') lobby(); }
 let wanted = -99;
 function start(still) { // the war begins for everyone, this page too, when the relay says so
-  if (!host || phase !== 'lobby' || now() - begun < 3) return; if (!still) wanted = now(); lobby(); if (!fair(view)) return; const { seats, bots, level, mode } = view, go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, seats, bots, level, mode };
+  if (!host || phase !== 'lobby' || now() - begun < 3) return; if (!still) wanted = now(); lobby(); if (!fair(view)) return; const { seats, bots, level, mode } = view, go = { seed: crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, seats, bots, level, mode, perks: true };
   if (G.order({ open: { w: idOf(go), go, seats: seats.map(x => x[0]) } })) begun = now();
 }
-function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.seats) && go.seats.length <= SEATS && int(go.bots, 0, SEATS - 1, -1) >= 0 && go.seats.length + go.bots >= 2 && go.seats.length + go.bots <= SEATS && Object.hasOwn(root.AI.LEVELS, go.level) && go.seats.every(x => Array.isArray(x) && int(x[1], 0, COLORS - 1, -1) >= 0 && int(x[3], 0, 1, -1) >= 0) && MODES.includes(go.mode) && fair(go); }
+function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.seats) && go.seats.length <= SEATS && int(go.bots, 0, SEATS - 1, -1) >= 0 && go.seats.length + go.bots >= 2 && go.seats.length + go.bots <= SEATS && Object.hasOwn(root.AI.LEVELS, go.level) && go.seats.every(x => Array.isArray(x) && int(x[1], 0, COLORS - 1, -1) >= 0 && int(x[3], 0, 1, -1) >= 0) && MODES.includes(go.mode) && (go.perks ?? true) === true && fair(go); } // a war that began before there were perks online goes on without them
 
 // ---- the war --------------------------------------------------------------------------
 function play(go) {
   const seat = go.seats.findIndex(x => x[0] === self()); if (seat < 0) return quit('started'); prior = null; opts.want = undefined; say({ again: null, ...host && { set: { closed: 1 } } });
-  P = make(go, seat); phase = 'play'; cb.start({ seat, seed: go.seed, level: go.level, bots: go.bots, teams: teams(go), seats: people(go) });
+  P = make(go, seat); phase = 'play'; cb.start({ seat, seed: go.seed, level: go.level, bots: go.bots, teams: teams(go), seats: people(go), perks: !!go.perks });
 }
 const people = go => go.seats.map(x => ({ color: x[1], name: clean(x[2]) }));
 const idOf = go => go.seats.map(x => x[0]).join('').slice(0, 16) + go.seed.toString(36).padStart(6, '0'); // the same for everyone in the war
@@ -189,10 +189,14 @@ function drive(s, dt, each) {
   }
   return Math.min(1, P.acc * 30);
 }
-// The world holds still each morning until every person has chosen, or time runs out.
+// The world holds still each morning until every person has chosen, or time runs out. s.hold: for how long it has. The first morning has a perk to choose before the card.
+// Both have a time of their own, counted from the start, so whoever is quick with the perk has longer for the card. Whoever is not gets the first of each.
+const choosing = p => !!p && p.alive && !!(p.offer || p.perks), due = (s, p) => p.perks ? PERK : s.perks && s.day === 1 ? PERK + CHOOSE : CHOOSE;
 function tick(s, dt, level) {
-  const slow = s.players.filter(p => !p.ai && p.alive && p.offer);
-  if (slow.length && s.over === null) { s.hold = (s.hold || 0) + dt; root.AI.step(s, 0, level); if (s.hold < CHOOSE) return; for (const p of slow) root.Sim.choose(s, p.id, 0); }
+  const slow = s.players.filter(p => !p.ai && choosing(p));
+  if (slow.length && s.over === null) { s.hold = (s.hold || 0) + dt; root.AI.step(s, 0, level);
+    for (const p of slow) if (s.hold >= due(s, p)) p.perks ? root.Sim.choosePerk(s, p.id, 0) : root.Sim.choose(s, p.id, 0);
+    if (slow.some(choosing)) return; }
   s.hold = 0; root.Sim.step(s, dt); root.AI.step(s, dt, level);
 }
 // ---- a copy of the war from another player -----------------------------------------------
@@ -235,10 +239,12 @@ async function mail(from, m) {
 }
 // Never trust a state that came from outside: right shape, plain words, real numbers. (Some of it ends up on the page.)
 const plain = (v, deep = 0) => v === null || typeof v === 'boolean' || typeof v === 'number' || (typeof v === 'string' ? /^\w{0,20}$/.test(v) : typeof v === 'object' && deep < 8 && Object.keys(v).every(k => /^\w{1,20}$/.test(k) && k !== '__proto__' && plain(v[k], deep + 1)));
+const perked = (s, p) => { const all = root.Sim.PERKS, has = k => all.includes(k); // one of them at most, and its flag with it
+  return (p.perk == null || s.perks && has(p.perk)) && (p.perks == null || s.perks && p.perk == null && Array.isArray(p.perks) && p.perks.length > 0 && p.perks.length <= all.length && p.perks.every(has)) && all.every(k => (p[k] ?? false) === (p.perk === k)) && int(p.healed ?? 0, 0, 1e8, -1) >= 0; };
 function sane(o) {
   const n = P.go.seats.length, s = o?.s, sides = teams(P.go), big = v => int(v, 0, 1e8, -1) >= 0;
   return !!s && plain(s) && !s.mission && !s.scripted && ['players', 'troops', 'structs', 'walls', 'river', 'woods', 'hills', 'bridges', 'coast', 'lakes', 'drops', 'bombs'].every(k => Array.isArray(s[k])) && Number.isFinite(s.tallied ?? 0) && ['w', 'h', 't', 'n', 'day', 'rng'].every(k => Number.isFinite(s[k])) && [s.w, s.h].every(v => v >= 100 && v <= 20000) // sim.js sets memory aside by the size of the map
-    && s.players.length === n + P.go.bots && !s.teams === !sides && s.players.every((p, i) => p?.id === i && p.team === (sides ? sides[i] : i) && int(p.color, 0, COLORS - 1, -1) >= 0 && int(p.by ?? -1, -1, n + P.go.bots - 1, -2) >= -1 && ['kills', 'lost', 'taken'].every(k => Number.isFinite(p[k])) && [p.opened ?? 0, p.place ?? 0].every(Number.isFinite) && (p.deeds === undefined || ['bases', 'robbed', 'reign', 'held', 'fell'].every(k => Number.isFinite(p.deeds?.[k]))) && ['barracks', 'castle', 'wall'].every(k => Number.isFinite(p.inv?.[k])))
+    && s.players.length === n + P.go.bots && !s.teams === !sides && (s.perks ?? false) === !!P.go.perks && Number.isFinite(s.hold ?? 0) && (s.hold ?? 0) >= 0 && s.players.every(p => p && perked(s, p)) && s.players.every((p, i) => p?.id === i && p.team === (sides ? sides[i] : i) && int(p.color, 0, COLORS - 1, -1) >= 0 && int(p.by ?? -1, -1, n + P.go.bots - 1, -2) >= -1 && ['kills', 'lost', 'taken'].every(k => Number.isFinite(p[k])) && [p.opened ?? 0, p.place ?? 0].every(Number.isFinite) && (p.deeds === undefined || ['bases', 'robbed', 'reign', 'held', 'fell'].every(k => Number.isFinite(p.deeds?.[k]))) && ['barracks', 'castle', 'wall'].every(k => Number.isFinite(p.inv?.[k])))
     && big(o.at) && big(o.recv) && o.recv >= o.at && int(o.sub, 0, STEPS - 1, -1) >= 0 && Array.isArray(o.hist) && o.hist.every(Array.isArray) && Array.isArray(o.done) && o.done.length === n && o.done.every(big) && Array.isArray(o.gone) && Array.isArray(o.eras) && o.eras.every(e => Array.isArray(e) && typeof e[0] === 'string' && big(e[1]));
 }
 function load(o) { // from here the relay can bring us up to date
@@ -258,6 +264,6 @@ async function resume(t) {
 }
 setInterval(beat, 40);
 root.Net = { open, resume, reopen, get ticket() { return ticket(); }, get lodge() { return lodge(); }, get away() { return P?.lost ? now() - P.lost : 0; }, // seconds since we lost touch
-  rematch, get asking() { return asking(); }, get again() { return !!prior; }, create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, cb, SEATS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get hostAway() { return phase === 'lobby' && !host && R.connected() && !peers().some(p => p.peer === boss); }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
+  rematch, get asking() { return asking(); }, get again() { return !!prior; }, create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, cb, SEATS, choosing, left: (s, p) => Math.max(0, Math.ceil(due(s, p) - (s.hold || 0))), get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get hostAway() { return phase === 'lobby' && !host && R.connected() && !peers().some(p => p.peer === boss); }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get warId() { return P && P.id; }, get debug() { return P; } };
 })(self);
