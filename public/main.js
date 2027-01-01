@@ -15,7 +15,7 @@ const KIT = {
   castle:   { name: 'Castle', about: 'Nearby troops roll an extra die and keep the best' },
   wall:     { name: 'Walls', about: 'Your troops walk through. Rivals must break them' },
   tank:     { name: 'Tank', about: 'Slow and tough. You say where it stands, and it shoots by itself' },
-  strike:   { name: 'Airstrike', about: 'Hits half of everyone in the ring, yours too. Flattens walls' },
+  strike:   { name: 'Airstrike', about: 'Hits half of everyone in the ring, yours too. Breaks walls, but only cracks the thick ones' },
 };
 const nth = n => ['', '', 'second', 'third', 'fourth', 'fifth'][n];
 // A trick for the whole war, chosen on the first morning (RULES.perk). `about` must read as well for a rival as for you
@@ -208,6 +208,7 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops in here until they 
                 tank: 'Drag your tank to where it should stand. It shoots by itself at any rival in its ring, so park it behind your troops. Alone, a crowd overwhelms it',
                 armour: 'A rival tank! It hits anyone in its ring. Stay out, or rush it with a crowd from several sides, or call an airstrike',
                 walls: 'Your troops are breaking a rival wall. The more of them, the faster it falls',
+                home: 'The thick wall round a first base is stronger than any other. Bring a crowd, and have them all break the same piece',
                 team: 'Teammates share castles and what they see, walk through each other\'s walls and help each other\'s troops nearby. Those edged in your colour are on your team',
                 full: `No room for more troops. Each barracks makes room for ${RULES.barracks.houses} more` };
 prefs.seen ??= prefs.tips >= 11 ? Object.keys(NOTES) : [];
@@ -235,7 +236,7 @@ function news(text, o = -1, big = false, said = false, mood = null, who = null) 
 function report() {
   if (tv) return headlines();
   for (const e of s.ev) {
-    if (e.k === 'crown' && e.o >= 0) note('crown'); else if (e.k === 'duel' && (e.a[0] === ME || e.b[0] === ME)) { note('dice'); if (e.trump && (e.w ? e.b : e.a)[0] === ME) note('twice'); } else if (e.k === 'hit' && e.o !== ME && s.troops.some(t => t.id === e.by && t.o === ME)) note('walls');
+    if (e.k === 'crown' && e.o >= 0) note('crown'); else if (e.k === 'duel' && (e.a[0] === ME || e.b[0] === ME)) { note('dice'); if (e.trump && (e.w ? e.b : e.a)[0] === ME) note('twice'); } else if (e.k === 'hit' && e.o !== ME && s.troops.some(t => t.id === e.by && t.o === ME)) note(s.walls.some(w => w.id === e.id && w.full) ? 'home' : 'walls');
     if (e.k === 'say') news(e.text, e.o, e.big, !e.big, e.mood, s.mission && e.who);
     else if (e.k === 'join' || e.k === 'betray') { if (e.k === 'join') note('team'); if (e.x !== undefined && !press && !pinch && !intro) { fling = null; glide = { x: e.x, y: e.y, z: Math.min(cam.z, Math.max(fitZ(), 0.62)) }; } } // somebody changes sides: look there
     else if (e.k === 'mend') news(e.o === ME ? `Dawn. ${e.n} of your walls stand again` : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`, e.o);

@@ -42,7 +42,7 @@ const MINDS = {
 // before the crates and guards too; k is made in command.
 const TEMPERS = {
   raider:  { is: 'a raider', perks: ['seizes', 'spoils', 'strides'], way: 'Steals land with small squads, several at once, and never stays to defend it', early: 0.4, guard: 0.3, share: 0, nerve: 0.95, sly: 2.5, likes: { grey: 0.4, barracks: 2, castle: 2, base: 0.5 }, want: { barracks: 0.4 }, shy: true, raids: 2, haul: 0, rob: 1.6 },
-  warlord: { is: 'a warlord', perks: ['drill', 'razes', 'drives'], way: 'Gathers its army in a camp near your door and comes for your base early', early: 0.4, guard: 0.2, share: 1.3, likes: { base: 3.5, barracks: 1.5 }, want: { barracks: 3, wall: -1 }, saves: ['barracks'], near: 340, haul: 0, rob: 0, lay: camp, act: muster },
+  warlord: { is: 'a warlord', perks: ['drill', 'razes', 'drives'], way: 'Gathers its army in a camp near your door and comes for your base early', early: 0.4, guard: 0.6, share: 1.3, likes: { base: 3.5, barracks: 1.5 }, want: { barracks: 3, wall: -1 }, saves: ['barracks'], near: 340, haul: 0, rob: 0, lay: camp, act: muster },
   builder: { is: 'a builder', perks: ['rooms', 'hauls', 'heals'], way: 'Grabs land first and marches late, with a big army', from: 1.4, guard: 1.2, share: 1.2, mass: 0.6, likes: { grey: 2.5 }, want: { barracks: 1.5, tank: -2 }, haul: 1.6, rob: 0 },
   warden:  { is: 'a warden', perks: ['mends', 'heals', 'rooms'], way: 'Walls in what it holds, and digs in with castles', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.4, wall: 0.8 }, saves: ['wall'], haul: 0, rob: 0, lay: ring },
   prowler: { is: 'a prowler', perks: ['drill', 'strides', 'heals'], way: 'Hides its army in forests and strikes from there', sly: 2, guard: 0.6, lurk: 0, haul: 0, rob: 1.6, act: prowl },
@@ -310,7 +310,7 @@ function command(s, p, L) {
       if (b.o < 0 && b.capBy >= 0 && b.capBy !== p.id && ally(s, b.capBy, p.id)) continue; // a teammate is already taking it
       if (b.o >= 0 && power[p.id] < crowded && s.final === null && !siege) continue;
       const def = foes(b.x, b.y, 170); if (def * L.nerve * (siege ? 0.75 : 1) + 4 > free.length && !(full && L.share && free.length > 20 && power[p.id] > power[b.o])) continue; // not worth counting walls
-      const walls = s.walls.filter(w => foe(w) && Sim.cross(cx, cy, b.x, b.y, w)).length;
+      const walls = s.walls.reduce((n, w) => foe(w) && Sim.cross(cx, cy, b.x, b.y, w) ? n + Sim.sound(w) / RULES.wall.hp : n, 0); // a strong one counts for more
       const need = Math.ceil(def * L.nerve * steep(b)) + 4 + walls * (siege ? 0.5 : 2);
       if (free.length < need && !(full && L.share && free.length > 20 && power[p.id] > power[b.o])) continue;
       // Go for the throat once clearly stronger; otherwise nibble at outposts.

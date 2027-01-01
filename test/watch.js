@@ -5,7 +5,7 @@ const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'watch:', n); if (!v) pr
 // ---- the camera ------------------------------------------------------------------
 // The same war twice, one of them watched: they must stay alike. And whatever matters has to be on the screen before it happens.
 const kinds = new Map(); let alike = true, moved = 0, worst = 0; const big = { out: [], take: [] };
-for (const [players, seed] of [[4, 1], [4, 2], [6, 3], [6, 4]]) {
+for (const [players, seed] of [[4, 1], [4, 2], [6, 3], [6, 4], [4, 5], [4, 6]]) {
   const make = () => Sim.create({ players, seed, human: false }), a = make(), b = make(), D = Director.create(), cam = { x: 0, y: 0, z: 1 }, seen = [];
   for (let i = 0; i < 30 * 330 && b.over === null; i++) {
     for (const s of i < 30 * 60 ? [a, b] : [b]) { Sim.step(s, STEP); AI.step(s, STEP, 'normal'); }

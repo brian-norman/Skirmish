@@ -45,10 +45,10 @@ const RULES = {
   // mended every morning. It lasts `days`, or until back to `until` of the strongest, which also earns another.
   stand:    { on: true, under: 0.5, until: 0.7, aura: 170, days: 1 },
   // The endgame, once two sides are left and `from` days have passed, or after `late` days with any number, so that no
-  // stand-off lasts: takeovers go `capture` times as fast, nobody is given walls, and every wall loses `wear` at dawn. A siege crate lands `first`
+  // stand-off lasts: takeovers go `capture` times as fast, nobody is given walls, and every wall loses `wear` of its full strength at dawn. A siege crate lands `first`
   // seconds in, then every dawn, announced `fall` seconds ahead: it takes `open` seconds in a ring of `r`, and brings `troops`
   // and, for `days`, siege power: walls break `raze` times as fast. Takeovers do not, so that whoever is attacked has time to come home. Anyone may concede.
-  final:    { on: true, from: 5, late: 8, capture: 2, wear: 40, first: 26, fall: 22.5, r: 90, open: 14, troops: 10, days: 1, raze: 4 },
+  final:    { on: true, from: 5, late: 8, capture: 2, wear: 0.5, first: 26, fall: 22.5, r: 90, open: 14, troops: 10, days: 1, raze: 4 },
   // spawnHours = X, captureHours = Y, houses = how many troops the building supports. Nobody is trained while rivals are taking it
   base:     { r: 32, spawnHours: 1.5, captureHours: 10, attackRadius: 92, houses: 30 },
   barracks: { r: 21, spawnHours: 2,   captureHours: 6,  attackRadius: 74, houses: 12 },
@@ -60,7 +60,7 @@ const RULES = {
   // spoils: troops that join for each building taken. heals: one in this many of the fallen comes back at a base. bombs, drives: an airstrike or a tank at once, and another every so many mornings.
   perk:     { on: true, deal: 3, drill: 0.6, hauls: 2, strides: 1.2, rooms: 1.5, razes: 2, seizes: 1.5, spoils: 3, heals: 10, bombs: 2, drives: 4 },
   mend:     { clear: 24 },   // a player who `mends` gets broken walls back at dawn, except where a rival stands this close
-  gate:     { radius: 132, segments: 20 },
+  gate:     { radius: 132, segments: 20, hp: 160 },   // the ring round the base you start with: every piece of it is this strong, not RULES.wall.hp. Only in wars from `create`
   // Slow to wade (troop.wade), and whoever is in it never rolls an extra die.
   river:    { on: true, width: 64 },
   bridge:   { on: true, half: 46, wide: 24 },   // dry ground over the river: half its length, half its width
@@ -369,14 +369,14 @@ function create({ players = 4, seed = 1, colors = null, human = true, shape = nu
     const press = at.map(p => at.reduce((t, q) => p === q ? t : t + 1 / (apart(p, q) * apart(p, q)), 0)), e = n < 3 ? apart(...at) / w : Math.min(...press) / Math.max(...press); // how much rivals bear down on each seat
     if (e > even) { even = e; a0 = a; }
   }
-  for (let i = 0; i < n; i++) addStruct(s, 'base', i, ...home(a0, seat[i]));
+  for (let i = 0; i < n; i++) addStruct(s, 'base', i, ...home(a0, seat[i])).home = i;
   const parts = F.land ? LANDS[F.land](s, a0) : {}, group = parts.group || (i => i); if (F.land) mould(s, parts.field); else if (F.coast) makeCoast(s, a0, F);
   if (F.mere) { const k = 0.8 + rnd(s) * 0.25; s.lakes.push(pool(s, cx, cy, Math.min(w * 0.17, h * 0.24) * k, 0.05)); }
   for (const b of [...s.structs]) {
     const { x, y, o: i } = b;
     for (let k = 0; k < G.segments; k++) {
       const p = k * TAU / G.segments, q = (k + 1) * TAU / G.segments;
-      addWall(s, i, x + cos(p) * G.radius, y + sin(p) * G.radius, x + cos(q) * G.radius, y + sin(q) * G.radius);
+      addWall(s, i, x + cos(p) * G.radius, y + sin(p) * G.radius, x + cos(q) * G.radius, y + sin(q) * G.radius, G.hp);
     }
     for (let k = 0; k < RULES.startTroops; k++) {
       const r = k * TAU / RULES.startTroops; addTroop(s, i, x + cos(r) * 58, y + sin(r) * 58);
@@ -586,8 +586,10 @@ function scatter(s, k, x, y, reach) {
 function addStruct(s, k, o, x, y) {
   const b = { id: s.next++, k, o, x, y, spawn: 0, capBy: NOBODY, cap: 0 }; s.structs.push(b); return b;
 }
-function addWall(s, o, x1, y1, x2, y2) {
-  const w = { id: s.next++, o, x1, y1, x2, y2, hp: RULES.wall.hp }; s.walls.push(w); cache(s).walls = null; return w;
+// `full` is only written on a wall that is stronger than others. Ask `sound` for the strength of any wall when whole.
+const sound = w => w.full || RULES.wall.hp;
+function addWall(s, o, x1, y1, x2, y2, full = RULES.wall.hp) {
+  const w = { id: s.next++, o, x1, y1, x2, y2, hp: full }; if (full !== RULES.wall.hp) w.full = full; s.walls.push(w); cache(s).walls = null; return w;
 }
 function addTroop(s, o, x, y) {
   [x, y] = ashore(s, x, y);
@@ -694,7 +696,7 @@ const pack = ids => { let p = 0; return [...ids].sort((a, b) => a - b).map(i => 
 const unpack = t => { let p = 0; return typeof t === 'string' ? t.slice(0, 4000).split('.').map(x => p += parseInt(x, 36) || 0) : []; };
 // A short fingerprint of a state, to notice if two players ever drift apart.
 const KINDS = ['barracks', 'castle', 'wall', 'strike', 'tank'];
-function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); if (t.hp) { f(t.hp); f(t.load); } } for (const w of s.walls) f(w.hp); for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); f(p.inv.tank || 0); f(p.spur); f(p.temper ? p.temper.charCodeAt(0) * 16 + p.temper.length : 0); f(p.grudge ?? -1); f(p.plans?.length || 0); } if (s.perks) for (const p of s.players) { f(PERKS.indexOf(p.perk)); for (const k of p.perks || []) f(PERKS.indexOf(k)); f(p.healed || 0); f(p.inv.strike || 0); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
+function mark(s) { let h = s.rng ^ s.n; const f = v => { h = Math.imul(h ^ Math.round(v * 1000), 16777619); }; for (const t of s.troops) { f(t.x); f(t.y); f(t.o); if (t.hp) { f(t.hp); f(t.load); } } for (const w of s.walls) { f(w.hp); if (w.full) f(w.full); } for (const b of s.structs) { f(b.o); f(b.cap); } for (const d of s.drops) { f(d.x); f(d.cap); } for (const l of [s.woods, s.hills, s.bridges, s.coast, ...s.lakes]) for (const c of l) for (const v of c) f(v); f(s.crown); for (const k of s.morrow || []) f(KINDS.indexOf(k)); for (const p of s.players) { f(p.team); f(p.stand ? 1 : 0); f(p.rubble?.length || 0); f(p.siege || 0); f(p.inv.tank || 0); f(p.spur); f(p.temper ? p.temper.charCodeAt(0) * 16 + p.temper.length : 0); f(p.grudge ?? -1); f(p.plans?.length || 0); } if (s.perks) for (const p of s.players) { f(PERKS.indexOf(p.perk)); for (const k of p.perks || []) f(PERKS.indexOf(k)); f(p.healed || 0); f(p.inv.strike || 0); } f(s.final ?? -1); f(s.siegeAt || 0); return h >>> 0; }
 
 const housing = (s, pid) => Math.round(s.structs.reduce((n, b) => n + (b.o === pid ? RULES[b.k].houses || 0 : 0), 0) * (s.players[pid].rooms ? RULES.perk.rooms : 1));
 const troopCount = (s, pid) => s.troops.reduce((n, t) => n + (t.o === pid), 0);
@@ -740,16 +742,16 @@ function morning(s) {
 }
 // In the endgame nothing stays walled in for long.
 function crumble(s) {
-  for (const w of s.walls) if ((w.hp -= RULES.final.wear) <= 0) { fell(s, w); emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
+  for (const w of s.walls) if ((w.hp -= RULES.final.wear * sound(w)) <= 0) { fell(s, w); emit(s, 'break', { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2, o: w.o }); }
   s.walls = s.walls.filter(w => w.hp > 0); cache(s).walls = null;
 }
 // Whoever mends keeps the plan of every wall they lose, and has it back at dawn. Standing in the gap prevents it.
-const fell = (s, w) => { const p = s.players[w.o]; if (p?.mends) (p.rubble ||= []).push([w.x1, w.y1, w.x2, w.y2]); };
+const fell = (s, w) => { const p = s.players[w.o]; if (p?.mends) (p.rubble ||= []).push(w.full ? [w.x1, w.y1, w.x2, w.y2, w.full] : [w.x1, w.y1, w.x2, w.y2]); };
 function mend(s, p) {
-  let n = 0; for (const w of s.walls) if (w.o === p.id) w.hp = RULES.wall.hp;
-  p.rubble = (p.rubble || []).filter(([x1, y1, x2, y2]) => {
+  let n = 0; for (const w of s.walls) if (w.o === p.id) w.hp = sound(w);
+  p.rubble = (p.rubble || []).filter(([x1, y1, x2, y2, full]) => {
     if (s.troops.some(t => !ally(s, t.o, p.id) && segDist(t.x, t.y, x1, y1, x2, y2) < RULES.mend.clear)) return true;
-    if (!wallBlockedAt(s, p.id, { x1, y1, x2, y2 })) { addWall(s, p.id, x1, y1, x2, y2); n++; } return false; });
+    if (!wallBlockedAt(s, p.id, { x1, y1, x2, y2 })) { addWall(s, p.id, x1, y1, x2, y2, full); n++; } return false; });
   if (n) emit(s, 'mend', { o: p.id, n });
 }
 // Of those who fell, however they fell, every so many gets up again at a base that is not being taken, housed or not.
@@ -1067,8 +1069,8 @@ function mendGate(s, o) {
   for (let k = 0; k < G.segments; k++) {
     const p = k * TAU / G.segments, q = (k + 1) * TAU / G.segments, w = { x1: b.x + cos(p) * G.radius, y1: b.y + sin(p) * G.radius, x2: b.x + cos(q) * G.radius, y2: b.y + sin(q) * G.radius };
     const old = s.walls.find(v => v.o === o && hyp((v.x1 + v.x2 - w.x1 - w.x2) / 2, (v.y1 + v.y2 - w.y1 - w.y2) / 2) < 6);
-    if (old) old.hp = RULES.wall.hp;
-    else if (!wallBlockedAt(s, o, w) && !s.troops.some(t => !ally(s, t.o, o) && segDist(t.x, t.y, w.x1, w.y1, w.x2, w.y2) < 16)) addWall(s, o, w.x1, w.y1, w.x2, w.y2);
+    if (old) old.hp = sound(old);
+    else if (!wallBlockedAt(s, o, w) && !s.troops.some(t => !ally(s, t.o, o) && segDist(t.x, t.y, w.x1, w.y1, w.x2, w.y2) < 16)) addWall(s, o, w.x1, w.y1, w.x2, w.y2, b.home === o ? G.hp : RULES.wall.hp);
   }
 }
 // ---- the endgame ---------------------------------------------------------------
@@ -1224,7 +1226,7 @@ function disembark(s) {
   return s;
 }
 
-const Sim = { tale, inside, whither, ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, charging, mendGate, sieging, ringOf, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, addTroop, addTank, garage, create, step, order, place, placeWall, choose, choosePerk, gift, PERKS, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
+const Sim = { tale, inside, whither, ally, deep, ashore, dryWay, shoreDist, quickest, country, SHAPES, CLIMATES, fit, WOOD, height, onBridge, inWater, hidden, charging, mendGate, sieging, ringOf, RULES, HOUR, DAYS, NOBODY, blank, addStruct, addWall, sound, addTroop, addTank, garage, create, step, order, place, placeWall, choose, choosePerk, gift, PERKS, apply, pack, unpack, mark, sin, cos, atan2, blockedAt, wallBlockedAt, offMap, structAt,
               housing, troopCount, strength, riverDist, segDist, cross, rnd };
 if (typeof module !== 'undefined') module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : globalThis);

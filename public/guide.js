@@ -18,9 +18,9 @@ const WORDS = 450, PAGES = [
     ['Base', `Trains troops, with room for ${R.base.houses}.`, 'base'],
     ['Barracks', `Trains troops, with room for ${R.barracks.houses} more.`, 'barracks'],
     ['Castle', 'Your troops in its circle roll an extra die.', 'castle'],
-    ['Walls', 'Only your side can pass. They stand until someone breaks them.', 'wall'],
+    ['Walls', `Only your side can pass. The ring round a first base is ${times(R.gate.hp / R.wall.hp)} as strong.`, 'wall'],
     ['Tank', 'Drag it into place. It shells rivals in its ring.', 'tank'],
-    ['Airstrike', 'Breaks walls and kills half the troops in its ring, yours too.', 'strike'],
+    ['Airstrike', 'Breaks most walls and kills half the troops in its ring, yours too.', 'strike'],
   ] },
   { title: 'Capturing', intro: `Stand beside a building until its dial is full: ${R.barracks.captureHours} hours, or ${R.base.captureHours} for a base. It trains nobody meanwhile. Drive everyone off to save it.` },
   { title: 'Fighting', intro: 'Two troops that meet each roll a die, and the lower one falls. A tie usually favours whoever stands still.', lines: [
@@ -48,7 +48,7 @@ const WORDS = 450, PAGES = [
     ['Siege crate', `Hold its ring for ${F.open} seconds: ${F.troops} troops, and for a day walls fall much faster.`, 'siege'],
   ] },
   { title: 'Who you play', lines: [
-    ['Computers', 'Each has a way of its own. Tap its colour at the top to see it.'],
+    ['Computers', 'Each has its own way. Tap its colour to see it.'],
     ['Teams', 'You share castles, walls and what you see. Troops and buildings stay your own.'],
   ] },
 ];
