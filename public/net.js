@@ -4,7 +4,6 @@
 // past a turn they have not received. It waits for nobody. A phone that loses its connection stops alone, asks for the turns
 // it missed as soon as it is back (sync), and runs through them; after a while without it the computer plays its colour.
 // Before the war everything rides on presence (see relay-client.js), which always delivers the latest value.
-// A screen may also only watch (`eye`): it has no seat, sends no commands, and is told of every war in its room.
 // Only a copy of the war that no longer fits, because it is too old or out of step, is replaced by another player's (fall, seek, feed, load).
 (root => {
 const STEPS = 3, V = 4, SEATS = 8, COLORS = 8, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CHOOSE = 15, MODES = ['free', 'sides', 'coop'];
@@ -14,7 +13,6 @@ const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 
 let R = null, status = 'idle', G = null, code = '', phase = 'idle', host = false, boss = null, order = [], opts = { bots: 1, level: 'normal', mode: 'free' }, mine = { name: '', color: 0 }, P = null, begun = -9, seenBoss = 0; // V: pages with another number cannot play together
 let prior = null; // in the lobby of a rematch: the war before it, { id, seats }. Who was in that one has a seat only after asking for it (`again`)
-let eye = false, glanced = -9; // this page only watches, and when it last asked what there is to see
 let side = null, sat = new Map(); // the side I asked for, and as host, the side everyone is on
 const cb = { change() {}, start() {}, wait() {}, lost() {}, back() {}, seat() {} };
 const peers = () => G ? G.peers() : [], self = () => peers().find(p => p.sameTab)?.peer;
@@ -28,7 +26,7 @@ async function open() {
 let retry = 0, tries = 0;
 function quit(why) { if (G) G.why = why; const was = phase, cold = P?.cold; if (cold) P.cold = null; close(); if (cold) cold.no(new Error(why)); else if (was === 'play' || was === 'lobby') cb.lost(why, was); }
 let entry = 0;
-function close() { entry++; post.length = 0; const g = G, cold = P?.cold; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; side = null; sat = new Map(); prior = null; eye = false; opts.want = undefined; if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } cold?.no(new Error('left')); }
+function close() { entry++; post.length = 0; const g = G, cold = P?.cold; G = null; P = null; phase = 'idle'; host = false; boss = null; order = []; code = ''; told = ''; side = null; sat = new Map(); prior = null; opts.want = undefined; if (g) { g.presence({ bye: 1 }).catch(() => {}); setTimeout(() => g.leave().catch(() => {}), 400); } cold?.no(new Error('left')); }
 async function enter(c, key) { const mineNow = ++entry, g = await R.join('skirmish-' + c.toLowerCase(), key).catch(e => { throw mineNow === entry ? e : new Error('left'); }); if (mineNow !== entry) { g.leave(); throw new Error('left'); } G = g; code = c; seenBoss = now(); G.onWords(m => { if (G === g) word(m); }); G.onPost((from, m) => { if (G === g) mail(from, m); }); G.onPeers(hear, why => { if (G === g) quit(why === 'moved' ? why : 'gone'); }); return g; }
 const nap = ms => new Promise(r => setTimeout(r, ms)), same = g => { if (G !== g) throw new Error(g.why || 'left'); }; // whoever gave up on a room may be on the way into another one already
 
@@ -62,19 +60,6 @@ async function join(c, me) {
   }
   close(); throw new Error('nobody');
 }
-// Come in to watch, before the war or in the middle of it. Under a new name every time, so that a browser that also plays is somebody else here.
-// Nameless on purpose: a host gives a seat to everyone who has a name.
-async function watch(c) {
-  await online(); c = c.toUpperCase(); const g = await enter(c, Array.from(crypto.getRandomValues(new Uint8Array(24)), b => (b % 36).toString(36)).join('')); eye = true; glanced = -9; say({ v: V, watch: 1 });
-  for (let i = 0; i < 800; i++) {
-    await nap(150); same(g); if (i === 30) cb.wait(); if (phase === 'play') return P.cold ? new Promise((ok, no) => { P.cold = { ok: () => ok(c), no }; }) : c;
-    const b = leader(); if (!b) { if (G.war) glance(); continue; } if (b.presence.v !== V) { close(); throw new Error('version'); }
-    boss = b.peer; phase = 'lobby'; seenBoss = now(); hear(); return c;
-  }
-  close(); throw new Error('nobody');
-}
-const glance = () => { if (now() - glanced > 2.5) { glanced = now(); G.order({ sync: { eye: 1, era: '', at: 0 } }); } }; // what is being played here?
-const watchers = () => peers().filter(p => p.presence.watch && !p.presence.bye).length;
 // The same people once more, in the same room and with the same settings. The first who asks is the host, whoever that was before. If two ask at
 // once, both see it and the earlier seat of the war before it stays host.
 const leader = () => { const rank = p => { const i = prior ? prior.seats.indexOf(p.peer) : -1; return i < 0 ? SEATS : i; }; return peers().filter(p => p.presence.lead && p.presence.set?.seats && !p.presence.bye).sort((a, b) => rank(a) - rank(b))[0]; };
@@ -119,7 +104,7 @@ function good(go) { return go && Number.isInteger(go.seed) && Array.isArray(go.s
 
 // ---- the war --------------------------------------------------------------------------
 function play(go) {
-  const seat = go.seats.findIndex(x => x[0] === self()); if (seat < 0 && !eye) return quit('started'); prior = null; opts.want = undefined; if (!eye) say({ again: null, ...host && { set: { closed: 1 } } });
+  const seat = go.seats.findIndex(x => x[0] === self()); if (seat < 0) return quit('started'); prior = null; opts.want = undefined; say({ again: null, ...host && { set: { closed: 1 } } });
   P = make(go, seat); phase = 'play'; cb.start({ seat, seed: go.seed, level: go.level, bots: go.bots, teams: teams(go), seats: people(go) });
 }
 const people = go => go.seats.map(x => ({ color: x[1], name: clean(x[2]) }));
@@ -130,18 +115,14 @@ function make(go, seat) {
   const t = now(); return { id: idOf(go), go, seat, s: null, live: false, asked: -1e9, said: -1e9, turnAt: t, back: null, cold: null, lost: 0, ended: 0, falls: [], fed: {}, recv: 0, at: 0, sub: 0, acc: 0, floor: 0, hist: [], eras: [], q: [], qAt: 0, seq: 0, done: Array(go.seats.length).fill(0), gone: new Set(), mark: null, run: false, pad: 2, eased: t, low: 9, wait: 15, trust: 2.5 };
 }
 const seated = id => P.go.seats.findIndex(x => x[0] === id);
-let eyes = 0;
 function hear() { // someone came, went or changed something
-  if (eyes !== watchers()) { eyes = watchers(); cb.change(); } if (!G || phase !== 'lobby') return; const l = leader();
+  if (!G || phase !== 'lobby') return; const l = leader();
   if (host) { if (!prior || !l || l.peer === self()) return lobby(); host = false; told = ''; say({ lead: null, set: null }); } // somebody asked for the rematch at the same moment
   if (l && (prior || !peers().find(p => p.peer === boss)?.presence.lead)) boss = l.peer;
-  const b = peers().find(p => p.peer === boss)?.presence; if (!b) return cb.change(); seenBoss = now(); if (b.bye) return quit('host'); if (b.set?.closed) return eye ? glance() : quit('started'); // without us: we were out of touch just then
+  const b = peers().find(p => p.peer === boss)?.presence; if (!b) return cb.change(); seenBoss = now(); if (b.bye) return quit('host'); if (b.set?.closed) return quit('started'); // without us: we were out of touch just then
   if (b.set?.seats) { view = { seats: b.set.seats.filter(x => Array.isArray(x)).slice(0, SEATS).map(x => [x[0], int(x[1], 0, COLORS - 1, 0), clean(x[2]), int(x[3], 0, 1, 0)]), mode: MODES.includes(b.set.mode) ? b.set.mode : 'free', bots: int(b.set.bots, 0, SEATS - 1, 0), level: String(b.set.level) }; cb.change(); }
 }
 function word(m) { // from the relay
-  if (eye) { const go = m.go || m.war?.go; // a war begins, or this is the one that was going on when we came
-    if (m.up && m.war && m.war.w !== P?.id || m.no) { glanced = -9; return glance(); }
-    if (good(go) && idOf(go) !== P?.id) { if (!m.old) play(go); else { P = make(go, -1); P.cold = { ok() {}, no(e) { if (e.message !== 'left') cb.lost(e.message, 'play'); } }; phase = 'play'; return fall(); } } }
   if (m.no && phase === 'lobby' && host && now() - wanted < 15) { begun = -9; return void setTimeout(() => start(true), 1000); } // somebody is still playing the last moments of the war before
   if (m.war && phase === 'lobby' && good(m.war.go) && idOf(m.war.go) !== prior?.id && (m.war.by === boss || m.war.go.seats.some(x => x[0] === m.war.by) && view?.seats.some(x => x[0] === m.war.by))) return play(m.war.go); if (phase !== 'play') return;
   if (m.up) { P.live = false; P.asked = -1e9; } // a new connection knows nothing about us yet
@@ -163,12 +144,12 @@ function turn(m) {
 function synced(o) { // everything we missed, and from now on every turn as it comes
   if (P.back && !P.back.open || o.w !== P.id || seated(o.by) < 0 || o.from > P.recv || o.turn < P.recv) return;
   P.hist = P.hist.concat(o.log.filter(h => h[0] > P.recv)); P.recv = o.turn; P.done = o.done; P.gone = seatsIn(o.gone); P.eras = o.eras; P.live = true; P.back = null; P.turnAt = now();
-  if (P.seat < 0) return P.cold ? landed() : undefined; const mine = P.done[P.seat]; P.q = P.gone.has(P.seat) ? [] : P.q.filter(c => c[0] > mine).map((c, k) => [mine + 1 + k, c[1]]); P.seq = mine + P.q.length; press();
+  const mine = P.done[P.seat]; P.q = P.gone.has(P.seat) ? [] : P.q.filter(c => c[0] > mine).map((c, k) => [mine + 1 + k, c[1]]); P.seq = mine + P.q.length; press();
   if (P.cold) landed();
 }
 const seatsIn = l => new Set(l.filter(i => int(i, 0, P.go.seats.length - 1, -1) >= 0));
 function send(cmd) {
-  if (!P || eye || P.back || P.gone.has(P.seat)) return false; const c = JSON.parse(JSON.stringify(cmd)); if (size(c) > 3800 || P.q.length > 40) return false;
+  if (!P || P.back || P.gone.has(P.seat)) return false; const c = JSON.parse(JSON.stringify(cmd)); if (size(c) > 3800 || P.q.length > 40) return false;
   P.q.push([++P.seq, c]); if (P.live) { if (P.q.length === 1) P.qAt = now(); G.order({ c: P.q.at(-1) }); } return true; // without a connection it waits in q for the next one
 }
 function press() { P.qAt = now(); if (P.live) for (const c of P.q.slice(0, 20)) G.order({ c }); }
@@ -185,10 +166,10 @@ function follow(t, up) {
   const mine = !P.gone.has(P.seat), behind = P.recv - P.at; P.lost = up && P.live && mine && behind < 50 && G.quiet() < 1.5 ? 0 : P.lost || t;
   if (!up) return; if (G.quiet() > P.trust) { P.trust = Math.min(10, P.trust * 1.5); return G.redial(); } // turns come ten times a second, so this line is dead, whatever the browser thinks. Or so slow that no answer can be back yet: trust the next one a little longer
   const ready = P.live && !mine && behind < 15; // caught up: please give me my colour back
-  if (t - P.said >= (ready ? 0.3 : 1)) { P.said = t; if (eye) { if (P.live && P.mark) G.order({ a: P.at, k: P.mark }); G.ping(); P.mark = null; } else if (P.live) { G.order({ a: P.at, ...P.ended && { over: 1 }, ...P.mark && { k: P.mark }, ...ready && { me: 1 } }); P.mark = null; } else G.ping(); }
+  if (t - P.said >= (ready ? 0.3 : 1)) { P.said = t; if (P.live) { G.order({ a: P.at, ...P.ended && { over: 1 }, ...P.mark && { k: P.mark }, ...ready && { me: 1 } }); P.mark = null; } else G.ping(); }
   if (P.back) return seek(t);
   if (P.live && t - P.turnAt > 6) P.live = false;
-  if (!P.live) { if (t - P.asked > 2.5) { P.asked = t; G.order({ sync: { w: P.id, era: P.eras.at(-1)?.[0] || '', at: P.recv, n: P.go.seats.length - P.gone.size, ...eye && { eye: 1 } } }); } return; }
+  if (!P.live) { if (t - P.asked > 2.5) { P.asked = t; G.order({ sync: { w: P.id, era: P.eras.at(-1)?.[0] || '', at: P.recv, n: P.go.seats.length - P.gone.size } }); } return; }
   if (P.q.length && t - P.qAt > 2) press();
 }
 // Called every frame. Plays received turns at an even pace, a little behind the clock to hide jitter.
@@ -225,7 +206,7 @@ function fall(who) { // what we have is no use any more. who: somebody whose cop
 function seek(t) {
   const B = P.back; if (t - B.at < 4) return; B.at = t; B.parts = [];
   const all = peers().filter(p => !p.sameTab && !p.presence.bye && seated(p.peer) >= 0).map(p => p.peer);
-  if (P.s && !eye && t - B.since > (all.length ? 12 : 3)) { B.open = true; G.order({ open: whole(P.recv) }); } // nobody has it any more: go on from what we last saw. The relay refuses if somebody does
+  if (P.s && t - B.since > (all.length ? 12 : 3)) { B.open = true; G.order({ open: whole(P.recv) }); } // nobody has it any more: go on from what we last saw. The relay refuses if somebody does
   else if (!P.s && t - B.since > 15) return quit('nobody');
   if (all.length) { B.who = all.includes(B.first) ? B.first : all[(all.indexOf(B.who) + 1) % all.length]; B.first = null; B.n = asked = Math.max(asked + 1, Date.now() % 1e9); G.post(B.who, `want.${B.n}.${zips ? 1 : 0}`); }
 }
@@ -246,7 +227,7 @@ async function through(bytes, stream, most = 8e6) { // zip or unzip, but never w
   const r = new Blob([bytes]).stream().pipeThrough(stream).getReader(), all = []; let n = 0; for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > most) { r.cancel().catch(() => {}); throw new Error('too big'); } all.push(value); }
   const out = new Uint8Array(n); n = 0; for (const a of all) { out.set(a, n); n += a.length; } return out; }
 async function mail(from, m) {
-  if (phase !== 'play' || typeof m !== 'string' || from === self() || seated(from) < 0 && !peers().some(p => p.peer === from && p.presence.watch)) return; const want = m.match(/^want\.(\d+)\.([01])$/); if (want) return feed(from, +want[1], +want[2]);
+  if (phase !== 'play' || typeof m !== 'string' || from === self() || seated(from) < 0) return; const want = m.match(/^want\.(\d+)\.([01])$/); if (want) return feed(from, +want[1], +want[2]);
   const B = P.back; if (!B || from !== B.who) return;
   const [, n, k, of, zip, d] = m.match(/^(\d+)\.(\d+)\.(\d+)\.([01])\.([\w+/=]+)$/) || []; if (+n !== B.n || +of > 300 || +k >= +of) return;
   B.at = now(); B.parts[+k] = d; if (Object.keys(B.parts).length < +of) return; const w = P, text = B.parts.join(''); B.parts = [];
@@ -264,7 +245,7 @@ function load(o) { // from here the relay can bring us up to date
   P.s = root.Sim.fit(o.s); P.s.ev = []; Object.assign(P, { at: o.at, sub: o.sub, recv: o.recv, floor: o.at, hist: o.hist, eras: o.eras, done: o.done, gone: seatsIn(o.gone), acc: 0, run: false, q: [], seq: o.done[P.seat], mark: null, back: null, live: false, asked: -1e9 });
 }
 // What to keep so that this browser can come back later, even after closing the page. null when there is nothing worth it.
-const ticket = () => phase === 'play' && !eye && P.s && !P.cold ? { code, key: G.key, go: P.go, seat: P.seat, shot: shot() } : null;
+const ticket = () => phase === 'play' && P.s && !P.cold ? { code, key: G.key, go: P.go, seat: P.seat, shot: shot() } : null;
 async function online() { // leave whatever we were in, and find the server
   if (phase !== 'idle') close(); const mineNow = ++entry; open(); for (let i = 0; status === 'wait' && i < 100; i++) await nap(150); if (mineNow !== entry) throw new Error('left'); if (status !== 'ready') throw new Error('server');
 }
@@ -277,6 +258,6 @@ async function resume(t) {
 }
 setInterval(beat, 40);
 root.Net = { open, resume, reopen, get ticket() { return ticket(); }, get lodge() { return lodge(); }, get away() { return P?.lost ? now() - P.lost : 0; }, // seconds since we lost touch
-  rematch, get asking() { return asking(); }, get again() { return !!prior; }, create, join, watch, close, get watching() { return eye; }, get watchers() { return watchers(); }, profile, pick: take, teams, fair, setup, start, send, drive, cb, SEATS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get hostAway() { return phase === 'lobby' && !host && R.connected() && !peers().some(p => p.peer === boss); }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
+  rematch, get asking() { return asking(); }, get again() { return !!prior; }, create, join, close, profile, pick: take, teams, fair, setup, start, send, drive, cb, SEATS, CHOOSE, get status() { return status; }, get phase() { return phase; }, get host() { return host; }, get hostAway() { return phase === 'lobby' && !host && R.connected() && !peers().some(p => p.peer === boss); }, get code() { return code; }, get view() { return view; }, get me() { return self(); },
   get warId() { return P && P.id; }, get debug() { return P; } };
 })(self);
