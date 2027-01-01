@@ -3,7 +3,7 @@
 // node test/perks.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, 'public', f), 'utf8');
 const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'perks:', n); if (!v) process.exitCode = 1; };
-const DAY = 45, PERK = 20, BOTH = 35, CODE = new vm.Script(read('sim.js') + '\n' + read('ai.js') + '\n' + read('net.js'), { filename: 'net.js' });
+const DAY = 45, PERK = 20, BOTH = 35, CODE = new vm.Script(read('sim.js') + '\n' + read('ai.js') + '\n' + read('score.js') + '\n' + read('net.js'), { filename: 'net.js' });
 
 // A war in which everyone is at the first morning, at most so many steps apart. n people, then bots. Each page draws thirty frames a second.
 async function table(n, { bots = 1, mode = 'free', perks = true, seed = 5 } = {}) {

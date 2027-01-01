@@ -24,7 +24,7 @@ const WHEN = [ // a changed file, and the tests it needs
   [/^public\/sim\.js$/, 'awards exact perks fights cargo maps teams lab watch missions cast first/botsdesk first/botsphone endgame walls'],
   [/^public\/ai\.js$/, 'exact perks cargo teams lab missions cast first/botsdesk first/botsphone'],
   [/^public\/coach\.js$/, 'first'], [/^public\/tutorial\.js$/, 'lesson'], [/^public\/campaign\.js$/, 'missions campaign watch'], [/^public\/faces\.js$/, 'campaign'],
-  [/^public\/score\.js$/, 'score net/score net/rematch'],
+  [/^public\/score\.js$/, 'score pace perks net/score net/rematch'],
   [/^public\/awards\.js$/, 'awards net/awards net/eight net/fallen'],
   [/^public\/(director|booth)\.js$/, 'watch net/fallen'],
   [/^public\/(main\.js|index\.html|style\.css)$/, 'play feel walls endgame campaign first/desk first/phone lesson/desk lesson/phone net/awards net/score net/fallen net/codes net/door net/hostBack net/morning net/reload net/rematch stats'],
