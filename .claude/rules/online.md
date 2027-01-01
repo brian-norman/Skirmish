@@ -7,6 +7,7 @@ paths:
   - "test/clock.js"
   - "test/net.js"
   - "test/pace.js"
+  - "test/perks.js"
   - "test/relay.js"
   - "test/room.js"
 ---
