@@ -8,7 +8,7 @@ const times = n => ({ 2: 'twice', 3: 'three times', 4: 'four times' })[n] || `${
 // is too hard to play by, so make the rule simpler instead. test/play.js fails when the page has more than WORDS.
 const WORDS = 450, PAGES = [
   { title: 'Goal', intro: 'Take every rival base. Lose your last one and you are out.', lines: [
-    ['Move', 'Hold beside troops or tap a bunch to pick them up, then tap where to go. They fight and capture by themselves.'],
+    ['Move', 'Hold beside troops or tap a bunch, then tap where to go. They fight and capture by themselves.'],
     ['Build', 'Drag a piece from the tray onto open ground. Draw walls as a line.'],
     ['Dawn', `A day lasts ${R.daySeconds} seconds. Each morning you get ${R.dailyWalls} walls and pick one of two cards.`],
     ['Perk', 'In a single war, your first morning brings a lasting perk. Tap a colour to see theirs.'],
@@ -19,9 +19,10 @@ const WORDS = 450, PAGES = [
     ['Barracks', `Trains troops, with room for ${R.barracks.houses} more.`, 'barracks'],
     ['Castle', 'Your troops in its circle roll an extra die.', 'castle'],
     ['Walls', 'Only your side can pass. They stand until someone breaks them.', 'wall'],
-    ['Airstrike', 'Breaks walls and kills about half the troops in its ring, yours too.', 'strike'],
+    ['Tank', 'Drag it into place. It shells rivals in its ring.', 'tank'],
+    ['Airstrike', 'Breaks walls and kills half the troops in its ring, yours too.', 'strike'],
   ] },
-  { title: 'Capturing', intro: `Stand beside a building until its dial is full: ${R.barracks.captureHours} hours, or ${R.base.captureHours} for a base. It trains nobody meanwhile. Drive everyone off to save it. Grey ones belong to nobody.` },
+  { title: 'Capturing', intro: `Stand beside a building until its dial is full: ${R.barracks.captureHours} hours, or ${R.base.captureHours} for a base. It trains nobody meanwhile. Drive everyone off to save it.` },
   { title: 'Fighting', intro: 'Two troops that meet each roll a die, and the lower one falls. A tie usually favours whoever stands still.', lines: [
     ['Extra die', 'You roll two and keep the better in your castle\'s circle, from higher up a hill, when you charge, from behind, or in a last stand.'],
     ['Charge', 'Run on land for two seconds without stopping, then hit. A tail shows who is ready.'],

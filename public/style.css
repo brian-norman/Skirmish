@@ -194,6 +194,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 @media(max-height:480px){.foot{bottom:28px;gap:6px}.tray button{width:56px;height:56px}.cards{margin-top:12px}.cards span{width:84px;height:84px}#dawn{padding-block:8px}#morrow{margin-top:6px}#dawnWait{margin-top:2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.nudge{animation:none;box-shadow:0 0 0 5px var(--me)}}
 @media(max-width:360px){.tray{gap:12px}.tray button{width:62px;height:62px}}
+@media(max-width:440px){.tray:not(:has([hidden])){gap:9px}.tray:not(:has([hidden])) button{width:60px;height:60px}.tray:not(:has([hidden])) span{padding-inline:4px;font-size:12px}}
 .stale body>*{display:none}.stale body::after{content:"Getting the latest version…";position:fixed;inset:0;display:grid;place-items:center;font-size:20px;font-weight:700}
 :is(#paused,#away) .row{margin-top:26px}
 .powers .crown::before{content:"";position:absolute;left:10px;top:-7px;width:23px;height:17px;background:#1d1d1b;clip-path:polygon(0 12%,27% 45%,50% 0,73% 45%,100% 12%,94% 100%,6% 100%)}

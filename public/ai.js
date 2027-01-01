@@ -43,10 +43,10 @@ const MINDS = {
 const TEMPERS = {
   raider:  { is: 'a raider', perk: 'drill', way: 'Steals land with small squads, several at once, and never stays to defend it', early: 0.4, guard: 0.3, share: 0, nerve: 0.95, sly: 2.5, likes: { grey: 0.4, barracks: 2, castle: 2, base: 0.5 }, want: { barracks: 0.4 }, shy: true, raids: 2, haul: 0, rob: 1.6 },
   warlord: { is: 'a warlord', perk: 'drill', way: 'Gathers its army in a camp near your door and comes for your base early', early: 0.4, guard: 0.2, share: 1.3, likes: { base: 3.5, barracks: 1.5 }, want: { barracks: 3, wall: -1 }, saves: ['barracks'], near: 340, haul: 0, rob: 0, lay: camp, act: muster },
-  builder: { is: 'a builder', perk: 'hauls', way: 'Grabs land first and marches late, with a big army', from: 1.4, guard: 1.2, share: 1.2, mass: 0.6, likes: { grey: 2.5 }, want: { barracks: 1.5 }, haul: 1.6, rob: 0 },
+  builder: { is: 'a builder', perk: 'hauls', way: 'Grabs land first and marches late, with a big army', from: 1.4, guard: 1.2, share: 1.2, mass: 0.6, likes: { grey: 2.5 }, want: { barracks: 1.5, tank: -2 }, haul: 1.6, rob: 0 },
   warden:  { is: 'a warden', perk: 'mends', way: 'Walls in what it holds, and digs in with castles', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.4, wall: 0.8 }, saves: ['wall'], haul: 0, rob: 0, lay: ring },
   prowler: { is: 'a prowler', perk: 'drill', way: 'Hides its army in forests and strikes from there', sly: 2, guard: 0.6, lurk: 0, haul: 0, rob: 1.6, act: prowl },
-  engineer: { is: 'an engineer', perk: 'mends', way: 'Pushes castles forward, on hills if it can, and fights beside them', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.75, barracks: 0.3 }, saves: ['castle'], haul: 0, rob: 0, lay: advance },
+  engineer: { is: 'an engineer', perk: 'mends', way: 'Pushes castles forward, on hills if it can, and fights beside them', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 1.2, barracks: 0.3, tank: -2 }, saves: ['castle'], haul: 0, rob: 0, lay: advance },
   looter:  { is: 'a looter', perk: 'quick', way: 'Drops everything to be first at a crate, and in force', guard: 0.4, loot: 0, first: loot },
 };
 const nearestTo = (list, x, y) => { let m = null, d = 1e9; for (const b of list) { const q = hyp(b.x - x, b.y - y); if (q < d) { d = q; m = b; } } return m; };
@@ -135,13 +135,14 @@ function step(s, dt, level = 'normal') {
 }
 function pick(s, p, L) {
   const have = k => s.structs.filter(b => b.o === p.id && b.k === k).length;
-  const want = { barracks: 3 - have('barracks') * 0.35, castle: 1.9 - have('castle') * 0.8, wall: 1, strike: 1.7 }; for (const k in L.want) want[k] += L.want[k];
+  const want = { barracks: 3 - have('barracks') * 0.35, castle: 1.9 - have('castle') * 0.8, wall: 1, strike: 1.7, tank: 2.6 }; for (const k in L.want) want[k] += L.want[k];
   const [a, b] = p.offer; Sim.choose(s, p.id, want[a] + rnd(s) >= want[b] + rnd(s) ? 0 : 1);
 }
 // The circle of forest or hill closest to any of these buildings. The list runs in seat order, so never just take the first.
 function nearest(list, from, d) { let m = null; for (const c of list) for (const b of from) { const q = hyp(b.x - c[0], b.y - c[1]); if (q < d) { d = q; m = c; } } return m; }
 function build(s, p, L) {
   const mine = s.structs.filter(b => b.o === p.id); if (!mine.length) return;
+  if (p.inv.tank > 0) { let at = null, d = 1e9; for (const b of mine) if (b.k === 'base') { const f = nearestRival(s, p, b.x, b.y), q = f ? hyp(f.x - b.x, f.y - b.y) : 1e8; if (q < d) { d = q; at = b; } } if (at) Sim.place(s, p.id, 'tank', at.x, at.y); } // from the base nearest the front
   if (L.lay) L.lay(s, p, L, mine); const kept = (L.saves || []).map(k => [k, p.inv[k]]); for (const [k] of kept) p.inv[k] = 0;
   usual(s, p, L, mine); for (const [k, n] of kept) p.inv[k] = n;
 }
@@ -187,7 +188,7 @@ function wagon(s, p, L, d, { free, rush, closest, foe }) {
 function strike(s, p, L) {
   const R = RULES.strike.r; let best = null, most = L.crowd - 1;
   const foes = s.troops.filter(t => !ally(s, t.o, p.id) && !t.moving && !Sim.hidden(s, t, p.id));
-  for (let i = 0; i < foes.length; i += 4) { const f = foes[i]; let n = 0; for (const t of s.troops) if (hyp(t.x - f.x, t.y - f.y) < R) n += ally(s, t.o, p.id) ? -2 : 1; if (n > most) { most = n; best = f; } }
+  for (let i = 0; i < foes.length; i += 4) { const f = foes[i]; let n = 0; for (const t of s.troops) if (hyp(t.x - f.x, t.y - f.y) < R) n += (t.hp ? GUN : 1) * (ally(s, t.o, p.id) ? -2 : 1); if (n > most) { most = n; best = f; } }
   if (best) Sim.place(s, p.id, 'strike', best.x + (rnd(s) - 0.5) * 40, best.y + (rnd(s) - 0.5) * 40);
 }
 // ---- attacks ----------------------------------------------------------------
@@ -213,15 +214,34 @@ function follow(s, p, L, mine, foes) {
   });
   return new Set(p.plans.flatMap(q => q.wing));
 }
+// Tanks. One goes back to a building of ours in trouble, or else creeps up on the nearest rival building with an escort, stops just within range and shells whoever guards it.
+// The usual attacks do the rest, as they like a building that a tank of ours has under fire. Returns who walks along, and is not free for anything else.
+const GUN = 6; // how many troops a rival tank counts for in deciding how many to send
+function armour(s, p, L, k) {
+  const R = RULES.tank, crew = new Set(); let party = null;
+  for (const t of s.troops) { if (t.o !== p.id || !t.hp) continue; const far = b => hyp(b.x - t.x, b.y - t.y), go = (x, y) => { if (hyp((t.moving ? t.tx : t.x) - x, (t.moving ? t.ty : t.y) - y) > 40) Sim.order(s, p.id, [t.id], x, y); };
+    const help = nearestTo(k.mine.filter(b => far(b) < 450 && k.foes(b.x, b.y, 190) > 0), t.x, t.y); if (help) { if (far(help) > R.range * 0.7) go(help.x, help.y); else if (t.moving) go(t.x, t.y); continue; }
+    if (L.stay || s.t < L.firstRaid * RULES.daySeconds) continue;
+    let goal = null, d = 1e9; for (const b of k.others) if (b.o >= 0) { const q = far(b) * (b.k === 'base' ? 0.85 : 1); if (q < d) { d = q; goal = b; } } if (!goal) continue;
+    party ||= s.troops.filter(q => q.o === p.id && !q.hp); const by = party.filter(q => !crew.has(q.id) && hyp(q.x - t.x, q.y - t.y) < 130 && !(q.moving && hyp(q.tx - t.x, q.ty - t.y) > 260)), l = far(goal), there = l < R.range;
+    const wants = 5 - by.length; if (wants > 0 && k.free().length >= wants) { const ids = k.closest(t.x, t.y, wants); for (const i of ids) crew.add(i); Sim.order(s, p.id, ids, t.x, t.y); }
+    if (there) { if (t.moving) go(t.x, t.y); continue; } // in range: those beside it are free to attack
+    for (const q of by.slice(0, 8)) crew.add(q.id);
+    if (by.length < 5) { if (t.moving && k.foes(t.x, t.y, 200)) go(t.x, t.y); if (!t.moving) continue; }
+    const m = (l - R.range * 0.85) / l, [x, y] = Sim.ashore(s, t.x + (goal.x - t.x) * m, t.y + (goal.y - t.y) * m); if (!t.moving || hyp(t.tx - goal.x, t.ty - goal.y) > R.range) go(x, y);
+    const to = t.wp ? t.wp[0] : [t.tx, t.ty], w = hyp(to[0] - t.x, to[1] - t.y) || 1, ahead = Math.min(60, w), late = by.filter(q => crew.has(q.id) && (hyp(q.x - t.x, q.y - t.y) > 80 || !q.moving && (q.x - t.x) * (to[0] - t.x) + (q.y - t.y) * (to[1] - t.y) < 0)); // they keep just in front of it
+    if (late.length && t.moving) Sim.order(s, p.id, late.map(q => q.id), t.x + (to[0] - t.x) / w * ahead, t.y + (to[1] - t.y) / w * ahead); }
+  return crew;
+}
 function command(s, p, L) {
   const seen = s.troops.filter(t => !Sim.hidden(s, t, p.id)), near = (x, y, r, f) => seen.filter(t => f(t) && hyp(t.x - x, t.y - y) < r);
-  const foe = t => !ally(s, t.o, p.id), mine = s.structs.filter(b => b.o === p.id), others = s.structs.filter(foe), theirs = seen.filter(foe), foes = (x, y, r) => { let n = 0; const q = r * r; for (let i = 0; i < theirs.length; i++) { const t = theirs[i], u = t.x - x, v = t.y - y; if (u * u + v * v < q) n++; } return n; };
+  const foe = t => !ally(s, t.o, p.id), mine = s.structs.filter(b => b.o === p.id), others = s.structs.filter(foe), theirs = seen.filter(foe), foes = (x, y, r) => { let n = 0; const q = r * r; for (let i = 0; i < theirs.length; i++) { const t = theirs[i], u = t.x - x, v = t.y - y; if (u * u + v * v < q) n += t.hp ? GUN : 1; } return n; };
   const siege = Sim.sieging(s, p.id); // a day in which walls hardly matter is a day to go for a base
   const steep = b => (s.structs.some(c => c.k === 'castle' && c.o >= 0 && ally(s, c.o, b.o) && hyp(c.x - b.x, c.y - b.y) < RULES.castle.aura) || b.k === 'base' && b.o >= 0 && s.players[b.o].stand || Sim.height(s, b.x, b.y) > 0 ? 1.5 : 1) * (siege ? 0.75 : 1);
   const sent = p.plans?.length ? follow(s, p, L, mine, foes) : null;
   if (L.grudge > 1) { for (const id of p.had || []) { const b = s.structs.find(b => b.id === id); if (b && b.o >= 0 && !ally(s, b.o, p.id)) p.grudge = b.o; } p.had = mine.map(b => b.id); } // whoever took something of ours will hear from us
   // Free hands: standing still, and not busy taking a building.
-  let free = s.troops.filter(t => t.o === p.id && !t.moving && !sent?.has(t.id) && !others.some(b => b.capBy === p.id && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) && !s.drops.some(d => hyp(d.x - t.x, d.y - t.y) < Sim.ringOf(d)));
+  let free = s.troops.filter(t => t.o === p.id && !t.hp && !t.moving && !sent?.has(t.id) && !others.some(b => b.capBy === p.id && hyp(b.x - t.x, b.y - t.y) < RULES[b.k].attackRadius) && !s.drops.some(d => hyp(d.x - t.x, d.y - t.y) < Sim.ringOf(d)));
   if (rnd(s) < 0.9) free = free.filter(t => t.land !== Sim.WOOD); // whoever lies in wait stays there a while
   const closest = (x, y, n) => { free.sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y)); return free.splice(0, n).map(t => t.id); };
 
@@ -238,6 +258,8 @@ function command(s, p, L) {
     const n = foes(b.x, b.y, 190), need = Math.ceil(n * 1.2) + 2 - near(b.x, b.y, 190, t => !foe(t)).length;
     if (n && need > 0 && free.length >= L.guard + 4 && !s.troops.some(t => t.o === p.id && t.moving && hyp(t.tx - b.x, t.ty - b.y) < 90)) Sim.order(s, p.id, closest(b.x, b.y, Math.min(need, free.length - L.guard)), b.x, b.y);
   }
+  if (s.troops.some(t => t.hp && t.o === p.id)) { const crew = armour(s, p, L, { mine, others, foes, closest, free: () => free }); if (crew.size) free = free.filter(t => !crew.has(t.id)); }
+  const guns = s.troops.filter(t => t.hp && !t.moving && !foe(t));
   const rush = (d, r) => { let n = 0; for (const t of theirs) if (hyp(t.x - d.x, t.y - d.y) < r || L.tally && bound(t, d.x, d.y, 90)) n++; return n; }; // rivals at a crate
   L.first?.(s, p, L, { rush, closest, foe, get free() { return free; } });
   // A crate is worth a squad, if one can get there with a fair chance.
@@ -294,7 +316,7 @@ function command(s, p, L) {
       // Go for the throat once clearly stronger; otherwise nibble at outposts.
       const ahead = b.o >= 0 ? power[p.id] / (power[b.o] + 8) : 1;
       const worth = { base: siege || ahead > 1.25 ? 5 : 1.4, barracks: 1.5, castle: 0.9 }[b.k] * (L.likes?.[b.o < 0 ? 'grey' : b.k] || 1) * (b.o >= 0 && b.o === p.grudge ? L.grudge : 1);
-      const q = worth * (b.o === giant ? 1.8 : 1) * (0.7 + rnd(s) * 0.6) / (hyp(b.x - cx, b.y - cy) + 260) / (1 + def * 0.04 * (L.sly || 1));
+      const q = worth * (b.o === giant ? 1.8 : 1) * (guns.some(t => hyp(t.x - b.x, t.y - b.y) < RULES.tank.range) ? 2.5 : 1) * (0.7 + rnd(s) * 0.6) / (hyp(b.x - cx, b.y - cy) + 260) / (1 + def * 0.04 * (L.sly || 1));
       if (q > score) { score = q; best = { b, n: b.o < 0 ? need + 2 : Math.max(need * 1.3, free.length * L.share) }; }
     }
     if (!best) break;

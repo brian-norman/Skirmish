@@ -17,7 +17,7 @@ Solo only: one line of missions (`MISSIONS`), each opened by the one before, in 
 - **She is sweet in every line,** also when she takes your house. Never let her sneer at you: the others give the warnings, and she gives the presents.
 - **What is planted must be picked up:** the house, the chair and the guard were the Magpie's first (`posts`, `stones`, `parcels`), and all three count in `bridge` and `siege`. "For picnics" (`stones`) comes back in `bridge`, and the boots (`honey`, `king`) turn out to be her army. Change one end and you change the other.
 - People arrive one at a time and are given time before anything dramatic happens to them. Never bring in two new people at once.
-- **Every element is met alone before it is mixed with others:** crates in `crates`, woods and guards in `posts`, hills in `hill`, a river in flood in `stones`, wagons in `parcels` and `mail`, the crown in `king` and `crowning`, last stands in `siege`, siege crates and crumbling walls in `hammer`.
+- **Every element is met alone before it is mixed with others:** crates in `crates`, woods and guards in `posts`, hills in `hill`, a river in flood in `stones`, wagons in `parcels` and `mail`, the crown in `king` and `crowning`, last stands in `siege`, a tank in `overdue`, siege crates and crumbling walls in `hammer`.
 
 ## Words
 

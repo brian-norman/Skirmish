@@ -14,6 +14,7 @@ const KIT = {
   barracks: { name: 'Barracks', about: `Trains a troop every ${RULES.barracks.spawnHours} hours` },
   castle:   { name: 'Castle', about: 'Nearby troops roll an extra die and keep the best' },
   wall:     { name: 'Walls', about: 'Your troops walk through. Rivals must break them' },
+  tank:     { name: 'Tank', about: 'Slow and tough. You say where it stands, and it shoots by itself' },
   strike:   { name: 'Airstrike', about: 'Hits half of everyone in the ring, yours too. Flattens walls' },
 };
 // A trick for the whole war, chosen on the first morning (RULES.perk). `about` must read as well for a rival as for you
@@ -130,7 +131,7 @@ const mate = i => i !== ME && Sim.ally(s, i, ME); // on your team, but not you
 function hud(force) {
   const turn = `rotate(${Math.round(s.t / RULES.daySeconds % 1 * 720) / 2} 50 50)`; if (turn !== hand) $('hand').setAttribute('transform', hand = turn); // finer steps cannot be seen, and each costs the page a repaint
   const n = s.players.map(() => 0); for (const t of s.troops) n[t.o]++;
-  const own = me(), k = [n, s.day, own.inv.barracks, own.inv.castle, own.inv.wall, own.inv.strike, view.sel.size, tool, s.crown, s.players.map(p => [p.alive, p.stand, Sim.sieging(s, p.id)]), s.final !== null, coach && Object.values(Coach.screen(s))].join();
+  const own = me(), k = [n, s.day, own.inv.barracks, own.inv.castle, own.inv.wall, own.inv.strike, own.inv.tank, view.sel.size, driving(), tool, s.crown, s.players.map(p => [p.alive, p.stand, Sim.sieging(s, p.id)]), s.final !== null, coach && Object.values(Coach.screen(s))].join();
   if (k === last && !force) return; last = k;
   $('dayName').textContent = Sim.DAYS[s.day % 7]; $('dayNo').textContent = `Day ${s.day + 1}`;
   if ($('powers').childElementCount !== s.players.length || force) $('powers').innerHTML = s.players.map(p => `<button type="button" data-p="${p.id}" style="--c:${LINES[p.color].c}"><i></i><em></em><span></span></button>`).join(''); $('powers').classList.toggle('named', !!net); $('powers').classList.toggle('many', s.players.length > (s.mission ? 2 : 5)); // the goal needs the room
@@ -139,8 +140,8 @@ function hud(force) {
     b.classList.toggle('siege', Sim.sieging(s, i)); b.setAttribute('aria-label', `${net?.names[i] || p.name ? (net?.names[i] || p.name) + ', ' : ''}${LINES[p.color].name}${i === ME ? ', you' : mate(i) ? ', on your team' : ''}${nature(i) ? ', ' + nature(i).is : ''}: ${p.alive ? n[i] + ' troops' : 'defeated'}${s.crown === i ? ', wears the crown' : ''}${p.stand ? ', last stand' : ''}${Sim.sieging(s, i) ? ', siege power' : ''}`); });
   const has = coach ? Coach.screen(s) : {}; $('powers').classList.toggle('later', has.powers === false); $('hud').querySelector('.date').classList.toggle('later', has.date === false); $('allBtn').classList.toggle('later', has.all === false);
   $('concede').hidden = s.final === null || !own.alive || s.over !== null || !!lesson;
-  for (const b of $('tray').children) { const q = own.inv[b.dataset.k]; if (q > +b.lastChild.textContent) { const c = b.lastChild; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } b.lastChild.textContent = q; b.disabled = !q; b.hidden = b.dataset.k === 'strike' ? !q : has[b.dataset.k] === false; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
-  $('selChip').hidden = !view.sel.size; $('selChip').textContent = `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
+  for (const b of $('tray').children) { const q = own.inv[b.dataset.k]; if (q > +b.lastChild.textContent) { const c = b.lastChild; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } b.lastChild.textContent = q; b.disabled = !q; b.hidden = b.dataset.k === 'strike' || b.dataset.k === 'tank' ? !q : has[b.dataset.k] === false; b.setAttribute('aria-pressed', tool === b.dataset.k); b.setAttribute('aria-label', `${KIT[b.dataset.k].name}, ${q} left`); }
+  $('selChip').hidden = !view.sel.size; $('selChip').textContent = driving() ? 'Tap where it should stand ×' : `${view.sel.size} selected ×`; $('selChip').setAttribute('aria-label', `${view.sel.size} selected, clear`);
   $('allBtn').hidden = !!view.sel.size;
 }
 let before = 1; // the speed to go back to after a pause
@@ -194,13 +195,15 @@ const NOTES = { wood: 'Forest: rivals cannot see your troops in here until they 
                 siege: `Whoever holds the siege crate's ring gets ${RULES.final.troops} troops and a day of siege power: walls fall much faster`,
                 dice: 'Every fight is a roll of the dice, and the higher number lives. An extra die means the best of two rolls counts',
                 twice: 'A golden die: your troops had two reasons for an extra die, like a castle and a hill, so they win ties too',
+                tank: 'Drag your tank to where it should stand. It shoots by itself at any rival in its ring, so park it behind your troops. Alone, a crowd overwhelms it',
+                armour: 'A rival tank! It hits anyone in its ring. Stay out, or rush it with a crowd from several sides, or call an airstrike',
                 walls: 'Your troops are breaking a rival wall. The more of them, the faster it falls',
                 team: 'Teammates share castles and what they see, walk through each other\'s walls and help each other\'s troops nearby. Those edged in your colour are on your team',
                 full: `No room for more troops. Each barracks makes room for ${RULES.barracks.houses} more` };
 prefs.seen ??= prefs.tips >= 11 ? Object.keys(NOTES) : [];
 let notes = [], lookAt = 0;
 const seen = k => { if (NOTES[k] && !prefs.seen.includes(k)) { prefs.seen.push(k); store.set(PREF, prefs); } };
-const note = k => { if (coach && (Coach.learning(s) || Coach.CUES.some(c => c.note === k && s.coach.told[c.id] === undefined))) return; if (!prefs.seen.includes(k) && !notes.includes(k)) { notes.splice(k === 'crate' || k === 'siege' || k === 'wagon' || k === 'bar' || k === 'twice' ? 1 : notes.length, 0, k); if (notes.length === 1) tip(); } }; // a crate does not wait, nor does a golden die, so their lines go next
+const note = k => { if (coach && (Coach.learning(s) || Coach.CUES.some(c => c.note === k && s.coach.told[c.id] === undefined))) return; if (!prefs.seen.includes(k) && !notes.includes(k)) { notes.splice(k === 'crate' || k === 'siege' || k === 'wagon' || k === 'bar' || k === 'twice' || k === 'tank' || k === 'armour' ? 1 : notes.length, 0, k); if (notes.length === 1) tip(); } }; // a crate does not wait, nor does a golden die, so their lines go next
 function meet() { // what are your troops standing on?
   for (const t of s.troops) if (t.o === ME) { if (t.land === Sim.WOOD) note('wood'); if (t.high) note('hill'); if (Sim.inWater(s, t.x, t.y) || Sim.onBridge(s, t.x, t.y)) note('river'); if ((s.lakes.length || s.coast.length) && Sim.shoreDist(s, t.x, t.y) < 34) note('lake'); }
   if (s.drops.some(d => d.bar && d.capBy === ME)) note('bar'); if (Sim.troopCount(s, ME) >= Sim.housing(s, ME)) note('full'); if (s.players[ME].spur >= RULES.behind.most) note('behind');
@@ -226,6 +229,9 @@ function report() {
     if (e.k === 'say') news(e.text, e.o, e.big, !e.big, e.mood, s.mission && e.who);
     else if (e.k === 'join' || e.k === 'betray') { if (e.k === 'join') note('team'); if (e.x !== undefined && !press && !pinch && !intro) { fling = null; glide = { x: e.x, y: e.y, z: Math.min(cam.z, Math.max(fitZ(), 0.62)) }; } } // somebody changes sides: look there
     else if (e.k === 'mend') news(e.o === ME ? `Dawn. ${e.n} of your walls stand again` : `Dawn. ${called(e.o)} has rebuilt ${e.n} ${e.n === 1 ? 'wall' : 'walls'}`, e.o);
+    else if (e.k === 'tank') { news(e.o === ME ? 'Your tank rolls out' : `${called(e.o)} sends out a tank`, e.o); if (e.o === ME) note('tank'); }
+    else if (e.k === 'fire') { if (e.foe === ME) note('armour'); }
+    else if (e.k === 'wreck') { if (e.o === ME) news('You lost a tank', e.by, true); else if (e.by === ME) news(`You wrecked ${called(e.o)}'s tank!`, ME, true); else news(`${called(e.o)} lost a tank`, e.o); }
     else if (e.k === 'final') { news('The endgame', -1, true); news('Faster takeovers, and no wall lasts'); note('final'); }
     else if (e.k === 'spent') news(e.o === ME ? 'Your siege power is spent' : `${called(e.o)}'s siege power is spent`, e.o);
     else if (e.k === 'drop' && e.kind === 'siege') { news('Siege crate coming!', -1, true); note('siege'); }
@@ -508,8 +514,14 @@ function dawn(next = false) { // next: the perk has just been chosen, so now the
   $('cards').inert = false; $('dawnWait').textContent = ''; $('dawn').hidden = false; $('cards').firstChild.focus({ preventScroll: true });
 }
 $('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; if (s.players[ME].perks) { const dealt = s.players[ME].perks; Stats.perk(war, dealt[+b.dataset.i], dealt); Music.touch('perk', +b.dataset.i); act(['perk', +b.dataset.i]); save(); return dawn(true); }
-  Music.touch('card', +b.dataset.i); const i = +b.dataset.i, two = s.players[ME].offer, took = () => Stats.pick(war, two[i], two[1 - i]); if (net) { if (act(['pick', i])) { $('cards').inert = true; took(); } return; }
+  Music.touch('card', +b.dataset.i); const i = +b.dataset.i, two = s.players[ME].offer, took = () => { Stats.pick(war, two[i], two[1 - i]); if (two[i] === 'tank') garage.due = view.now; }; if (net) { if (act(['pick', i])) { $('cards').inert = true; took(); } return; }
   act(['pick', i]); took(); $('dawn').hidden = true; hud(true); save(); };
+// Whoever picks a tank is asked at once which base it should leave from: it is in hand, and their bases are ringed (render.js). It keeps in the tray if they would rather wait.
+function garage() {
+  if (!garage.due || !me().inv.tank || frozen()) { if (view.now - garage.due > 20) garage.due = 0; return; } garage.due = 0; tool = 'tank'; view.sel = new Set();
+  const own = s.structs.filter(b => b.k === 'base' && b.o === ME), seen = b => Math.abs(b.x - cam.x) * cam.z < W / 2 - 50 && Math.abs(b.y - cam.y) * cam.z < H / 2 - 150; news(own.length > 1 ? 'Choose a base for your tank' : 'Tap your base to send it out', ME, true);
+  if (own.length && !own.every(seen)) { const [x0, x1, y0, y1] = [Math.min(...own.map(b => b.x)), Math.max(...own.map(b => b.x)), Math.min(...own.map(b => b.y)), Math.max(...own.map(b => b.y))]; fling = null; glide = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.max(fitZ(), Math.min(cam.z, (W - 120) / (x1 - x0 + 1), (H - 330) / (y1 - y0 + 1))) }; }
+}
 const victory = () => s.over !== null && Sim.ally(s, s.over, ME);
 function finish(victory) {
   rules(false); leave = 0;
@@ -561,7 +573,8 @@ const act = cmd => { if (tv) return false; const l = lesson || coach, done = net
 // ---- building --------------------------------------------------------------------------
 let tool = null, press = null, carried = false; // carried: a piece is being dragged out of the tray
 function ghostAt(x, y, touch) { // fingers hide what is under them, so lift the piece above the touch
-  const sy = y - (touch ? 56 : 0), X = wx(x), Y = wy(sy);
+  const sy = y - (touch && (tool !== 'tank' || carried) ? 56 : 0); let X = wx(x), Y = wy(sy);
+  if (tool === 'tank') { const b = s.structs.find(b => b.k === 'base' && b.o === ME && Math.hypot(b.x - X, b.y - Y) < Math.max(RULES.base.attackRadius, 44 / cam.z)); if (b) { X = b.x; Y = b.y; } } // it only has to be near a base, not on it
   view.ghost = { k: tool, x: X, y: Y, sx: x, sy, why: Sim.blockedAt(s, ME, tool, X, Y) };
 }
 function drop() { const G = view.ghost; view.ghost = null; if (G && G.k !== 'wall' && !G.why && act(['put', G.k, r1(G.x), r1(G.y)])) { Music.touch('place', G.k); buzz(22); if (G.k === 'barracks') did(2); tool = null; } else if (G?.why) { slip('spot', G.why); Music.touch('no'); buzz([10, 40, 10]); } }
@@ -638,7 +651,18 @@ for (const b of $('tray').children) { // drag from the tray, or tap to arm and t
 }
 
 // ---- the map: hold to gather, tap to send, drag to pan, pinch or wheel to zoom ---------------
-const HOLD = 0.17, ptrs = new Map(); let pinch = null;
+const HOLD = 0.17, ptrs = new Map(); let pinch = null, mouse = null; // mouse: where it is while no button is down
+cv.onpointerleave = () => { mouse = null; };
+// A player only says where a tank should stand, as it aims by itself. So it is dragged there, or picked up and the place tapped, and all along a pale copy of it (render.js) stands
+// where it would: under the mouse, or a little above a finger that slides, so that the finger does not hide it.
+const driving = () => { let n = 0; for (const t of s.troops) if (view.sel.has(t.id)) { if (!t.hp) return false; n++; } return n > 0; }; // tanks in hand, and nobody else
+const spotOf = p => ({ x: p.x, y: p.y - (p.touch && p.mode === 'park' ? Math.min(56, Math.max(0, Math.hypot(p.x - p.sx, p.y - p.sy) - 8)) : 0) });
+const still = p => p.tank && Math.hypot(p.x - p.sx, p.y - p.sy) < (p.touch ? 14 : 8); // back where the drag began: no order after all
+function park() {
+  const p = press?.mode === 'park' ? press : !press && !pinch && !tool && !tv ? mouse : null; view.park = null; if (!p || !driving() || still(p)) return;
+  const q = spotOf(p), x = wx(q.x), y = wy(q.y), b = Sim.structAt(s, x, y), at = b ? [b.x, b.y] : Sim.ashore(s, x, y); if (!Sim.offMap(s, x, y)) view.park = { x: at[0], y: at[1] };
+}
+function take(p) { p.mode = 'park'; if (p.tank) view.sel = new Set([p.tank.id]); buzz(8); Music.touch('gather', 4); }
 const frozen = () => demo || !$('rules').hidden || !$('paused').hidden || !$('dawn').hidden || !$('end').hidden;
 cv.oncontextmenu = e => { e.preventDefault(); if (view.sel.size) slip('free'); release(); tool = null; };
 cv.onpointerdown = e => {
@@ -647,16 +671,18 @@ cv.onpointerdown = e => {
   if (ptrs.size === 2) { press = null; view.gather = view.ghost = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
   if (ptrs.size > 1 || e.button === 2) return;
   press = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() / 1000, mode: e.button === 1 ? 'pan' : tool ? 'build' : 'wait', touch: e.pointerType === 'touch' };
+  if (press.mode === 'wait' && !tv && !lesson) { const t = foremost(press); if (t?.hp) press.tank = t; }
   if (press.mode === 'build' && me().alive) { if (tool === 'wall') { Object.assign(press, setOut(e.clientX, e.clientY, press.touch)); extend(e.clientX, e.clientY); } else ghostAt(e.clientX, e.clientY, press.touch); }
 };
 cv.onpointermove = e => {
   const p = ptrs.get(e.pointerId);
+  mouse = !p && e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null;
   if (!p) { if (!tool || e.pointerType !== 'mouse' || frozen()) return; return tool === 'wall' ? hoverWall(e.clientX, e.clientY) : ghostAt(e.clientX, e.clientY); } // a piece in hand shows under the mouse, walls too
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
     cam.x -= (x - pinch.x) / cam.z; cam.y -= (y - pinch.y) / cam.z; zoomAt(x, y, d / (pinch.d || 1)); pinch = { d, x, y }; return; }
   if (!press) return; press.x = e.clientX; press.y = e.clientY;
-  if (press.mode === 'wait' && Math.hypot(press.x - press.sx, press.y - press.sy) > (press.touch ? 11 : 6)) { press.mode = 'pan'; slip('drag'); cv.classList.add('pan'); cam.x -= (press.x - press.sx - dx) / cam.z; cam.y -= (press.y - press.sy - dy) / cam.z; }
+  if (press.mode === 'wait' && Math.hypot(press.x - press.sx, press.y - press.sy) > (press.touch ? 11 : 6)) if (press.tank) take(press); else { press.mode = 'pan'; slip('drag'); cv.classList.add('pan'); cam.x -= (press.x - press.sx - dx) / cam.z; cam.y -= (press.y - press.sy - dy) / cam.z; }
   if (press.mode === 'pan') { cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); looked();
     const t = performance.now() / 1000, d = Math.max(0.004, t - (press.at || t - 0.016)), k = Math.min(1, d * 18); press.vx = (press.vx || 0) * (1 - k) + dx / d * k; press.vy = (press.vy || 0) * (1 - k) + dy / d * k; press.at = t; }
   else if (press.mode === 'build' && tool) tool === 'wall' ? extend(press.x, press.y) : ghostAt(press.x, press.y, press.touch);
@@ -669,8 +695,10 @@ function lift(e, cancelled) {
   if (cancelled) { view.gather = view.ghost = null; return; }
   if (p.mode === 'build' && tool === 'wall' && !p.drew) { // a tap draws nothing, so with troops to send or to pick up it was meant for them
     view.ghost = null; if (view.sel.size || touched(p).length) { tool = null; p.mode = 'wait'; } else return news('Drag to draw a wall'); }
+  if (p.mode === 'build' && tool === 'tank' && view.ghost?.why && (view.sel.size || touched(p).length)) { view.ghost = tool = null; p.mode = 'wait'; } // nowhere near a base: it can wait, and the troops cannot
   if (p.mode === 'build' && tool) tool === 'wall' ? layWalls() : drop();
   else if (p.mode === 'pan') { if (p.at && performance.now() / 1000 - p.at < 0.07 && Math.hypot(p.vx, p.vy) > 90 && !view.calm) { const v = Math.min(1, 3200 / Math.hypot(p.vx, p.vy)); fling = { x: p.vx * v, y: p.vy * v }; } }
+  else if (p.mode === 'park') { if (view.sel.size && !still(p)) send(spotOf(p)); }
   else if (p.mode === 'gather') { view.gather = null; if (view.sel.size) did(0); }
   else if (p.mode === 'wait' && lesson && Lesson.STEPS[lesson.i].still) { } // a staged fight plays by itself
   else if (p.mode === 'wait' && !tv) view.sel.size ? send(p) : touchTroops(p);
@@ -679,17 +707,20 @@ function send(p) {
   const x = r1(wx(p.x)), y = r1(wy(p.y)); if (Sim.offMap(s, x, y)) { slip('off'); Music.touch('no'); buzz([10, 40, 10]); return; } // they stay selected, for another try
   const b = Sim.structAt(s, x, y), dry = Sim.ashore(s, x, y), at = b || { x: dry[0], y: dry[1] }, go = s.troops.filter(t => view.sel.has(t.id)), n = go.length || 1;
   if (!act(['go', x, y, n === Sim.troopCount(s, ME) ? '*' : Sim.pack(view.sel)])) return;
-  view.pings.push({ x: at.x, y: at.y, t: view.now }); view.trail = { x0: go.reduce((q, t) => q + t.x, 0) / n, y0: go.reduce((q, t) => q + t.y, 0) / n, x: at.x, y: at.y, t: view.now };
-  view.goal = { x: at.x, y: at.y, r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10), t: view.now, ids: view.sel };
+  view.pings.push({ x: at.x, y: at.y, t: view.now }); if (driving()) view.trail = view.goal = null; else { view.trail = { x0: go.reduce((q, t) => q + t.x, 0) / n, y0: go.reduce((q, t) => q + t.y, 0) / n, x: at.x, y: at.y, t: view.now };
+  view.goal = { x: at.x, y: at.y, r: Math.max(16, b ? RULES[b.k].r + 14 : Math.sqrt(n * 58) + 10), t: view.now, ids: view.sel }; } // a tank has its copy there instead
   view.sel = new Set(); // an order lets go of the troops, so the next tap starts afresh
   Render.hop(go, view.now); Music.touch('send', go.length); buzz(14); Music.accent('send', go.length); did(1);
 }
 // A quick tap on your own troops picks up the bunch around the finger. On empty ground it points at Select all.
-const touched = p => { const X = wx(p.x), Y = wy(p.y); return s.troops.filter(t => t.o === ME && Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / cam.z); };
+const touched = p => { const X = wx(p.x), Y = wy(p.y); return s.troops.filter(t => t.o === ME && Math.hypot(t.x - X, t.y - Y) < (p.touch ? 26 : 14) / cam.z + (t.hp ? RULES.tank.r * 0.8 : 0)); };
+// Whoever is nearest under a finger
+const foremost = p => { const far = t => Math.hypot(t.x - wx(p.x), t.y - wy(p.y)) - (t.hp ? RULES.tank.r : 0); return touched(p).reduce((a, b) => !a || far(b) < far(a) ? b : a, null); };
 function touchTroops(p) {
   const mine = s.troops.filter(t => t.o === ME), hit = touched(p);
   if (!hit.length) { if (!mine.length) return; if (!view.goal) slip('tap'); Music.touch('no'); const b = $('allBtn'); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
-  const got = new Set(hit), todo = [...hit]; while (todo.length) { const a = todo.pop(); for (const t of mine) if (!got.has(t) && Math.hypot(t.x - a.x, t.y - a.y) < 34) { got.add(t); todo.push(t); } }
+  const first = foremost(p), one = !!first.hp; // a tank is so much slower that it is picked up by itself. Holding picks up everybody
+  const todo = one ? [] : hit.filter(t => !t.hp), got = new Set(one ? [first] : todo); while (todo.length) { const a = todo.pop(); for (const t of mine) if (!t.hp && !got.has(t) && Math.hypot(t.x - a.x, t.y - a.y) < 34) { got.add(t); todo.push(t); } }
   view.sel = new Set([...got].map(t => t.id)); Render.hop([...got], view.now); Music.touch('gather', 4); buzz(10); did(0);
 }
 cv.onpointerup = e => lift(e); cv.onpointercancel = e => lift(e, true);
@@ -706,16 +737,17 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 
-// Carrying a building to the edge of the screen moves the map along.
+// Carrying a building or a tank to the edge of the screen moves the map along.
 function edge(dt) {
-  const G = view.ghost; if (!G || G.sx === undefined || !ptrs.size && !carried) { edge.t = 0; return; } const M = 46, y0 = view.top + 70, v = 520 * dt / cam.z, x = G.sx, y = G.sy, H1 = H - 150, dx = x < M ? -1 : x > W - M ? 1 : 0, dy = y < y0 ? -1 : y > H1 && G.k !== 'wall' && !carried ? 1 : 0; if (!dx && !dy) { edge.t = 0; return; }
+  const G = view.ghost || press?.mode === 'park' && { k: 'park', sx: press.x, sy: press.y }; if (!G || G.sx === undefined || !ptrs.size && !carried) { edge.t = 0; return; } const M = 46, y0 = view.top + 70, v = 520 * dt / cam.z, x = G.sx, y = G.sy, H1 = H - 150, dx = x < M ? -1 : x > W - M ? 1 : 0, dy = y < y0 ? -1 : y > H1 && G.k !== 'wall' && !carried ? 1 : 0; if (!dx && !dy) { edge.t = 0; return; }
   if (!edge.t) edge.t = view.now; if (view.now - edge.t < 0.25) return; // passing by is not asking
-  cam.x += dx * v; cam.y += dy * v; clampCam(); if (G.k !== 'wall') { const X = wx(x), Y = wy(y); view.ghost = { ...G, x: X, y: Y, why: Sim.blockedAt(s, ME, G.k, X, Y) }; } else if (press?.nodes) extend(x, y);
+  cam.x += dx * v; cam.y += dy * v; clampCam(); if (G.k === 'park') return; if (G.k !== 'wall') { const X = wx(x), Y = wy(y); view.ghost = { ...G, x: X, y: Y, why: Sim.blockedAt(s, ME, G.k, X, Y) }; } else if (press?.nodes) extend(x, y);
 }
 function gather(dt) {
   if (!press || press.wall || tv) return;
   if (press.mode === 'wait' && view.now - press.t > 0.05) view.touch = { x: press.x, y: press.y, t: press.t };
   if (press.mode === 'wait' && view.now - press.t > HOLD && !(lesson && Lesson.STEPS[lesson.i].still)) {
+    if (press.tank || driving()) return take(press);
     press.mode = 'gather'; press.r = 16; }
   if (press.mode !== 'gather') return;
   press.r = Math.min(Math.max(W, H) * 0.7, press.r + (90 + press.r * 1.1) * dt);
@@ -740,6 +772,7 @@ function weigh() {
     const mine = e.o === ME || e.was === ME || e.by === ME;
     if (e.k === 'out' || e.k === 'take' && e.b === 'base' && mine) { buzz(e.was === ME ? [50, 50, 90] : [30, 40, 60]); if (!net && !view.calm && !lesson) slowTill = view.now + 0.4; }
     else if (e.k === 'boom') { if (Math.hypot(e.x - cam.x, e.y - cam.y) * cam.z < Math.max(W, H)) buzz(45); }
+    else if (e.k === 'wreck' && mine) buzz(e.o === ME ? [50, 40, 70] : [30, 40, 30]); else if (e.k === 'tank' && e.o === ME) buzz([20, 30, 40]);
     else if (e.k === 'take' && mine) buzz(e.o === ME ? 25 : [20, 40, 20]); else if (e.k === 'open' && e.o === ME) buzz([15, 40, 25]);
     else if (e.k === 'betray' || e.k === 'join' && e.x !== undefined) { buzz([30, 50, 90]); if (!view.calm) slowTill = view.now + 0.4; }
     else if (e.k === 'final' || e.k === 'drop' && e.kind === 'siege') buzz([30, 50, 30]);
@@ -787,7 +820,7 @@ function frame() {
     if (intro) flyHome(dt);
     if (hush && !(intro && !intro.from)) { const all = hush; hush = null; tip(); all.forEach(f => f()); }
     gather(dt); hud(); if (s.mission) goal(); if (s.over !== null) $('lesson').hidden = true; else if (lesson) teach(); else if (coach) advise();
-    if (tool && !me().inv[tool]) tool = null;
+    park(); garage(); if (tool && !me().inv[tool]) tool = null; view.garage = tool === 'tank';
     if (!tool && !press) view.ghost = null;
     if (!lesson && !endShown && !tv && now > lookAt) { lookAt = now + 0.4; meet(); }
     if (coach && !$('lesson').hidden) tipAt = now; else if (notes.length) { if (now - tipAt > 11) { notes.shift(); tip(); } } else if (!tv && prefs.tips >= 4 && now - tipAt > 14) did(prefs.tips);

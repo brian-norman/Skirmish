@@ -38,6 +38,14 @@ What each rule does is in the comments in `RULES`, and as players read it, in `p
 - Being taken stops a building training (`spawn`). It rewards small raids and keeps the middle of a war moving.
 - Walls stand until they are broken. Only in the endgame do they wear at dawn (`crumble`), all of them, even around a base.
 
+## Tanks
+
+- A tank is a troop with `hp` in `s.troops`, so whatever counts, moves or hides troops does so for tanks too. Leave them out (`!t.hp`) where a place in a fight, a crowd or a run-up is meant.
+- **It needs company, and company needs it.** Alone it falls to a crowd, and beside troops it decides a fight. `escort` is the troops' side of that and `sighted` the tank's. Keep both when changing how anyone picks a target.
+- What a tank's shell does to another tank waits until everyone has fired (`shoot`), or the first seat would win every duel of two.
+- `armed` keeps tanks out of the first war and out of missions. A mission that wants one gives it to somebody's tray.
+- The answers to it are a rush from several sides, an airstrike, and a tank of one's own. A change to its numbers must leave all three worth trying (`fights.js`).
+
 ## Teams
 
 - They are played online, and in the campaign, where friends are on yours. Every player has a `team`, their own id in a free-for-all. `s.teams` is set when there are real ones.
