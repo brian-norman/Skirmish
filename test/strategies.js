@@ -5,7 +5,7 @@
 //   uses,            the entries of RULES this plan leans on. It is left out of any game that lacks one of them or has it switched off
 //   shows,           how to tell that the script really does it: a trait from TRAITS that must be clearly above ('strikes') or below ('-first') the average
 //   mind,            laid over the ordinary computer (LEVELS in ai.js). stay: it only defends and opens crates, the plan does the attacking
-//                    perk: the trick it takes when that is dealt
+//                    perks: the tricks it takes when they are dealt, best first
 //   keeps,           pieces only the plan may place, so the computer does not put them somewhere random first
 //   pick(k),         which morning card, 0 or 1. Without it: the computer's taste, shifted by mind.want
 //   plan(k, mem),    runs about as often as the computer thinks, and gives orders before it does. k: see kit. mem: an empty object to remember things in
@@ -14,44 +14,44 @@
 const CATALOG = [
   { id: 'allrounder', words: 'A bit of everything: the ordinary computer', uses: [], mind: {} },
   { id: 'rusher', words: 'Everyone at the nearest rival base, from the first day', uses: ['base', 'barracks'], shows: '-first',
-    mind: { perk: 'drill', stay: true, guard: 0, want: { barracks: 1, strike: 1 } }, keeps: ['barracks'],
+    mind: { perks: ['drill', 'razes', 'strides'], stay: true, guard: 0, want: { barracks: 1, strike: 1 } }, keeps: ['barracks'],
     plan(k) { const goal = k.bases().sort((a, b) => k.walk(a) - k.walk(b))[0]; if (!goal) return; const home = k.mine('base')[0]; // barracks go up close to the victim, and new troops with them
       if (k.me.inv.barracks) { const d = k.dist(home, goal), at = Math.max(0.3, 1 - 330 / d); k.build('barracks', { x: home.x + (goal.x - home.x) * at, y: home.y + (goal.y - home.y) * at }, 220); }
       const hands = k.hands(0); if (hands.length >= Math.max(k.s.t < 60 ? 14 : 10, k.need(goal, 1.05))) k.send(hands, goal, 999); else for (const b of k.greys()) if (!k.going(b) && k.far(b) < 450) k.send(hands, b, k.need(b, 1.2), true); } },
   { id: 'raider', words: 'Small squads at badly guarded outposts, several at once', uses: ['barracks'], shows: 'outposts',
-    mind: { stay: true, guard: 4, want: { barracks: 0.5 } },
+    mind: { perks: ['seizes', 'spoils', 'strides'], stay: true, guard: 4, want: { barracks: 0.5 } },
     plan(k) { const hands = k.hands(5); for (const b of k.outposts().sort((a, b) => k.far(a) * (1 + k.guards(a) / 6) - k.far(b) * (1 + k.guards(b) / 6)).slice(0, 4)) if (!k.going(b)) k.send(hands, b, k.need(b, 1.2), true);
       const prey = k.weakest(); if (prey && hands.length >= k.need(prey, 1.5) + 10) k.send(hands, prey, 999); } },
   { id: 'expander', words: 'Grabs every grey building, then lives off the land', uses: ['neutrals', 'barracks'], shows: 'greys',
-    mind: { guard: 3, firstRaid: 1.5, nerve: 1.5, want: { barracks: 1 } },
+    mind: { perks: ['spoils', 'seizes', 'rooms'], guard: 3, firstRaid: 1.5, nerve: 1.5, want: { barracks: 1 } },
     plan(k) { const hands = k.hands(2); for (const b of k.greys().sort((a, b) => k.far(a) - k.far(b))) if (!k.going(b)) k.send(hands, b, k.need(b, 1.2), true); } },
   { id: 'boomer', words: 'Barracks first, fighting later, then one big army', uses: ['barracks'], shows: 'first',
-    mind: { firstRaid: 2, nerve: 1.5, guard: 5, share: 0.9, want: { barracks: 3 } } },
+    mind: { perks: ['rooms', 'heals'], firstRaid: 2, nerve: 1.5, guard: 5, share: 0.9, want: { barracks: 3 } } },
   { id: 'castler', words: 'Pushes castles forward, on hills if it can, and fights beside them', uses: ['castle', 'hill'], shows: 'castles',
     mind: { guard: 4, want: { castle: 1.6 } }, keeps: ['castle'],
     plan(k) { const goal = k.weakest(); if (!goal || !k.me.inv.castle) return;
       const front = k.mine().filter(b => !k.mine('castle').some(c => k.dist(b, c) < k.R.castle.aura)).sort((a, b) => k.dist(a, goal) - k.dist(b, goal))[0] || k.home(goal), d = k.dist(front, goal) || 1, step = Math.min(front.k === 'base' ? 190 : 100, Math.max(60, d - 200)) / d, spot = { x: front.x + (goal.x - front.x) * step, y: front.y + (goal.y - front.y) * step };
       const top = k.s.hills.map(([x, y]) => ({ x, y })).filter(h => k.dist(h, front) < 230).sort((a, b) => k.dist(a, spot) - k.dist(b, spot))[0]; if (top && k.build('castle', top, 60)) return; k.build('castle', spot, 130); } },
   { id: 'bomber', words: 'Saves airstrikes for the defenders of a building, and walks in behind them', uses: ['strike'], shows: 'strikes',
-    mind: { guard: 5, loot: 1, nerve: 1.6, want: { strike: 4 } }, keeps: ['strike'],
+    mind: { perks: ['bombs'], guard: 5, loot: 1, nerve: 1.6, want: { strike: 4 } }, keeps: ['strike'],
     plan(k) { if (!k.me.inv.strike) return; const hands = k.hands(4); let best = null, most = 0;
       for (const b of [...k.bases(), ...k.outposts(false)]) { const n = k.guards(b), score = n * (b.k === 'base' ? 1.5 : 1) - k.far(b) / 200; if (n >= 7 && hands.length >= n * 0.8 + 4 && score > most) { most = score; best = b; } }
       if (!best) return; const crowd = k.crowd(best, 170); if (!crowd) return; k.drop(crowd); k.send(hands, best, 999); } },
   { id: 'gunner', words: 'Takes every tank, and walks in behind its shells', uses: ['tank'], shows: 'tanks',
-    mind: { guard: 4, want: { tank: 4 } },
+    mind: { perks: ['drives'], guard: 4, want: { tank: 4 } },
     plan(k) { const hands = k.hands(4); for (const t of k.tanks()) { if (t.moving) continue; const b = [...k.bases(), ...k.outposts(false)].filter(b => k.dist(b, t) < k.R.tank.range).sort((a, b) => k.dist(a, t) - k.dist(b, t))[0]; if (b && !k.going(b, 70, 6) && hands.length >= k.need(b, 0.8)) k.send(hands, b, k.need(b, 1.4)); } } },
   { id: 'bastion', words: 'Rolls a tank up to a rival, and builds a castle over it so that it rarely misses', uses: ['tank', 'castle'], shows: 'tanks',
-    mind: { guard: 4, want: { tank: 3.4, castle: 1.4 } }, keeps: ['castle'],
+    mind: { perks: ['drives'], guard: 4, want: { tank: 3.4, castle: 1.4 } }, keeps: ['castle'],
     plan(k) { if (!k.me.inv.castle) return; const post = k.tanks().filter(t => !t.moving && k.threat(t) < 420 && !k.mine('castle').some(c => k.dist(c, t) < k.R.castle.aura)).sort((a, b) => k.threat(a) - k.threat(b))[0]; if (post) return void k.build('castle', post, 80);
       if (k.me.inv.castle > 1 || !k.tanks().length) { const b = k.mine().filter(b => !k.mine('castle').some(c => k.dist(b, c) < k.R.castle.aura)).sort((a, b) => k.threat(a) - k.threat(b))[0]; if (b) k.build('castle', b, 110); } } },
   { id: 'palisade', words: 'Parks a tank within reach of a rival, walls it in, and shoots over the walls', uses: ['tank', 'wall'], shows: 'tanks',
-    mind: { guard: 4, want: { tank: 3.4, wall: 1.4 } }, keeps: ['wall'],
+    mind: { perks: ['drives'], guard: 4, want: { tank: 3.4, wall: 1.4 } }, keeps: ['wall'],
     plan(k) { const post = k.tanks().filter(t => !t.moving && k.threat(t) < 420 && k.ringed(t, 46) < 5).sort((a, b) => k.threat(a) - k.threat(b))[0]; if (post) { if (k.me.inv.wall >= 6) k.ring(post, 46); } else if (k.me.inv.wall >= 20) k.ring(k.mine('barracks').filter(b => k.ringed(b) < 7).sort((a, b) => k.threat(a) - k.threat(b))[0], 58); } },
   { id: 'scavenger', words: 'First at every crate, and in force', uses: ['supply'], shows: 'crates',
-    mind: { perk: 'quick', nerve: 1.8, guard: 4, loot: 1, want: { strike: 1 } },
+    mind: { perks: ['quick', 'strides'], nerve: 1.8, guard: 4, loot: 1, want: { strike: 1 } },
     plan(k) { const hands = k.hands(3); for (const d of k.s.drops) if (d.k !== 'siege' && !k.going(d, 60, 6)) k.send(hands, d, Math.ceil(k.rivals(d, 160) * 1.3) + 7, true); } },
   { id: 'carter', words: 'Goes for every wagon in force, and sees it home', uses: ['wagon'], from: 4, shows: 'wagons',
-    mind: { perk: 'hauls', nerve: 1.6, guard: 4, loot: 0.8 },
+    mind: { perks: ['hauls'], nerve: 1.6, guard: 4, loot: 0.8 },
     plan(k) { const hands = k.hands(3); for (const d of k.wagons()) { const ours = d.capBy >= 0 && !k.foe(d.capBy), to = k.meet(d), n = Math.ceil(k.rivals(d, 200) * 1.3) + 8 - k.friends(d, 80); if (n > 0 && !k.going(to, 110, n)) k.send(hands, to, n, !ours); } } },
   { id: 'highwayman', words: 'Lets others load the wagon, walls off the road ahead of it, and robs them there', uses: ['wagon', 'wall'], from: 4, shows: 'robbed',
     mind: { nerve: 1.5, guard: 4, loot: 0.4 }, keeps: ['wall'],
@@ -69,23 +69,23 @@ const CATALOG = [
       for (const w of woods) for (const b of goals) { const d = k.dist(w, b) + k.far(w) * 0.6; if (k.dist(w, b) < 330 && k.far(w) < 800 && d < near) { near = d; best = w; } }
       if (best) k.send(hands.filter(t => k.dist(t, best) > best.r + 40), best, 999, false, 7); } },
   { id: 'lancer', words: 'Drills its troops, keeps them together and charges any smaller crowd out in the open', uses: ['perk', 'charge'], shows: 'abroad',
-    mind: { perk: 'drill', guard: 4, want: { barracks: 1 } },
+    mind: { perks: ['drill', 'strides'], guard: 4, want: { barracks: 1 } },
     plan(k) { const hands = k.hands(4), run = k.R.charge.run * k.R.perk.drill; if (hands.length < 10) return; const at = hands[Math.floor(hands.length / 2)], near = hands.filter(t => k.dist(t, at) < 200);
       const prey = k.crowd(at, 420); if (prey && k.dist(prey, at) > run && near.length >= k.rivals(prey, 90) * 1.2) return void k.send(near, prey, 999);
       const goal = k.weakest(true); if (goal && hands.length >= k.need(goal, 1.2)) k.send(hands, goal, 999); } },
   { id: 'kingslayer', words: 'Grows quietly and hits whoever wears the crown, for the reward', uses: ['crown'], shows: 'crowned',
-    mind: { firstRaid: 1.5, nerve: 1.7, guard: 5, want: { barracks: 1 } },
+    mind: { perks: ['spoils', 'seizes'], firstRaid: 1.5, nerve: 1.7, guard: 5, want: { barracks: 1 } },
     plan(k) { const o = k.s.crown; if (o < 0 || !k.foe(o)) return; const hands = k.hands(3), theirs = k.s.structs.filter(b => b.o === o).sort((a, b) => k.far(a) * (1 + k.guards(a) / 8) - k.far(b) * (1 + k.guards(b) / 8)); for (const b of theirs) if (hands.length >= k.need(b, 0.9)) return k.send(hands, b, k.need(b, 1.4)); } },
   { id: 'vulture', words: 'Waits until a rival\'s army is away or hurt, then takes their base', uses: ['base'], shows: '-outposts',
-    mind: { stay: true, guard: 4, want: { barracks: 1 } },
+    mind: { perks: ['strides', 'seizes'], stay: true, guard: 4, want: { barracks: 1 } },
     plan(k) { const hands = k.hands(4); for (const b of k.greys()) if (!k.going(b)) k.send(hands, b, k.need(b, 1.2), true);
       const open = k.bases().filter(b => hands.length >= k.need(b, 1.3) + 4).sort((a, b) => k.guards(a) * 40 + k.far(a) - k.guards(b) * 40 - k.far(b))[0]; if (open) k.send(hands, open, 999);
       else if (k.full()) { const b = k.outposts(false).sort((a, b) => k.need(a, 1) - k.need(b, 1))[0]; if (b && hands.length >= k.need(b, 1.2)) k.send(hands, b, k.need(b, 1.5)); } } },
   { id: 'warden', words: 'Rings its outposts with walls, so that nearly everyone can go and fight', uses: ['wall'], shows: 'walls',
-    mind: { perk: 'mends', guard: 2, share: 0.9, nerve: 1.3, want: { wall: 3 } }, keeps: ['wall'],
+    mind: { perks: ['mends', 'heals'], guard: 2, share: 0.9, nerve: 1.3, want: { wall: 3 } }, keeps: ['wall'],
     plan(k) { const open = [...k.mine('barracks'), ...k.mine('castle')].filter(b => k.ringed(b) < 7).sort((a, b) => k.threat(a) - k.threat(b))[0]; if (open && k.me.inv.wall >= 6) k.ring(open, 58); else if (k.me.inv.wall >= 24) k.ring(k.mine('base')[0], k.R.gate.radius + 30); } },
   { id: 'finisher', words: 'Stays strong and out of trouble, and wins the endgame with the siege crate', uses: ['final', 'castle'], shows: 'sieges',
-    mind: { firstRaid: 2, nerve: 1.6, guard: 7, want: { barracks: 1, castle: 0.5 } },
+    mind: { perks: ['heals', 'rooms'], firstRaid: 2, nerve: 1.6, guard: 7, want: { barracks: 1, castle: 0.5 } },
     plan(k) { if (k.s.final === null) return; const hands = k.hands(3), crate = k.s.drops.find(d => d.k === 'siege'), goal = k.weakest();
       if (crate) return k.send(hands, crate, 999); if (k.sieging() && goal && hands.length >= 8) k.send(hands, goal, 999); } },
   // Controls.

@@ -80,6 +80,12 @@ const PIECES = {
   drill:    { size: 1, body: 'M-24 -16H-15L-2 0L-15 16H-24L-11 0ZM2 -16H11L24 0L11 16H2L15 0Z' },
   quick:    { body: 'M-18 -1H18V19H-18ZM-21 -12L17 -22L19 -14L-19 -4Z', line: 'M-18 6H18M0 -1V19' }, // a crate with its lid off
   mends:    { body: 'M-23 19V4H-8V-8H8V4H23V19ZM-13 -22H13V-13H-13Z', line: 'M-23 11.5H23M-8 4H8M0 -8V4M-8 11.5V19M8 11.5V19M0 4V11.5' }, // a wall, and the next stone for it
+  strides:  { body: 'M-12 -22H5V-3L20 5Q25 8 24 16H-12Z', line: 'M-12 9H23M5 -14H-3M5 -6H-3M-24 -12H-18M-24 -1H-18M-24 10H-18' }, // a boot in a hurry
+  rooms:    { body: 'M-23 -21H-17V-12H17V-21H23V20H17V13H-17V20H-23Z', gap: 'M-16.5 -5H16.5V5.5H-16.5Z', line: 'M-15 1H-6' }, // one bed over another
+  razes:    { body: 'M-22 -19H12L21 -11L12 -3H3V21H-6V-3H-22Z', line: 'M-6 -3H3M-13 -19V-3' }, // a sledgehammer
+  seizes:   { body: 'M-11 -14A11 11 0 1 1 -11 8A11 11 0 1 1 -11 -14ZM-1 -7H24V8H17V1H12V6H6V1H-1Z', gap: 'M-11 -7.5A4.5 4.5 0 1 1 -11 1.5A4.5 4.5 0 1 1 -11 -7.5Z' }, // a key
+  spoils:   { body: 'M-20 22V-22H-14V-19H22L14 -8.5L22 2H-14V22Z', gap: 'M-3 -10.2H1.2V-14.4H4.8V-10.2H9V-6.6H4.8V-2.4H1.2V-6.6H-3Z' }, // a flag with a plus
+  heals:    { body: 'M-8 -22H8V-8H22V8H8V22H-8V8H-22V-8H-8Z' },
   wagon:    { body: 'M-23 -14H14V7H-23ZM14 2L24 -8M-17 15A5.5 5.5 0 1 1 -6 15A5.5 5.5 0 1 1 -17 15ZM0 15A5.5 5.5 0 1 1 11 15A5.5 5.5 0 1 1 0 15Z', line: 'M-23 -3.5H14M-4.5 -14V7' },
   trolley:  { size: 1.5, body: 'M-22 4H22V10H-22ZM-17 16A4.5 4.5 0 1 1 -8 16A4.5 4.5 0 1 1 -17 16ZM8 16A4.5 4.5 0 1 1 17 16A4.5 4.5 0 1 1 8 16ZM-7 2C-15 -4 -11 -15 0 -15C5 -15 8 -12.5 9.5 -8.5L15 -15L18.5 -13L11 -1L7 2ZM-3 -18A3 3 0 1 1 3 -18A3 3 0 1 1 -3 -18Z', line: 'M-10 -10C-20 -14 -20 0 -11 -2M22 4L26 -7' }, // tea for everybody
   jar:      { size: 1.4, body: 'M-14 -21H14V-13H-14ZM-12 -13H12Q19 -10 19 -3V13Q19 19 13 19H-13Q-19 19 -19 13V-3Q-19 -10 -12 -13Z', gap: 'M-13 -6H13V13H-13Z', label: [0, 3.5, 7.5] }, // out of the pantry, with what is in it on the label
