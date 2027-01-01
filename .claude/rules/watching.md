@@ -7,7 +7,7 @@ paths:
 
 # Watching a war
 
-Only a player who is out watches, and only the war they were in: a room has no other way in to watch. The director moves the camera and two commentators talk. In `main.js`, `tv` is set for as long as that lasts. They see everything, troops in forests too.
+Two kinds of people watch: a player who is out, and somebody who came to a room when its war had begun (`net.eye` in `main.js`, where `ME` is then `NONE`; [online](online.md) says how they get there). Whoever came late has no colour, so nothing may look up their player without `me()`, and their wars are not counted in the statistics. The director moves the camera and two commentators talk. In `main.js`, `tv` is set for as long as that lasts. They see everything, troops in forests too.
 
 ## The camera (`director.js`)
 
