@@ -40,6 +40,7 @@ Every push to `main` goes live. To host a copy of your own, see [deploying](.cla
 | `campaign.js`, `faces.js` | The campaign, and its characters' faces |
 | `director.js`, `booth.js` | For those who watch: where the camera looks, and what the commentators say |
 | `awards.js` | One award for everyone at the end of an online war |
+| `score.js` | Who has won how many wars in an online room |
 | `net.js`, `relay-client.js` | Online rooms |
 | `stats.js` | Anonymous reports of how wars go |
 | `icon.svg` | The logo. `favicon.ico` and `apple-touch-icon.png` are the copies that browsers and phones show |
