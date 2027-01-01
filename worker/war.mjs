@@ -13,7 +13,7 @@ export class War {
     this.turn = o.turn || 0; this.done = o.done || Array(n).fill(0); this.gone = new Set(o.gone || []); this.over = new Set(); this.log = o.log || []; this.low = o.low || 0; this.size = 0; // log: [turn, seat, command], of all turns after low
     // Whoever opens a war again may have missed its last moments, so from there on it is another war for those who had not.
     this.eras = [...o.eras || [], [Math.random().toString(36).slice(2, 10), this.turn]].slice(-50); // [name, the turn it began]
-    this.heard = Array(n).fill(now); this.next = now + TURN; this.fresh = []; this.marks = new Map(); for (const h of this.log) this.size += JSON.stringify(h).length;
+    this.heard = Array(n).fill(now); this.next = now + TURN; this.fresh = []; this.marks = new Map(); this.truth = new Map(); for (const h of this.log) this.size += JSON.stringify(h).length;
   }
   static good(o, me) {
     const n = o?.seats?.length, list = (l, f) => l === undefined || Array.isArray(l) && l.every(f);
@@ -43,7 +43,9 @@ export class War {
     if (!int(turn, 1, this.turn) || !int(m, 0, 2 ** 32)) return null; if (!this.marks.has(turn)) this.marks.set(turn, new Map()); this.marks.get(turn).set(i, m);
     for (const [t, got] of this.marks) { if (got.size < voters && this.turn - t < 100) continue; this.marks.delete(t);
       const votes = new Map(); for (const [k, v] of [...got].sort((a, b) => a[0] - b[0])) votes.set(v, [...votes.get(v) || [], k]);
-      const [[right, who]] = [...votes].sort((a, b) => b[1].length - a[1].length), off = [...got].filter(([, v]) => v !== right).map(([k]) => k); if (off.length) return { off, good: who[0] }; }
+      const [[right, who]] = [...votes].sort((a, b) => b[1].length - a[1].length), off = [...got].filter(([, v]) => v !== right).map(([k]) => k); this.truth.set(t, [right, who[0]]); if (this.truth.size > 10) this.truth.delete(this.truth.keys().next().value); if (off.length) return { off, good: who[0] }; }
     return null;
   }
+  // The same for somebody who only watches, and so has no vote: a seat whose copy is good if theirs is not, else -1. They send turns old enough to be settled.
+  check(turn, m) { const t = this.truth.get(turn); return t && t[0] !== m ? t[1] : -1; }
 }

@@ -41,8 +41,9 @@ const inks = (id, name, tag) => $(id).innerHTML = LINES.map((l, i) => `<input ty
 const stops = (id, name, list) => $(id).innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}">${t}</label>`).join(''), HOW = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
 
 let lesson = null, coach = null, glide = null, s, level = 'normal', demo = true, speed = 1, acc = 0, endShown = false, ended = false, W = 0, H = 0, dpr = 1;
-const cam = { x: 0, y: 0, z: 1 }; let ME = 0, net = null, war = null, tv = null; // net: {names} while playing online. war: what stats.js is told about this one. tv: while watching (see below)
-const me = () => s.players[ME];
+const cam = { x: 0, y: 0, z: 1 }; let ME = 0, net = null, war = null, tv = null; // ME: my seat, or NONE. net: {names} while playing online, with eye: true for somebody who has no seat and only watches. war: what stats.js is told about this one. tv: while watching (see below)
+const NONE = -9, NOBODY = { alive: false, inv: Object.fromEntries(Object.keys(KIT).map(k => [k, 0])) }; // not -1, which is what belongs to nobody on the map
+const me = () => s.players[ME] || NOBODY;
 const view = { cam, sel: new Set(), pings: [], me: null, gather: null, ghost: null, night: false, lerp: 1, now: 0,
                calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
 
@@ -114,7 +115,7 @@ function home() {
 }
 function setup(on) { $('home').hidden = on; $('setup').hidden = !on; $('menu').scrollTop = 0; frameDemo(); }
 function begin(state, lv, sp = 1) {
-  s = Sim.fit(state); s.ev = []; $('news').replaceChildren(); level = lv; demo = false; war = null; if (!net) ME = 0; view.me = ME; reset(); view.names = net?.names || null; if (s.coach) coach = { way: 0, on: null }; tint(me().color); setSpeed(sp);
+  s = Sim.fit(state); s.ev = []; $('news').replaceChildren(); level = lv; demo = false; war = null; if (!net) ME = 0; view.me = ME; reset(); view.names = net?.names || null; if (s.coach) coach = { way: 0, on: null }; tint(me().color ?? prefs.color); setSpeed(sp);
   document.body.toggleAttribute('data-teams', !!s.teams); $('speed').hidden = !!net; $('netNote').hidden = true; $('friends').hidden = $('campaign').hidden = $('menu').hidden = $('dawn').hidden = $('end').hidden = true; $('hud').hidden = false; goHome(); Music.accent('begin'); $('goal').hidden = !s.mission; hud(true); tip();
 }
 const resume = o => { begin(o.s, o.level); war = o.war || null; }; // a war saved by an older version is not counted
@@ -124,7 +125,7 @@ function counted(mode, people = 1, id) { const old = !net && store.get(slot()); 
 const away = () => { const o = store.get(RSAVE); return o?.go && o.code && Date.now() - o.saved < 6 * 36e5 ? o : null; };
 // And so is a room whose war has not begun, for its host.
 const hosted = () => { const o = store.get(HSAVE); return o?.code && o.key && Date.now() - o.saved < 3 * 36e5 ? o : null; };
-function saveRoom() { if (net.cut) return; if (s.over !== null || !s.players[ME].alive && !s.teams) return store.set(RSAVE, null); const t = Net.ticket; if (t) store.set(RSAVE, { ...t, war, saved: Date.now() }); }
+function saveRoom() { if (net.cut || net.eye) return; if (s.over !== null || !s.players[ME].alive && !s.teams) return store.set(RSAVE, null); const t = Net.ticket; if (t) store.set(RSAVE, { ...t, war, saved: Date.now() }); }
 const slot = () => lesson ? LSAVE : s.mission ? MSAVE : s.coach ? FSAVE : SAVE;
 function save() { if (lesson) saveLesson(); else if (net) saveRoom(); else if (!demo) store.set(slot(), s.over === null && s.players[ME].alive ? packed() : null); }
 
@@ -395,7 +396,7 @@ $('cpCast').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 $('cpGo').onclick = () => { const o = under(); if (o?.s.mission.id === pick) resume(o); else mission(pick); }; $('cpOver').onclick = () => mission(pick);
 
 // ---- friends: host a room, share its code, or type one in --------------------------------
-const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', wait: 'No room has that code right now. Check it, or wait here: you join as soon as the host is back.', started: 'That war has already started.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
+const WHY = { over: 'That war is over.', nobody: 'No room has that code right now. Check it with the host.', wait: 'No room has that code right now. Check it, or wait here: you join as soon as the host is back.', started: 'That war has already started.', ended: 'A war has just ended in that room. You join as soon as somebody there wants another.', empty: 'Everyone has left that war.', unseen: 'Nobody in that room could show you their war. Try again in a moment.', full: 'That room is full.', host: 'The host closed the room.', gone: 'The connection to the room was lost.', busy: 'Could not find a free code. Try again.',
   server: 'The game server did not answer. Try again in a moment. If this keeps happening, it may have used up today\'s free limit.',
   moved: 'You are in this room in another tab.', taken: 'Somebody else has that room now. Host a new one.', drift: 'This device kept falling out of step with the others.', version: 'That room is running another version of the game. Reload this page, and ask the host to do the same.', nowhere: 'This copy of the game has no server behind it, so it can only be played solo.' };
 const link = () => `${location.origin}${location.pathname}#${Net.code}`; // fills in the code
@@ -415,7 +416,7 @@ function room(say) {
   if (!inside || !v) return frameDemo();
   $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
   score($('frScore')); const fair = Net.fair(v); $('frStart').disabled = !fair;
-  $('frSay').textContent = Net.host ? (v.stale ? `${v.stale} has an old copy of the game open, and has to reload the page to join.` : !fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? Net.again ? 'The others can join from their end screen.' : 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to ${Net.hostAway ? 'come back' : 'start'}.`;
+  $('frSay').textContent = Net.host ? (v.stale ? `${v.stale} has an old copy of the game open, and has to reload the page to join.` : !fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? Net.again ? 'The others can join from their end screen.' : 'Send this code to your friends.' : 'Start when everyone is here.') : v.seats.length >= Net.SEATS && !v.seats.some(x => x[0] === Net.me) ? 'Every seat is taken. You can watch this war from here.' : `Waiting for ${v.seats[0]?.[2] || 'the host'} to ${Net.hostAway ? 'come back' : 'start'}.`;
   const li = ([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, Object.assign(document.createElement('span'), { textContent: name + (id === Net.me ? ' (you)' : i ? '' : ' (host)') })); return li; };
   const teams = Net.teams(v), mine = v.seats.findIndex(x => x[0] === Net.me), text = t => Object.assign(document.createElement('li'), { textContent: t }), ps = n => n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : [];
   $('frSides').hidden = !teams; $('frSeats').hidden = !!teams; $('frSeats').classList.toggle('many', v.seats.length > 4);
@@ -430,6 +431,7 @@ function room(say) {
 }
 const REJOIN = 'Getting you back into the war…';
 const REOPEN = 'Getting you back into your room…';
+const WATCH = 'The war has begun. Finding you a good view…';
 function rejoin(t) { friends(); if (!t) return room(WHY.over); $('frCode').value = t.code; if (t.go) tryRoom(() => Net.resume(t), REJOIN); else tryRoom(() => Net.reopen(t, who()), REOPEN); }
 $('rejoin').onclick = () => rejoin(hosted() || away());
 async function tryRoom(f, label) { if (waiting) { Net.close(); doing = ''; } if (doing) return; waiting = false; doing = label; room(label); try { await f(); doing = ''; waiting = false; room(''); } catch (e) { if (e.message === 'left') return; doing = ''; waiting = false; let why = e.message; if (why === 'nobody' && label === REJOIN) { store.set(RSAVE, null); why = 'over'; } if (why === 'taken') store.set(HSAVE, null); Net.close(); room(WHY[why] || 'That did not work. Try again in a moment.'); } }
@@ -446,7 +448,7 @@ $('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, pre
 stops('frModes', 'frMode', [['free', 'Free for all'], ['sides', 'Two teams'], ['coop', 'Us against computers']]);
 $('frModes').onchange = e => Net.setup({ mode: e.target.value }); for (const k of [0, 1]) $('frSide' + k).querySelector('button').onclick = () => Net.pick(k);
 $('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
-Net.cb.change = () => { const t = Net.lodge; if (t) store.set(HSAVE, { ...t, saved: Date.now() }); else if (Net.phase === 'lobby') store.set(HSAVE, null); room(); }; Net.cb.wait = () => { waiting = true; room(WHY.wait); };
+Net.cb.change = () => { const t = Net.lodge; if (t) store.set(HSAVE, { ...t, saved: Date.now() }); else if (Net.phase === 'lobby') store.set(HSAVE, null); room(); }; Net.cb.wait = why => { waiting = true; room(WHY[why]); }; Net.cb.watch = p => tryRoom(() => p, WATCH);
 Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats, perks, last }) => { // last: the seat of whoever won the war before this one, or -1
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
   const st = Sim.create({ players: colors.length, seed, colors, human: false, teams, perks }); seats.forEach((_, i) => { st.players[i].ai = false; });
@@ -456,20 +458,23 @@ Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats, perks, last }) => {
 };
 Net.cb.lost = (why, was) => {
   if (was === 'lobby') return room(WHY[why] || WHY.gone);
-  endShown = true; tool = null; view.gather = view.ghost = null; press = null; $('end').dataset.net = 1; $('again').hidden = false; $('again').textContent = why === 'moved' ? 'Play here' : 'Rejoin'; $('endTitle').textContent = why === 'moved' ? 'You left this tab' : 'You were cut off'; $('away').hidden = true;
+  endShown = true; tool = null; view.gather = view.ghost = null; press = null; $('end').dataset.net = 1; $('again').hidden = false; $('again').textContent = net.eye ? why === 'moved' ? 'Watch here' : 'Back to the room' : why === 'moved' ? 'Play here' : 'Rejoin'; $('endTitle').textContent = why === 'moved' ? 'You left this tab' : 'You were cut off'; $('away').hidden = true;
   $('endText').textContent = WHY[why] || WHY.gone;
   $('rank').hidden = $('awards').hidden = $('endScore').hidden = $('watch').hidden = true; $('dawn').hidden = true; $('end').hidden = false; net.cut = true;
 };
 // The war as it stands now, after being out of touch or after coming back to the page.
 Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
+  if (cold && seat < 0) { net = { names: seats.map(x => x.name), eye: true, code: Net.code }; ME = NONE; begin(state, lv); overview(); watch(); return news('You are watching. You can play in the next war'); }
   if (cold) { const t = away(); net = { names: seats.map(x => x.name) }; ME = seat; begin(state, lv); war = t?.war || null; save(); return news('Welcome back', ME, true); }
   s = state; view.sel = new Set(); view.trail = view.goal = view.gather = view.ghost = null; press = tool = null; Render.clear(); $('dawn').hidden = true; hud(true); if (ended) awards(); // online() shows the morning again if it is still to come
 };
 // Somebody else lost touch or came back. The war goes on either way, so a line says it.
 Net.cb.seat = (i, away) => { if (net && !net.cut && s.players[i]?.alive && s.over === null) news(away ? `A computer plays for ${called(i)}` : `${called(i)} is back`, i); };
+Net.cb.eye = name => { if (net && !net.cut && s.over === null) news(`${name} is watching`); };
 function online() { // things only an online war needs on screen
   if (ended) asked();
   const lost = s.over === null && $('end').hidden ? Net.away : 0; // for a moment a line says so, after that a page
+  if (net.eye) { const say = !$('end').hidden ? '' : lost > 1.5 ? 'Waiting for the war to go on…' : s.players.some(q => !q.ai && Net.choosing(q)) ? 'Waiting for everyone to choose…' : ''; $('netNote').hidden = !say; if ($('netNote').textContent !== say) $('netNote').textContent = say; return; }
   if (lost > 5 === $('away').hidden) { $('away').hidden = lost <= 5; if (lost > 5) { rules(false); press = null; view.gather = view.ghost = null; } else if (!lost && s.players[ME].alive) news('You are back in the war', ME); }
   const p = s.players[ME], asks = Net.choosing(p), wait = s.players.some(q => !q.ai && Net.choosing(q)), left = Net.left(s, p);
   if (p.perk && net.perk !== p.perk) { // known from here on. Not what they asked for: a computer chose it, time ran out, or they are back in a war that has long begun
@@ -479,14 +484,14 @@ function online() { // things only an online war needs on screen
   const note = lost > 1.5 ? 'Reconnecting…' : wait && !asks ? 'Waiting for the others to choose…' : ''; $('netNote').hidden = !note || !$('end').hidden; if ($('netNote').textContent !== note) $('netNote').textContent = note;
 }
 
-// ---- watching: a player who is out ----------------------
+// ---- watching: a player who is out, or somebody who came too late ----------------------
 // The director moves the camera (director.js) and two commentators say what is going on (booth.js). tv: { D, B, free: when somebody last moved the map themselves, line, on: what the page shows of the booth, foot: the room it takes }
 const FREE = 12, STAY = 8, LAST = 4.5, NEWS = $('news'); let leave = 0; // seconds: before the director takes over again, before the end screen of somebody who is out makes way by itself, and a last look at the map once a war is won
 const known = i => net?.names[i] || LINES[s.players[i]?.color]?.name || 'Nobody', party = (i, k) => k === 'win' && s.teams ? `${known(i)}'s team` : known(i);
 function watch() { // from here on this page only watches the war
   leave = 0; $('end').hidden = true; tool = press = null; view.gather = view.ghost = null; release(); intro = hush = glide = fling = null;
   tv = { D: Director.create(), B: new Booth(party), free: -99, line: null, on: '', foot: 0 }; document.body.dataset.show = ''; $('booth').hidden = false; $('full').hidden = !document.fullscreenEnabled;
-  tv.B.hear({ k: 'fallen', p: 9, b: ME }, view.now); hud(true); faces(null); measure();
+  tv.B.hear(net?.eye ? { k: 'guest', p: 9 } : { k: 'fallen', p: 9, b: ME }, view.now); hud(true); faces(null); measure();
 }
 function unwatch() { leave = 0; if (!tv) return; tv = null; delete document.body.dataset.show; $('booth').hidden = $('follow').hidden = $('full').hidden = true; }
 function measure() { if (tv) tv.foot = Math.max(0, H - $('booth').getBoundingClientRect().top); }
@@ -549,7 +554,12 @@ function awards() {
     what.append(tag('strong', title)); if (fact) what.append(tag('small', fact)); li.append(b, what); return li; }));
 }
 const victory = () => s.over !== null && Sim.ally(s, s.over, ME);
+function credits() { // the end for somebody who only watched
+  rules(false); endShown = ended = true; Music.accent('win'); $('end').dataset.net = 1; $('rank').hidden = $('endFace').hidden = $('watch').hidden = $('dawn').hidden = true; $('endPrize').textContent = '';
+  $('endTitle').textContent = 'The war is over'; $('endText').textContent = `${s.teams ? sideOf(s.over) : known(s.over)} took the whole map.`; $('again').hidden = false; $('again').className = 'go'; $('again').textContent = 'Play the next war'; awards(); $('end').hidden = false; $('again').focus({ preventScroll: true });
+}
 function finish(victory) {
+  if (net?.eye) return credits();
   rules(false); leave = 0;
   $('end').dataset.net = net ? 1 : ''; $('again').hidden = false; $('watch').className = 'pill'; $('again').className = 'go'; $('watch').textContent = 'Keep watching'; endShown = true; ended = s.over !== null; const p = s.players[ME]; if (ended || !s.teams) Stats.end(war, { won: victory, days: s.day + 1, kills: p.kills, taken: p.taken, gave: !!p.gave }, s); if (net) saveRoom(); else store.set(slot(), null); Music.accent(victory ? 'win' : 'lose'); tool = null; view.gather = view.ghost = null; press = null;
   $('endTitle').textContent = victory ? 'Last colour standing' : 'End of the line';
@@ -580,7 +590,7 @@ const showPrefs = () => { for (const k of ['rivals', 'level']) $('menu').element
 const fresh = first => { // someone who has only had the basics meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; showPrefs(); }
   prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1), perks: true }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); meetRivals(); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
-$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut) rejoin(away()); else if (net && s.over !== null) rematch(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; if (!s.mission && !lesson) watch(); };
+$('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut && net.eye) { const c = net.code; friends(); $('frCode').value = c; tryRoom(() => Net.join(c, who()), 'Looking for the room…'); } else if (net?.cut) rejoin(away()); else if (net && s.over !== null) rematch(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; if (!s.mission && !lesson) watch(); };
 
 // ---- menu ----------------------------------------------------------------------------
 inks('inks', 'color', 'c'); stops('rivals', 'rivals', [1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); stops('levels', 'level', HOW);
@@ -853,7 +863,7 @@ function frame() {
     if (leave && !$('end').hidden) { const left = Math.ceil(leave - now); if (left > 0) { if (left !== leave.said) $('watch').textContent = `Keep watching (${left})`; } else $('watch').click(); }
     if (tv) direct(now, dt);
     if (tv && s.over !== null && now - (tv.over ||= now) < LAST) { } // the last base has just fallen: look at it for a moment
-    else if (!endShown && !net?.cut && (!me().alive || s.over !== null)) finish(victory());
+    else if (!endShown && !net?.cut && (!net?.eye && !me().alive || s.over !== null)) finish(victory());
     else if (endShown && s.over !== null && ($('end').hidden || (net || s.teams) && !ended) && !net?.cut) finish(victory());
     if (now - saveAt > 5) { saveAt = now; save(); }
     if (s.ev.length) weigh();
