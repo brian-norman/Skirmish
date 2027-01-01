@@ -38,16 +38,16 @@ const MINDS = {
 // Who the rivals in an ordinary war are. Everyone at a table is somebody else, so no two wars have the same cast. `is` and `way` are what the player reads about
 // them, and test/cast.js checks that each really plays that way and wins its share. A number multiplies what the level says (guard frees six at most, or a warlord would run wild among easy rivals); `want` is added to it, and so is
 // `from`, days before the first raid; `early` multiplies those. likes: what they would rather attack. sly: how much a guard puts them off. mass: how full their houses must be before they march
-// on a rival. shy: only defends its base. raids: how many small squads it has out at a time after badly guarded outposts. near: how far from a rival's base its camp is. haul, rob: how keen it is on a wagon nobody has, and on somebody else's. perk: the trick it takes when that is dealt (RULES.perk). saves: pieces that `lay` places, not the usual builder. lay(s, p, L, mine) builds, act(s, p, L, k) gives orders before the usual attacks, first(s, p, L, k)
+// on a rival. shy: only defends its base. raids: how many small squads it has out at a time after badly guarded outposts. near: how far from a rival's base its camp is. haul, rob: how keen it is on a wagon nobody has, and on somebody else's. perks: the tricks it likes, best first (RULES.perk). saves: pieces that `lay` places, not the usual builder. lay(s, p, L, mine) builds, act(s, p, L, k) gives orders before the usual attacks, first(s, p, L, k)
 // before the crates and guards too; k is made in command.
 const TEMPERS = {
-  raider:  { is: 'a raider', perk: 'drill', way: 'Steals land with small squads, several at once, and never stays to defend it', early: 0.4, guard: 0.3, share: 0, nerve: 0.95, sly: 2.5, likes: { grey: 0.4, barracks: 2, castle: 2, base: 0.5 }, want: { barracks: 0.4 }, shy: true, raids: 2, haul: 0, rob: 1.6 },
-  warlord: { is: 'a warlord', perk: 'drill', way: 'Gathers its army in a camp near your door and comes for your base early', early: 0.4, guard: 0.2, share: 1.3, likes: { base: 3.5, barracks: 1.5 }, want: { barracks: 3, wall: -1 }, saves: ['barracks'], near: 340, haul: 0, rob: 0, lay: camp, act: muster },
-  builder: { is: 'a builder', perk: 'hauls', way: 'Grabs land first and marches late, with a big army', from: 1.4, guard: 1.2, share: 1.2, mass: 0.6, likes: { grey: 2.5 }, want: { barracks: 1.5, tank: -2 }, haul: 1.6, rob: 0 },
-  warden:  { is: 'a warden', perk: 'mends', way: 'Walls in what it holds, and digs in with castles', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.4, wall: 0.8 }, saves: ['wall'], haul: 0, rob: 0, lay: ring },
-  prowler: { is: 'a prowler', perk: 'drill', way: 'Hides its army in forests and strikes from there', sly: 2, guard: 0.6, lurk: 0, haul: 0, rob: 1.6, act: prowl },
-  engineer: { is: 'an engineer', perk: 'mends', way: 'Pushes castles forward, on hills if it can, and fights beside them', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 1.2, barracks: 0.3, tank: -2 }, saves: ['castle'], haul: 0, rob: 0, lay: advance },
-  looter:  { is: 'a looter', perk: 'quick', way: 'Drops everything to be first at a crate, and in force', guard: 0.4, loot: 0, first: loot },
+  raider:  { is: 'a raider', perks: ['seizes', 'spoils', 'strides'], way: 'Steals land with small squads, several at once, and never stays to defend it', early: 0.4, guard: 0.3, share: 0, nerve: 0.95, sly: 2.5, likes: { grey: 0.4, barracks: 2, castle: 2, base: 0.5 }, want: { barracks: 0.4 }, shy: true, raids: 2, haul: 0, rob: 1.6 },
+  warlord: { is: 'a warlord', perks: ['drill', 'razes', 'drives'], way: 'Gathers its army in a camp near your door and comes for your base early', early: 0.4, guard: 0.2, share: 1.3, likes: { base: 3.5, barracks: 1.5 }, want: { barracks: 3, wall: -1 }, saves: ['barracks'], near: 340, haul: 0, rob: 0, lay: camp, act: muster },
+  builder: { is: 'a builder', perks: ['rooms', 'hauls', 'heals'], way: 'Grabs land first and marches late, with a big army', from: 1.4, guard: 1.2, share: 1.2, mass: 0.6, likes: { grey: 2.5 }, want: { barracks: 1.5, tank: -2 }, haul: 1.6, rob: 0 },
+  warden:  { is: 'a warden', perks: ['mends', 'heals', 'rooms'], way: 'Walls in what it holds, and digs in with castles', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 0.4, wall: 0.8 }, saves: ['wall'], haul: 0, rob: 0, lay: ring },
+  prowler: { is: 'a prowler', perks: ['drill', 'strides', 'heals'], way: 'Hides its army in forests and strikes from there', sly: 2, guard: 0.6, lurk: 0, haul: 0, rob: 1.6, act: prowl },
+  engineer: { is: 'an engineer', perks: ['mends', 'bombs', 'razes'], way: 'Pushes castles forward, on hills if it can, and fights beside them', guard: 0.4, share: 1.2, nerve: 0.9, want: { castle: 1.2, barracks: 0.3, tank: -2 }, saves: ['castle'], haul: 0, rob: 0, lay: advance },
+  looter:  { is: 'a looter', perks: ['quick', 'strides', 'spoils'], way: 'Drops everything to be first at a crate, and in force', guard: 0.4, loot: 0, first: loot },
 };
 const nearestTo = (list, x, y) => { let m = null, d = 1e9; for (const b of list) { const q = hyp(b.x - x, b.y - y); if (q < d) { d = q; m = b; } } return m; };
 const nearestRival = (s, p, x, y) => nearestTo(s.structs.filter(b => b.k === 'base' && !ally(s, b.o, p.id)), x, y);
@@ -107,7 +107,7 @@ function loot(s, p, L, k) {
 function cast(s, p) { if (p.mind && !MINDS[p.mind]?.temper || Object.hasOwn(TEMPERS, p.temper)) return; const all = Object.keys(TEMPERS), left = all.filter(k => !s.players.some(q => q.temper === k)), from = left.length ? left : all; p.temper = from[Math.floor(rnd(s) * from.length)]; }
 function tempered(V, T) {
   const L = { ...V, likes: T.likes, sly: T.sly, mass: T.mass ?? V.mass, saves: T.saves, lay: T.lay, act: T.act, first: T.first, shy: T.shy, raids: T.raids, near: T.near, haul: T.haul, rob: T.rob, want: { ...V.want } }; for (const k of ['nerve', 'share', 'fronts', 'lurk', 'loot']) if (T[k] !== undefined) L[k] = (V[k] || 0) * T[k];
-  if (T.perk) L.perk = T.perk;
+  if (T.perks) L.perks = T.perks;
   if (T.guard) L.guard = Math.max(V.guard - 6, Math.round(V.guard * T.guard)); L.firstRaid = V.firstRaid * (T.early ?? 1) + (T.from || 0); L.share = Math.min(0.95, L.share); for (const k in T.want) L.want[k] = (L.want[k] || 0) + T.want[k]; return L;
 }
 
@@ -128,7 +128,7 @@ function step(s, dt, level = 'normal') {
     const due = (c[p.id] -= dt) <= 0; if (!due && !p.offer) continue;
     const own = p.mind ? { ...honed(V, p.sharp || 1), ...!s.mission?.real && MINDS[p.mind] } : V, // in a `real` mission everyone plays by their temper
       L = V.temper && Object.hasOwn(TEMPERS, p.temper) ? tempered(own, TEMPERS[p.temper]) : own;
-    if (p.perks) Sim.choosePerk(s, p.id, p.perks.includes(L.perk) ? p.perks.indexOf(L.perk) : Math.floor(rnd(s) * p.perks.length));
+    if (p.perks) { const k = L.perks?.find(k => p.perks.includes(k)); Sim.choosePerk(s, p.id, k ? p.perks.indexOf(k) : Math.floor(rnd(s) * p.perks.length)); }
     if (p.offer) pick(s, p, L);
     if (due) { c[p.id] = L.think * (0.8 + rnd(s) * 0.4); build(s, p, L); if (p.inv.strike > 0 && rnd(s) < L.aim) strike(s, p, L); command(s, p, L); }
   }

@@ -17,12 +17,21 @@ const KIT = {
   tank:     { name: 'Tank', about: 'Slow and tough. You say where it stands, and it shoots by itself' },
   strike:   { name: 'Airstrike', about: 'Hits half of everyone in the ring, yours too. Flattens walls' },
 };
+const nth = n => ['', '', 'second', 'third', 'fourth', 'fifth'][n];
 // A trick for the whole war, chosen on the first morning (RULES.perk). `about` must read as well for a rival as for you
 const PERKS = {
   drill: { name: 'Drill', about: 'Rolls an extra die after a much shorter run‑up' },
   quick: { name: 'Quick hands', about: 'Opens crates in half the time' },
   mends: { name: 'Masons', about: 'Broken walls are rebuilt each morning, until the endgame' },
   hauls: { name: 'Fast wagons', about: 'Wagons roll home twice as fast', icon: 'wagon' },
+  strides: { name: 'Long strides', about: `Troops walk ${Math.round((RULES.perk.strides - 1) * 100)}% faster` },
+  rooms: { name: 'Bunk beds', about: `Bases and barracks have room for ${Math.round((RULES.perk.rooms - 1) * 100)}% more troops` },
+  razes: { name: 'Wreckers', about: 'Breaks walls twice as fast' },
+  seizes: { name: 'Lockpicks', about: `Takes buildings ${Math.round((RULES.perk.seizes - 1) * 100)}% faster` },
+  spoils: { name: 'Warm welcome', about: `${RULES.perk.spoils} troops join at every building taken` },
+  heals: { name: 'Field hospital', about: `One in ${RULES.perk.heals} fallen troops comes back at a base` },
+  bombs: { name: 'Bombers', about: `An airstrike now, and one more every ${nth(RULES.perk.bombs)} morning`, icon: 'strike' },
+  drives: { name: 'Tank works', about: `A tank now, and one more every ${nth(RULES.perk.drives)} morning`, icon: 'tank' },
 };
 // A short buzz, on phones that have one. Never more than one at a time.
 let buzzed = 0; const buzz = p => { const t = performance.now(); if (demo || view.calm || t - buzzed < 45) return; buzzed = t; try { navigator.vibrate?.(p); } catch {} };
@@ -519,6 +528,7 @@ function dawn(next = false) { // next: the perk has just been chosen, so now the
   $('dawnTitle').textContent = Sim.DAYS[s.day % 7]; const now = s.final !== null && s.final >= s.day * RULES.daySeconds; // it began with this very morning, after the walls were handed out
   const wait = Sim.tale(s) || !RULES.final.on ? -1 : now ? 0 : RULES.final.late - s.day; // the endgame comes on this day at the latest
   $('gift').textContent = s.final !== null && !now ? 'The endgame: no free walls, and those standing crumble.' : wait === 0 || wait === 1 ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}` : `You receive ${RULES.dailyWalls} walls.`;
+  const extra = Sim.gift(s, p); if (extra) $('gift').textContent += ` Your perk brings ${extra === 'tank' ? 'a tank' : 'an airstrike'}.`;
   const card = (k, i, pic, name, about) => `<button type="button" data-i="${i}"><span>${icon(pic)}</span><b>${name}</b><small>${about}</small></button>`, perks = p.perks;
   $('cards').classList.toggle('perks', !!perks); $('dawnAsk').textContent = perks ? 'First, choose a perk. It lasts for the whole war, and every rival chooses one too.' : 'Choose one more thing to build with.'; if (perks) $('gift').textContent = '';
   $('cards').innerHTML = perks ? perks.map((k, i) => card(k, i, PERKS[k].icon || k, PERKS[k].name, PERKS[k].about)).join('') : p.offer.map((k, i) => card(k, i, k, k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name, KIT[k].about)).join('');
@@ -526,7 +536,7 @@ function dawn(next = false) { // next: the perk has just been chosen, so now the
   if (s.morrow) $('morrow').innerHTML = 'Tomorrow' + s.morrow.map(k => `<span role="img" aria-label="${KIT[k].name}" title="${KIT[k].name}">${icon(k)}</span>`).join('');
   $('cards').inert = false; $('dawnWait').textContent = ''; $('dawn').hidden = false; $('cards').firstChild.focus({ preventScroll: true });
 }
-$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; if (s.players[ME].perks) { const dealt = s.players[ME].perks; Stats.perk(war, dealt[+b.dataset.i], dealt); Music.touch('perk', +b.dataset.i); act(['perk', +b.dataset.i]); save(); return dawn(true); }
+$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; if (s.players[ME].perks) { const dealt = s.players[ME].perks; Stats.perk(war, dealt[+b.dataset.i], dealt); Music.touch('perk', +b.dataset.i); act(['perk', +b.dataset.i]); save(); if (s.players[ME].drives) garage.due = view.now; return dawn(true); }
   Music.touch('card', +b.dataset.i); const i = +b.dataset.i, two = s.players[ME].offer, took = () => { Stats.pick(war, two[i], two[1 - i]); if (two[i] === 'tank') garage.due = view.now; }; if (net) { if (act(['pick', i])) { $('cards').inert = true; took(); } return; }
   act(['pick', i]); took(); $('dawn').hidden = true; hud(true); save(); };
 // Whoever picks a tank is asked at once which base it should leave from: it is in hand, and their bases are ringed (render.js). It keeps in the tray if they would rather wait.
@@ -566,7 +576,7 @@ function finish(victory) {
 const showPrefs = () => { for (const k of ['rivals', 'level']) $('menu').elements[k].value = prefs[k]; howLong(); };
 const fresh = first => { // someone who has only had the basics meets one easy rival
   if (!prefs.wars && prefs.learnt && !first) { prefs.rivals = 1; prefs.level = 'easy'; showPrefs(); }
-  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1), perks: prefs.wars > 2 /* one more thing to choose, so not for beginners */ }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); meetRivals(); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
+  prefs.wars++; store.set(PREF, prefs); begin(Sim.create({ players: prefs.rivals + 1, seed: seed(), colors: palette(prefs.color, prefs.rivals + 1), perks: true }), prefs.level); survey(); counted('solo'); news(Sim.country(s)); meetRivals(); if (prefs.wars <= 3) later(() => news('Take every rival base to win', -1, true)); };
 $('again').onclick = () => { if (s.mission) { const id = s.mission.id; if (!victory()) mission(id); else campaign(Campaign.next(id)?.id || id); } else if (s.coach && !victory()) first(true); else if (net?.cut) rejoin(away()); else if (net && s.over !== null) rematch(); else if (net || $('end').dataset.net) friends(); else fresh(); }; $('toMenu').onclick = toMenu; $('watch').onclick = () => { $('end').hidden = true; if (!s.mission && !lesson) watch(); };
 
 // ---- menu ----------------------------------------------------------------------------
