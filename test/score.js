@@ -1,0 +1,10 @@
+// The running score of a room, as plain data. What a room makes of it is in net.js (case score). node test/score.js
+const Score = require('../public/score.js'), ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', n); if (!v) process.exitCode = 1; };
+const seats = [['a1', 0, 'Ana'], ['b2', 1, 'Ben'], ['c3', 2, 'Cy']], say = (o, me) => Score.say(o, me);
+let s = Score.none(); ok('nothing to say before the first war', say(s) === ''); const first = s = Score.add(s, seats, [0]); ok('a win is a point', say(s) === 'Ana 1');
+ok('asking again does not count it again', say(Score.add(Score.none(), seats, [0])) === 'Ana 1' && say(first) === 'Ana 1');
+s = Score.add(s, seats, [1, 0]); ok('everyone on a winning team gets one: ' + say(s, 'b2'), say(s, 'b2') === 'Ana 2, You 1'); s = Score.add(s, seats, []); ok('a win for the computers gives nobody one: ' + say(s), say(s) === 'Ana 2, Ben 1, Computers 1' && s.n === 3 && !s.l.length);
+ok('who sits elsewhere, in another colour, keeps theirs', say(Score.add(s, [['c3', 0, 'Cy'], ['b2', 5, 'Benno']], [1])) === 'Ana 2, Benno 2, Computers 1');
+ok('a page that was loaded again is known by its name', say(Score.claim(s, 'x9', 'Ana', ['x9', 'b2']), 'x9') === 'You 2, Ben 1, Computers 1'); ok('but not while that person is here', Score.claim(s, 'x9', 'Ana', ['x9', 'a1']) === s); ok('nor without a name', Score.claim(s, 'x9', '', ['x9']) === s);
+const junk = [null, 7, 'x', [], { n: -1 }, { n: 1e99, w: 'abc', l: 5 }, { n: 2, w: [null, [1, 2, 3], ['<b>', 'x', 1], ['a', 'x', -1], ['a', 'x', 1.5], ['a', {}, 3], ['a', 'again', 4]], l: [{}, '<i>'] }]; ok('nothing sent by others breaks it', junk.every(j => { const r = Score.read(j); return Number.isInteger(r.n) && r.n >= 0 && r.w.every(x => x.length === 3 && /^\w+$/.test(x[0]) && x[1].length <= 14 && x[2] > 0) && !r.l.length && r.w.length < 2; }));
+const long = Score.read({ n: 50, w: Array.from({ length: 90 }, (_, i) => ['p'.repeat(36) + i, 'W'.repeat(40), 999]) }); ok('and it stays small: ' + JSON.stringify(long).length + ' bytes', long.w.length === Score.MOST && JSON.stringify(long).length < 1100);

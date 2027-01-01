@@ -414,7 +414,7 @@ function room(say) {
   $('frDoor').hidden = inside; $('frRoom').hidden = !inside; $('frHost').disabled = !live || !!doing; $('frGo').disabled = !live || !!doing && !waiting; $('frName').value !== (prefs.name || '') && ($('frName').value = prefs.name || '');
   if (!inside || !v) return frameDemo();
   $('frShown').textContent = Net.code; if (!copied) $('frCopy').textContent = 'Copy link'; $('frOpts').hidden = $('frStart').hidden = !Net.host;
-  const fair = Net.fair(v); $('frStart').disabled = !fair;
+  score($('frScore')); const fair = Net.fair(v); $('frStart').disabled = !fair;
   $('frSay').textContent = Net.host ? (v.stale ? `${v.stale} has an old copy of the game open, and has to reload the page to join.` : !fair ? (v.mode === 'coop' ? 'The room is full, so there is no seat for a computer to fight.' : 'Everyone is on the same team. Someone has to switch, or add a computer.') : v.seats.length < 2 ? Net.again ? 'The others can join from their end screen.' : 'Send this code to your friends.' : 'Start when everyone is here.') : `Waiting for ${v.seats[0]?.[2] || 'the host'} to ${Net.hostAway ? 'come back' : 'start'}.`;
   const li = ([id, c, name], i) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', LINES[c].c); li.append(dot, Object.assign(document.createElement('span'), { textContent: name + (id === Net.me ? ' (you)' : i ? '' : ' (host)') })); return li; };
   const teams = Net.teams(v), mine = v.seats.findIndex(x => x[0] === Net.me), text = t => Object.assign(document.createElement('li'), { textContent: t }), ps = n => n ? [text(`${n} computer${n > 1 ? 's' : ''}`)] : [];
@@ -447,17 +447,18 @@ stops('frModes', 'frMode', [['free', 'Free for all'], ['sides', 'Two teams'], ['
 $('frModes').onchange = e => Net.setup({ mode: e.target.value }); for (const k of [0, 1]) $('frSide' + k).querySelector('button').onclick = () => Net.pick(k);
 $('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
 Net.cb.change = () => { const t = Net.lodge; if (t) store.set(HSAVE, { ...t, saved: Date.now() }); else if (Net.phase === 'lobby') store.set(HSAVE, null); room(); }; Net.cb.wait = () => { waiting = true; room(WHY.wait); };
-Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats, perks }) => {
+Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats, perks, last }) => { // last: the seat of whoever won the war before this one, or -1
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
   const st = Sim.create({ players: colors.length, seed, colors, human: false, teams, perks }); seats.forEach((_, i) => { st.players[i].ai = false; });
   store.set(HSAVE, null); net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); survey(); news(Sim.country(s)); meetRivals(); counted(teams ? 'teams' : 'online', seats.length, Net.warId);
+  if (last >= 0) later(() => news(`${called(last)} won the last war`, last));
   if (teams) { note('team'); const all = s.players.filter(p => Sim.ally(s, p.id, ME)).length; if (all > 1) later(() => news(`${sideOf(ME)} against ${sideOf(s.players.find(p => !Sim.ally(s, p.id, ME)).id)}`, -1, true)); }
 };
 Net.cb.lost = (why, was) => {
   if (was === 'lobby') return room(WHY[why] || WHY.gone);
   endShown = true; tool = null; view.gather = view.ghost = null; press = null; $('end').dataset.net = 1; $('again').hidden = false; $('again').textContent = why === 'moved' ? 'Play here' : 'Rejoin'; $('endTitle').textContent = why === 'moved' ? 'You left this tab' : 'You were cut off'; $('away').hidden = true;
   $('endText').textContent = WHY[why] || WHY.gone;
-  $('rank').hidden = $('awards').hidden = $('watch').hidden = true; $('dawn').hidden = true; $('end').hidden = false; net.cut = true;
+  $('rank').hidden = $('awards').hidden = $('endScore').hidden = $('watch').hidden = true; $('dawn').hidden = true; $('end').hidden = false; net.cut = true;
 };
 // The war as it stands now, after being out of touch or after coming back to the page.
 Net.cb.back = ({ state, seat, level: lv, seats, cold }) => {
@@ -538,9 +539,11 @@ function garage() {
   const own = s.structs.filter(b => b.k === 'base' && b.o === ME), seen = b => Math.abs(b.x - cam.x) * cam.z < W / 2 - 50 && Math.abs(b.y - cam.y) * cam.z < H / 2 - 150; news(own.length > 1 ? 'Choose a base for your tank' : 'Tap your base to send it out', ME, true);
   if (own.length && !own.every(seen)) { const [x0, x1, y0, y1] = [Math.min(...own.map(b => b.x)), Math.max(...own.map(b => b.x)), Math.min(...own.map(b => b.y)), Math.max(...own.map(b => b.y))]; fling = null; glide = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.max(fitZ(), Math.min(cam.z, (W - 120) / (x1 - x0 + 1), (H - 330) / (y1 - y0 + 1))) }; }
 }
+// How many wars everyone has won in this room, in the lobby and when a war is over.
+function score(el) { const o = Net.score, say = o ? Score.say(o, Net.me) : ''; el.hidden = !say; el.textContent = say && `Room score: ${say}`; }
 // One award for everyone in an online war that is over, the winner first and then whoever stood longest. Names come from other people, so only ever as text.
 function awards() {
-  const on = !!net && s.over !== null; $('awards').hidden = !on; if (!on) return; const place = p => p.alive ? 0 : p.place || 9;
+  const on = !!net && s.over !== null; $('awards').hidden = !on; $('endScore').hidden = true; if (!on) return; score($('endScore')); const place = p => p.alive ? 0 : p.place || 9;
   $('awards').replaceChildren(...Awards.of(s).sort((a, b) => place(s.players[a.who]) - place(s.players[b.who]) || a.who - b.who).map(a => {
     const li = tag('li', ''), b = tag('b', called(a.who)), what = tag('span', ''), l = LINES[s.players[a.who].color], [title, fact] = Awards.say(a, known, l.name); b.className = 'by'; b.style.setProperty('--c', l.c); b.style.setProperty('--o', l.on);
     what.append(tag('strong', title)); if (fact) what.append(tag('small', fact)); li.append(b, what); return li; }));
