@@ -7,6 +7,7 @@ paths:
   - "test/clock.js"
   - "test/net.js"
   - "test/pace.js"
+  - "test/perks.js"
   - "test/relay.js"
   - "test/room.js"
 ---
@@ -16,6 +17,8 @@ paths:
 The comments at the top of `net.js`, `relay.mjs` and `war.mjs` say how players keep in step and what the relay does.
 
 - **Nobody waits for anybody.** Phones lose their connection all the time: a lift, a change from Wi-Fi to mobile data, a look at a message. Only the phone it happens to may notice. So nothing in the war may depend on one particular player's browser, and the clock must never stop for one. `net/faults` checks it. The mornings are the one exception, and a rule of the game (`CHOOSE`).
+- **The first morning asks twice**, for a perk and then for the card, and everyone goes through it at their own pace. `tick` gives each of the two a time of its own (`PERK`, `CHOOSE`), and `Net.left` is what remains, for the countdown. `s.hold` counts the steps the war has stood still, so every copy moves on at the same one. Whoever is out of touch is a computer by then and chooses at once.
+- **What a war began with travels in `go`**, `perks` too, so that one from before a new version goes on by its own rules after a reload.
 - **The relay is only told when a war is over** (`over`), by each player for themselves. The clock runs for as long as somebody checks in, so `follow` stops doing that soon after the end.
 - **A silent line is a dead line.** Browsers can take minutes to report a lost connection. Turns come ten times a second, so `follow` dials again as soon as they stop.
 - **Even before quick.** `drive` stays a few turns behind the clock (`pad`), so that a late one is not seen. An empty hand adds a turn, and one is given up only after a while in which there was always one to spare. The picture may slow down or stand still, but never go back. `pace` measures it.

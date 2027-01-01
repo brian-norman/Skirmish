@@ -447,9 +447,9 @@ stops('frModes', 'frMode', [['free', 'Free for all'], ['sides', 'Two teams'], ['
 $('frModes').onchange = e => Net.setup({ mode: e.target.value }); for (const k of [0, 1]) $('frSide' + k).querySelector('button').onclick = () => Net.pick(k);
 $('frBots').onchange = e => Net.setup({ bots: +e.target.value }); $('frLevels').onchange = e => Net.setup({ level: e.target.value });
 Net.cb.change = () => { const t = Net.lodge; if (t) store.set(HSAVE, { ...t, saved: Date.now() }); else if (Net.phase === 'lobby') store.set(HSAVE, null); room(); }; Net.cb.wait = () => { waiting = true; room(WHY.wait); };
-Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats }) => {
+Net.cb.start = ({ seat, seed, level: lv, bots, teams, seats, perks }) => {
   const used = seats.map(x => x.color), colors = [...used, ...LINES.map((_, i) => i).filter(i => !used.includes(i))].slice(0, seats.length + bots);
-  const st = Sim.create({ players: colors.length, seed, colors, human: false, teams }); seats.forEach((_, i) => { st.players[i].ai = false; });
+  const st = Sim.create({ players: colors.length, seed, colors, human: false, teams, perks }); seats.forEach((_, i) => { st.players[i].ai = false; });
   store.set(HSAVE, null); net = { names: seats.map(x => x.name) }; ME = seat; begin(st, lv); survey(); news(Sim.country(s)); meetRivals(); counted(teams ? 'teams' : 'online', seats.length, Net.warId);
   if (teams) { note('team'); const all = s.players.filter(p => Sim.ally(s, p.id, ME)).length; if (all > 1) later(() => news(`${sideOf(ME)} against ${sideOf(s.players.find(p => !Sim.ally(s, p.id, ME)).id)}`, -1, true)); }
 };
@@ -470,10 +470,12 @@ function online() { // things only an online war needs on screen
   if (ended) asked();
   const lost = s.over === null && $('end').hidden ? Net.away : 0; // for a moment a line says so, after that a page
   if (lost > 5 === $('away').hidden) { $('away').hidden = lost <= 5; if (lost > 5) { rules(false); press = null; view.gather = view.ghost = null; } else if (!lost && s.players[ME].alive) news('You are back in the war', ME); }
-  const p = s.players[ME], wait = s.players.some(q => !q.ai && q.alive && q.offer), left = Math.max(0, Math.ceil(Net.CHOOSE - (s.hold || 0)));
-  if (p.offer && p.alive && $('dawn').hidden && $('end').hidden) { dawn(); acc = 0; }
-  if (!$('dawn').hidden) { if (!p.offer) { $('dawn').hidden = true; hud(true); } else { if (left < 6 && left !== online.left && !$('cards').inert) Music.touch('clock'); online.left = left; } if (p.offer) $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`; }
-  const note = lost > 1.5 ? 'Reconnecting…' : wait && !p.offer ? 'Waiting for the others to choose…' : ''; $('netNote').hidden = !note || !$('end').hidden; if ($('netNote').textContent !== note) $('netNote').textContent = note;
+  const p = s.players[ME], asks = Net.choosing(p), wait = s.players.some(q => !q.ai && Net.choosing(q)), left = Net.left(s, p);
+  if (p.perk && net.perk !== p.perk) { // known from here on. Not what they asked for: a computer chose it, time ran out, or they are back in a war that has long begun
+    net.perk = p.perk; if (net.wish === p.perk) { Stats.perk(war, p.perk, net.dealt); if (p.drives) net.tank = true; } else if (!asks) news(`Your perk is ${PERKS[p.perk].name}. ${PERKS[p.perk].about}`, ME); }
+  if (asks && $('dawn').hidden && $('end').hidden) { dawn(); acc = 0; } else if (!$('dawn').hidden && p.offer && !p.perks && $('cards').classList.contains('perks')) { dawn(true); net.turned = performance.now(); }
+  if (!$('dawn').hidden) { if (!asks) { $('dawn').hidden = true; if (net.tank) garage.due = view.now; net.tank = false; hud(true); } else { if (left < 6 && left !== online.left && !$('cards').inert) Music.touch('clock'); online.left = left; } if (asks) $('dawnWait').textContent = $('cards').inert ? 'Sending your choice…' : `${left} seconds to choose`; }
+  const note = lost > 1.5 ? 'Reconnecting…' : wait && !asks ? 'Waiting for the others to choose…' : ''; $('netNote').hidden = !note || !$('end').hidden; if ($('netNote').textContent !== note) $('netNote').textContent = note;
 }
 
 // ---- watching: a player who is out ----------------------
@@ -516,14 +518,18 @@ function dawn(next = false) { // next: the perk has just been chosen, so now the
   const wait = Sim.tale(s) || !RULES.final.on ? -1 : now ? 0 : RULES.final.late - s.day; // the endgame comes on this day at the latest
   $('gift').textContent = s.final !== null && !now ? 'The endgame: no free walls, and those standing crumble.' : wait === 0 || wait === 1 ? `You receive ${RULES.dailyWalls} walls. The endgame begins ${wait ? 'tomorrow: walls will crumble and takeovers go twice as fast.' : 'today.'}` : `You receive ${RULES.dailyWalls} walls.`;
   const extra = Sim.gift(s, p); if (extra) $('gift').textContent += ` Your perk brings ${extra === 'tank' ? 'a tank' : 'an airstrike'}.`;
+  if (net && next && net.wish !== p.perk) $('gift').textContent = `Time ran out, so your perk is ${PERKS[p.perk].name}. ${$('gift').textContent}`;
   const card = (k, i, pic, name, about) => `<button type="button" data-i="${i}"><span>${icon(pic)}</span><b>${name}</b><small>${about}</small></button>`, perks = p.perks;
-  $('cards').classList.toggle('perks', !!perks); $('dawnAsk').textContent = perks ? 'First, choose a perk. It lasts for the whole war, and every rival chooses one too.' : 'Choose one more thing to build with.'; if (perks) $('gift').textContent = '';
+  $('cards').classList.toggle('perks', !!perks); $('dawnAsk').textContent = perks ? 'First, choose a perk. It lasts for the whole war, and everyone else chooses one too.' : 'Choose one more thing to build with.'; if (perks) $('gift').textContent = '';
   $('cards').innerHTML = perks ? perks.map((k, i) => card(k, i, PERKS[k].icon || k, PERKS[k].name, PERKS[k].about)).join('') : p.offer.map((k, i) => card(k, i, k, k === 'wall' ? RULES.wallBundle + ' walls' : KIT[k].name, KIT[k].about)).join('');
   $('morrow').hidden = !s.morrow || !!perks;
   if (s.morrow) $('morrow').innerHTML = 'Tomorrow' + s.morrow.map(k => `<span role="img" aria-label="${KIT[k].name}" title="${KIT[k].name}">${icon(k)}</span>`).join('');
   $('cards').inert = false; $('dawnWait').textContent = ''; $('dawn').hidden = false; $('cards').firstChild.focus({ preventScroll: true });
 }
-$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || !s.players[ME].offer) return; if (s.players[ME].perks) { const dealt = s.players[ME].perks; Stats.perk(war, dealt[+b.dataset.i], dealt); Music.touch('perk', +b.dataset.i); act(['perk', +b.dataset.i]); save(); if (s.players[ME].drives) garage.due = view.now; return dawn(true); }
+$('cards').onclick = e => { const b = e.target.closest('button'); if (!b || net && performance.now() - net.turned < 400) return; /* time ran out just before the tap, which was meant for a perk */ if (s.players[ME].perks) { const dealt = s.players[ME].perks;
+  if (net) { if (act(['perk', +b.dataset.i])) { Music.touch('perk', +b.dataset.i); $('cards').inert = true; net.wish = dealt[+b.dataset.i]; net.dealt = dealt; } return; }
+  Stats.perk(war, dealt[+b.dataset.i], dealt); Music.touch('perk', +b.dataset.i); act(['perk', +b.dataset.i]); save(); if (s.players[ME].drives) garage.due = view.now; return dawn(true); }
+  if (!s.players[ME].offer) return;
   Music.touch('card', +b.dataset.i); const i = +b.dataset.i, two = s.players[ME].offer, took = () => { Stats.pick(war, two[i], two[1 - i]); if (two[i] === 'tank') garage.due = view.now; }; if (net) { if (act(['pick', i])) { $('cards').inert = true; took(); } return; }
   act(['pick', i]); took(); $('dawn').hidden = true; hud(true); save(); };
 // Whoever picks a tank is asked at once which base it should leave from: it is in hand, and their bases are ringed (render.js). It keeps in the tray if they would rather wait.
@@ -579,7 +585,7 @@ $('resume').onclick = () => { const o = store.get(SAVE); if (o) resume(o); };
 
 // Every command goes through here: straight into the game, or out to the room first.
 const r1 = v => Math.round(v * 10) / 10;
-const act = cmd => { if (tv) return false; const l = lesson || coach, done = net ? Net.send(cmd) : Sim.apply(s, ME, cmd); if (l && done) l.waits = false; if (done && cmd[0] !== 'pick') Stats.act(war); return done; };
+const act = cmd => { if (tv) return false; const l = lesson || coach, done = net ? Net.send(cmd) : Sim.apply(s, ME, cmd); if (l && done) l.waits = false; if (done && cmd[0] !== 'pick' && cmd[0] !== 'perk') Stats.act(war); return done; };
 // ---- building --------------------------------------------------------------------------
 let tool = null, press = null, carried = false; // carried: a piece is being dragged out of the tray
 function ghostAt(x, y, touch) { // fingers hide what is under them, so lift the piece above the touch
