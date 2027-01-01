@@ -2,7 +2,7 @@
 // node test/relay.js [screenshot dir] [part]     part: only attack, turns, screens or one of CASES, which are cases of net.js
 const cp = require('child_process'), path = require('path'), { chromium } = require('playwright'), worker = require('./worker.js'), out = process.argv[2] || '.', only = process.argv[3];
 const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'relay:', n); if (!v) process.exitCode = 1; }, nap = ms => new Promise(r => setTimeout(r, ms));
-const CASES = ['codes', 'blip', 'war', 'hostLeaves', 'morning', 'dropout', 'reload', 'alone', 'asleep', 'eight', 'rematch'];
+const CASES = ['codes', 'blip', 'war', 'hostLeaves', 'morning', 'dropout', 'reload', 'alone', 'asleep', 'eight', 'rematch', 'late'];
 let site; // a local relay for each part, because one address may only open 40 connections a minute
 const secret = c => c.repeat(20);
 function dial(code, hello, origin = site) { // a bare client that keeps everything it hears
@@ -30,7 +30,9 @@ async function turns() { // the clock, and a player whose place in the room was 
   const at = []; a.ws.addEventListener('message', e => { if (/^{"t"/.test(e.data)) at.push(performance.now()); }); a.send({ sync: { w: 'w', era: '', at: 0, n: 2 } }); const beat = setInterval(() => a.send({ a: 0 }), 1000); b.ws.close(); await nap(12000); const gaps = at.slice(1).map((t, i) => t - at[i]), pairs = gaps.filter(g => g < 40).length;
   ok(`turns come one by one: ${pairs} of ${gaps.length} came right behind another`, gaps.length > 100 && pairs < 6);
   const crowd = await Promise.all(Array.from('abcdefghijk', x => call('strangers'.repeat(3) + x))), back = await call(); back.send({ hello: secret('b'), p: { name: 'B' } }); await nap(250); ok('a player gets back in however full the room is', back.shut === null && back.got[0]?.war?.go && crowd.every(c => c.shut === null)); ok('and has their name from the first moment', a.got.some(m => m.id === seats[1] && m.p.name === 'B'));
-  clearInterval(beat); for (const c of [a, back, ...crowd]) c.ws.close(); }
+  const eye = crowd[0], n = () => a.got.length, was = eye.got.length; ok('somebody without a seat hears of the war', eye.got[0].war?.go?.any === 1); eye.send({ sync: { w: 'w', era: '', at: 0, watch: 1 } }); await nap(600); ok('and can watch it', eye.got.slice(was).some(m => m.sync) && eye.got.slice(was).some(m => m.t));
+  const k = n(); eye.send({ c: [1, ['yield']] }); eye.send({ a: 0, over: 1 }); eye.send({ a: 0, me: 1 }); eye.send({ open: { w: 'x', go: {}, seats } }); await nap(400); ok('but not change it', n() > k && a.got.slice(k).every(m => !m.l && !m.war));
+  clearInterval(beat); await nap(11500); const end = eye.got.length; await nap(1000); ok('nor keep its clock going', eye.got.length === end); for (const c of [a, back, ...crowd]) c.ws.close(); }
 async function screens() {
   const b = await chromium.launch(), pg = async url => (await (await b.newContext({ viewport: { width: 390, height: 664 } })).newPage()).goto(url).then(r => r.frame().page());
   const a = await pg(site); await a.click('#friendsBtn'); await a.fill('#frName', 'Ana'); await a.click('#frHost:not([disabled])'); await a.waitForSelector('#frRoom:not([hidden])'); const code = await a.textContent('#frShown'); ok('the button offers a link', await a.textContent('#frCopy') === 'Copy link');
