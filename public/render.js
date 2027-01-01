@@ -381,14 +381,14 @@ function draw(g, s, view) {
   // Rubble: walls that will stand again at dawn unless somebody is in the way
   for (const p of s.players) if (p.rubble?.length) { g.beginPath(); for (const [x1, y1, x2, y2] of p.rubble) { g.moveTo(x1, y1); g.lineTo(x2, y2); } g.globalAlpha = 0.55; g.strokeStyle = C(p.id); g.lineWidth = 5; g.setLineDash([1, 9]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
   const mate = o => view.me !== null && o >= 0 && o !== view.me && Sim.ally(s, o, view.me); // teammates' things are edged in your colour
-  if (s.teams) { g.beginPath(); for (const w of s.walls) if (mate(w.o)) { g.moveTo(w.x1, w.y1); g.lineTo(w.x2, w.y2); } g.strokeStyle = C(view.me); g.lineWidth = 14; g.stroke(); }
-  // Walls: pale track, solid part shrinks with health
+  if (s.teams) { g.beginPath(); for (const w of s.walls) if (mate(w.o)) { g.moveTo(w.x1, w.y1); g.lineTo(w.x2, w.y2); } g.strokeStyle = C(view.me); g.lineWidth = 14; g.stroke(); g.beginPath(); for (const w of s.walls) if (w.full && mate(w.o)) { g.moveTo(w.x1, w.y1); g.lineTo(w.x2, w.y2); } g.lineWidth = 20; g.stroke(); }
+  // Walls: pale track, solid part shrinks with health. The strong ring round a first base is thicker, with a pale line down the middle
   for (const pass of [0, 1]) for (const w of s.walls) {
     const u = view.calm ? 1 : Math.min(1, age(w, now) / 0.25); if (!on(w.x1, w.y1, 60)) continue; const sh = rattle.has(w.id) ? Math.sin(now * 90 + w.id) * 1.8 : 0;
-    const k = (pass ? Math.max(0.06, w.hp / RULES.wall.hp) : 1) * (u < 1 ? Math.max(0.05, back(u)) : 1); if (!pass && w.hp >= RULES.wall.hp) continue;
+    const k = (pass ? Math.max(0.06, w.hp / Sim.sound(w)) : 1) * (u < 1 ? Math.max(0.05, back(u)) : 1); if (!pass && w.hp >= Sim.sound(w)) continue;
     const mx = (w.x1 + w.x2) / 2 + sh, my = (w.y1 + w.y2) / 2 - sh, dx = (w.x2 - w.x1) / 2 * k, dy = (w.y2 - w.y1) / 2 * k;
-    g.globalAlpha = pass ? 1 : 0.28; g.strokeStyle = C(w.o); g.lineWidth = 8;
-    g.beginPath(); g.moveTo(mx - dx, my - dy); g.lineTo(mx + dx, my + dy); g.stroke();
+    g.globalAlpha = pass ? 1 : 0.28; g.strokeStyle = C(w.o); g.lineWidth = w.full ? 14 : 8;
+    g.beginPath(); g.moveTo(mx - dx, my - dy); g.lineTo(mx + dx, my + dy); g.stroke(); if (pass && w.full) { g.strokeStyle = P.land; g.lineWidth = 3; g.stroke(); }
   }
   g.globalAlpha = 1;
 

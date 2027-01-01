@@ -18,7 +18,7 @@ function build(portrait, colors) {
   s.lakes = [Array.from({ length: 18 }, (_, i) => { const a = i * Math.PI / 9, r = P.lake[2] * (1 + 0.06 * Math.cos(3 * a)); return [Math.round(P.lake[0] + Math.cos(a) * r), Math.round(P.lake[1] + Math.sin(a) * r)]; })];
   s.woods = [[0, -8, 50], [42, 14, 34], [-42, 14, 34]].map(([x, y, r]) => [P.wood[0] + x, P.wood[1] + y, r]); s.hills = [[...P.hill, 78]];
   s.nextDrop = 1e9; s.scripted = true; // the only crate is the one in the lesson
-  s.players[RED].ai = false;
+  s.players[RED].ai = false; for (const b of s.structs) delete b.home; for (const w of s.walls) { delete w.full; w.hp = RULES.wall.hp; } // ordinary walls, so that the airstrike of the lesson breaks them
   for (const o of [ME, RED]) {
     const b = s.structs.find(b => b.k === 'base' && b.o === o), [x, y] = o === ME ? P.me : P.foe, dx = x - b.x, dy = y - b.y;
     b.x = x; b.y = y;

@@ -36,6 +36,7 @@ What each rule does is in the comments in `RULES`, and as players read it, in `p
 
 - Wagons (`haul`) are drops that move. To send troops to meet one, read where it will be from `Sim.whither`, never from `d.x`.
 - Being taken stops a building training (`spawn`). It rewards small raids and keeps the middle of a war moving.
+- The ring round the base a player starts with is stronger than other walls (`gate.hp`). Such a wall carries its own strength in `full`, so ask `Sim.sound(w)` how strong a wall is when whole, never `RULES.wall.hp`. The base carries `home`, its first owner, so that a last stand mends the ring as strong as it was. Only `create` makes them: the first war, the practice map and the missions that lay out their own ground have ordinary walls.
 - Walls stand until they are broken. Only in the endgame do they wear at dawn (`crumble`), all of them, even around a base.
 
 ## Tanks
