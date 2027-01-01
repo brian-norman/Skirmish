@@ -39,12 +39,10 @@ export class War {
   fits(era, at) { if (!int(at, this.low, this.turn)) return false; const i = this.eras.findIndex(e => e[0] === era), next = this.eras[i + 1]; return at === 0 || i >= 0 && (!next || at <= next[1]); }
   since(at) { return { w: this.w, by: this.by, from: at, turn: this.turn, log: this.log.filter(h => h[0] > at), done: this.done, gone: [...this.gone], eras: this.eras }; }
   // Fingerprints of the same turn must be the same. Returns who is out of step and somebody who is not, or null. Most votes win, then the first seat.
-  // Numbers past the seats are those who only watch: they are told when they are out of step, but have no vote.
   mark(i, turn, m, voters) {
-    const seated = got => [...got].filter(([k]) => k < this.seats.length);
     if (!int(turn, 1, this.turn) || !int(m, 0, 2 ** 32)) return null; if (!this.marks.has(turn)) this.marks.set(turn, new Map()); this.marks.get(turn).set(i, m);
-    for (const [t, got] of this.marks) { if (seated(got).length < voters && this.turn - t < 100) continue; this.marks.delete(t);
-      const votes = new Map(); for (const [k, v] of seated(got).sort((a, b) => a[0] - b[0])) votes.set(v, [...votes.get(v) || [], k]); if (!votes.size) continue;
+    for (const [t, got] of this.marks) { if (got.size < voters && this.turn - t < 100) continue; this.marks.delete(t);
+      const votes = new Map(); for (const [k, v] of [...got].sort((a, b) => a[0] - b[0])) votes.set(v, [...votes.get(v) || [], k]);
       const [[right, who]] = [...votes].sort((a, b) => b[1].length - a[1].length), off = [...got].filter(([, v]) => v !== right).map(([k]) => k); if (off.length) return { off, good: who[0] }; }
     return null;
   }

@@ -9,7 +9,6 @@ const CODE = /^\/relay\/([a-hj-np-z]{4})$/;   // the game's codes leave out I an
 const PEOPLE = 12, // eight players, and room for latecomers to be told it is full
    BYTES = 4096, RATE = 40, BURST = 80, QUIET = 25000,
    HELLO = 200, // what a hello or a letter needs around its content
-   LATE = 300, // from how many turns on somebody who watches is better off with a copy from a player
    WHOLE = 262144, CLAIMS = 1500; // the largest war that may be opened again, and how long to wait for everyone to say what they have of it
 
 const state = p => p && typeof p === 'object' && !Array.isArray(p) && new TextEncoder().encode(JSON.stringify(p)).length <= BYTES ? p : null;
@@ -31,7 +30,7 @@ export default {
 
 export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.buckets = new WeakMap(); this.swept = 0;
-    this.war = null; this.timer = null; this.on = new Map(); this.eyes = new Map(); this.claims = new Map(); // on: who follows the war, connection -> seat. eyes: who only watches it, connection -> a number past the seats
+    this.war = null; this.timer = null; this.on = new Map(); this.claims = new Map(); // on: who follows the war, connection -> seat
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } // answered without waking the room
   async fetch() {
     const [client, server] = Object.values(new WebSocketPair());
@@ -48,7 +47,7 @@ export class Room extends DurableObject {
     const t = Date.now(); if (t - this.swept < 5000) return; this.swept = t;
     for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment(), seen = Math.max(+(this.ctx.getWebSocketAutoResponseTimestamp(ws) || 0), a?.seen || 0, a?.born || 0); if (t - seen > QUIET) this.gone(ws, 4009, 'quiet'); }
   }
-  gone(ws, code, why) { this.on.delete(ws); this.eyes.delete(ws); this.claims.delete(ws); const a = ws.deserializeAttachment(); if (a?.id) { ws.serializeAttachment({ ...a, id: null }); this.tell(ws, { left: a.id }); } try { ws.close(code, why); } catch {} }
+  gone(ws, code, why) { this.on.delete(ws); this.claims.delete(ws); const a = ws.deserializeAttachment(); if (a?.id) { ws.serializeAttachment({ ...a, id: null }); this.tell(ws, { left: a.id }); } try { ws.close(code, why); } catch {} }
 
   async webSocketMessage(ws, text) {
     if (typeof text !== 'string' || text.length > (text.startsWith('{"open"') ? WHOLE : BYTES + HELLO) || !this.allow(ws)) return;
@@ -62,7 +61,7 @@ export class Room extends DurableObject {
       const tab = typeof m.tab === 'string' ? m.tab.slice(0, 20) : '', n = Number.isInteger(m.n) ? m.n : 0;
       if (this.others(ws).some(([, b]) => b.id === id && tab && b.tab === tab && b.n > n)) return ws.close(4011, 'late'); // a call this page gave up on, arriving after the one it made instead
       this.sweep();
-      for (const [o, b] of this.others(ws)) if (b.id === id) { this.on.delete(o); this.eyes.delete(o); this.claims.delete(o); o.serializeAttachment({ ...b, id: null }); try { o.close(4010, 'moved'); } catch {} } // same person, new connection
+      for (const [o, b] of this.others(ws)) if (b.id === id) { this.on.delete(o); this.claims.delete(o); o.serializeAttachment({ ...b, id: null }); try { o.close(4010, 'moved'); } catch {} } // same person, new connection
       const here = this.others(ws), p = state(m.p) || {}; if (here.length >= PEOPLE && !this.war?.seats.includes(id)) return ws.close(4001, 'full');
       ws.serializeAttachment({ ...a, id, tab, n, p, seen: Date.now() });
       ws.send(JSON.stringify({ you: id, here: here.map(([, b]) => [b.id, b.p]), ...this.about(id) }));
@@ -79,7 +78,7 @@ export class Room extends DurableObject {
 
   // ---- the war -------------------------------------------------------------------------
   // To the relay: open (begin a war, or go on with one it forgot), sync (send me everything after this turn, and each turn from now on), a (I am here; with over: and for me the war has ended),
-  // c (a command). Somebody without a seat may watch (sync with eye): they get the turns, and what the war began with (go), and nothing waits for them or goes on because of them.
+  // c (a command).
   // From it: war (it begins), sync, t (a turn), old (your copy does not fit), need (it forgot the war and you have the most of it), off (you are out of step), none (it forgot the war), no.
   following() { return [...this.on.keys()].some(o => o.readyState === 1); }
   // Only the players know that a war has ended. Once all who are there say so, it makes room for the next one, but is kept until then for whoever still has to catch up.
@@ -89,13 +88,12 @@ export class Room extends DurableObject {
     const t = Date.now(), say = o => { try { ws.send(JSON.stringify(o)); } catch {} }, w = this.war;
     if (m.open) {
       if (!War.good(m.open, id)) return; if (w && this.following() && !this.finished()) return say(w.w === m.open.w ? { old: 1 } : { no: 1 });
-      const again = m.open.turn > 0 || [...this.claims.values()].some(c => c.w === m.open.w); this.war = new War(m.open, id, t); this.on.clear(); this.eyes.clear(); const news = JSON.stringify(this.about(id)), claims = [...this.claims]; this.claims.clear(); clearTimeout(this.timer); this.timer = null; this.run();
+      const again = m.open.turn > 0 || [...this.claims.values()].some(c => c.w === m.open.w); this.war = new War(m.open, id, t); this.on.clear(); const news = JSON.stringify(this.about(id)), claims = [...this.claims]; this.claims.clear(); clearTimeout(this.timer); this.timer = null; this.run();
       if (again) { this.sync(ws, id, { era: this.war.eras.at(-1)[0], at: this.war.turn }); for (const [o, c] of claims) if (o !== ws) this.sync(o, c.id, c); }
       else for (const o of this.ctx.getWebSockets()) if (o.readyState === 1 && o.deserializeAttachment()?.id) try { o.send(news); } catch {}
       return;
     }
     if (m.sync) return this.sync(ws, id, m.sync);
-    if (this.eyes.has(ws) && w) { if (Array.isArray(m.k)) this.judge(this.eyes.get(ws), m.k); return; }
     const i = this.on.get(ws); if (i === undefined || !w) return say({ none: 1 });
     w.heard[i] = t; if (!this.timer) { w.wake(t); this.run(); }
     if (m.over) w.over.add(i); else if (m.a !== undefined) w.over.delete(i);
@@ -105,10 +103,10 @@ export class Room extends DurableObject {
   }
   judge(i, [turn, m]) { // a fingerprint of somebody's copy
     const w = this.war, bad = w.mark(i, turn, m, [...this.on.values()].filter(k => !w.gone.has(k)).length), good = bad && w.seats[bad.good];
-    if (bad) for (const all of [this.on, this.eyes]) for (const [o, k] of all) if (bad.off.includes(k)) { all.delete(o); try { o.send(JSON.stringify({ off: good })); } catch {} }
+    if (bad) for (const [o, k] of this.on) if (bad.off.includes(k)) { this.on.delete(o); try { o.send(JSON.stringify({ off: good })); } catch {} }
   }
   sync(ws, id, c) {
-    const w = this.war, say = o => { try { ws.send(JSON.stringify(o)); } catch {} }; if (!c || typeof c.w !== 'string' && !w) return; if (c.eye) return this.watch(ws, c, say);
+    const w = this.war, say = o => { try { ws.send(JSON.stringify(o)); } catch {} }; if (!c || typeof c.w !== 'string' && !w) return; if (c.eye) return; // from an old page without a seat: any answer would only make it ask again at once
     if (!w) { // forgotten. Whoever has the most of it opens it again, so nobody loses a moment
       this.claims.set(ws, { ...c, id, at: Number.isInteger(c.at) ? c.at : 0 }); const pick = () => { clearTimeout(this.vote); this.vote = null; const all = [...this.claims].filter(([o]) => o.readyState === 1).sort((a, b) => b[1].at - a[1].at); if (this.war || !all.length) return; try { all[0][0].send(JSON.stringify({ need: all.at(-1)[1].at })); } catch {} this.claims.delete(all[0][0]); }; // should they not answer, somebody else is asked next time
       if (this.claims.size >= c.n) return pick(); this.vote ||= setTimeout(pick, CLAIMS); return; }
@@ -116,14 +114,9 @@ export class Room extends DurableObject {
     if (!w.fits(c.era, c.at) || w.turn - c.at > FAR && this.following()) return say({ old: 1 });
     w.heard[i] = Date.now(); for (const got of w.marks.values()) got.delete(i); this.on.set(ws, i); if (!this.timer) { w.wake(Date.now()); this.run(); } say({ sync: w.since(c.at) });
   }
-  watch(ws, c, say) { // c.w: the war they have been watching. Without it they are new, and also need to hear how it began
-    const w = this.war, fresh = c.w === undefined; if (!w || this.on.has(ws) || fresh && this.finished()) return; if (!fresh && c.w !== w.w) return say({ no: 1 });
-    const go = fresh ? { go: w.go } : {}; if (!w.fits(c.era, c.at) || w.turn - c.at > LATE && this.following()) return say({ old: 1, ...go });
-    if (!this.eyes.has(ws)) this.eyes.set(ws, this.seen = Math.max(w.seats.length, (this.seen || 0) + 1)); say({ sync: w.since(c.at), ...go });
-  }
   // Only while somebody is there, as a room with a timer costs the owner time. Each wait is set by when the next turn is due: a plain interval of the same length drifts past it, and then turns come in pairs.
   run() { this.timer ||= setTimeout(() => { this.timer = null; const out = this.war.due(Date.now()); if (!out) return; this.run(); this.sweep();
-    for (const m of out) { const text = JSON.stringify(m); for (const all of [this.on, this.eyes]) for (const o of all.keys()) try { o.send(text); } catch {} } }, Math.min(TURN, Math.max(1, this.war.next - Date.now()))); }
+    for (const m of out) { const text = JSON.stringify(m); for (const o of this.on.keys()) try { o.send(text); } catch {} } }, Math.min(TURN, Math.max(1, this.war.next - Date.now()))); }
   async webSocketClose(ws) { this.gone(ws, 1000, ''); }
   async webSocketError(ws) { this.gone(ws, 1011, ''); }
 }

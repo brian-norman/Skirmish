@@ -40,7 +40,7 @@ function absorb(s, view) {
     else if (e.k === 'turn') fx.push({ ...e, t: now, d: 0.7 });
     else if (e.k === 'out') fx.push({ ...e, o: e.by, t: now, d: 1.5 });
     // Weight: how hard the ground shakes, less when it is somebody else's trouble off screen.
-    if (view.me === null && !view.eye || view.calm || e.x === undefined) continue;
+    if (view.me === null || view.calm || e.x === undefined) continue;
     const seen = Math.abs(e.x - view.cam.x) < view.W / 2 / view.cam.z + 80 && Math.abs(e.y - view.cam.y) < view.H / 2 / view.cam.z + 80, mine = e.o === view.me || e.was === view.me;
     const hit = e.k === 'out' ? 16 : e.k === 'boom' ? 11 : e.k === 'wreck' ? 9 : e.k === 'fire' ? 1.5 : e.k === 'take' && e.b === 'base' ? 12 : e.k === 'take' && mine ? 4 : e.k === 'break' ? 2 : 0;
     if (hit) quake = Math.min(18, Math.max(quake, hit * (seen ? 1 : 0.25)));
@@ -427,10 +427,10 @@ function draw(g, s, view) {
   }
 
   // Troops, by colour. The pip shows which way they face. Each is a circle of its own: many in one path are far slower to fill.
-  // Rivals in a forest are left out until one of ours is close. Someone already beaten sees everything, and a screen that only watches all but an ambush (lurk).
+  // Rivals in a forest are left out until one of ours is close. Someone already beaten sees everything.
   const spy = view.me !== null && s.over === null && s.players[view.me].alive, L = view.lerp, sides = s.players.map(() => []), troops = [], tanks = [];
   for (const t of s.troops) {
-    let x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L; if (!on(x, y, 30)) { age(t, now); continue; } if (spy && Sim.hidden(s, t, view.me) || view.lurk?.has(t.id)) continue;
+    let x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L; if (!on(x, y, 30)) { age(t, now); continue; } if (spy && Sim.hidden(s, t, view.me)) continue;
     const l = lunge.size && lunge.get(t.id); if (l) { const u = (now - l[0]) / 0.26, push = u < 0.35 ? 6 * u / 0.35 : 6 * (1 - u) / 0.65; x += push * l[1]; y += push * l[2]; }
     let r = 1; if (!view.calm) { const a = age(t, now), h = now - (hops.get(t) ?? -9); r = (a < 0.28 ? Math.max(0.05, back(a / 0.28)) : 1) * (h > 0 && h < 0.24 ? 1 + 0.38 * Math.sin(h / 0.24 * Math.PI) : 1); }
     const q = { t, x, y, r }; if (t.hp) { tanks.push(q); continue; } troops.push(q); sides[t.o].push(q);
@@ -454,7 +454,7 @@ function draw(g, s, view) {
     g.strokeStyle = c; g.globalAlpha = strong ? 0.8 : 0.5; g.lineWidth = 4 * Math.max(1, 0.6 / z); g.setLineDash([12, 10]); g.beginPath(); g.moveTo(from[0], from[1]); for (const q of way.slice(1)) g.lineTo(q[0], q[1]); g.lineTo(x, y); g.stroke(); g.setLineDash([]); gun(x, y, c, strong ? 1 : 0.75, strong ? 0.16 : 0.08, strong ? 5 : 3);
     for (const q of [...troops, ...tanks]) { if (Sim.ally(s, q.t.o, view.me)) continue; const e = Math.hypot(q.t.x - x, q.t.y - y); if (e >= R) continue; if (e < d) { d = e; near = q; } if (strong) { g.strokeStyle = P.ink; g.lineWidth = 2.5; g.beginPath(); g.arc(q.x, q.y, q.t.hp ? 25 : 10.5, 0, TAU); g.stroke(); } }
     g.globalAlpha = strong ? 0.8 : 0.5; tank(g, x, y, turn, near ? Math.atan2(near.y - y, near.x - x) : turn, k, c, strong ? P.paper : null, P); g.globalAlpha = 1; };
-  for (const t of s.troops) { if (!t.hp || spy && Sim.hidden(s, t, view.me) || view.lurk?.has(t.id)) continue; const x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L, own = t.o === view.me || mate(t.o), sel = view.sel.has(t.id), off = t.o === view.me && (t.moving || sel && view.park);
+  for (const t of s.troops) { if (!t.hp || spy && Sim.hidden(s, t, view.me)) continue; const x = t.px + (t.x - t.px) * L, y = t.py + (t.y - t.py) * L, own = t.o === view.me || mate(t.o), sel = view.sel.has(t.id), off = t.o === view.me && (t.moving || sel && view.park);
     gun(x, y, C(t.o), off ? 0.3 : sel ? 0.9 : own ? 0.55 : 0.4, off || !own ? 0 : sel ? 0.1 : 0.05, sel && !off ? 4 : 3);
     if (t.o !== view.me) continue; if (sel && view.park) post(view.park.x, view.park.y, [x, y], [[x, y]], true); else if (t.moving) post(t.tx, t.ty, [x, y], [[x, y], ...(t.wp || [])], false); }
   for (const { t, x, y, r } of tanks) {
