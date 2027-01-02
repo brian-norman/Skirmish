@@ -442,7 +442,11 @@ $('frHost').onclick = () => tryRoom(() => Net.create(who()), 'Opening a room…'
 $('frCode').oninput = () => { $('frCode').value = $('frCode').value.toUpperCase().replace(/[^A-Z]/g, ''); };
 $('frJoin').onsubmit = e => { e.preventDefault(); const c = $('frCode').value; if (c.length !== 4) return room('Codes are four letters.'); $('frCode').blur(); const back = [hosted(), away()].find(t => t?.code === c); if (back) return rejoin(back); tryRoom(() => Net.join(c, who()), 'Looking for the room…'); };
 let copied = 0;
-$('frCopy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(link()); } catch { ok = false; } $('frCopy').textContent = ok ? 'Copied' : 'Select it'; clearTimeout(copied); copied = setTimeout(() => { copied = 0; room(); }, 1500); };
+async function copy(text) { // inside another site's frame, as on itch.io, the browser may refuse the clipboard, but not the old way
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const t = Object.assign(document.createElement('textarea'), { value: text, readOnly: true }), had = document.activeElement; t.style.cssText = 'position:fixed;top:0;opacity:0;font-size:16px;user-select:text;-webkit-user-select:text'; document.body.append(t); t.select(); t.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch {} t.remove(); had?.focus({ preventScroll: true }); return ok; }
+$('frCopy').onclick = async () => { const ok = await copy(link()); $('frCopy').textContent = ok ? 'Copied' : 'Select it'; clearTimeout(copied); copied = setTimeout(() => { copied = 0; room(); }, 1500); };
 $('frStart').onclick = () => Net.start();
 inks('frInks', 'frColor', 'frC'); stops('frBots', 'frBot', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [n, n])); stops('frLevels', 'frLevel', HOW);
 $('frInks').onchange = e => { prefs.color = +e.target.value; store.set(PREF, prefs); $('menu').elements.color.value = prefs.color; Net.profile(who()); };

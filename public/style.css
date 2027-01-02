@@ -162,6 +162,7 @@ body:has(:is(.veil,#rules):not([hidden])) :is(.foot,.news,.finger){visibility:hi
 .choices .pill:last-child:nth-child(even){grid-column:1/-1}
 @media(max-width:640px) and (max-height:600px){#home h1+p{display:none}}
 .links{display:flex;flex-wrap:wrap;gap:0 24px}.links button{height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px}.links b{font-weight:inherit}
+.follow{align-self:flex-start;display:inline-block;line-height:44px;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:4px}.end .follow{margin-top:14px}.end[data-net="1"] .follow{display:none} /* an online war ends on a rematch */
 .back{align-self:flex-start;height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .field{display:grid;gap:8px;font-weight:700}
 .menu input:not([type=radio]){font:700 20px/1 Overpass,system-ui,sans-serif;height:56px;width:100%;padding:3px 18px 0;border:0;border-radius:16px;background:#fff;color:#1d1d1b;-webkit-user-select:text;user-select:text}
