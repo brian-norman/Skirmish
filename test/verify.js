@@ -14,7 +14,7 @@ const ALL = Infinity, OUT = '<out>', page = { cores: 0.9, args: [OUT] }, own = {
 const TESTS = {
   exact: { secs: 4, cores: 1.5 }, clock: { secs: 1 }, score: { secs: 1 }, awards: { secs: 34, cores: 1.3 }, watch: { secs: 24, cores: 1.3 }, pace: { secs: 1 }, perks: { secs: 14, cores: 1.3 }, fights: { secs: 28, cores: 1.2 }, cargo: { secs: 8, cores: 1.4 }, maps: { secs: 12, cores: 1.2, parts: ['shore', 'isles', 'worlds', 'land', 'ways'] }, teams: { secs: 6, cores: 3, args: ['2'] }, lab: { secs: 3, cores: 2, args: ['check'] },
   missions: { secs: 100, cores: ALL }, cast: { secs: 30, cores: ALL }, same: { secs: 30, cores: ALL },
-  mixed: { ...page, secs: 26, cores: 0.5, args: [] }, music: { ...page, secs: 34, cores: 2.6, args: [] }, play: { ...page, secs: 11, cores: 2.4 }, feel: { ...page, secs: 18, cores: 0.6 }, walls: { ...page, secs: 14, cores: 0.6 }, endgame: { ...page, secs: 8, cores: 2.4 }, campaign: { ...page, secs: 28, cores: 2.4 },
+  itch: { ...page, secs: 8, cores: 1, args: [] }, mixed: { ...page, secs: 26, cores: 0.5, args: [] }, music: { ...page, secs: 34, cores: 2.6, args: [] }, play: { ...page, secs: 11, cores: 2.4 }, feel: { ...page, secs: 18, cores: 0.6 }, walls: { ...page, secs: 14, cores: 0.6 }, endgame: { ...page, secs: 8, cores: 2.4 }, campaign: { ...page, secs: 28, cores: 2.4 },
   first: { ...page, secs: 16, parts: ['botsdesk', 'botsphone', 'desk', 'phone'] }, lesson: { ...page, secs: 30, parts: ['fights', 'desk', 'phone', 'wrong'] },
   net: { ...page, secs: 45, cores: 0.55, own, parts: [...read('net.js').matchAll(/async (\w+)\(h\)/g)].map(m => m[1]) },
   relay: { ...page, secs: 45, cores: 0.55, own, needs: true, parts: ['attack', 'turns', 'screens', ...read('relay.js').match(/CASES = \[(.*?)\]/)[1].match(/\w+/g)] }, stats: { ...page, secs: 24, cores: 1.3, args: [], needs: true },
@@ -30,7 +30,8 @@ const WHEN = [ // a changed file, and the tests it needs
   [/^public\/(main\.js|index\.html|style\.css)$/, 'play feel walls endgame campaign first/desk first/phone lesson/desk lesson/phone net/awards net/score net/fallen net/late net/codes net/door net/hostBack net/morning net/reload net/rematch stats'],
   [/^public\/render\.js$/, 'play feel walls endgame campaign lesson/desk'], [/^public\/guide\.js$/, 'play'], [/^public\/(music|songs)\.js$/, 'music'],
   [/^public\/(net|relay-client)\.js$/, 'pace perks net relay'], [/^worker\/(relay|war)\.mjs$/, 'clock pace perks net relay'], [/^(public\/stats\.js|worker\/(stats\.mjs|queries\.sql))$/, 'stats'],
-  [/^(worker\/build\.js|public\/(index\.html|icon\.svg|favicon\.ico|apple-touch-icon\.png))$/, 'mixed'], [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
+  [/^(worker\/build\.js|public\/(index\.html|icon\.svg|favicon\.ico|apple-touch-icon\.png|preview\.jpg))$/, 'mixed'], [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
+  [/^(itch\/.*|worker\/build\.js|public\/(index\.html|main\.js))$/, 'itch'],
   [/^test\/(lab|metrics|strategies)\.js$/, 'lab'], [/^test\/serve\.js$/, pages.join(' ')],
   [/^test\/page\.js$/, 'play feel walls endgame campaign first/desk first/phone lesson'], [/^test\/worker\.js$/, 'relay stats'], [/^test\/room\.js$/, 'net'], [/^test\/net\.js$/, 'relay'], [/^test\/farm\.js$/, 'missions cast same'], [/^test\/warp\.js$/, 'play walls endgame campaign first/desk first/phone lesson'],
 ];
@@ -58,7 +59,7 @@ function choose(argv) {
   const files = [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])], names = new Set(more), bare = [];
   for (const f of files) {
     const hit = WHEN.filter(([re]) => re.test(f)).flatMap(([, t]) => t.split(' ')), own = f.match(/^test\/(\w+)\.js$/)?.[1]; if (TESTS[own]) hit.push(own);
-    hit.flatMap(split).forEach(n => names.add(n)); if (!hit.length && /^(public|worker|test)\//.test(f) && fs.existsSync(path.join(root, f))) bare.push(f);
+    hit.flatMap(split).forEach(n => names.add(n)); if (!hit.length && /^(public|worker|test|itch)\//.test(f) && fs.existsSync(path.join(root, f))) bare.push(f);
   }
   return { ...o, names: [...names], files, bare };
 }

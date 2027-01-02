@@ -1,0 +1,18 @@
+// The file for itch.io, opened as itch.io opens it: in a frame on another site. node test/itch.js
+const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), { chromium } = require('playwright'), serve = require('./serve.js'), pack = require('../itch/pack.js');
+const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', 'itch:', n); if (!v) process.exitCode = 1; }, LIVE = 'https://skirmish.briankn8.workers.dev/', root = path.join(__dirname, '..', 'public'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skirmish-itch-test-'));
+(async () => {
+  const zip = path.join(dir, 'game.zip'), at = path.join(dir, 'open'); pack(zip); cp.execFileSync('unzip', ['-q', zip, '-d', at]);
+  const files = fs.readdirSync(at, { recursive: true }); ok('it holds the page and a whole copy of the game', files.includes('index.html') && fs.readdirSync(root).every(f => files.includes(path.join('game', f)))); ok('within the 1000 files itch.io takes', files.length < 1000);
+  const srv = await serve(at), shop = http.createServer((q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(`<iframe src="http://localhost:${srv.address().port}/" style="width:1000px;height:640px" allow="autoplay; fullscreen *"></iframe>`)); await new Promise(r => shop.listen(0, '127.0.0.1', r));
+  const b = await chromium.launch(), visit = async up => { const c = await b.newContext(), p = await c.newPage();
+    await c.route(LIVE + '**', r => { if (!up) return r.abort(); const u = new URL(r.request().url()); if (u.pathname === '/relay') return r.fulfill({ json: { relay: 1 } }); const f = path.join(root, u.pathname === '/' ? 'index.html' : u.pathname); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 }); });
+    await p.goto(`http://127.0.0.1:${shop.address().port}/`); let g; for (let i = 0; i < 60 && !g; i++) { await p.waitForTimeout(250); g = p.frames().find(f => /workers\.dev|\/game\//.test(f.url())); } await g.waitForSelector('#soloBtn'); return { c, p, g }; };
+  { const { c, p, g } = await visit(true); ok('it shows the live game', g.url().startsWith(LIVE));
+    await g.evaluate(() => { const t = document.createElement('input'); t.id = 'paste'; document.body.append(t); document.querySelector('#menu').hidden = true; document.querySelector('#friends').hidden = false; document.querySelector('#frDoor').hidden = true; document.querySelector('#frRoom').hidden = false; });
+    await g.click('#frCopy'); await p.waitForTimeout(100); ok('a room link can be copied in there', await g.textContent('#frCopy') === 'Copied'); await g.evaluate(() => document.querySelector('#paste').focus()); await p.keyboard.press('ControlOrMeta+V'); ok('and is the link', (await g.inputValue('#paste')).startsWith(LIVE + '#'));
+    const a = await g.evaluate(() => [...document.querySelectorAll('a.follow')].map(x => [x.target, x.href])); ok('the way to follow opens beside the game', a.length === 2 && a.every(([t, h]) => t === '_blank' && /itch\.io/.test(h))); await c.close(); }
+  { const { c, p, g } = await visit(false); ok('without the live game it opens its own copy', /\/game\/index\.html$/.test(g.url())); await g.click('#soloBtn'); await g.click('#play'); await p.waitForTimeout(800); ok('which can be played', await g.evaluate(() => __game.s.t > 0 && !document.querySelector('#hud').hidden));
+    await g.evaluate(() => document.querySelector('#menuBtn').click()); await g.click('#friendsBtn'); await p.waitForTimeout(500); ok('and says that it has no rooms', /no server/.test(await g.textContent('#frSay'))); await c.close(); }
+  await b.close(); srv.close(); shop.close(); fs.rmSync(dir, { recursive: true });
+})();
