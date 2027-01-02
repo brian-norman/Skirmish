@@ -244,13 +244,24 @@ function pump() {
   while (next < ctx.currentTime + 0.16) next += eng.step(n++, next, mood);
 }
 const live = () => { try { ctx.resume()?.catch?.(() => {}); } catch {} };
+// In a frame on another site, as on itch.io, an iPhone ignores that wish. A sound file that plays makes the whole page count as a player, so a silent one runs along for as long as there is music.
+let hush = null;
+function hold() {
+  if (!navigator.audioSession || navigator.audioSession.type === 'playback') return;
+  if (!hush) { const n = 8000, b = new DataView(new ArrayBuffer(44 + n)), text = (at, s) => [...s].forEach((c, i) => b.setUint8(at + i, c.charCodeAt())); // one second of nothing, as a WAV file: 8000 samples of one byte
+    text(0, 'RIFF'); b.setUint32(4, 36 + n, true); text(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, n, true); b.setUint32(28, n, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); text(36, 'data'); b.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) b.setUint8(44 + i, 128); hush = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }))); hush.loop = true; hush.disableRemotePlayback = true;
+    document.addEventListener('visibilitychange', () => { if (document.hidden) hush.pause(); else if (on) hush.play().catch(() => {}); }); }
+  if (hush.paused) hush.play().catch(() => {}); // refused outside a tap. The next one tries again
+}
 function wake() { // browsers only allow sound after a tap or key
   if (!on || document.hidden) return;
   try { navigator.audioSession.type = 'playback'; } catch {} // without this an iPhone on silent plays nothing
+  hold();
   if (!ctx) { const A = root.AudioContext || root.webkitAudioContext; if (!A) return; try { ctx = new A(); eng = engine(ctx, Math.random() * 1e9 | 0); setInterval(pump, 40); } catch { ctx = null; return; } }
   if (ctx.state !== 'running') live();
 }
-function set(v) { on = v; if (on) wake(); else { ctx?.suspend(); try { navigator.audioSession.type = 'auto'; } catch {} } }
+function set(v) { on = v; if (on) wake(); else { ctx?.suspend(); hush?.pause(); try { navigator.audioSession.type = 'auto'; } catch {} } }
 
 // ---- listening to the war ---------------------------------------------------------
 // Reads the state and its events, never changes them. `ear` remembers what was true a moment ago.
