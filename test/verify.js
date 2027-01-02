@@ -31,7 +31,7 @@ const WHEN = [ // a changed file, and the tests it needs
   [/^public\/render\.js$/, 'play feel walls endgame campaign lesson/desk'], [/^public\/guide\.js$/, 'play'], [/^public\/(music|songs)\.js$/, 'music'],
   [/^public\/(net|relay-client)\.js$/, 'pace perks net relay'], [/^worker\/(relay|war)\.mjs$/, 'clock pace perks net relay'], [/^(public\/stats\.js|worker\/(stats\.mjs|queries\.sql))$/, 'stats'],
   [/^(worker\/build\.js|public\/(index\.html|icon\.svg|favicon\.ico|apple-touch-icon\.png|preview\.jpg))$/, 'mixed'], [/^(wrangler\.jsonc|package(-lock)?\.json)$/, 'relay stats mixed'],
-  [/^(itch\/.*|worker\/build\.js|public\/(index\.html|main\.js|music\.js))$/, 'itch'],
+  [/^(itch\/.*|worker\/build\.js|public\/(index\.html|main\.js|music\.js|stats\.js))$/, 'itch'],
   [/^test\/(lab|metrics|strategies)\.js$/, 'lab'], [/^test\/serve\.js$/, pages.join(' ')],
   [/^test\/page\.js$/, 'play feel walls endgame campaign first/desk first/phone lesson'], [/^test\/worker\.js$/, 'relay stats'], [/^test\/room\.js$/, 'net'], [/^test\/net\.js$/, 'relay'], [/^test\/farm\.js$/, 'missions cast same'], [/^test\/warp\.js$/, 'play walls endgame campaign first/desk first/phone lesson'],
 ];

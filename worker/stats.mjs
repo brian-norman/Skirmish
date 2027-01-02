@@ -10,8 +10,9 @@
 //   quit: how they last left it before its end, if they did: hidden (looked away from the page), menu, or new (started another war in its place)
 //   acts: orders they gave. stand: own troops.troops of the strongest rival, when they left or it ended
 //   perk: the perk they took for the whole war, then those they left
+//   source: where they came from when they started it: a link's tag, invite, itch, the name of a site, or direct (public/stats.js)
 //   story: at every dawn, everyone's troops.bases.barracks.castles in base 36, this person first; players split by "," and dawns by ";"
-const MORE = { gave: 'INTEGER', seconds: 'INTEGER', played: 'INTEGER', quiet: 'INTEGER', foes: 'INTEGER', map: 'TEXT', picks: 'TEXT', story: 'TEXT', device: 'TEXT', tempers: 'TEXT', beat: 'TEXT', two: 'TEXT', quit: 'TEXT', acts: 'INTEGER', stand: 'TEXT', perk: 'TEXT' };
+const MORE = { gave: 'INTEGER', seconds: 'INTEGER', played: 'INTEGER', quiet: 'INTEGER', foes: 'INTEGER', map: 'TEXT', picks: 'TEXT', story: 'TEXT', device: 'TEXT', tempers: 'TEXT', beat: 'TEXT', two: 'TEXT', quit: 'TEXT', acts: 'INTEGER', stand: 'TEXT', perk: 'TEXT', source: 'TEXT' };
 const TABLE = `CREATE TABLE IF NOT EXISTS wars (
   war TEXT NOT NULL, player TEXT NOT NULL, mode TEXT NOT NULL, people INTEGER NOT NULL, rivals INTEGER NOT NULL, level TEXT, mission TEXT,
   started INTEGER NOT NULL, ended INTEGER, won INTEGER, days INTEGER, kills INTEGER, taken INTEGER, ${Object.entries(MORE).map(c => c.join(' ')).join(', ')},
@@ -33,8 +34,8 @@ function sofar(q) { // the part about how it went, or null if it makes no sense
 function row(m, t) { // what a browser sent, as values to store, or null if it makes no sense
   if (!m || typeof m !== 'object' || !id(m.war) || !id(m.player) || !MODES.includes(m.mode) || !int(m.people, 1, 8) || !int(m.rivals, 1, 7) || m.people > m.rivals + 1) return null;
   if (m.level != null && !LEVELS.includes(m.level) || m.mission != null && !(typeof m.mission === 'string' && /^[a-z]{1,20}$/.test(m.mission))) return null;
-  if (m.device != null && !DEVICES.includes(m.device) || m.quit != null && !QUITS.includes(m.quit)) return null; // a page from before this was sent has none
-  const so = m.so == null ? Array(7).fill(null) : sofar(m.so); if (!so) return null; const who = [m.device, m.so?.tempers, m.so?.beat, m.so?.two, m.quit, m.so?.acts, m.so?.stand, m.so?.perk].map(v => v ?? null);
+  if (m.device != null && !DEVICES.includes(m.device) || m.quit != null && !QUITS.includes(m.quit) || m.source != null && !(typeof m.source === 'string' && /^[a-z0-9.-]{1,60}$/.test(m.source))) return null; // a page from before this was sent has none
+  const so = m.so == null ? Array(7).fill(null) : sofar(m.so); if (!so) return null; const who = [m.device, m.so?.tempers, m.so?.beat, m.so?.two, m.quit, m.so?.acts, m.so?.stand, m.so?.perk, m.source].map(v => v ?? null);
   const what = [m.war, m.player, m.mode, m.people, m.rivals, m.level ?? null, m.mission ?? null, t];
   if (m.end == null) return [...what, null, null, null, null, null, null, ...so, ...who];
   const e = m.end; if (typeof e.won !== 'boolean' || !int(e.days, 1, 9999) || !int(e.kills, 0, 1e6) || !int(e.taken, 0, 1e6) || e.gave != null && typeof e.gave !== 'boolean') return null;
