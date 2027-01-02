@@ -1,5 +1,7 @@
 # Skirmish
 
+<img width="600" height="400" alt="xWheci" src="https://github.com/user-attachments/assets/40d6c0c5-54cb-4f5a-943a-b63617c1ac13" />
+
 [![Deploy status](https://img.shields.io/github/check-runs/brian-norman/Skirmish/main?nameFilter=Workers%20Builds%3A%20skirmish&label=deploy)](https://github.com/brian-norman/Skirmish/commits/main)
 
 A minimalist real-time war game for the browser, alone or with up to eight people. Plain HTML, CSS and JavaScript.
