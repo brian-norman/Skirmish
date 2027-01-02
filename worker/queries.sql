@@ -11,6 +11,13 @@ FROM wars GROUP BY day ORDER BY day DESC LIMIT 30;
 SELECT count(*) AS players, sum(days > 1) AS came_back, round(100.0 * sum(days > 1) / count(*), 1) AS percent
 FROM (SELECT player, count(DISTINCT date(started, 'unixepoch')) AS days FROM wars GROUP BY player);
 
+-- Where players came from: the source of each player's first war that has one, then how those players got on.
+-- "direct" is typed in, bookmarked, or a link whose site the browser did not name. Put ?from=name on a link to tell it apart. Wars from before sources were counted are left out.
+SELECT f.source, count(DISTINCT w.player) AS players, count(DISTINCT CASE WHEN date(w.started, 'unixepoch') > date(f.at, 'unixepoch') THEN w.player END) AS came_back,
+  count(*) AS wars, count(w.ended) AS finished
+FROM wars w JOIN (SELECT player, source, min(started) AS at FROM wars WHERE source IS NOT NULL GROUP BY player) f ON f.player = w.player
+WHERE w.source IS NOT NULL GROUP BY f.source ORDER BY players DESC;
+
 -- Multiplayer sessions per day (a room playing again is a new session). "people" is how many sat down in each, on average.
 -- A room with one person and only computers is left out.
 SELECT day, count(*) AS sessions, round(avg(people), 1) AS people
