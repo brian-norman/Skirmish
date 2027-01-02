@@ -14,7 +14,8 @@
 <meta name="theme-color" content="#f7f6f1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1c2226" media="(prefers-color-scheme: dark)">
 <!-- Pictures rather than icon.svg, for the sake of Safari on iPhones. Browsers also ask for these two files by name, so keep the names. -->
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="apple-touch-icon.png" type="image/png" sizes="180x180"><link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;600;700;800&display=swap">
+<!-- As "print" it holds nothing up: a browser shows no page at all while it waits for an ordinary stylesheet, and this one is on another site. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>

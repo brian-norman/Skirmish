@@ -4,15 +4,38 @@
 <meta charset="utf-8">
 <title>Skirmish</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<style>html,body{height:100%;margin:0;background:#0b6fc4}iframe{display:block;width:100%;height:100%;border:0}</style>
+<style>
+html,body{height:100%;margin:0;background:#0b6fc4}
+iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0}
+#wait{position:fixed;z-index:1;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;background:#0b6fc4;color:#fff;font:500 18px/1.4 Overpass,system-ui,sans-serif}
+h1{margin:0 0 8px;font-size:40px;line-height:1.1}p{margin:0;max-width:26em}
+#bar{width:160px;height:8px;margin-top:22px;border-radius:4px;background:#fff4;overflow:hidden}#bar i{display:block;width:40%;height:100%;border-radius:4px;background:#fff}
+@media(prefers-reduced-motion:no-preference){#bar i{animation:go 1.2s ease-in-out infinite alternate}@keyframes go{to{transform:translateX(150%)}}}
+#help{margin-top:24px}a,button{display:inline-block;box-sizing:border-box;min-height:44px;margin:4px;padding:10px 20px;border:0;border-radius:22px;background:#fff;color:#1d1d1b;font:inherit;font-weight:700;line-height:24px;text-decoration:none;cursor:pointer}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}[hidden]{display:none!important}
+</style>
 </head>
 <body>
+<div id="wait"><h1>Skirmish</h1><p id="say" role="status">Loading…</p><div id="bar" aria-hidden="true"><i></i></div>
+  <div id="help" hidden><a href="https://skirmish.briankn8.workers.dev/?from=itch" target="_blank" rel="noopener">Open in a new tab</a><button type="button" id="again" hidden>Try again</button></div>
+  <noscript><p>Skirmish needs JavaScript. Please turn it on and reload the page.</p></noscript></div>
 <script>
 // The page itch.io shows. It frames the live game, so players there always have the newest version, can share rooms with everyone else, and are counted.
-// Should the live game be out of reach, it opens the copy that came along, which can be played alone.
-const LIVE = 'https://skirmish.briankn8.workers.dev/', COPY = 'game/index.html';
-const show = src => { const f = document.createElement('iframe'); f.title = 'Skirmish'; f.allow = 'autoplay; fullscreen; clipboard-write'; f.onload = () => f.focus(); f.src = src; document.body.append(f); };
-fetch(LIVE, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(6000) }).then(() => show(LIVE), () => show(COPY));
+// A frame does not tell this page whether it failed, so the game says when it has started (the end of public/main.js), and until then this page stays in front.
+// Should the live game be out of reach or too slow, the copy that came along is opened as well, which can be played alone. Whichever starts first is kept.
+const LIVE = 'https://skirmish.briankn8.workers.dev/', COPY = 'game/index.html', SLOW = 10000, LOST = 25000;
+const $ = id => document.getElementById(id), frames = []; let copied = false, done = false;
+const show = src => { const f = document.createElement('iframe'); f.title = 'Skirmish'; f.allow = 'autoplay; fullscreen; clipboard-write'; f.src = src; frames.push(f); document.body.append(f); };
+const copy = () => { if (copied || done) return; copied = true; show(COPY); };
+addEventListener('message', e => {
+  const f = frames.find(x => x.contentWindow === e.source); if (done || !f || e.data !== 'skirmish started') return;
+  done = true; frames.forEach(x => { if (x !== f) x.remove(); }); $('wait').hidden = true; f.focus();
+});
+setTimeout(() => { if (done) return; $('say').textContent = 'This is taking longer than usual…'; $('help').hidden = false; copy(); }, SLOW);
+setTimeout(() => { if (done) return; $('say').textContent = 'Skirmish could not load here. An ad blocker, a privacy extension or the connection may be in the way.'; $('bar').hidden = true; $('again').hidden = false; }, LOST);
+$('again').onclick = () => location.reload();
+show(LIVE);
+fetch(LIVE, { mode: 'no-cors', cache: 'no-store' }).catch(copy);
 </script>
 </body>
 </html>

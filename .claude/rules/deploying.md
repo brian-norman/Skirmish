@@ -15,6 +15,8 @@ The comments in `worker/build.js` and `wrangler.jsonc` say how the build works a
 
 `node itch/pack.js` makes `skirmish-itch.zip` to upload. Its page frames the live game, so a push to `main` updates itch.io too, and everyone in a room has the same version. Upload again only when `itch/index.html` changes, or to refresh the copy it opens when the live game is out of reach.
 
+- The page stays in front until the game says that it has started (the last lines of `main.js`), so a live game that does not say so is taken for lost. Change that message on the live site before uploading a page that waits for another.
+- Nothing from another site may hold up the first picture of the game: an ordinary stylesheet that never arrives leaves the frame empty.
 - The live site must stay allowed in a frame: no `X-Frame-Options`, and no `frame-ancestors` without itch.io's addresses.
 - Inside the frame an iPhone ignores the wish to play while on silent (see [sound](sound.md)), the clipboard may be refused, and links must open in a new tab.
 - Another address for the live game has to change in `itch/index.html`, in the tags at the top of `public/index.html` and in `test/itch.js`.

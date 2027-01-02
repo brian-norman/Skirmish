@@ -891,5 +891,6 @@ function invited() { // someone opened a friend's link
   friends(); invite = `You are invited to room ${c}. Add your name and join.`; $('frCode').value = c; room(Net.status === 'ready' ? invite : undefined); }
 sound(prefs.sound); resize(); toMenu(); invited(); addEventListener('hashchange', invited);
 prev = performance.now() / 1000; requestAnimationFrame(frame);
+if (parent !== self) parent.postMessage('skirmish started', '*'); // itch/index.html waits for this, and otherwise takes the game for lost
 self.__game = { get me() { return ME; }, get s() { return s; }, get opening() { return !!intro; }, get show() { return tv; }, cam, view, begin, dawn, NOTES }; // handy in the console
 }
